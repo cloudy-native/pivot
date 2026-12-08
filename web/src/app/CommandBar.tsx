@@ -3,7 +3,7 @@ import { canReset } from "../data/backend";
 import { CHILD_TYPES } from "../data/hierarchy";
 import type { IssuePatch } from "../data/types";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
-import { MOD, TypeIcon } from "./bits";
+import { isMac, MOD, TypeIcon } from "./bits";
 import { chipLabel, parseQuery } from "./filters";
 import { boardGroup, setBoardGroup } from "./views";
 import {
@@ -20,6 +20,7 @@ import {
   setOverlay,
   setView,
   undoLast,
+  redoLast,
   updateIssue,
 } from "./store";
 
@@ -90,6 +91,7 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
 
     push({ id: "new", group: "Actions", label: "Create issue", hint: "c", run: () => setOverlay({ kind: "create" }) });
     push({ id: "undo", group: "Actions", label: "Undo last change", hint: `${MOD} Z`, run: undoLast });
+    push({ id: "redo", group: "Actions", label: "Redo last undone change", hint: isMac ? "⇧⌘ Z" : "Ctrl ⇧ Z", run: redoLast });
     if (chips().length) push({ id: "clr", group: "Actions", label: "Clear filters", run: () => setChips([]) });
     if (canReset()) push({ id: "reset", group: "Actions", label: "Reset demo data", run: resetDemo });
     push({ id: "help", group: "Actions", label: "Keyboard shortcuts", hint: "?", run: () => setOverlay({ kind: "help" }) });

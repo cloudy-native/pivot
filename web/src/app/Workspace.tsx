@@ -3,7 +3,8 @@ import { createSignal, For, lazy, Loading, Match, onSettled, Show, Switch } from
 import { canReset } from "../data/backend";
 import { CHILD_TYPES } from "../data/hierarchy";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
-import { Avatar, Kbd, Modal, MOD } from "./bits";
+import { Avatar, isMac, Kbd, Modal, MOD } from "./bits";
+import { isRedoKey, isUndoKey } from "./history";
 import { Backlog } from "./Backlog";
 import { Board } from "./Board";
 import { CommandBar } from "./CommandBar";
@@ -32,6 +33,7 @@ import {
   toast,
   toasts,
   undoLast,
+  redoLast,
   updateIssue,
   view,
   waking,
@@ -308,6 +310,7 @@ const SHORTCUTS: [string, string][] = [
   ["g s", "Settings: priorities, work style, persona"],
   ["g i", "Import from Jira (read-only)"],
   [`${MOD} Z`, "Undo"],
+  [isMac ? "⇧⌘ Z" : "Ctrl ⇧ Z / Ctrl Y", "Redo"],
   ["?", "This help"],
 ];
 
@@ -353,9 +356,14 @@ function useShortcuts() {
       if (e.key === "Escape") (e.target as HTMLElement).blur();
       return;
     }
-    if (mod && e.key.toLowerCase() === "z" && !e.shiftKey) {
+    if (isUndoKey(e)) {
       e.preventDefault();
       undoLast();
+      return;
+    }
+    if (isRedoKey(e, isMac)) {
+      e.preventDefault();
+      redoLast();
       return;
     }
     if (mod || e.altKey) return;

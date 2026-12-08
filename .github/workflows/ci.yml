@@ -33,7 +33,7 @@ jobs:
           RELAY_TEST_PG: postgres://postgres@localhost:5432/relay
       - run: cargo lambda build --release --arm64 --locked
         working-directory: services
-      - run: bun install --frozen-lockfile && bun run build && bun run seed:check
+      - run: bun install --frozen-lockfile && bun run test && bun run build && bun run seed:check
         working-directory: web
       - run: bun install --frozen-lockfile && bun run typecheck && bun run test && bun run build:website && bunx cdk synth --strict -q
         working-directory: infra
