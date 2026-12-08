@@ -1,4 +1,4 @@
-import { CfnOutput, RemovalPolicy } from "aws-cdk-lib";
+import { CfnOutput, RemovalPolicy, Stack } from "aws-cdk-lib";
 import { HttpApi } from "aws-cdk-lib/aws-apigatewayv2";
 import {
   AllowedMethods,
@@ -12,6 +12,7 @@ import {
   OriginRequestPolicy,
   PriceClass,
   ResponseHeadersPolicy,
+  S3OriginAccessControl,
   ViewerProtocolPolicy,
 } from "aws-cdk-lib/aws-cloudfront";
 import { HttpOrigin, S3BucketOrigin } from "aws-cdk-lib/aws-cloudfront-origins";
@@ -60,13 +61,19 @@ export class Web extends Construct {
 
     const apiDomain = `${props.httpApi.apiId}.execute-api.${props.httpApi.stack.region}.amazonaws.com`;
 
+    // OACs are global (account-wide) and CDK's default name ignores the region,
+    // so the same stack in a second region collides. Name it per stage+region.
+    const oac = new S3OriginAccessControl(this, "Oac", {
+      originAccessControlName: `relay-${cfg.stage}-${Stack.of(this).region}-site`,
+    });
+
     this.distribution = new Distribution(this, "Cdn", {
       comment: `Relay web (${cfg.stage})`,
       defaultRootObject: "index.html",
       priceClass: PriceClass.PRICE_CLASS_100,
       httpVersion: HttpVersion.HTTP2_AND_3,
       defaultBehavior: {
-        origin: S3BucketOrigin.withOriginAccessControl(this.bucket),
+        origin: S3BucketOrigin.withOriginAccessControl(this.bucket, { originAccessControl: oac }),
         viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         cachePolicy: CachePolicy.CACHING_OPTIMIZED,
         responseHeadersPolicy: ResponseHeadersPolicy.SECURITY_HEADERS,

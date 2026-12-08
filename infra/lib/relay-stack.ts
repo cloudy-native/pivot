@@ -1,4 +1,4 @@
-import { CfnOutput, Stack, StackProps, Tags } from "aws-cdk-lib";
+import { CfnOutput, Stack, StackProps, Tags, Validations } from "aws-cdk-lib";
 import { Construct } from "constructs";
 import { StageConfig } from "./config";
 import { Api } from "./constructs/api";
@@ -46,6 +46,12 @@ export class RelayStack extends Stack {
     const { cfg } = props;
     Tags.of(this).add("app", "relay");
     Tags.of(this).add("stage", cfg.stage);
+    // Outside us-east-1 the validator flags the fixed AZs above, which would
+    // fail `synth --strict`; they are deliberate.
+    Validations.of(this).acknowledge({
+      id: "CloudFormation-Validate::W3010",
+      reason: "AZs a/b are fixed so synth needs no AWS credentials",
+    });
 
     this.events = new Events(this, "Events", cfg);
     this.db = new Database(this, "Db", { cfg, opsCodeDir: props.opsCodeDir });
