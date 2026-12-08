@@ -1,0 +1,34 @@
+import { Duration } from "aws-cdk-lib";
+import { RetentionDays } from "aws-cdk-lib/aws-logs";
+
+export type Stage = "dev" | "prod";
+
+export interface StageConfig {
+  stage: Stage;
+  /** Bucket and log data survive stack deletion in prod only. */
+  retainData: boolean;
+  logRetention: RetentionDays;
+  /** HTTP API default-route throttle: caps runaway cost and abuse. */
+  apiThrottle: { rateLimit: number; burstLimit: number };
+  apiMemoryMb: number;
+  apiTimeout: Duration;
+}
+
+export const STAGES: Record<Stage, StageConfig> = {
+  dev: {
+    stage: "dev",
+    retainData: false,
+    logRetention: RetentionDays.ONE_WEEK,
+    apiThrottle: { rateLimit: 20, burstLimit: 40 },
+    apiMemoryMb: 256,
+    apiTimeout: Duration.seconds(10),
+  },
+  prod: {
+    stage: "prod",
+    retainData: true,
+    logRetention: RetentionDays.THREE_MONTHS,
+    apiThrottle: { rateLimit: 100, burstLimit: 200 },
+    apiMemoryMb: 512,
+    apiTimeout: Duration.seconds(10),
+  },
+};

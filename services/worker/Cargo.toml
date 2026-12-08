@@ -1,0 +1,16 @@
+[package]
+name = "worker"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+lambda_runtime.workspace = true
+aws_lambda_events.workspace = true
+tokio.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt"] }
