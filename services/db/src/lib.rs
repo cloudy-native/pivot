@@ -44,12 +44,21 @@ pub type Result<T> = std::result::Result<T, Error>;
 impl Error {
     /// Classify a Postgres error by SQLSTATE (class 22/23: the caller's fault).
     pub fn from_sqlstate(state: &str, message: String) -> Self {
+        let message = plain(&message);
         match state {
             "23505" => Error::Conflict(message),
             s if s.starts_with("22") || s.starts_with("23") => Error::BadRequest(message),
             _ => Error::Other(message),
         }
     }
+}
+
+/// The human part of a Postgres message: no "ERROR: " prefix, no trailing
+/// context or "; SQLState: ..." (the Data API appends it).
+fn plain(m: &str) -> String {
+    let m = m.strip_prefix("ERROR:").unwrap_or(m).trim_start();
+    let m = m.split("; SQLState:").next().unwrap_or(m);
+    m.lines().next().unwrap_or(m).trim().to_owned()
 }
 
 /// Named text parameters; `None` binds SQL NULL.
@@ -128,4 +137,21 @@ pub async fn finish<T>(tx: Box<dyn Tx>, r: Result<T>) -> Result<T> {
 pub fn json<T: serde::de::DeserializeOwned>(s: Option<String>) -> Result<T> {
     let s = s.ok_or(Error::NotFound)?;
     serde_json::from_str(&s).map_err(|e| Error::Other(format!("bad JSON from database: {e}")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plain_messages() {
+        let e = Error::from_sqlstate(
+            "23514",
+            "ERROR: A task's parent must be a story\n  Where: PL/pgSQL function check_hierarchy(); SQLState: 23514".into(),
+        );
+        assert!(
+            matches!(e, Error::BadRequest(ref m) if m == "A task's parent must be a story"),
+            "{e:?}"
+        );
+    }
 }

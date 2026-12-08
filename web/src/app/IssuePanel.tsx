@@ -1,13 +1,17 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
-import type { Issue, IssuePatch } from "../data/types";
+import { ancestors, CHILD_TYPES, PARENT_TYPE } from "../data/hierarchy";
+import type { Issue, IssuePatch, IssueType } from "../data/types";
 import { PRIORITIES, STATUS_LABEL, STATUSES, TYPES } from "../data/types";
-import { Avatar, relTime, TypeIcon } from "./bits";
+import { Avatar, Kbd, PriorityIcon, relTime, StatusPill, TypeIcon } from "./bits";
+import { ParentOptions } from "./ParentSelect";
 import {
   addComment,
+  childrenOf,
+  createIssue,
   db,
   deleteIssue,
-  epics,
   loadComments,
+  openIssue,
   openSprints,
   panelFocus,
   setOpenId,
@@ -19,6 +23,7 @@ export function IssuePanel(props: { id: string }) {
   const issue = () => db.issues[props.id];
   let summaryEl!: HTMLTextAreaElement;
   let commentEl!: HTMLTextAreaElement;
+  let childEl: HTMLInputElement | undefined;
   const [comment, setComment] = createSignal("");
 
   createEffect(
@@ -32,13 +37,18 @@ export function IssuePanel(props: { id: string }) {
     ([f]) => {
       if (f === "summary") summaryEl?.focus();
       if (f === "comment") commentEl?.focus();
+      if (f === "child") childEl?.focus();
       if (f) setPanelFocus(null);
     },
   );
 
   const set = (patch: IssuePatch, label?: string) => {
     const i = issue();
-    if (i) updateIssue(i.id, patch, { undo: label ?? `Updated ${i.key}` });
+    return i ? updateIssue(i.id, patch, { undo: label ?? `Updated ${i.key}` }) : undefined;
+  };
+  /** Selects: put a rejected choice (wrong hierarchy level) back. */
+  const choose = (el: HTMLSelectElement, old: string, patch: IssuePatch, label: string) => {
+    if (!set(patch, label)) el.value = old;
   };
 
   const sel = <K extends keyof Issue>(field: K, label: string, opts: [string, string][], parse = (v: string) => v as Issue[K]) => (
@@ -46,7 +56,9 @@ export function IssuePanel(props: { id: string }) {
       <span>{label}</span>
       <select
         value={String(issue()?.[field] ?? "")}
-        onChange={(e) => set({ [field]: parse(e.currentTarget.value) } as IssuePatch, `${issue()!.key} ${label.toLowerCase()} changed`)}
+        onChange={(e) =>
+          choose(e.currentTarget, String(issue()?.[field] ?? ""), { [field]: parse(e.currentTarget.value) } as IssuePatch, `${issue()!.key} ${label.toLowerCase()} changed`)
+        }
       >
         <For each={opts}>{([v, t]) => <option value={v}>{t}</option>}</For>
       </select>
@@ -65,9 +77,21 @@ export function IssuePanel(props: { id: string }) {
       {(i) => (
         <aside class="panel" aria-label={`${i().key} details`}>
           <header>
-            <TypeIcon type={i().type} />
-            <span class="key">{i().key}</span>
-            <span class="spacer" />
+            <nav class="crumbs" aria-label="Hierarchy">
+              <For each={ancestors(i(), db.issues)}>
+                {(a) => (
+                  <>
+                    <button class="crumb" title={`${a.summary} (u)`} onClick={() => openIssue(a.id)}>
+                      <TypeIcon type={a.type} /> <span class="key">{a.key}</span>
+                      <span class="ellipsis">{a.summary}</span>
+                    </button>
+                    <span class="muted">›</span>
+                  </>
+                )}
+              </For>
+              <TypeIcon type={i().type} />
+              <span class="key">{i().key}</span>
+            </nav>
             <button class="ghost" title="Delete" onClick={() => deleteIssue(i().id)}>
               Delete
             </button>
@@ -100,8 +124,21 @@ export function IssuePanel(props: { id: string }) {
             {sel("assigneeId", "Assignee", [["", "Unassigned"], ...Object.values(db.users).map((u) => [u.id, u.name] as [string, string])], (v) => v || null)}
             {sel("priority", "Priority", PRIORITIES.map((p) => [p, p[0].toUpperCase() + p.slice(1)]))}
             {sel("type", "Type", TYPES.map((t) => [t, t[0].toUpperCase() + t.slice(1)]))}
+            <Show when={PARENT_TYPE[i().type]}>
+              {(want) => (
+                <label class="field">
+                  <span>Parent {want()}</span>
+                  <select
+                    value={i().parentId ?? ""}
+                    onChange={(e) => choose(e.currentTarget, i().parentId ?? "", { parentId: e.currentTarget.value || null }, `${i().key} parent changed`)}
+                  >
+                    <option value="">None</option>
+                    <ParentOptions want={want()} />
+                  </select>
+                </label>
+              )}
+            </Show>
             <Show when={i().type !== "epic"}>
-              {sel("epicId", "Epic", [["", "None"], ...epics().map((e) => [e.id, e.summary] as [string, string])], (v) => v || null)}
               {sel("sprintId", "Sprint", [["", "Backlog"], ...openSprints().map((s) => [s.id, s.name] as [string, string])], (v) => v || null)}
               <label class="field">
                 <span>Story points</span>
@@ -142,6 +179,9 @@ export function IssuePanel(props: { id: string }) {
               }}
             />
           </label>
+          <Show when={CHILD_TYPES[i().type].length}>
+            <Children issue={i()} ref={(el) => (childEl = el)} />
+          </Show>
           <h3>Comments</h3>
           <ul class="comments">
             <For each={db.comments[props.id] ?? []}>
@@ -176,5 +216,83 @@ export function IssuePanel(props: { id: string }) {
         </aside>
       )}
     </Show>
+  );
+}
+
+/**
+ * Child list with an inline add row: stories in an epic, tasks and bugs in a
+ * story. ⏎ adds and keeps focus, so a breakdown is type, ⏎, type, ⏎.
+ * "bug: …" / "task: …" picks the type.
+ */
+function Children(props: { issue: Issue; ref: (el: HTMLInputElement) => void }) {
+  const kids = () => childrenOf(props.issue.id);
+  const types = () => CHILD_TYPES[props.issue.type];
+  const [type, setType] = createSignal<IssueType>(() => types()[0]);
+  const [text, setText] = createSignal("");
+  const done = () => kids().filter((k) => k.status === "done").length;
+  const add = () => {
+    let summary = text().trim();
+    let t = type();
+    const m = summary.match(/^(story|task|bug):\s*/i);
+    if (m && types().includes(m[1].toLowerCase() as IssueType)) {
+      t = m[1].toLowerCase() as IssueType;
+      summary = summary.slice(m[0].length);
+    }
+    if (!summary) return;
+    const parent = props.issue;
+    const last = kids().at(-1);
+    const created = createIssue({
+      summary,
+      type: t,
+      parentId: parent.id,
+      // Children start where the parent is planned; ranks follow the last child.
+      sprintId: parent.type === "story" && parent.sprintId && db.sprints[parent.sprintId]?.state !== "closed" ? parent.sprintId : null,
+      priority: parent.priority,
+      status: "todo",
+      rank: last ? last.rank + 1 : parent.rank + 1,
+    });
+    if (created) setText("");
+  };
+  return (
+    <section class="children">
+      <h3>
+        {props.issue.type === "epic" ? "Stories" : "Tasks and bugs"}{" "}
+        <span class="muted small">
+          {done()}/{kids().length} done
+        </span>
+      </h3>
+      <ul>
+        <For each={kids()}>
+          {(k) => (
+            <li class="child" onClick={() => openIssue(k.id)}>
+              <TypeIcon type={k.type} />
+              <span class="key">{k.key}</span>
+              <span class="ellipsis grow">{k.summary}</span>
+              <StatusPill status={k.status} />
+              <PriorityIcon priority={k.priority} />
+              <Avatar user={k.assigneeId ? db.users[k.assigneeId] : undefined} />
+            </li>
+          )}
+        </For>
+      </ul>
+      <div class="addchild">
+        <Show when={types().length > 1}>
+          <select value={type()} onChange={(e) => setType(e.currentTarget.value as IssueType)} aria-label="Child type">
+            <For each={types()}>{(t) => <option value={t}>{t[0].toUpperCase() + t.slice(1)}</option>}</For>
+          </select>
+        </Show>
+        <input
+          ref={props.ref}
+          value={text()}
+          placeholder={`Add a ${types().join(" or ")}… ⏎`}
+          onInput={(e) => setText(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") (e.preventDefault(), add());
+            if (e.key === "Escape") e.currentTarget.blur();
+          }}
+        />
+        <Kbd>n</Kbd>
+      </div>
+    </section>
   );
 }

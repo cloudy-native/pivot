@@ -1,5 +1,6 @@
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { canReset } from "../data/backend";
+import { CHILD_TYPES } from "../data/hierarchy";
 import type { IssuePatch } from "../data/types";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
 import { MOD, TypeIcon } from "./bits";
@@ -77,6 +78,10 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
         if (s.id !== ctx.sprintId)
           push({ id: `sp-${s.id}`, group: "This issue", label: `Move ${ctx.key} to ${s.name}`, hint: "sprint", run: set({ sprintId: s.id }, `→ ${s.name}`) });
       if (ctx.sprintId) push({ id: "sp-none", group: "This issue", label: `Move ${ctx.key} to Backlog`, hint: "sprint", run: set({ sprintId: null }, "→ Backlog") });
+      const parent = ctx.parentId ? db.issues[ctx.parentId] : undefined;
+      if (parent) push({ id: "up", group: "This issue", label: `Go to parent ${parent.key} ${parent.summary}`, hint: "u", run: () => openIssue(parent.id) });
+      if (CHILD_TYPES[ctx.type].length)
+        push({ id: "child", group: "This issue", label: `Add ${CHILD_TYPES[ctx.type].join(" or ")} to ${ctx.key}`, hint: "n", run: () => openIssue(ctx.id, "child") });
       push({ id: "cm", group: "This issue", label: `Comment on ${ctx.key}`, hint: "m", run: () => openIssue(ctx.id, "comment") });
       push({ id: "del", group: "This issue", label: `Delete ${ctx.key}`, run: () => deleteIssue(ctx.id) });
     }

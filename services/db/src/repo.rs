@@ -143,11 +143,11 @@ pub async fn create_issue(db: &Db, ctx: Ctx, body: &Value) -> Result<Value> {
                    RETURNING id, key, next_number - 1 AS num
                  ), j AS (SELECT CAST(:body AS jsonb) AS b)
                  INSERT INTO issues (id, project_id, key, type, summary, description, status, priority,
-                   assignee_id, reporter_id, epic_id, sprint_id, points, labels, rank)
+                   assignee_id, reporter_id, parent_id, sprint_id, points, labels, rank)
                  SELECT COALESCE(CAST(b->>'id' AS uuid), gen_random_uuid()), n.id, n.key || '-' || n.num,
                    COALESCE(b->>'type', 'task'), b->>'summary', COALESCE(b->>'description', ''),
                    COALESCE(b->>'status', 'todo'), COALESCE(b->>'priority', 'medium'),
-                   CAST(b->>'assigneeId' AS uuid), CAST(:me AS uuid), CAST(b->>'epicId' AS uuid),
+                   CAST(b->>'assigneeId' AS uuid), CAST(:me AS uuid), CAST(b->>'parentId' AS uuid),
                    CAST(b->>'sprintId' AS uuid), CAST(b->>'points' AS numeric),
                    ARRAY(SELECT jsonb_array_elements_text(COALESCE(b->'labels', '[]'))),
                    COALESCE(CAST(b->>'rank' AS float8), extract(epoch FROM now()) * 1000)
@@ -176,7 +176,7 @@ pub async fn update_issue(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Result<
                    status = CASE WHEN b->'status' IS NOT NULL THEN b->>'status' ELSE status END,
                    priority = CASE WHEN b->'priority' IS NOT NULL THEN b->>'priority' ELSE priority END,
                    assignee_id = CASE WHEN b->'assigneeId' IS NOT NULL THEN CAST(b->>'assigneeId' AS uuid) ELSE assignee_id END,
-                   epic_id = CASE WHEN b->'epicId' IS NOT NULL THEN CAST(b->>'epicId' AS uuid) ELSE epic_id END,
+                   parent_id = CASE WHEN b->'parentId' IS NOT NULL THEN CAST(b->>'parentId' AS uuid) ELSE parent_id END,
                    sprint_id = CASE WHEN b->'sprintId' IS NOT NULL THEN CAST(b->>'sprintId' AS uuid) ELSE sprint_id END,
                    points = CASE WHEN b->'points' IS NOT NULL THEN CAST(b->>'points' AS numeric) ELSE points END,
                    labels = CASE WHEN b->'labels' IS NOT NULL
@@ -213,10 +213,10 @@ pub async fn restore_issue(db: &Db, ctx: Ctx, id: Uuid, issue: &Value) -> Result
             tx.query(
                 "WITH j AS (SELECT CAST(:issue AS jsonb) AS b)
                  INSERT INTO issues (id, project_id, key, type, summary, description, status, priority,
-                   assignee_id, reporter_id, epic_id, sprint_id, points, labels, rank, created_at, updated_at)
+                   assignee_id, reporter_id, parent_id, sprint_id, points, labels, rank, created_at, updated_at)
                  SELECT CAST(b->>'id' AS uuid), CAST(b->>'projectId' AS uuid), b->>'key', b->>'type',
                    b->>'summary', COALESCE(b->>'description', ''), b->>'status', b->>'priority',
-                   CAST(b->>'assigneeId' AS uuid), CAST(b->>'reporterId' AS uuid), CAST(b->>'epicId' AS uuid),
+                   CAST(b->>'assigneeId' AS uuid), CAST(b->>'reporterId' AS uuid), CAST(b->>'parentId' AS uuid),
                    CAST(b->>'sprintId' AS uuid), CAST(b->>'points' AS numeric),
                    ARRAY(SELECT jsonb_array_elements_text(COALESCE(b->'labels', '[]'))), CAST(b->>'rank' AS float8),
                    COALESCE(CAST(b->>'createdAt' AS timestamptz), now()), now()

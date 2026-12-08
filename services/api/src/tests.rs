@@ -102,8 +102,8 @@ async fn first_call_provisions_a_seeded_workspace() {
     let (s, snap) = c.call("GET", "/api/snapshot", None).await;
     assert_eq!(s, StatusCode::OK, "{snap}");
     assert_eq!(snap["projects"][0]["key"], "SF");
-    assert_eq!(snap["projects"][0]["nextNumber"], 61);
-    assert_eq!(snap["issues"].as_array().unwrap().len(), 60);
+    assert_eq!(snap["projects"][0]["nextNumber"], 63);
+    assert_eq!(snap["issues"].as_array().unwrap().len(), 62);
     assert_eq!(snap["sprints"].as_array().unwrap().len(), 3);
     let users = snap["users"].as_array().unwrap();
     assert_eq!(users.len(), 2);
@@ -164,7 +164,7 @@ async fn issue_lifecycle() {
         )
         .await;
     assert_eq!(s, StatusCode::CREATED, "{created}");
-    assert_eq!(created["key"], "SF-61");
+    assert_eq!(created["key"], "SF-63");
     assert_eq!(created["type"], "task");
     assert_eq!(created["status"], "todo");
     assert_eq!(created["reporterId"], snap["me"]);
@@ -219,7 +219,7 @@ async fn issue_lifecycle() {
         .call("PUT", &format!("/api/issues/{id}"), Some(cleared.clone()))
         .await;
     assert_eq!(s, StatusCode::OK, "{restored}");
-    assert_eq!(restored["key"], "SF-61");
+    assert_eq!(restored["key"], "SF-63");
     assert_eq!(restored["createdAt"], cleared["createdAt"]);
     assert_eq!(
         c.call("PUT", &format!("/api/issues/{id}"), Some(cleared))
@@ -236,7 +236,100 @@ async fn issue_lifecycle() {
             Some(json!({ "projectId": project, "summary": "Again" })),
         )
         .await;
-    assert_eq!(next["key"], "SF-62");
+    assert_eq!(next["key"], "SF-64");
+}
+
+#[tokio::test]
+async fn hierarchy_is_enforced() {
+    let Some(c) = signed_in().await else { return };
+    let (_, snap) = c.call("GET", "/api/snapshot", None).await;
+    let project = snap["projects"][0]["id"].clone();
+    let issues = snap["issues"].as_array().unwrap();
+    let first = |t: &str| issues.iter().find(|i| i["type"] == t).unwrap()["id"].clone();
+    let (epic, story) = (first("epic"), first("story"));
+    // Seed conforms: every story under an epic, every task/bug under a story.
+    for i in issues {
+        let want = match i["type"].as_str().unwrap() {
+            "story" => Some("epic"),
+            "task" | "bug" => Some("story"),
+            _ => None,
+        };
+        let parent = issues.iter().find(|p| p["id"] == i["parentId"]);
+        assert_eq!(
+            parent.map(|p| p["type"].as_str().unwrap()),
+            want,
+            "{}",
+            i["key"]
+        );
+    }
+
+    let new = |body: Value| c.call("POST", "/api/issues", Some(body));
+    let (s, e) =
+        new(json!({ "projectId": project, "summary": "x", "type": "task", "parentId": epic }))
+            .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    assert_eq!(e["message"], "A task's parent must be a story");
+    let (s, e) =
+        new(json!({ "projectId": project, "summary": "x", "type": "epic", "parentId": epic }))
+            .await;
+    assert_eq!(
+        (s, e["message"].as_str()),
+        (StatusCode::BAD_REQUEST, Some("An epic can't have a parent"))
+    );
+    let (s, task) =
+        new(json!({ "projectId": project, "summary": "ok", "type": "bug", "parentId": story }))
+            .await;
+    assert_eq!(s, StatusCode::CREATED, "{task}");
+    assert_eq!(task["parentId"], story);
+    let (s, orphan) =
+        new(json!({ "projectId": project, "summary": "loose", "type": "task" })).await;
+    assert_eq!(
+        (s, &orphan["parentId"]),
+        (StatusCode::CREATED, &Value::Null),
+        "orphans are allowed"
+    );
+
+    // Re-parenting and type changes are checked too.
+    let (s, _) = c
+        .call(
+            "PATCH",
+            &format!("/api/issues/{}", task["id"].as_str().unwrap()),
+            Some(json!({ "parentId": epic })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, e) = c
+        .call(
+            "PATCH",
+            &format!("/api/issues/{}", story.as_str().unwrap()),
+            Some(json!({ "type": "epic", "parentId": null })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    assert!(
+        e["message"]
+            .as_str()
+            .unwrap()
+            .ends_with("has child issues, so it must stay a story"),
+        "{e}"
+    );
+
+    // Deleting a story orphans its children.
+    c.call(
+        "DELETE",
+        &format!("/api/issues/{}", story.as_str().unwrap()),
+        None,
+    )
+    .await;
+    let (_, snap) = c.call("GET", "/api/snapshot", None).await;
+    let t = snap["issues"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["id"] == task["id"])
+        .unwrap()
+        .clone();
+    assert_eq!(t["parentId"], Value::Null);
 }
 
 #[tokio::test]
@@ -291,7 +384,7 @@ async fn workspaces_are_isolated() {
     b.call("DELETE", &format!("/api/issues/{a_issue}"), None)
         .await;
     let (_, sa2) = a.call("GET", "/api/snapshot", None).await;
-    assert_eq!(sa2["issues"].as_array().unwrap().len(), 60);
+    assert_eq!(sa2["issues"].as_array().unwrap().len(), 62);
 }
 
 #[tokio::test]
@@ -317,8 +410,8 @@ async fn reset_reseeds_only_when_allowed() {
         StatusCode::NO_CONTENT
     );
     let (_, after) = c.call("GET", "/api/snapshot", None).await;
-    assert_eq!(after["issues"].as_array().unwrap().len(), 60);
+    assert_eq!(after["issues"].as_array().unwrap().len(), 62);
     assert_eq!(after["me"], snap["me"], "the signed-in member survives");
-    assert_eq!(after["projects"][0]["nextNumber"], 61);
+    assert_eq!(after["projects"][0]["nextNumber"], 63);
     assert_eq!(after["users"].as_array().unwrap().len(), 2);
 }

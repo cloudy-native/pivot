@@ -1,16 +1,24 @@
-import { createSignal, For, onSettled } from "solid-js";
+import { createSignal, For, onSettled, Show } from "solid-js";
+import { ParentOptions } from "./ParentSelect";
+import { PARENT_TYPE } from "../data/hierarchy";
 import type { IssueType } from "../data/types";
 import { Modal } from "./bits";
-import { activeSprint, createIssue, db, epics, openSprints, setCursor, setOverlay, view } from "./store";
+import { activeSprint, createIssue, db, openSprints, setCursor, setOverlay, view } from "./store";
 
 /** Jira-style quick create: C opens, ⏎ creates, "create another" keeps it open. */
-export function QuickCreate(props: { sprintId?: string | null }) {
+export function QuickCreate(props: { sprintId?: string | null; parentId?: string | null; type?: IssueType }) {
   const [summary, setSummary] = createSignal("");
-  const [type, setType] = createSignal<IssueType>("story");
+  const [type, setTypeRaw] = createSignal<IssueType>(() => props.type ?? "story");
   const [sprintId, setSprintId] = createSignal<string>(() =>
     props.sprintId !== undefined ? (props.sprintId ?? "") : view() === "board" ? (activeSprint()?.id ?? "") : "",
   );
-  const [epicId, setEpicId] = createSignal("");
+  const [parentId, setParentId] = createSignal(() => props.parentId ?? "");
+  // A type change can make the chosen parent the wrong level: drop it.
+  const setType = (t: IssueType) => {
+    setTypeRaw(t);
+    const p = parentId() ? db.issues[parentId()] : undefined;
+    if (p && p.type !== PARENT_TYPE[t]) setParentId("");
+  };
   const [mine, setMine] = createSignal(false);
   const [another, setAnother] = createSignal(false);
   let input!: HTMLInputElement;
@@ -26,11 +34,12 @@ export function QuickCreate(props: { sprintId?: string | null }) {
       summary: s,
       type: type(),
       sprintId: sid,
-      epicId: epicId() || null,
+      parentId: parentId() || null,
       assigneeId: mine() ? db.me : null,
       status: "todo",
       rank: Date.now(),
     });
+    if (!created) return;
     setCursor(created.id);
     if (another()) {
       setSummary("");
@@ -53,10 +62,14 @@ export function QuickCreate(props: { sprintId?: string | null }) {
             <option value="">Backlog</option>
             <For each={openSprints()}>{(s) => <option value={s.id}>{s.name}</option>}</For>
           </select>
-          <select value={epicId()} onChange={(e) => setEpicId(e.currentTarget.value)}>
-            <option value="">No epic</option>
-            <For each={epics()}>{(ep) => <option value={ep.id}>{ep.summary}</option>}</For>
-          </select>
+          <Show when={PARENT_TYPE[type()]}>
+            {(want) => (
+              <select value={parentId()} onChange={(e) => setParentId(e.currentTarget.value)} aria-label="Parent">
+                <option value="">No parent {want() === "epic" ? "epic" : "story"}</option>
+                <ParentOptions want={want()} />
+              </select>
+            )}
+          </Show>
         </div>
         <input
           ref={input}

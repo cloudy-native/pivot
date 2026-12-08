@@ -1,7 +1,8 @@
 import { createMemo, createSignal, createStore, snapshot } from "solid-js";
 import { createRepository, onWaking } from "../data/backend";
 import { withLatency, type Repository } from "../data/repo";
-import type { Comment, Issue, IssuePatch, NewIssue, Project, Sprint, User } from "../data/types";
+import { hierarchyError } from "../data/hierarchy";
+import type { Comment, Issue, IssuePatch, IssueType, NewIssue, Project, Sprint, User } from "../data/types";
 import { applyFilters, type Chip } from "./filters";
 
 /**
@@ -65,15 +66,16 @@ export const [openId, setOpenId] = createSignal<string | null>(null);
 export const [chips, setChips] = createSignal<Chip[]>([]);
 export type Overlay =
   | { kind: "cmdk"; query?: string }
-  | { kind: "create"; sprintId?: string | null }
+  | { kind: "create"; sprintId?: string | null; parentId?: string | null; type?: IssueType }
   | { kind: "help" }
   | { kind: "pick"; field: "assigneeId" | "status" | "priority" | "sprintId"; issueId: string }
   | { kind: "ai"; mode: "ask" | "intake"; text: string };
 export const [overlay, setOverlay] = createSignal<Overlay | null>(null);
 /** Panel field to focus when opened from a shortcut. */
-export const [panelFocus, setPanelFocus] = createSignal<"summary" | "comment" | null>(null);
+export type PanelFocus = "summary" | "comment" | "child";
+export const [panelFocus, setPanelFocus] = createSignal<PanelFocus | null>(null);
 
-export function openIssue(id: string, focus: "summary" | "comment" | null = null) {
+export function openIssue(id: string, focus: PanelFocus | null = null) {
   setCursor(id);
   setOpenId(id);
   setPanelFocus(focus);
@@ -98,9 +100,15 @@ export const visible = createMemo(() =>
   applyFilters(
     Object.values(db.issues).filter((i) => i.type !== "epic"),
     chips(),
-    { me: db.me, activeSprint: activeSprint()?.id ?? null },
+    { me: db.me, activeSprint: activeSprint()?.id ?? null, issues: db.issues },
   ).sort((a, b) => a.rank - b.rank),
 );
+
+/** Direct children of an issue, by rank. */
+export const childrenOf = (id: string) =>
+  Object.values(db.issues)
+    .filter((i) => i.parentId === id)
+    .sort((a, b) => a.rank - b.rank);
 
 // ---------- Sync status, toasts, undo ----------
 
@@ -158,6 +166,10 @@ const now = () => new Date().toISOString();
 export function updateIssue(id: string, patch: IssuePatch, opts: { undo?: string | false; silent?: boolean } = {}) {
   const cur = db.issues[id];
   if (!cur) return;
+  if ("type" in patch || "parentId" in patch) {
+    const err = hierarchyError({ ...snapshot(cur), ...patch } as Issue, db.issues, cur.type);
+    if (err) return void toast(err, undefined, true);
+  }
   const prev = Object.fromEntries(Object.keys(patch).map((k) => [k, snapshot(cur)[k as keyof Issue]])) as IssuePatch;
   setDb((d) => void Object.assign(d.issues[id], patch, { updatedAt: now() }));
   const label = opts.undo ?? `Updated ${cur.key}`;
@@ -166,8 +178,17 @@ export function updateIssue(id: string, patch: IssuePatch, opts: { undo?: string
   return sync(repo.updateIssue(id, patch), revert, `update ${cur.key}`);
 }
 
-export function createIssue(input: Omit<NewIssue, "projectId">, opts: { undo?: boolean } = {}) {
+/** Optimistic create. Returns null (and toasts why) if the parent is the wrong level. */
+export function createIssue(input: Omit<NewIssue, "projectId">, opts: { undo?: boolean } = {}): Issue | null {
   const project = db.project!;
+  const err = hierarchyError(
+    { id: "", key: "", type: input.type ?? "task", parentId: input.parentId ?? null, projectId: project.id },
+    db.issues,
+  );
+  if (err) {
+    toast(err, undefined, true);
+    return null;
+  }
   const id = crypto.randomUUID();
   const key = `${project.key}-${nextNumber++}`;
   const t = now();
@@ -178,7 +199,7 @@ export function createIssue(input: Omit<NewIssue, "projectId">, opts: { undo?: b
     priority: "medium",
     assigneeId: null,
     reporterId: db.me,
-    epicId: null,
+    parentId: null,
     sprintId: null,
     points: null,
     labels: [],
@@ -215,16 +236,35 @@ export function deleteIssue(id: string, opts: { undo?: boolean } = {}) {
   if (!cur) return;
   const copy = snapshot(cur) as Issue;
   const plain = JSON.parse(JSON.stringify(copy)) as Issue;
+  // Children are orphaned (the server does ON DELETE SET NULL); undo re-links them.
+  const kids = childrenOf(id).map((c) => c.id);
+  const relink = (to: string | null) => setDb((d) => kids.forEach((k) => d.issues[k] && (d.issues[k].parentId = to)));
   setDb((d) => {
     delete d.issues[id];
   });
+  relink(null);
   if (openId() === id) setOpenId(null);
   const restore = () => {
     setDb((d) => void (d.issues[id] = plain));
-    return sync(repo.restoreIssue(plain), () => setDb((d) => void delete d.issues[id]), `restore ${plain.key}`);
+    relink(id);
+    return sync(
+      repo.restoreIssue(plain).then(() => Promise.all(kids.map((k) => repo.updateIssue(k, { parentId: id })))),
+      () => {
+        setDb((d) => void delete d.issues[id]);
+        relink(null);
+      },
+      `restore ${plain.key}`,
+    );
   };
-  if (opts.undo !== false) pushUndo(`Deleted ${plain.key}`, restore, true);
-  return sync(repo.deleteIssue(id), () => setDb((d) => void (d.issues[id] = plain)), `delete ${plain.key}`);
+  if (opts.undo !== false) pushUndo(`Deleted ${plain.key}${kids.length ? ` (${kids.length} children unlinked)` : ""}`, restore, true);
+  return sync(
+    repo.deleteIssue(id),
+    () => {
+      setDb((d) => void (d.issues[id] = plain));
+      relink(id);
+    },
+    `delete ${plain.key}`,
+  );
 }
 
 export async function loadComments(issueId: string) {
