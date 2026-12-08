@@ -4,6 +4,7 @@ import { withLatency, type Repository } from "../data/repo";
 import { hierarchyError } from "../data/hierarchy";
 import type { Comment, Issue, IssuePatch, IssueType, NewIssue, ProfilePatch, Project, Sprint, User } from "../data/types";
 import { applyFilters, type Chip } from "./filters";
+import { createHistory } from "./history";
 
 /**
  * App state: one normalized store loaded from the Repository, mutated
@@ -149,25 +150,17 @@ export function toast(text: string, undo?: () => void, error = false) {
 }
 export const dismissToast = (id: number) => setToasts((t) => t.filter((x) => x.id !== id));
 
-const undoStack: { label: string; run: () => void }[] = [];
-/** Record an undoable action; optionally toast it with an Undo button. */
-export function pushUndo(label: string, run: () => void, showToast = false) {
-  const entry = { label, run };
-  undoStack.push(entry);
-  if (undoStack.length > 50) undoStack.shift();
-  if (showToast)
-    toast(label, () => {
-      const i = undoStack.indexOf(entry);
-      if (i >= 0) undoStack.splice(i, 1);
-      run();
-    });
+const history = createHistory((text) => toast(text));
+/**
+ * Record an undoable action; optionally toast it with an Undo button.
+ * Pass `redo` to make it redoable after an undo.
+ */
+export function pushUndo(label: string, undo: () => void, showToast = false, redo?: () => void) {
+  const entry = history.push({ label, undo, redo });
+  if (showToast) toast(label, () => void history.undoEntry(entry));
 }
-export function undoLast() {
-  const u = undoStack.pop();
-  if (!u) return toast("Nothing to undo");
-  u.run();
-  toast(`Undid: ${u.label}`);
-}
+export const undoLast = () => history.undo();
+export const redoLast = () => history.redo();
 
 function sync<T>(p: Promise<T>, revert: () => void, what: string): Promise<T | undefined> {
   setPending((n) => n + 1);
@@ -195,7 +188,8 @@ export function updateIssue(id: string, patch: IssuePatch, opts: { undo?: string
   setDb((d) => void Object.assign(d.issues[id], patch, { updatedAt: now() }));
   const label = opts.undo ?? `Updated ${cur.key}`;
   const revert = () => setDb((d) => void (d.issues[id] && Object.assign(d.issues[id], prev)));
-  if (label !== false) pushUndo(label, () => updateIssue(id, prev, { undo: false }), !opts.silent);
+  if (label !== false)
+    pushUndo(label, () => updateIssue(id, prev, { undo: false }), !opts.silent, () => updateIssue(id, patch, { undo: false }));
   return sync(repo.updateIssue(id, patch), revert, `update ${cur.key}`);
 }
 
@@ -236,7 +230,11 @@ export function createIssue(input: Omit<NewIssue, "projectId">, opts: { undo?: b
     d.issues[id] = optimistic;
     d.project!.nextNumber = nextNumber;
   });
-  if (opts.undo !== false) pushUndo(`Created ${key}`, () => deleteIssue(id, { undo: false }), true);
+  if (opts.undo !== false) {
+    // Undo deletes it; redo puts back exactly what was deleted (edits included).
+    let restore: (() => void) | undefined;
+    pushUndo(`Created ${key}`, () => void (restore = removeIssue(id)), true, () => restore?.());
+  }
   const { id: _i, key: _k, createdAt: _c, updatedAt: _u, projectId: _p, ...fields } = optimistic;
   void sync(
     repo.createIssue({ ...fields, id, projectId: project.id }).then((saved) => {
@@ -255,9 +253,20 @@ export function createIssue(input: Omit<NewIssue, "projectId">, opts: { undo?: b
 export function deleteIssue(id: string, opts: { undo?: boolean } = {}) {
   const cur = db.issues[id];
   if (!cur) return;
+  const n = childrenOf(id).length;
+  const label = `Deleted ${cur.key}${n ? ` (${n} children unlinked)` : ""}`;
+  let restore = removeIssue(id);
+  if (opts.undo !== false && restore)
+    pushUndo(label, () => restore?.(), true, () => void (restore = removeIssue(id)));
+}
+
+/** Optimistic delete. Returns a function that restores the issue (and re-links its children). */
+function removeIssue(id: string): (() => void) | undefined {
+  const cur = db.issues[id];
+  if (!cur) return;
   const copy = snapshot(cur) as Issue;
   const plain = JSON.parse(JSON.stringify(copy)) as Issue;
-  // Children are orphaned (the server does ON DELETE SET NULL); undo re-links them.
+  // Children are orphaned (the server does ON DELETE SET NULL); restoring re-links them.
   const kids = childrenOf(id).map((c) => c.id);
   const relink = (to: string | null) => setDb((d) => kids.forEach((k) => d.issues[k] && (d.issues[k].parentId = to)));
   setDb((d) => {
@@ -265,10 +274,18 @@ export function deleteIssue(id: string, opts: { undo?: boolean } = {}) {
   });
   relink(null);
   if (openId() === id) setOpenId(null);
-  const restore = () => {
+  void sync(
+    repo.deleteIssue(id),
+    () => {
+      setDb((d) => void (d.issues[id] = plain));
+      relink(id);
+    },
+    `delete ${plain.key}`,
+  );
+  return () => {
     setDb((d) => void (d.issues[id] = plain));
     relink(id);
-    return sync(
+    void sync(
       repo.restoreIssue(plain).then(() => Promise.all(kids.map((k) => repo.updateIssue(k, { parentId: id })))),
       () => {
         setDb((d) => void delete d.issues[id]);
@@ -277,15 +294,6 @@ export function deleteIssue(id: string, opts: { undo?: boolean } = {}) {
       `restore ${plain.key}`,
     );
   };
-  if (opts.undo !== false) pushUndo(`Deleted ${plain.key}${kids.length ? ` (${kids.length} children unlinked)` : ""}`, restore, true);
-  return sync(
-    repo.deleteIssue(id),
-    () => {
-      setDb((d) => void (d.issues[id] = plain));
-      relink(id);
-    },
-    `delete ${plain.key}`,
-  );
 }
 
 export async function loadComments(issueId: string) {
@@ -323,7 +331,7 @@ export async function resetDemo() {
   setOpenId(null);
   setCursor(null);
   setChips([]);
-  undoStack.length = 0;
+  history.clear();
   await load();
   toast("Demo data reset");
 }
