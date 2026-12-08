@@ -1,14 +1,15 @@
 import { Hub } from "aws-amplify/utils";
 import { getCurrentUser, signOut } from "aws-amplify/auth";
-import { createSignal, Match, onSettled, Switch } from "solid-js";
+import { createSignal, lazy, Loading, Match, onSettled, Switch } from "solid-js";
 import { AuthScreens } from "./auth/AuthScreens";
-import { Security } from "./auth/Security";
 
 type Session = { state: "loading" } | { state: "signedOut" } | { state: "signedIn"; email: string };
 
+const Workspace = lazy(() => import("./app/Workspace"), { export: "Workspace" });
+const Security = lazy(() => import("./auth/Security"), { export: "Security" });
+
 export function App() {
   const [session, setSession] = createSignal<Session>({ state: "loading" });
-  const [page, setPage] = createSignal<"home" | "security">("home");
 
   const refresh = () =>
     getCurrentUser()
@@ -33,33 +34,14 @@ export function App() {
         <AuthScreens />
       </Match>
       <Match when={email()}>
-        {(email) => (
-          <div class="shell">
-            <header>
-              <button class="link brand" onClick={() => setPage("home")}>
-                Relay
-              </button>
-              <nav>
-                <button class="link" onClick={() => setPage("security")}>
-                  Security
-                </button>
-                <button class="link" onClick={() => signOut()}>
-                  Sign out
-                </button>
-              </nav>
-            </header>
-            <main>
-              <Switch>
-                <Match when={page() === "home"}>
-                  <h1 class="welcome">Welcome</h1>
-                </Match>
-                <Match when={page() === "security"}>
-                  <Security email={email()} />
-                </Match>
-              </Switch>
-            </main>
-          </div>
-        )}
+        {(email) => {
+          document.getElementById("root")!.classList.add("app");
+          return (
+            <Loading fallback={<div class="boot">Loading…</div>}>
+              <Workspace email={email()} onSignOut={() => signOut()} security={() => <Security email={email()} />} />
+            </Loading>
+          );
+        }}
       </Match>
     </Switch>
   );

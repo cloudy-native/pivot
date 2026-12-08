@@ -9,7 +9,7 @@ AI-first minimal work tracker on serverless AWS. Idle cost is ~$0: everything bi
 | `services/api` | Rust API Lambda (axum on `lambda_http`), modular monolith behind one HTTP API `$default` route |
 | `services/worker` | Rust SQS worker for domain events (partial batch failures, DLQ) |
 | `infra` | AWS CDK (TypeScript): one `Relay-<stage>` stack per stage, `dev` and `prod` |
-| `web` | SolidJS 2 SPA (Vite, Amplify Auth): sign-up, sign-in, password reset, TOTP MFA, passkeys |
+| `web` | SolidJS 2 SPA (Vite, Amplify Auth): sign-in, MFA, passkeys, and the LucidRelay prototype (backlog, board, command bar, fake AI) on IndexedDB |
 
 ## Per stage (`Relay-dev`, `Relay-prod`)
 
@@ -30,7 +30,8 @@ Needs Rust, Node 24, and [cargo-lambda](https://www.cargo-lambda.info/) (`uv too
 cd services && cargo test
 cd infra && npm ci && npm test
 cd infra && npm run build:lambdas && npm run build:web && npm run synth
-cd web && cp .env.example .env.local && npm run dev   # fill in pool ids from Relay-dev outputs
+cd web && npm run dev                                 # prototype, no sign-in, data in IndexedDB
+cd web && cp .env.example .env.local && npm run dev   # with sign-in: fill in pool ids from Relay-dev outputs
 cd infra && npm run diff:dev
 ```
 
