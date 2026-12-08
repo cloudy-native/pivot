@@ -26,7 +26,14 @@ AI-first minimal work tracker on serverless AWS. Idle cost is ~$0: everything bi
 
 ## Commands
 
-Needs Rust, [Bun](https://bun.sh) (`.bun-version`), and [cargo-lambda](https://www.cargo-lambda.info/) (`uv tool install cargo-lambda` bundles zig).
+Needs Rust, [Bun](https://bun.sh) (`.bun-version`), and [cargo-lambda](https://www.cargo-lambda.info/) (brings zig for the arm64 cross-compile):
+
+```bash
+brew tap cargo-lambda/cargo-lambda && brew install cargo-lambda   # or: uv tool install cargo-lambda
+rustup target add aarch64-unknown-linux-gnu
+```
+
+`bun run build:lambdas` checks these first and names what is missing (`bun run preflight` runs just the check).
 
 ```bash
 cd services && cargo test        # DB tests skip unless RELAY_TEST_PG points at Postgres 17+ with pgvector
@@ -38,7 +45,7 @@ cd web && cp .env.example .env.local && bun run dev   # with sign-in: fill in po
 cd infra && bun run diff:dev
 ```
 
-Ship to a stage with `bun run deploy:dev` / `deploy:prod` from `infra`. First time per account/region: `bunx cdk bootstrap`.
+Ship to a stage with `bun run deploy:dev` / `deploy:prod` from `infra`. First time per account/region: `bunx cdk bootstrap`. Region is `RELAY_REGION` (default us-east-1); account-global names (CloudFront OAC and Functions) carry stage and region, so one stage can live in several regions of one account.
 
 Database ops (from `infra`, same `RELAY_REGION`). Migrations also run on every stack update.
 
