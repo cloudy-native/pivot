@@ -1,8 +1,8 @@
 import { createMemo, createSignal, For, Match, onSettled, Show, Switch } from "solid-js";
 import { PRIORITIES, type IssuePatch, type IssueType, type Priority } from "../data/types";
 import { MOD, TypeIcon } from "../app/bits";
-import { createIssue, db, deleteIssue, openIssue, pushUndo, setOverlay, updateIssue } from "../app/store";
-import { actual, ask, estimate, intake, pickParent, SAMPLE_NOTES, type Answer, type Edit, type Proposal } from "./fake";
+import { createIssue, db, deleteIssue, openIssue, pushUndo, setOverlay, setView, updateIssue } from "../app/store";
+import { actual, ask, estimate, intake, pickParent, prefLabel, SAMPLE_NOTES, type PrefUse, type Answer, type Edit, type Proposal } from "./fake";
 import { cost, DEFAULT_MODEL, MODELS, money, tokens, type Usage } from "./models";
 
 type Mode = "ask" | "intake";
@@ -13,6 +13,7 @@ interface Receipt {
   actual: number;
   ms: number;
   sources: string[];
+  prefs: PrefUse[];
 }
 
 const [modelId, setModelIdRaw] = createSignal(localStorage.getItem("lr.model") ?? DEFAULT_MODEL);
@@ -49,17 +50,20 @@ export default function AiPanel(props: { mode: Mode; text: string }) {
       () => {
         const u = actual(e, text() + m.id);
         let sources: string[] = [];
+        let prefs: PrefUse[] = [];
         if (mode() === "ask") {
           const a = ask(text(), db);
           setAnswer(a);
           sources = a.sources;
+          prefs = a.prefs;
         } else {
           const r = intake(text(), db);
+          prefs = r.prefs;
           setProposals(r.proposals);
           setEdits(r.edits);
           sources = r.proposals.flatMap((p) => (p.dupOf ? [p.dupOf] : [])).concat(r.edits.map((x) => x.issueId));
         }
-        setReceipt({ model: m.name, usage: u, est: cost(m, e), actual: cost(m, u), ms: performance.now() - t0, sources });
+        setReceipt({ model: m.name, usage: u, est: cost(m, e), actual: cost(m, u), ms: performance.now() - t0, sources, prefs });
         setPhase("result");
       },
       mode() === "ask" ? 650 : 1100,
@@ -171,7 +175,7 @@ export default function AiPanel(props: { mode: Mode; text: string }) {
           value={text()}
           placeholder={
             mode() === "ask"
-              ? "Ask about this project, e.g. “what's at risk this sprint?” or “what is Sam working on?”"
+              ? "Ask about this project, e.g. “what should I work on next?”, “what's at risk this sprint?”"
               : "Paste meeting notes, an email, a bug report or a Slack thread…"
           }
           onInput={(e) => {
@@ -279,6 +283,7 @@ export default function AiPanel(props: { mode: Mode; text: string }) {
                             </span>
                           )}
                         </Show>
+                        <For each={p.why}>{(w) => <div class="why">↳ {w}</div>}</For>
                         <div class="from">from: “{p.source}”</div>
                       </div>
                     </li>
@@ -350,6 +355,22 @@ export default function AiPanel(props: { mode: Mode; text: string }) {
               cached · {r().usage.output.toLocaleString()} out · <b>{money(r().actual)}</b>{" "}
               <span class="muted">(est. {money(r().est)})</span> · {(r().ms / 1000).toFixed(1)}s ·{" "}
               {r().sources.length} source{r().sources.length === 1 ? "" : "s"}
+              <div class="prefsused">
+                <b>Preferences used:</b>{" "}
+                <Show when={r().prefs.length} fallback={<span class="muted">none matched</span>}>
+                  <For each={r().prefs}>
+                    {(u, k) => (
+                      <span title={u.quote}>
+                        {k() ? "; " : ""}
+                        {prefLabel(u, db)} (“{u.quote}”)
+                      </span>
+                    )}
+                  </For>
+                </Show>{" "}
+                <button class="link" onClick={() => (close(), setView("settings"))}>
+                  Edit yours
+                </button>
+              </div>
             </footer>
           )}
         </Show>

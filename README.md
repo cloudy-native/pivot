@@ -6,7 +6,7 @@ AI-first minimal work tracker on serverless AWS. Idle cost is ~$0: everything bi
 
 | Path | What |
 |---|---|
-| `services/api` | Rust API Lambda (axum on `lambda_http`), modular monolith: issues, comments, snapshot, demo reset |
+| `services/api` | Rust API Lambda (axum on `lambda_http`), modular monolith: issues, comments, snapshot, your preferences (`PATCH /api/me`), demo reset |
 | `services/db` | Data layer: Aurora via the RDS Data API, SQL migrations, demo seed, row-level security by workspace |
 | `services/ops` | Rust ops Lambda: runs migrations (each stack update, via a CDK Trigger) and resets demo data |
 | `services/worker` | Rust SQS worker for domain events (partial batch failures, DLQ) |

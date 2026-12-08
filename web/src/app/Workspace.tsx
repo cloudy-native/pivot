@@ -10,6 +10,7 @@ import { CommandBar } from "./CommandBar";
 import { FilterBar, focusFilter } from "./FilterBar";
 import { IssuePanel } from "./IssuePanel";
 import { QuickCreate } from "./QuickCreate";
+import { Settings } from "./Settings";
 import {
   activeSprint,
   cursor,
@@ -89,6 +90,9 @@ export function Workspace(props: WorkspaceProps) {
           <button class="navlink" onClick={() => setOverlay({ kind: "help" })}>
             Shortcuts <span class="muted small">?</span>
           </button>
+          <button class={{ navlink: true, on: view() === "settings" }} onClick={() => setView("settings")}>
+            Settings <span class="muted small">g s</span>
+          </button>
           <Show when={canReset()}>
             <button class="navlink" onClick={resetDemo}>
               Reset demo data
@@ -116,7 +120,13 @@ export function Workspace(props: WorkspaceProps) {
         <main class="main">
           <header class="top">
             <h1>
-              {view() === "board" ? `${activeSprint()?.name ?? ""} board` : view() === "security" ? "Security" : "Backlog"}
+              {view() === "board"
+                ? `${activeSprint()?.name ?? ""} board`
+                : view() === "security"
+                  ? "Security"
+                  : view() === "settings"
+                    ? "Settings"
+                    : "Backlog"}
             </h1>
             <span class="spacer" />
             <span class="sync muted small" title="Changes apply instantly and save in the background">
@@ -129,7 +139,7 @@ export function Workspace(props: WorkspaceProps) {
               Create <Kbd>C</Kbd>
             </button>
           </header>
-          <Show when={view() !== "security"}>
+          <Show when={view() === "backlog" || view() === "board"}>
             <FilterBar />
           </Show>
           <Switch>
@@ -138,6 +148,9 @@ export function Workspace(props: WorkspaceProps) {
             </Match>
             <Match when={view() === "board"}>
               <Board />
+            </Match>
+            <Match when={view() === "settings"}>
+              <Settings />
             </Match>
             <Match when={view() === "security" && props.security}>
               <div class="secwrap">{props.security!()}</div>
@@ -273,6 +286,7 @@ const SHORTCUTS: [string, string][] = [
   ["u", "Up to parent (task → story → epic)"],
   ["1 / g l", "Backlog"],
   ["2 / g b", "Board"],
+  ["g s", "Settings: priorities, work style, persona"],
   [`${MOD} Z`, "Undo"],
   ["?", "This help"],
 ];
@@ -348,6 +362,7 @@ function useShortcuts() {
       gAt = 0;
       if (e.key === "b") return setView("board");
       if (e.key === "l") return setView("backlog");
+      if (e.key === "s") return setView("settings");
     }
     switch (e.key) {
       case "g":

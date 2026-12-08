@@ -101,6 +101,7 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
       hint: "swimlanes",
       run: () => (setBoardGroup(boardGroup() === "epic" ? "none" : "epic"), setView("board")),
     });
+    push({ id: "set", group: "Navigate", label: "Open settings: priorities, work style, persona", hint: "g s", run: () => setView("settings") });
     if (props.hasAuth) push({ id: "sec", group: "Navigate", label: "Security settings", run: () => setView("security") });
 
     if (words.length) {

@@ -256,6 +256,36 @@ pub async fn add_comment(db: &Db, ctx: Ctx, issue: Uuid, body: &str) -> Result<V
     })
 }
 
+/// The caller's own preferences (`priorities`, `workStyle`, `persona`); only
+/// keys present change, `persona: null` clears it. Returns the member.
+pub async fn update_profile(db: &Db, ctx: Ctx, patch: &Value) -> Result<Value> {
+    let Some(obj) = patch.as_object() else {
+        return Err(bad("patch must be an object"));
+    };
+    for (k, v) in obj {
+        match (k.as_str(), v) {
+            ("priorities" | "workStyle", Value::String(_))
+            | ("persona", Value::String(_) | Value::Null) => {}
+            _ => return Err(bad(&format!("cannot set {k} here"))),
+        }
+    }
+    in_ws!(db, ctx, |tx| async {
+        json(
+            tx.query(
+                "WITH j AS (SELECT CAST(:patch AS jsonb) AS b)
+                 UPDATE members SET
+                   priorities = CASE WHEN b->'priorities' IS NOT NULL THEN b->>'priorities' ELSE priorities END,
+                   work_style = CASE WHEN b->'workStyle' IS NOT NULL THEN b->>'workStyle' ELSE work_style END,
+                   persona = CASE WHEN b->'persona' IS NOT NULL THEN b->>'persona' ELSE persona END
+                 FROM j WHERE id = CAST(:me AS uuid)
+                 RETURNING CAST(member_json(members) AS text)",
+                &[("patch", p(patch)), ("me", p(ctx.me))],
+            )
+            .await?,
+        )
+    })
+}
+
 /// Wipe and reseed the caller's workspace. Dev stages only.
 pub async fn reset_workspace(db: &Db, ctx: Ctx) -> Result<()> {
     seed::reset_allowed()?;

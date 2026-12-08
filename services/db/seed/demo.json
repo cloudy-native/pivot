@@ -13,13 +13,19 @@
    "id": "u1",
    "name": "Alex Rivera",
    "initials": "AR",
-   "color": "#3b5bdb"
+   "color": "#3b5bdb",
+   "priorities": "",
+   "workStyle": "",
+   "persona": null
   },
   {
    "id": "u2",
    "name": "Sam Chen",
    "initials": "SC",
-   "color": "#c2255c"
+   "color": "#c2255c",
+   "priorities": "Payments v2 cut-over before Black Friday. Keep duplicate and failed charges at zero.",
+   "workStyle": "I take backend, payments and performance work. Mornings are for deep work, so I prefer a few large tasks over many small ones. Pair with me on anything touching the payment service.",
+   "persona": "engineer"
   }
  ],
  "sprints": [

@@ -2,7 +2,7 @@ import { createMemo, createSignal, createStore, snapshot } from "solid-js";
 import { createRepository, onWaking } from "../data/backend";
 import { withLatency, type Repository } from "../data/repo";
 import { hierarchyError } from "../data/hierarchy";
-import type { Comment, Issue, IssuePatch, IssueType, NewIssue, Project, Sprint, User } from "../data/types";
+import type { Comment, Issue, IssuePatch, IssueType, NewIssue, ProfilePatch, Project, Sprint, User } from "../data/types";
 import { applyFilters, type Chip } from "./filters";
 
 /**
@@ -62,7 +62,7 @@ export async function load() {
 
 // ---------- UI state ----------
 
-export type View = "backlog" | "board" | "security";
+export type View = "backlog" | "board" | "settings" | "security";
 export const [view, setView] = createSignal<View>("backlog");
 /** Keyboard cursor (highlighted row/card). */
 export const [cursor, setCursor] = createSignal<string | null>(null);
@@ -286,6 +286,19 @@ export function addComment(issueId: string, body: string) {
     ),
     () => setDb((d) => void (d.comments[issueId] = d.comments[issueId].filter((c) => c.id !== tmp.id))),
     "add comment",
+  );
+}
+
+/** Optimistic edit of my own preferences (Settings). */
+export function updateProfile(patch: ProfilePatch) {
+  const cur = db.users[db.me];
+  if (!cur) return;
+  const prev = Object.fromEntries(Object.keys(patch).map((k) => [k, snapshot(cur)[k as keyof User]])) as ProfilePatch;
+  setDb((d) => void Object.assign(d.users[d.me], patch));
+  return sync(
+    repo.updateProfile(patch),
+    () => setDb((d) => void Object.assign(d.users[d.me], prev)),
+    "save your preferences",
   );
 }
 

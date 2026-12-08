@@ -1,5 +1,5 @@
 import type { Repository } from "./repo";
-import type { Comment, Issue, Snapshot } from "./types";
+import type { Comment, Issue, Snapshot, User } from "./types";
 
 export interface HttpOptions {
   /** Base URL; "" means same origin (CloudFront proxies /api/*). */
@@ -54,6 +54,7 @@ export function createHttpRepository(opts: HttpOptions): Repository {
     restoreIssue: (issue) => call<Issue>("PUT", `/issues/${issue.id}`, issue),
     listComments: (issueId) => call<Comment[]>("GET", `/issues/${issueId}/comments`),
     addComment: (issueId, body) => call<Comment>("POST", `/issues/${issueId}/comments`, { body }),
+    updateProfile: (patch) => call<User>("PATCH", "/me", patch),
     reset: () => call<void>("POST", "/admin/reset"),
   };
 }

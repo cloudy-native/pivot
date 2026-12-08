@@ -6,7 +6,7 @@ use axum::{
     extract::{FromRequestParts, Path, State},
     http::{HeaderValue, StatusCode, header, request::Parts},
     response::{IntoResponse, Response},
-    routing::{get, post, put},
+    routing::{get, patch, post, put},
 };
 use db::{Db, Error, repo};
 use lambda_http::request::RequestContext;
@@ -38,6 +38,7 @@ fn router(app: App) -> Router {
             "/api/issues/{id}/comments",
             get(list_comments).post(add_comment),
         )
+        .route("/api/me", patch(update_me))
         .route("/api/admin/reset", post(reset))
         .fallback(not_found)
         .with_state(app)
@@ -194,6 +195,15 @@ async fn add_comment(
         StatusCode::CREATED,
         Json(repo::add_comment(&app.db, ctx, id, &c.body).await?),
     ))
+}
+
+/// The caller's working preferences, read by the AI.
+async fn update_me(
+    State(app): State<App>,
+    Caller(ctx): Caller,
+    Json(body): Json<Value>,
+) -> ApiResult<Json<Value>> {
+    Ok(Json(repo::update_profile(&app.db, ctx, &body).await?))
 }
 
 /// Wipe and reseed the caller's workspace (dev stage only).
