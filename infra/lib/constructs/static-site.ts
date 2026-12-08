@@ -1,4 +1,4 @@
-import { CfnOutput, Duration, RemovalPolicy } from "aws-cdk-lib";
+import { CfnOutput, Duration, RemovalPolicy, Stack } from "aws-cdk-lib";
 import { Certificate } from "aws-cdk-lib/aws-certificatemanager";
 import {
   CachePolicy,
@@ -12,6 +12,7 @@ import {
   HttpVersion,
   PriceClass,
   ResponseHeadersPolicy,
+  S3OriginAccessControl,
   ViewerProtocolPolicy,
 } from "aws-cdk-lib/aws-cloudfront";
 import { S3BucketOrigin } from "aws-cdk-lib/aws-cloudfront-origins";
@@ -63,7 +64,13 @@ export class StaticSite extends Construct {
       autoDeleteObjects: !cfg.retainData,
     });
 
+    // OACs and response headers policies are account-global and CDK's default
+    // names ignore the region: name them per stage + region (same rule as Web).
+    const prefix = `relay-website-${cfg.stage}-${Stack.of(this).region}`;
+    const oac = new S3OriginAccessControl(this, "Oac", { originAccessControlName: prefix });
+
     const headers = new ResponseHeadersPolicy(this, "Headers", {
+      responseHeadersPolicyName: `${prefix}-headers`,
       comment: `Static site security headers (${cfg.stage})`,
       securityHeadersBehavior: {
         // No scripts except the speculation-rules hint used for hover prerender.
@@ -96,7 +103,7 @@ export class StaticSite extends Construct {
         ? Certificate.fromCertificateArn(this, "Cert", props.domain.certificateArn)
         : undefined,
       defaultBehavior: {
-        origin: S3BucketOrigin.withOriginAccessControl(this.bucket),
+        origin: S3BucketOrigin.withOriginAccessControl(this.bucket, { originAccessControl: oac }),
         viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         cachePolicy: CachePolicy.CACHING_OPTIMIZED,
         compress: true,

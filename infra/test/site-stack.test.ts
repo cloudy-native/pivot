@@ -69,6 +69,15 @@ describe("SiteStack", () => {
     });
   });
 
+  it("names account-global CloudFront resources per stage and region", () => {
+    dev.hasResourceProperties("AWS::CloudFront::OriginAccessControl", {
+      OriginAccessControlConfig: Match.objectLike({ Name: "relay-website-dev-us-east-1" }),
+    });
+    dev.hasResourceProperties("AWS::CloudFront::ResponseHeadersPolicy", {
+      ResponseHeadersPolicyConfig: Match.objectLike({ Name: "relay-website-dev-us-east-1-headers" }),
+    });
+  });
+
   it("keeps the prod bucket on stack deletion", () => {
     prod.hasResource("AWS::S3::Bucket", { DeletionPolicy: "Retain" });
     dev.hasResource("AWS::S3::Bucket", { DeletionPolicy: "Delete" });
