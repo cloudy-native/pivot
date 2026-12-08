@@ -256,3 +256,12 @@ ins { color: light-dark(#006644, #8fe0b6); text-decoration: none; font-weight: 6
 .child .grow { flex: 1; }
 .addchild { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
 .addchild input { flex: 1; }
+
+/* Settings */
+.settings { padding: 20px 24px; overflow: auto; display: grid; gap: 28px; max-width: 680px; }
+.settings h2 { margin: 0 0 6px; font-size: 16px; }
+.settings section { display: grid; gap: 12px; }
+.settings p { margin: 0; }
+.settings textarea { width: 100%; }
+.diff .why { color: var(--accent); }
+.receipt .prefsused { margin-top: 4px; }

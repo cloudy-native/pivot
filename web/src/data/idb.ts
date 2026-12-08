@@ -35,8 +35,11 @@ function open(): Promise<IDBDatabase> {
 
 const now = () => new Date().toISOString();
 
-/** Data version in meta "v". 2: epicId became parentId (epic → story → task/bug). */
-const DATA_VERSION = 2;
+/**
+ * Data version in meta "v". 2: epicId became parentId (epic → story → task/bug).
+ * 3: users gained priorities, workStyle, persona.
+ */
+const DATA_VERSION = 3;
 
 /** Bring v1 issues (epicId) to v2 (parentId), as migration 0002 does on the server. */
 function migrateV1(issues: (Issue & { epicId?: string | null })[]): Issue[] {
@@ -112,10 +115,14 @@ export function createIdbRepository(): Repository {
       const seeded = await tx(["meta"], "readonly", (s) => req(s.meta.get("me")));
       if (!seeded) await writeSeed();
       else
-        await tx(["meta", "issues"], "readwrite", async (s) => {
+        await tx(["meta", "issues", "users"], "readwrite", async (s) => {
           const v = await req<{ v: number } | undefined>(s.meta.get("v"));
           if ((v?.v ?? 1) >= DATA_VERSION) return;
-          for (const i of migrateV1(await req<Issue[]>(s.issues.getAll()))) s.issues.put(i);
+          if ((v?.v ?? 1) < 2) for (const i of migrateV1(await req<Issue[]>(s.issues.getAll()))) s.issues.put(i);
+          const prefs = Object.fromEntries(seed().users.map((u) => [u.id, u]));
+          for (const u of await req<User[]>(s.users.getAll()))
+            if (u.workStyle === undefined)
+              s.users.put({ ...u, priorities: prefs[u.id]?.priorities ?? "", workStyle: prefs[u.id]?.workStyle ?? "", persona: prefs[u.id]?.persona ?? null });
           s.meta.put({ k: "v", v: DATA_VERSION });
         });
       return tx(["meta", "projects", "users", "sprints", "issues"], "readonly", async (s) => {
@@ -201,6 +208,16 @@ export function createIdbRepository(): Repository {
         const c: Comment = { id: crypto.randomUUID(), issueId, authorId: me.v, body, createdAt: now() };
         s.comments.put(c);
         return c;
+      });
+    },
+
+    updateProfile(patch) {
+      return tx(["meta", "users"], "readwrite", async (s) => {
+        const me = await req<{ v: string }>(s.meta.get("me"));
+        const cur = await req<User>(s.users.get(me.v));
+        const next = { ...cur, ...patch };
+        s.users.put(next);
+        return next;
       });
     },
 

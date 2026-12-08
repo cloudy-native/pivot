@@ -333,6 +333,59 @@ async fn hierarchy_is_enforced() {
 }
 
 #[tokio::test]
+async fn preferences_round_trip() {
+    let Some(c) = signed_in().await else { return };
+    let (_, snap) = c.call("GET", "/api/snapshot", None).await;
+    let users = snap["users"].as_array().unwrap();
+    let me = users.iter().find(|u| u["id"] == snap["me"]).unwrap();
+    assert_eq!(
+        (me["priorities"].as_str(), me["persona"].clone()),
+        (Some(""), Value::Null)
+    );
+    let sam = users.iter().find(|u| u["id"] != snap["me"]).unwrap();
+    assert!(
+        sam["workStyle"].as_str().unwrap().contains("payments"),
+        "seeded teammate prefs"
+    );
+
+    let (s, m) = c
+        .call(
+            "PATCH",
+            "/api/me",
+            Some(json!({ "priorities": "Ship guest checkout", "persona": "lead" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{m}");
+    assert_eq!(
+        (
+            m["priorities"].as_str(),
+            m["persona"].as_str(),
+            m["workStyle"].as_str()
+        ),
+        (Some("Ship guest checkout"), Some("lead"), Some(""))
+    );
+    let (_, m) = c
+        .call("PATCH", "/api/me", Some(json!({ "persona": null })))
+        .await;
+    assert_eq!(
+        (m["persona"].clone(), m["priorities"].as_str()),
+        (Value::Null, Some("Ship guest checkout"))
+    );
+    assert_eq!(
+        c.call("PATCH", "/api/me", Some(json!({ "persona": "wizard" })))
+            .await
+            .0,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        c.call("PATCH", "/api/me", Some(json!({ "name": "Root" })))
+            .await
+            .0,
+        StatusCode::BAD_REQUEST
+    );
+}
+
+#[tokio::test]
 async fn workspaces_are_isolated() {
     let (Some(a), Some(b)) = (signed_in().await, signed_in().await) else {
         return;
