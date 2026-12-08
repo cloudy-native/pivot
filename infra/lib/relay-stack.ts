@@ -3,6 +3,7 @@ import { Construct } from "constructs";
 import { StageConfig } from "./config";
 import { Api } from "./constructs/api";
 import { Auth } from "./constructs/auth";
+import { Database } from "./constructs/database";
 import { Events } from "./constructs/events";
 import { Web } from "./constructs/web";
 import { Worker } from "./constructs/worker";
@@ -11,13 +12,15 @@ export interface RelayStackProps extends StackProps {
   cfg: StageConfig;
   apiCodeDir: string;
   workerCodeDir: string;
+  opsCodeDir: string;
   siteDir: string;
 }
 
 /**
  * Everything serverless for one stage, in one stack (no cross-stack exports to
  * get stuck on). Every resource here bills per request: idle cost is ~$0.
- * Cognito (Essentials plan) is free up to 10k MAU. Aurora lands separately.
+ * Cognito (Essentials plan) is free up to 10k MAU. Aurora Serverless v2
+ * pauses at 0 ACU: idle cost is storage plus one secret.
  */
 export class RelayStack extends Stack {
   readonly events: Events;
@@ -25,6 +28,15 @@ export class RelayStack extends Stack {
   readonly worker: Worker;
   readonly web: Web;
   readonly auth: Auth;
+  readonly db: Database;
+
+  /**
+   * Fixed AZ names instead of a context lookup, so synth needs no AWS
+   * credentials (CI). Every region has "a" and "b".
+   */
+  override get availabilityZones(): string[] {
+    return [`${this.region}a`, `${this.region}b`];
+  }
 
   constructor(scope: Construct, id: string, props: RelayStackProps) {
     super(scope, id, props);
@@ -33,7 +45,8 @@ export class RelayStack extends Stack {
     Tags.of(this).add("stage", cfg.stage);
 
     this.events = new Events(this, "Events", cfg);
-    this.api = new Api(this, "Api", { cfg, codeDir: props.apiCodeDir, bus: this.events.bus });
+    this.db = new Database(this, "Db", { cfg, opsCodeDir: props.opsCodeDir });
+    this.api = new Api(this, "Api", { cfg, codeDir: props.apiCodeDir, bus: this.events.bus, db: this.db });
     this.worker = new Worker(this, "Worker", {
       cfg,
       codeDir: props.workerCodeDir,
@@ -44,7 +57,10 @@ export class RelayStack extends Stack {
       cfg,
       webDomain: this.web.distribution.distributionDomainName,
     });
+    this.api.protect(this.auth.userPool, this.auth.client);
     this.web.deploySite(props.siteDir, {
+      stage: cfg.stage,
+      data: "api",
       region: this.region,
       userPoolId: this.auth.userPool.userPoolId,
       userPoolClientId: this.auth.client.userPoolClientId,

@@ -6,7 +6,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "seed:export": "bun scripts/export-seed.ts",
+    "seed:check": "bun scripts/export-seed.ts --check"
   },
   "dependencies": {
     "@solidjs/web": "2.0.5",

@@ -1,5 +1,5 @@
 import { createMemo, createSignal, createStore, snapshot } from "solid-js";
-import { createIdbRepository } from "../data/idb";
+import { createRepository, onWaking } from "../data/backend";
 import { withLatency, type Repository } from "../data/repo";
 import type { Comment, Issue, IssuePatch, NewIssue, Project, Sprint, User } from "../data/types";
 import { applyFilters, type Chip } from "./filters";
@@ -10,7 +10,10 @@ import { applyFilters, type Chip } from "./filters";
  */
 
 const latency = Number(new URLSearchParams(location.search).get("latency") ?? 0);
-export const repo: Repository = withLatency(createIdbRepository(), latency);
+/** True while Aurora resumes from auto-pause (first request after idle). */
+export const [waking, setWaking] = createSignal(false);
+onWaking(setWaking);
+export const repo: Repository = withLatency(createRepository(), latency);
 
 interface DB {
   ready: boolean;

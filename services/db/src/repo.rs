@@ -1,0 +1,304 @@
+//! Server side of the SPA's `Repository` interface (web/src/data/repo.ts).
+//! Queries return JSON already in the SPA's shape.
+
+use crate::{Db, Error, Result, Tx, finish, json, p, seed};
+use serde::Deserialize;
+use serde_json::Value;
+use uuid::Uuid;
+
+/// Who is calling, in which workspace.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub struct Ctx {
+    pub ws: Uuid,
+    pub me: Uuid,
+}
+
+/// Signed-in identity from the Cognito ID token.
+#[derive(Debug, Clone)]
+pub struct Identity {
+    pub sub: String,
+    pub email: String,
+}
+
+impl Identity {
+    fn display_name(&self) -> String {
+        let local = self.email.split(['@', '+']).next().unwrap_or("").trim();
+        let words: Vec<String> = local
+            .split(['.', '_', '-', '+'])
+            .filter(|w| !w.is_empty())
+            .map(|w| {
+                let mut c = w.chars();
+                c.next()
+                    .map(|f| f.to_uppercase().chain(c).collect())
+                    .unwrap_or_default()
+            })
+            .collect();
+        if words.is_empty() {
+            "Me".into()
+        } else {
+            words.join(" ")
+        }
+    }
+
+    fn initials(name: &str) -> String {
+        let i: String = name
+            .split_whitespace()
+            .filter_map(|w| w.chars().next())
+            .take(2)
+            .collect();
+        i.to_uppercase()
+    }
+}
+
+const CTX_SQL: &str = "SELECT CAST(json_build_object('ws', w.id, 'me', m.id) AS text)
+  FROM workspaces w JOIN members m ON m.workspace_id = w.id AND m.sub = w.owner_sub
+  WHERE w.owner_sub = :sub";
+
+/// Find the caller's personal workspace, creating and seeding it on first use
+/// (sign-up creates no rows: the first API call does).
+pub async fn ensure_workspace(db: &Db, who: &Identity) -> Result<Ctx> {
+    if let Some(ctx) = db.query(CTX_SQL, &[("sub", p(&who.sub))]).await? {
+        return json(Some(ctx));
+    }
+    let mut tx = db.begin_admin().await?;
+    let r = provision(&mut *tx, who).await;
+    match finish(tx, r).await {
+        // Lost a race with a concurrent first request: use theirs.
+        Err(Error::Conflict(_)) => json(db.query(CTX_SQL, &[("sub", p(&who.sub))]).await?),
+        r => r,
+    }
+}
+
+async fn provision(tx: &mut dyn Tx, who: &Identity) -> Result<Ctx> {
+    let name = who.display_name();
+    let ws: Uuid = json(
+        tx.query(
+            "INSERT INTO workspaces (name, owner_sub) VALUES (:name, :sub) RETURNING CAST(to_json(id) AS text)",
+            &[("name", p(format!("{name}'s workspace"))), ("sub", p(&who.sub))],
+        )
+        .await?,
+    )?;
+    let me: Uuid = json(
+        tx.query(
+            "INSERT INTO members (workspace_id, sub, email, name, initials, color)
+             VALUES (CAST(:ws AS uuid), :sub, :email, :name, :initials, '#3b5bdb')
+             RETURNING CAST(to_json(id) AS text)",
+            &[
+                ("ws", p(ws)),
+                ("sub", p(&who.sub)),
+                ("email", p(&who.email)),
+                ("initials", p(Identity::initials(&name))),
+                ("name", p(name)),
+            ],
+        )
+        .await?,
+    )?;
+    seed::insert(tx, ws, me).await?;
+    tracing::info!(%ws, "provisioned workspace");
+    Ok(Ctx { ws, me })
+}
+
+/// Run `f` in a transaction confined to the caller's workspace.
+macro_rules! in_ws {
+    ($db:expr, $ctx:expr, |$tx:ident| $body:expr) => {{
+        let mut tx = $db.begin_ws($ctx.ws).await?;
+        let r = {
+            let $tx: &mut dyn Tx = &mut *tx;
+            $body.await
+        };
+        finish(tx, r).await
+    }};
+}
+
+pub async fn snapshot(db: &Db, ctx: Ctx) -> Result<Value> {
+    in_ws!(db, ctx, |tx| async {
+        json(
+            tx.query(
+                "SELECT CAST(jsonb_build_object(
+                   'me', CAST(:me AS uuid),
+                   'projects', COALESCE((SELECT jsonb_agg(project_json(p) ORDER BY p.key) FROM projects p), '[]'),
+                   'users', COALESCE((SELECT jsonb_agg(member_json(m) ORDER BY m.name) FROM members m), '[]'),
+                   'sprints', COALESCE((SELECT jsonb_agg(sprint_json(s) ORDER BY s.ord) FROM sprints s), '[]'),
+                   'issues', COALESCE((SELECT jsonb_agg(issue_json(i) ORDER BY i.rank) FROM issues i), '[]')
+                 ) AS text)",
+                &[("me", p(ctx.me))],
+            )
+            .await?,
+        )
+    })
+}
+
+/// `NewIssue`: summary and projectId required; id optional (client-generated).
+pub async fn create_issue(db: &Db, ctx: Ctx, body: &Value) -> Result<Value> {
+    let project = body["projectId"]
+        .as_str()
+        .ok_or_else(|| bad("projectId is required"))?
+        .to_owned();
+    in_ws!(db, ctx, |tx| async {
+        json(
+            tx.query(
+                "WITH n AS (
+                   UPDATE projects SET next_number = next_number + 1
+                   WHERE id = CAST(:project AS uuid)
+                   RETURNING id, key, next_number - 1 AS num
+                 ), j AS (SELECT CAST(:body AS jsonb) AS b)
+                 INSERT INTO issues (id, project_id, key, type, summary, description, status, priority,
+                   assignee_id, reporter_id, epic_id, sprint_id, points, labels, rank)
+                 SELECT COALESCE(CAST(b->>'id' AS uuid), gen_random_uuid()), n.id, n.key || '-' || n.num,
+                   COALESCE(b->>'type', 'task'), b->>'summary', COALESCE(b->>'description', ''),
+                   COALESCE(b->>'status', 'todo'), COALESCE(b->>'priority', 'medium'),
+                   CAST(b->>'assigneeId' AS uuid), CAST(:me AS uuid), CAST(b->>'epicId' AS uuid),
+                   CAST(b->>'sprintId' AS uuid), CAST(b->>'points' AS numeric),
+                   ARRAY(SELECT jsonb_array_elements_text(COALESCE(b->'labels', '[]'))),
+                   COALESCE(CAST(b->>'rank' AS float8), extract(epoch FROM now()) * 1000)
+                 FROM n, j
+                 RETURNING CAST(issue_json(issues) AS text)",
+                &[("project", p(project)), ("body", p(body)), ("me", p(ctx.me))],
+            )
+            .await?,
+        )
+    })
+}
+
+/// `IssuePatch`: only keys present change; `null` clears.
+pub async fn update_issue(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Result<Value> {
+    if !patch.is_object() {
+        return Err(bad("patch must be an object"));
+    }
+    in_ws!(db, ctx, |tx| async {
+        json(
+            tx.query(
+                "WITH j AS (SELECT CAST(:patch AS jsonb) AS b)
+                 UPDATE issues SET
+                   type = CASE WHEN b->'type' IS NOT NULL THEN b->>'type' ELSE type END,
+                   summary = CASE WHEN b->'summary' IS NOT NULL THEN b->>'summary' ELSE summary END,
+                   description = CASE WHEN b->'description' IS NOT NULL THEN COALESCE(b->>'description', '') ELSE description END,
+                   status = CASE WHEN b->'status' IS NOT NULL THEN b->>'status' ELSE status END,
+                   priority = CASE WHEN b->'priority' IS NOT NULL THEN b->>'priority' ELSE priority END,
+                   assignee_id = CASE WHEN b->'assigneeId' IS NOT NULL THEN CAST(b->>'assigneeId' AS uuid) ELSE assignee_id END,
+                   epic_id = CASE WHEN b->'epicId' IS NOT NULL THEN CAST(b->>'epicId' AS uuid) ELSE epic_id END,
+                   sprint_id = CASE WHEN b->'sprintId' IS NOT NULL THEN CAST(b->>'sprintId' AS uuid) ELSE sprint_id END,
+                   points = CASE WHEN b->'points' IS NOT NULL THEN CAST(b->>'points' AS numeric) ELSE points END,
+                   labels = CASE WHEN b->'labels' IS NOT NULL
+                     THEN ARRAY(SELECT jsonb_array_elements_text(b->'labels')) ELSE labels END,
+                   rank = CASE WHEN b->'rank' IS NOT NULL THEN CAST(b->>'rank' AS float8) ELSE rank END,
+                   updated_at = now()
+                 FROM j WHERE id = CAST(:id AS uuid)
+                 RETURNING CAST(issue_json(issues) AS text)",
+                &[("patch", p(patch)), ("id", p(id))],
+            )
+            .await?,
+        )
+    })
+}
+
+pub async fn delete_issue(db: &Db, ctx: Ctx, id: Uuid) -> Result<()> {
+    in_ws!(db, ctx, |tx| async {
+        tx.exec(
+            "DELETE FROM issues WHERE id = CAST(:id AS uuid)",
+            &[("id", p(id))],
+        )
+        .await?;
+        Ok(())
+    })
+}
+
+/// Re-insert a deleted issue exactly as it was (undo). Comments do not come back.
+pub async fn restore_issue(db: &Db, ctx: Ctx, id: Uuid, issue: &Value) -> Result<Value> {
+    if issue["id"].as_str() != Some(&id.to_string()) {
+        return Err(bad("id in body does not match the URL"));
+    }
+    in_ws!(db, ctx, |tx| async {
+        json(
+            tx.query(
+                "WITH j AS (SELECT CAST(:issue AS jsonb) AS b)
+                 INSERT INTO issues (id, project_id, key, type, summary, description, status, priority,
+                   assignee_id, reporter_id, epic_id, sprint_id, points, labels, rank, created_at, updated_at)
+                 SELECT CAST(b->>'id' AS uuid), CAST(b->>'projectId' AS uuid), b->>'key', b->>'type',
+                   b->>'summary', COALESCE(b->>'description', ''), b->>'status', b->>'priority',
+                   CAST(b->>'assigneeId' AS uuid), CAST(b->>'reporterId' AS uuid), CAST(b->>'epicId' AS uuid),
+                   CAST(b->>'sprintId' AS uuid), CAST(b->>'points' AS numeric),
+                   ARRAY(SELECT jsonb_array_elements_text(COALESCE(b->'labels', '[]'))), CAST(b->>'rank' AS float8),
+                   COALESCE(CAST(b->>'createdAt' AS timestamptz), now()), now()
+                 FROM j
+                 RETURNING CAST(issue_json(issues) AS text)",
+                &[("issue", p(issue))],
+            )
+            .await?,
+        )
+    })
+}
+
+pub async fn list_comments(db: &Db, ctx: Ctx, issue: Uuid) -> Result<Value> {
+    in_ws!(db, ctx, |tx| async {
+        json(
+            tx.query(
+                "SELECT CAST(COALESCE(jsonb_agg(comment_json(c) ORDER BY c.created_at), '[]') AS text)
+                 FROM comments c WHERE c.issue_id = CAST(:issue AS uuid)",
+                &[("issue", p(issue))],
+            )
+            .await?,
+        )
+    })
+}
+
+pub async fn add_comment(db: &Db, ctx: Ctx, issue: Uuid, body: &str) -> Result<Value> {
+    in_ws!(db, ctx, |tx| async {
+        json(
+            tx.query(
+                "INSERT INTO comments (issue_id, author_id, body)
+                 VALUES (CAST(:issue AS uuid), CAST(:me AS uuid), :body)
+                 RETURNING CAST(comment_json(comments) AS text)",
+                &[("issue", p(issue)), ("me", p(ctx.me)), ("body", p(body))],
+            )
+            .await?,
+        )
+    })
+}
+
+/// Wipe and reseed the caller's workspace. Dev stages only.
+pub async fn reset_workspace(db: &Db, ctx: Ctx) -> Result<()> {
+    seed::reset_allowed()?;
+    let mut tx = db.begin_admin().await?;
+    let r = seed::reset(&mut *tx, ctx.ws, ctx.me).await;
+    finish(tx, r).await
+}
+
+/// Reset every workspace whose owner has `email` (or all, if `None`). Dev only.
+pub async fn reset_by_email(db: &Db, email: Option<&str>) -> Result<Vec<Ctx>> {
+    seed::reset_allowed()?;
+    let ctxs: Vec<Ctx> = json(
+        db.query(
+            "SELECT CAST(COALESCE(json_agg(json_build_object('ws', w.id, 'me', m.id)), '[]') AS text)
+             FROM workspaces w JOIN members m ON m.workspace_id = w.id AND m.sub = w.owner_sub
+             WHERE CAST(:email AS text) IS NULL OR lower(m.email) = lower(:email)",
+            &[("email", email.map(str::to_owned))],
+        )
+        .await?,
+    )?;
+    for ctx in &ctxs {
+        let mut tx = db.begin_admin().await?;
+        let r = seed::reset(&mut *tx, ctx.ws, ctx.me).await;
+        finish(tx, r).await?;
+    }
+    Ok(ctxs)
+}
+
+fn bad(m: &str) -> Error {
+    Error::BadRequest(m.into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Identity;
+
+    #[test]
+    fn names_from_email() {
+        let who = Identity {
+            sub: "s".into(),
+            email: "jane.doe+relay@example.com".into(),
+        };
+        assert_eq!(who.display_name(), "Jane Doe");
+        assert_eq!(Identity::initials("Jane Doe"), "JD");
+    }
+}

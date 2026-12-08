@@ -12,6 +12,10 @@ export interface StageConfig {
   apiThrottle: { rateLimit: number; burstLimit: number };
   apiMemoryMb: number;
   apiTimeout: Duration;
+  /** Aurora Serverless v2: 0 ACU min pauses compute when idle (~15 s resume). */
+  db: { maxAcu: number; autoPause: Duration; backupDays: number };
+  /** Wipe-and-reseed endpoints exist only where this is true. */
+  allowDemoReset: boolean;
 }
 
 export const STAGES: Record<Stage, StageConfig> = {
@@ -22,6 +26,8 @@ export const STAGES: Record<Stage, StageConfig> = {
     apiThrottle: { rateLimit: 20, burstLimit: 40 },
     apiMemoryMb: 256,
     apiTimeout: Duration.seconds(10),
+    db: { maxAcu: 2, autoPause: Duration.minutes(5), backupDays: 1 },
+    allowDemoReset: true,
   },
   prod: {
     stage: "prod",
@@ -30,5 +36,7 @@ export const STAGES: Record<Stage, StageConfig> = {
     apiThrottle: { rateLimit: 100, burstLimit: 200 },
     apiMemoryMb: 512,
     apiTimeout: Duration.seconds(10),
+    db: { maxAcu: 4, autoPause: Duration.minutes(30), backupDays: 7 },
+    allowDemoReset: false,
   },
 };

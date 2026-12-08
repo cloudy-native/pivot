@@ -1,4 +1,5 @@
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { canReset } from "../data/backend";
 import type { IssuePatch } from "../data/types";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
 import { MOD, TypeIcon } from "./bits";
@@ -83,7 +84,7 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
     push({ id: "new", group: "Actions", label: "Create issue", hint: "c", run: () => setOverlay({ kind: "create" }) });
     push({ id: "undo", group: "Actions", label: "Undo last change", hint: `${MOD} Z`, run: undoLast });
     if (chips().length) push({ id: "clr", group: "Actions", label: "Clear filters", run: () => setChips([]) });
-    push({ id: "reset", group: "Actions", label: "Reset demo data", run: resetDemo });
+    if (canReset()) push({ id: "reset", group: "Actions", label: "Reset demo data", run: resetDemo });
     push({ id: "help", group: "Actions", label: "Keyboard shortcuts", hint: "?", run: () => setOverlay({ kind: "help" }) });
     push({ id: "gb", group: "Navigate", label: "Go to Backlog", hint: "1 / g l", run: () => setView("backlog") });
     push({ id: "gbd", group: "Navigate", label: "Go to Board", hint: "2 / g b", run: () => setView("board") });

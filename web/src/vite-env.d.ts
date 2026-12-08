@@ -5,4 +5,8 @@ interface ImportMetaEnv {
   readonly VITE_USER_POOL_CLIENT_ID: string;
   /** "off" runs the prototype without sign-in. */
   readonly VITE_AUTH?: string;
+  /** "api" or "idb": overrides the data backend. */
+  readonly VITE_DATA?: "api" | "idb";
+  /** Deployed origin to proxy /api to in `bun run dev`. */
+  readonly VITE_API_PROXY?: string;
 }
