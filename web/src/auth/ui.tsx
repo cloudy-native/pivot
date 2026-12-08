@@ -1,4 +1,5 @@
-import { FormEvent, ReactNode, useState } from "react";
+import type { JSX } from "@solidjs/web";
+import { createSignal, Show } from "solid-js";
 
 export function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -9,14 +10,14 @@ export function Card(props: {
   title: string;
   submit: string;
   onSubmit: () => Promise<void>;
-  children: ReactNode;
-  footer?: ReactNode;
+  children: JSX.Element;
+  footer: JSX.Element;
   notice?: string;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const [busy, setBusy] = createSignal(false);
+  const [error, setError] = createSignal<string>();
 
-  const handle = async (e: FormEvent) => {
+  const handle = async (e: SubmitEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(undefined);
@@ -30,15 +31,19 @@ export function Card(props: {
   };
 
   return (
-    <form className="card" onSubmit={handle}>
+    <form class="card" onSubmit={handle}>
       <h2>{props.title}</h2>
-      {props.notice && <p className="notice">{props.notice}</p>}
+      <Show when={props.notice}>
+        <p class="notice">{props.notice}</p>
+      </Show>
       {props.children}
-      {error && <p className="error">{error}</p>}
-      <button type="submit" disabled={busy}>
-        {busy ? "…" : props.submit}
+      <Show when={error()}>
+        <p class="error">{error()}</p>
+      </Show>
+      <button type="submit" disabled={busy()}>
+        {busy() ? "…" : props.submit}
       </button>
-      {props.footer && <div className="footer">{props.footer}</div>}
+      <div class="footer">{props.footer}</div>
     </form>
   );
 }
@@ -48,9 +53,9 @@ export function Field(props: {
   value: string;
   onChange: (v: string) => void;
   type?: string;
-  autoComplete?: string;
+  autocomplete?: JSX.InputHTMLAttributes<HTMLInputElement>["autocomplete"];
   required?: boolean;
-  inputMode?: "numeric";
+  inputmode?: "numeric";
 }) {
   return (
     <label>
@@ -58,10 +63,10 @@ export function Field(props: {
       <input
         type={props.type ?? "text"}
         value={props.value}
-        onChange={(e) => props.onChange(e.target.value)}
-        autoComplete={props.autoComplete}
+        onInput={(e) => props.onChange(e.currentTarget.value)}
+        autocomplete={props.autocomplete}
         required={props.required ?? true}
-        inputMode={props.inputMode}
+        inputmode={props.inputmode}
       />
     </label>
   );
