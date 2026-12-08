@@ -1,4 +1,5 @@
 import type { Repository } from "./repo";
+import { hierarchyError, PARENT_TYPE } from "./hierarchy";
 import { seed } from "./seed";
 import type { Comment, Issue, Project, Snapshot, Sprint, User } from "./types";
 
@@ -33,6 +34,30 @@ function open(): Promise<IDBDatabase> {
 }
 
 const now = () => new Date().toISOString();
+
+/** Data version in meta "v". 2: epicId became parentId (epic → story → task/bug). */
+const DATA_VERSION = 2;
+
+/** Bring v1 issues (epicId) to v2 (parentId), as migration 0002 does on the server. */
+function migrateV1(issues: (Issue & { epicId?: string | null })[]): Issue[] {
+  const by = Object.fromEntries(issues.map((i) => [i.id, i]));
+  const firstStory = (epicId: string) =>
+    issues.filter((s) => s.type === "story" && s.epicId === epicId).sort((a, b) => a.rank - b.rank)[0];
+  return issues.map(({ epicId = null, ...i }) => {
+    let parentId = epicId;
+    if (epicId && i.type !== "story" && by[epicId]?.type === "epic") parentId = firstStory(epicId)?.id ?? null;
+    if (parentId && by[parentId]?.type !== PARENT_TYPE[i.type]) parentId = null;
+    return { ...i, parentId };
+  });
+}
+
+/** Throw the same plain message the API returns for a bad nesting. */
+async function checkHierarchy(s: IDBObjectStore, next: Issue, prevType?: Issue["type"]) {
+  const all = await req<Issue[]>(s.getAll());
+  const by: Record<string, Issue> = Object.fromEntries(all.map((i) => [i.id, i]));
+  const err = hierarchyError(next, by, prevType);
+  if (err) throw new Error(err);
+}
 
 /** IndexedDB-backed Repository. Seeds itself on first run. */
 export function createIdbRepository(): Repository {
@@ -70,6 +95,7 @@ export function createIdbRepository(): Repository {
     await tx([...STORES], "readwrite", (st) => {
       for (const n of STORES) st[n].clear();
       st.meta.put({ k: "me", v: s.me });
+      st.meta.put({ k: "v", v: DATA_VERSION });
       s.projects.forEach((p) => st.projects.put(p));
       s.users.forEach((u) => st.users.put(u));
       s.sprints.forEach((x) => st.sprints.put(x));
@@ -85,6 +111,13 @@ export function createIdbRepository(): Repository {
     async load(): Promise<Snapshot> {
       const seeded = await tx(["meta"], "readonly", (s) => req(s.meta.get("me")));
       if (!seeded) await writeSeed();
+      else
+        await tx(["meta", "issues"], "readwrite", async (s) => {
+          const v = await req<{ v: number } | undefined>(s.meta.get("v"));
+          if ((v?.v ?? 1) >= DATA_VERSION) return;
+          for (const i of migrateV1(await req<Issue[]>(s.issues.getAll()))) s.issues.put(i);
+          s.meta.put({ k: "v", v: DATA_VERSION });
+        });
       return tx(["meta", "projects", "users", "sprints", "issues"], "readonly", async (s) => {
         const [me, projects, users, sprints, issues] = await Promise.all([
           req<{ v: string }>(s.meta.get("me")),
@@ -108,7 +141,7 @@ export function createIdbRepository(): Repository {
           priority: "medium",
           assigneeId: null,
           reporterId: "u1",
-          epicId: null,
+          parentId: null,
           sprintId: null,
           points: null,
           labels: [],
@@ -119,6 +152,7 @@ export function createIdbRepository(): Repository {
           createdAt: t,
           updatedAt: t,
         };
+        await checkHierarchy(s.issues, issue);
         project.nextNumber++;
         s.projects.put(project);
         s.issues.put(issue);
@@ -131,17 +165,26 @@ export function createIdbRepository(): Repository {
         const cur = await req<Issue | undefined>(s.issues.get(id));
         if (!cur) throw new Error(`Issue ${id} not found`);
         const next = { ...cur, ...patch, updatedAt: now() };
+        await checkHierarchy(s.issues, next, cur.type);
         s.issues.put(next);
         return next;
       });
     },
 
     async deleteIssue(id) {
-      await tx(["issues"], "readwrite", (s) => void s.issues.delete(id));
+      // Children are orphaned, as ON DELETE SET NULL does on the server.
+      await tx(["issues"], "readwrite", async (s) => {
+        for (const c of await req<Issue[]>(s.issues.getAll()))
+          if (c.parentId === id) s.issues.put({ ...c, parentId: null });
+        s.issues.delete(id);
+      });
     },
 
     async restoreIssue(issue) {
-      await tx(["issues"], "readwrite", (s) => void s.issues.put(issue));
+      await tx(["issues"], "readwrite", async (s) => {
+        await checkHierarchy(s.issues, issue);
+        s.issues.put(issue);
+      });
       return (await getIssue(issue.id))!;
     },
 

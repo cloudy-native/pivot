@@ -16,7 +16,7 @@ const ID_FIELDS: &[&str] = &[
     "projectId",
     "assigneeId",
     "reporterId",
-    "epicId",
+    "parentId",
     "sprintId",
     "issueId",
     "authorId",
@@ -98,14 +98,14 @@ pub async fn insert(tx: &mut dyn Tx, ws: Uuid, me: Uuid) -> Result<()> {
     tx.exec(
         &format!(
             r#"INSERT INTO issues (id, workspace_id, project_id, key, type, summary, description, status, priority,
-               assignee_id, reporter_id, epic_id, sprint_id, points, labels, rank, created_at, updated_at)
+               assignee_id, reporter_id, parent_id, sprint_id, points, labels, rank, created_at, updated_at)
              SELECT r.id, CAST(:ws AS uuid), r."projectId", r.key, r.type, r.summary, r.description, r.status,
-               r.priority, r."assigneeId", r."reporterId", r."epicId", r."sprintId", r.points,
+               r.priority, r."assigneeId", r."reporterId", r."parentId", r."sprintId", r.points,
                ARRAY(SELECT jsonb_array_elements_text(r.labels)), r.rank,
                {AT}"createdAt" / 1000.0), {AT}"updatedAt" / 1000.0)
              FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS r(
                id uuid, "projectId" uuid, key text, type text, summary text, description text, status text,
-               priority text, "assigneeId" uuid, "reporterId" uuid, "epicId" uuid, "sprintId" uuid,
+               priority text, "assigneeId" uuid, "reporterId" uuid, "parentId" uuid, "sprintId" uuid,
                points numeric, labels jsonb, rank float8, "createdAt" bigint, "updatedAt" bigint)"#
         ),
         &[("ws", ws.clone()), ("rows", part("issues"))],
@@ -162,13 +162,13 @@ mod tests {
         let users = d["users"].as_array().unwrap();
         assert_eq!(users.len(), 1, "me is not re-inserted");
         let issues = d["issues"].as_array().unwrap();
-        assert_eq!(issues.len(), 60);
+        assert_eq!(issues.len(), 62);
         let ids: std::collections::HashSet<_> =
             issues.iter().map(|i| i["id"].as_str().unwrap()).collect();
         for i in issues {
             Uuid::parse_str(i["id"].as_str().unwrap()).unwrap();
-            if let Some(e) = i["epicId"].as_str() {
-                assert!(ids.contains(e), "epic link survives remap");
+            if let Some(e) = i["parentId"].as_str() {
+                assert!(ids.contains(e), "parent link survives remap");
             }
         }
         assert!(

@@ -1,3 +1,4 @@
+import { epicOf } from "../data/hierarchy";
 import type { Issue, IssueType, Priority, Sprint, Status, User } from "../data/types";
 import { PRIORITIES, STATUS_LABEL, STATUSES, TYPES } from "../data/types";
 
@@ -33,6 +34,8 @@ export const chip = (field: Field, values: string[], not = false): Chip => ({ id
 interface Ctx {
   me: string;
   activeSprint: string | null;
+  /** For the epic chip: a task's epic is its story's parent. */
+  issues: Record<string, Issue>;
 }
 
 function matches(i: Issue, c: Chip, ctx: Ctx): boolean {
@@ -47,7 +50,10 @@ function matches(i: Issue, c: Chip, ctx: Ctx): boolean {
     case "priority":
       return v.includes(i.priority);
     case "epic":
-      return v.some((x) => (x === "none" ? !i.epicId : i.epicId === x));
+    {
+      const e = epicOf(i, ctx.issues)?.id;
+      return v.some((x) => (x === "none" ? !e : e === x));
+    }
     case "sprint":
       return v.some((x) => (x === "active" ? i.sprintId === ctx.activeSprint : x === "none" ? !i.sprintId : i.sprintId === x));
     case "label":

@@ -1,6 +1,9 @@
 import type { Comment, Issue, IssueType, Priority, Snapshot, Sprint, Status, User } from "./types";
 
-/** Deterministic demo project: 5 epics, 3 sprints + backlog, 60 issues, 2 users. */
+/**
+ * Deterministic demo project: 5 epics, 3 sprints + backlog, 62 issues, 2 users.
+ * Every row follows epic → story → task/bug (see hierarchy.ts).
+ */
 
 const P = "p1";
 const users: User[] = [
@@ -74,7 +77,19 @@ const ROWS: Row[] = [
   [1, "task", "PCI scope review with security team", 2, "high", ["security"]],
   [2, "task", "Remove legacy search endpoint", 1, "low", ["backend"]],
   [3, "task", "SMS provider evaluation", 2, "lowest"],
+  // Added with the hierarchy (keys SF-61, SF-62) so tasks have a story to sit under.
+  [1, "story", "Card payments run on payment service v2", null, "highest", ["payments"]],
+  [4, "story", "Product pages meet the performance budget", null, "high", ["perf"]],
 ];
+
+/** Task/bug row → its story row. Stories hang off their row's epic. */
+const PARENT: Record<number, number> = {
+  2: 0, 3: 0, 5: 0, 7: 0, 8: 0, 9: 0, 51: 0,
+  13: 55, 15: 55, 16: 55, 17: 55, 18: 55, 19: 55, 21: 55, 52: 55,
+  25: 23, 26: 22, 28: 22, 30: 23, 31: 22, 53: 22,
+  35: 34, 36: 32, 37: 32, 39: 32, 40: 34, 41: 32, 54: 38,
+  42: 56, 43: 56, 44: 56, 45: 56, 46: 56, 48: 56, 49: 56, 50: 56,
+};
 
 const DESCRIPTIONS: Partial<Record<number, string>> = {
   0: "As a first-time shopper I want to enter my address without signing up so I can finish quickly.\n\nAcceptance criteria\n- Address form works without a session\n- Autocomplete on postcode\n- Errors inline, not on submit",
@@ -127,12 +142,13 @@ export function seed(): Snapshot & { comments: Comment[] } {
 
   const epicIds = EPICS.map(([summary, description], e) =>
     mk(
-      { type: "epic", summary, description, status: e === 4 ? "todo" : "in_progress", priority: "high", assigneeId: e % 2 ? "u2" : "u1", epicId: null, sprintId: null, points: null, labels: [], rank: e },
+      { type: "epic", summary, description, status: e === 4 ? "todo" : "in_progress", priority: "high", assigneeId: e % 2 ? "u2" : "u1", parentId: null, sprintId: null, points: null, labels: [], rank: e },
       40 - e,
       3 + e,
     ),
   );
 
+  const rowId = (r: number) => `i${EPICS.length + 1 + r}`;
   ROWS.forEach(([epic, type, summary, points, priority, labels = []], r) => {
     const a = ACTIVE.indexOf(r);
     const sprintId = CLOSED.includes(r) ? "s23" : a >= 0 ? "s24" : FUTURE.includes(r) ? "s25" : null;
@@ -146,7 +162,7 @@ export function seed(): Snapshot & { comments: Comment[] } {
         status,
         priority,
         assigneeId,
-        epicId: epicIds[epic],
+        parentId: type === "story" ? epicIds[epic] : PARENT[r] !== undefined ? rowId(PARENT[r]) : null,
         sprintId,
         points,
         labels,

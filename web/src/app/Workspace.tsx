@@ -1,6 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, lazy, Loading, Match, onSettled, Show, Switch } from "solid-js";
 import { canReset } from "../data/backend";
+import { CHILD_TYPES } from "../data/hierarchy";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
 import { Avatar, Kbd, Modal, MOD } from "./bits";
 import { Backlog } from "./Backlog";
@@ -25,6 +26,7 @@ import {
   setOpenId,
   setOverlay,
   setView,
+  toast,
   toasts,
   undoLast,
   updateIssue,
@@ -182,7 +184,7 @@ function Overlays(props: { o: Overlay; hasAuth: boolean }) {
         {(o) => <CommandBar query={o().query} hasAuth={props.hasAuth} />}
       </Match>
       <Match when={props.o.kind === "create" && (props.o as Extract<Overlay, { kind: "create" }>)}>
-        {(o) => <QuickCreate sprintId={o().sprintId} />}
+        {(o) => <QuickCreate sprintId={o().sprintId} parentId={o().parentId} type={o().type} />}
       </Match>
       <Match when={props.o.kind === "help"}>
         <Help />
@@ -267,6 +269,8 @@ const SHORTCUTS: [string, string][] = [
   ["p", "Change priority…"],
   ["m", "Comment"],
   ["e", "Edit summary"],
+  ["n", "New child: story in an epic, task or bug in a story"],
+  ["u", "Up to parent (task → story → epic)"],
   ["1 / g l", "Backlog"],
   ["2 / g b", "Board"],
   [`${MOD} Z`, "Undo"],
@@ -398,6 +402,22 @@ function useShortcuts() {
       case "e":
         e.preventDefault();
         if (target) openIssue(target, "summary");
+        return;
+      case "n":
+        e.preventDefault();
+        if (target) {
+          const i = db.issues[target];
+          if (i && CHILD_TYPES[i.type].length) openIssue(target, "child");
+          else if (i) toast(`A ${i.type} can't have children. Press u for its parent.`);
+        }
+        return;
+      case "u":
+        e.preventDefault();
+        if (target) {
+          const p = db.issues[target]?.parentId;
+          if (p && db.issues[p]) openIssue(p);
+          else toast("No parent");
+        }
         return;
     }
   };

@@ -52,7 +52,8 @@ export interface Issue {
   priority: Priority;
   assigneeId: string | null;
   reporterId: string;
-  epicId: string | null;
+  /** Epic for a story, story for a task or bug (see hierarchy.ts). */
+  parentId: string | null;
   sprintId: string | null;
   points: number | null;
   labels: string[];
@@ -80,7 +81,7 @@ export type IssuePatch = Partial<
     | "status"
     | "priority"
     | "assigneeId"
-    | "epicId"
+    | "parentId"
     | "sprintId"
     | "points"
     | "labels"

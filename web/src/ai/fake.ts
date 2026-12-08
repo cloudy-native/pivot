@@ -45,7 +45,9 @@ export interface Proposal {
   type: IssueType;
   summary: string;
   priority: Priority;
+  /** Epic the line is about (from keywords); parentId is derived from it and the type. */
   epicId: string | null;
+  parentId: string | null;
   assigneeId: string | null;
   points: number | null;
   labels: string[];
@@ -62,7 +64,7 @@ export interface Edit {
 export const SAMPLE_NOTES = `Checkout sync, Tuesday
 - Customers on iOS say the Apple Pay sheet closes and nothing happens. Urgent, it's live for 5% of traffic.
 - Sam to add a "save my details" checkbox for guest checkout so returning guests don't retype the address.
-- SF-27 search focus bug is hitting more people than we thought, bump it.
+- SF-32 search focus bug is hitting more people than we thought, bump it.
 - We need a weekly email to the team summarising failed payments by reason.
 - Product pages feel slow on 3G; someone should profile the image carousel.
 - Alex: write acceptance criteria for order tracking page before Thursday.`;
@@ -151,6 +153,7 @@ export function intake(text: string, c: Ctx): { proposals: Proposal[]; edits: Ed
       summary,
       priority,
       epicId: epic?.id ?? null,
+      parentId: pickParent(type, epic?.id ?? null, summary, c.issues),
       assigneeId: who?.id ?? null,
       points: type === "bug" ? 2 : summary.length > 60 ? 5 : 3,
       labels: hint === "performance" ? ["perf"] : [],
@@ -159,6 +162,28 @@ export function intake(text: string, c: Ctx): { proposals: Proposal[]; edits: Ed
     });
   });
   return { proposals, edits };
+}
+
+/**
+ * Where a proposed ticket goes in epic → story → task/bug: a story under the
+ * epic; a task or bug under the epic's story that shares the most words with
+ * it (or its first open story).
+ */
+export function pickParent(type: IssueType, epicId: string | null, summary: string, issues: Record<string, Issue>): string | null {
+  if (!epicId || type === "epic") return null;
+  if (type === "story") return epicId;
+  const words = sig(summary);
+  const stories = Object.values(issues)
+    .filter((i) => i.type === "story" && i.parentId === epicId)
+    .sort((a, b) => a.rank - b.rank);
+  let best: Issue | undefined;
+  let bestScore = 0;
+  for (const s of stories) {
+    let k = 0;
+    for (const w of sig(s.summary)) if (words.has(w)) k++;
+    if (k > bestScore) (best = s), (bestScore = k);
+  }
+  return (best ?? stories.find((s) => s.status !== "done") ?? stories[0])?.id ?? null;
 }
 
 // ---------- Ask: cited answers ----------

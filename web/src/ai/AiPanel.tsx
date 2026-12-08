@@ -2,7 +2,7 @@ import { createMemo, createSignal, For, Match, onSettled, Show, Switch } from "s
 import { PRIORITIES, type IssuePatch, type IssueType, type Priority } from "../data/types";
 import { MOD, TypeIcon } from "../app/bits";
 import { createIssue, db, deleteIssue, openIssue, pushUndo, setOverlay, updateIssue } from "../app/store";
-import { actual, ask, estimate, intake, SAMPLE_NOTES, type Answer, type Edit, type Proposal } from "./fake";
+import { actual, ask, estimate, intake, pickParent, SAMPLE_NOTES, type Answer, type Edit, type Proposal } from "./fake";
 import { cost, DEFAULT_MODEL, MODELS, money, tokens, type Usage } from "./models";
 
 type Mode = "ask" | "intake";
@@ -75,7 +75,7 @@ export default function AiPanel(props: { mode: Mode; text: string }) {
           summary: p.summary,
           type: p.type,
           priority: p.priority,
-          epicId: p.epicId,
+          parentId: p.parentId,
           assigneeId: p.assigneeId,
           points: p.points,
           labels: p.labels,
@@ -84,7 +84,7 @@ export default function AiPanel(props: { mode: Mode; text: string }) {
         },
         { undo: false },
       );
-      created.push({ id: i.id, key: i.key });
+      if (i) created.push({ id: i.id, key: i.key });
     }
     for (const e of edits().filter((x) => x.include)) {
       const cur = db.issues[e.issueId];
@@ -246,7 +246,10 @@ export default function AiPanel(props: { mode: Mode; text: string }) {
                       <select
                         value={p.type}
                         disabled={phase() === "applied"}
-                        onChange={(e) => patchP(p.tmp, { type: e.currentTarget.value as IssueType })}
+                        onChange={(e) => {
+                          const type = e.currentTarget.value as IssueType;
+                          patchP(p.tmp, { type, parentId: pickParent(type, p.epicId, p.summary, db.issues) });
+                        }}
                       >
                         <option value="story">Story</option>
                         <option value="task">Task</option>
@@ -266,7 +269,7 @@ export default function AiPanel(props: { mode: Mode; text: string }) {
                         <For each={PRIORITIES}>{(x) => <option value={x}>{x}</option>}</For>
                       </select>
                       <div class="meta muted small">
-                        {p.epicId ? `Epic: ${db.issues[p.epicId]?.summary}` : "No epic"} · {p.points ?? "?"} pts ·{" "}
+                        {p.parentId ? `Parent: ${db.issues[p.parentId]?.key} ${db.issues[p.parentId]?.summary}` : "No parent"} · {p.points ?? "?"} pts ·{" "}
                         {p.assigneeId ? db.users[p.assigneeId]?.name : "Unassigned"} · Backlog
                         <Show when={p.dupOf}>
                           {(d) => (

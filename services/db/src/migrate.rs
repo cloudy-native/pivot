@@ -3,8 +3,13 @@
 
 use crate::{Db, Result, finish, json, p, sqlsplit};
 
-pub const MIGRATIONS: &[(&str, &str)] =
-    &[("0001_init", include_str!("../migrations/0001_init.sql"))];
+pub const MIGRATIONS: &[(&str, &str)] = &[
+    ("0001_init", include_str!("../migrations/0001_init.sql")),
+    (
+        "0002_hierarchy",
+        include_str!("../migrations/0002_hierarchy.sql"),
+    ),
+];
 
 /// Apply pending migrations; returns the versions applied.
 pub async fn run(db: &Db) -> Result<Vec<String>> {

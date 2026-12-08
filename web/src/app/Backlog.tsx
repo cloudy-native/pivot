@@ -1,4 +1,5 @@
 import { createEffect, createSignal, Match, Show, Switch } from "solid-js";
+import { epicOf } from "../data/hierarchy";
 import { Avatar, PriorityIcon, StatusPill, TypeIcon, VirtualList } from "./bits";
 import { cursor, db, openId, openIssue, rankBetween, setCursor, setOverlay, updateIssue } from "./store";
 import { backlogRows, sections, type Row } from "./views";
@@ -148,7 +149,7 @@ function IssueRow(props: {
   onDrop: (e: DragEvent) => void;
 }) {
   const i = () => db.issues[props.id];
-  const epic = () => (i()?.epicId ? db.issues[i()!.epicId!] : undefined);
+  const epic = () => (i() ? epicOf(i()!, db.issues) : undefined);
   return (
     <Show when={i()}>
       {(issue) => (

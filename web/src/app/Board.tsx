@@ -1,6 +1,7 @@
 import { createSignal, For, Show } from "solid-js";
 import type { Status } from "../data/types";
 import { STATUS_LABEL, STATUSES } from "../data/types";
+import { epicOf } from "../data/hierarchy";
 import { Avatar, PriorityIcon, TypeIcon } from "./bits";
 import { epicColor } from "./Backlog";
 import { activeSprint, cursor, db, openId, openIssue, rankBetween, setCursor, setOverlay, updateIssue } from "./store";
@@ -87,7 +88,7 @@ export function Board() {
                       onClick={() => openIssue(issue.id)}
                     >
                       <p>{issue.summary}</p>
-                      <Show when={issue.epicId ? db.issues[issue.epicId] : undefined}>
+                      <Show when={epicOf(issue, db.issues)}>
                         {(e) => <span class={`epic ep-${epicColor(e().id)}`}>{e().summary}</span>}
                       </Show>
                       <footer>
