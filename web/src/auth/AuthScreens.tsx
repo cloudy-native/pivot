@@ -9,7 +9,7 @@ import {
   signUp,
   type SignInOutput,
 } from "aws-amplify/auth";
-import { useState } from "react";
+import { createSignal, Match, Switch } from "solid-js";
 import { Card, Field } from "./ui";
 
 type Screen = "signIn" | "passkey" | "signUp" | "confirmSignUp" | "forgot" | "reset" | "totp";
@@ -21,11 +21,11 @@ const PASSWORD_HINT = "12+ characters with upper, lower and a digit.";
  * emits `signedIn` on the auth Hub and App switches to the signed-in view.
  */
 export function AuthScreens() {
-  const [screen, setScreen] = useState<Screen>("signIn");
-  const [notice, setNotice] = useState<string>();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [code, setCode] = useState("");
+  const [screen, setScreen] = createSignal<Screen>("signIn");
+  const [notice, setNotice] = createSignal<string>();
+  const [email, setEmail] = createSignal("");
+  const [password, setPassword] = createSignal("");
+  const [code, setCode] = createSignal("");
 
   const go = (next: Screen, msg?: string) => {
     setNotice(msg);
@@ -33,7 +33,7 @@ export function AuthScreens() {
     setScreen(next);
   };
   const link = (label: string, next: Screen) => (
-    <button type="button" className="link" onClick={() => go(next)}>
+    <button type="button" class="link" onClick={() => go(next)}>
       {label}
     </button>
   );
@@ -46,7 +46,7 @@ export function AuthScreens() {
       case "CONFIRM_SIGN_IN_WITH_TOTP_CODE":
         return go("totp");
       case "CONFIRM_SIGN_UP":
-        await resendSignUpCode({ username: email });
+        await resendSignUpCode({ username: email() });
         return go("confirmSignUp", "Verify your email first. We sent a new code.");
       case "RESET_PASSWORD":
         return go("forgot", "Reset your password to continue.");
@@ -57,14 +57,14 @@ export function AuthScreens() {
     }
   };
 
-  switch (screen) {
-    case "signIn":
-      return (
+  return (
+    <Switch>
+      <Match when={screen() === "signIn"}>
         <Card
           title="Sign in"
           submit="Sign in"
-          notice={notice}
-          onSubmit={async () => handle(await signIn({ username: email, password }))}
+          notice={notice()}
+          onSubmit={async () => handle(await signIn({ username: email(), password: password() }))}
           footer={
             <>
               {link("Use a passkey", "passkey")}
@@ -73,73 +73,69 @@ export function AuthScreens() {
             </>
           }
         >
-          <Field label="Email" type="email" value={email} onChange={setEmail} autoComplete="username webauthn" />
-          <Field label="Password" type="password" value={password} onChange={setPassword} autoComplete="current-password" />
+          <Field label="Email" type="email" value={email()} onChange={setEmail} autocomplete="username webauthn" />
+          <Field label="Password" type="password" value={password()} onChange={setPassword} autocomplete="current-password" />
         </Card>
-      );
+      </Match>
 
-    case "passkey":
-      return (
+      <Match when={screen() === "passkey"}>
         <Card
           title="Sign in with a passkey"
           submit="Continue"
-          notice={notice}
+          notice={notice()}
           onSubmit={async () =>
             handle(
               await signIn({
-                username: email,
+                username: email(),
                 options: { authFlowType: "USER_AUTH", preferredChallenge: "WEB_AUTHN" },
               }),
             )
           }
           footer={link("Use a password", "signIn")}
         >
-          <Field label="Email" type="email" value={email} onChange={setEmail} autoComplete="username webauthn" />
+          <Field label="Email" type="email" value={email()} onChange={setEmail} autocomplete="username webauthn" />
         </Card>
-      );
+      </Match>
 
-    case "totp":
-      return (
+      <Match when={screen() === "totp"}>
         <Card
           title="Authenticator code"
           submit="Verify"
           notice="Enter the 6-digit code from your authenticator app."
-          onSubmit={async () => handle(await confirmSignIn({ challengeResponse: code.trim() }))}
+          onSubmit={async () => handle(await confirmSignIn({ challengeResponse: code().trim() }))}
           footer={link("Back", "signIn")}
         >
-          <Field label="Code" value={code} onChange={setCode} autoComplete="one-time-code" inputMode="numeric" />
+          <Field label="Code" value={code()} onChange={setCode} autocomplete="one-time-code" inputmode="numeric" />
         </Card>
-      );
+      </Match>
 
-    case "signUp":
-      return (
+      <Match when={screen() === "signUp"}>
         <Card
           title="Create account"
           submit="Create account"
           notice={PASSWORD_HINT}
           onSubmit={async () => {
             await signUp({
-              username: email,
-              password,
-              options: { userAttributes: { email }, autoSignIn: true },
+              username: email(),
+              password: password(),
+              options: { userAttributes: { email: email() }, autoSignIn: true },
             });
-            go("confirmSignUp", `We emailed a code to ${email}.`);
+            go("confirmSignUp", `We emailed a code to ${email()}.`);
           }}
           footer={link("Have an account? Sign in", "signIn")}
         >
-          <Field label="Email" type="email" value={email} onChange={setEmail} autoComplete="username" />
-          <Field label="Password" type="password" value={password} onChange={setPassword} autoComplete="new-password" />
+          <Field label="Email" type="email" value={email()} onChange={setEmail} autocomplete="username" />
+          <Field label="Password" type="password" value={password()} onChange={setPassword} autocomplete="new-password" />
         </Card>
-      );
+      </Match>
 
-    case "confirmSignUp":
-      return (
+      <Match when={screen() === "confirmSignUp"}>
         <Card
           title="Verify email"
           submit="Verify"
-          notice={notice}
+          notice={notice()}
           onSubmit={async () => {
-            const { nextStep } = await confirmSignUp({ username: email, confirmationCode: code.trim() });
+            const { nextStep } = await confirmSignUp({ username: email(), confirmationCode: code().trim() });
             if (nextStep.signUpStep === "COMPLETE_AUTO_SIGN_IN") return handle(await autoSignIn());
             go("signIn", "Email verified. Sign in.");
           }}
@@ -147,8 +143,8 @@ export function AuthScreens() {
             <>
               <button
                 type="button"
-                className="link"
-                onClick={() => resendSignUpCode({ username: email }).then(() => setNotice("New code sent."))}
+                class="link"
+                onClick={() => resendSignUpCode({ username: email() }).then(() => setNotice("New code sent."))}
               >
                 Resend code
               </button>
@@ -156,42 +152,41 @@ export function AuthScreens() {
             </>
           }
         >
-          <Field label="Code" value={code} onChange={setCode} autoComplete="one-time-code" inputMode="numeric" />
+          <Field label="Code" value={code()} onChange={setCode} autocomplete="one-time-code" inputmode="numeric" />
         </Card>
-      );
+      </Match>
 
-    case "forgot":
-      return (
+      <Match when={screen() === "forgot"}>
         <Card
           title="Reset password"
           submit="Send code"
-          notice={notice}
+          notice={notice()}
           onSubmit={async () => {
-            await resetPassword({ username: email });
-            go("reset", `If ${email} has an account, we emailed it a code.`);
+            await resetPassword({ username: email() });
+            go("reset", `If ${email()} has an account, we emailed it a code.`);
           }}
           footer={link("Back", "signIn")}
         >
-          <Field label="Email" type="email" value={email} onChange={setEmail} autoComplete="username" />
+          <Field label="Email" type="email" value={email()} onChange={setEmail} autocomplete="username" />
         </Card>
-      );
+      </Match>
 
-    case "reset":
-      return (
+      <Match when={screen() === "reset"}>
         <Card
           title="Choose a new password"
           submit="Reset password"
-          notice={notice ?? PASSWORD_HINT}
+          notice={notice() ?? PASSWORD_HINT}
           onSubmit={async () => {
-            await confirmResetPassword({ username: email, confirmationCode: code.trim(), newPassword: password });
+            await confirmResetPassword({ username: email(), confirmationCode: code().trim(), newPassword: password() });
             setPassword("");
             go("signIn", "Password changed. Sign in.");
           }}
           footer={link("Back", "signIn")}
         >
-          <Field label="Code" value={code} onChange={setCode} autoComplete="one-time-code" inputMode="numeric" />
-          <Field label="New password" type="password" value={password} onChange={setPassword} autoComplete="new-password" />
+          <Field label="Code" value={code()} onChange={setCode} autocomplete="one-time-code" inputmode="numeric" />
+          <Field label="New password" type="password" value={password()} onChange={setPassword} autocomplete="new-password" />
         </Card>
-      );
-  }
+      </Match>
+    </Switch>
+  );
 }

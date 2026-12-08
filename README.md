@@ -9,7 +9,7 @@ AI-first minimal work tracker on serverless AWS. Idle cost is ~$0: everything bi
 | `services/api` | Rust API Lambda (axum on `lambda_http`), modular monolith behind one HTTP API `$default` route |
 | `services/worker` | Rust SQS worker for domain events (partial batch failures, DLQ) |
 | `infra` | AWS CDK (TypeScript): one `Relay-<stage>` stack per stage, `dev` and `prod` |
-| `web` | React SPA (Vite, Amplify Auth): sign-up, sign-in, password reset, TOTP MFA, passkeys |
+| `web` | SolidJS 2 SPA (Vite, Amplify Auth): sign-up, sign-in, password reset, TOTP MFA, passkeys |
 
 ## Per stage (`Relay-dev`, `Relay-prod`)
 

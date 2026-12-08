@@ -1,6 +1,5 @@
 import { Amplify } from "aws-amplify";
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
+import { render } from "@solidjs/web";
 import { App } from "./App";
 import "./styles.css";
 
@@ -36,8 +35,4 @@ Amplify.configure({
   },
 });
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+render(() => <App />, document.getElementById("root")!);

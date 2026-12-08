@@ -33,7 +33,7 @@ const SPA_REWRITE = `function handler(event) {
 }`;
 
 /**
- * React SPA on private S3 behind CloudFront (OAC). `/api/*` is proxied to the
+ * SolidJS SPA on private S3 behind CloudFront (OAC). `/api/*` is proxied to the
  * HTTP API so the browser talks to one origin: no CORS, one cert later.
  */
 export class Web extends Construct {
