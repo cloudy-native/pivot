@@ -1,0 +1,8 @@
+node_modules/
+cdk.out/
+target/
+dist/
+*.js
+!infra/assets/**/*.js
+*.d.ts
+.DS_Store
