@@ -36,6 +36,10 @@ export const [db, setDb] = createStore<DB>({
   comments: {},
 });
 
+const onLoaded: ((me: string) => void)[] = [];
+/** Run `f(me)` after every (re)load, before the workspace renders. */
+export const afterLoad = (f: (me: string) => void) => void onLoaded.push(f);
+
 const byId = <T extends { id: string }>(xs: T[]) => Object.fromEntries(xs.map((x) => [x.id, x]));
 
 /** Next issue number, tracked outside the store: store reads lag until flush. */
@@ -43,6 +47,7 @@ let nextNumber = 0;
 
 export async function load() {
   const s = await repo.load();
+  onLoaded.forEach((f) => f(s.me));
   nextNumber = s.projects[0].nextNumber;
   setDb((d) => {
     d.me = s.me;

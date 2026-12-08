@@ -5,6 +5,7 @@ import type { IssuePatch } from "../data/types";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
 import { MOD, TypeIcon } from "./bits";
 import { chipLabel, parseQuery } from "./filters";
+import { boardGroup, setBoardGroup } from "./views";
 import {
   chips,
   cursor,
@@ -93,6 +94,13 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
     push({ id: "help", group: "Actions", label: "Keyboard shortcuts", hint: "?", run: () => setOverlay({ kind: "help" }) });
     push({ id: "gb", group: "Navigate", label: "Go to Backlog", hint: "1 / g l", run: () => setView("backlog") });
     push({ id: "gbd", group: "Navigate", label: "Go to Board", hint: "2 / g b", run: () => setView("board") });
+    push({
+      id: "grp",
+      group: "Actions",
+      label: boardGroup() === "epic" ? "Board: no grouping" : "Board: group by epic",
+      hint: "swimlanes",
+      run: () => (setBoardGroup(boardGroup() === "epic" ? "none" : "epic"), setView("board")),
+    });
     if (props.hasAuth) push({ id: "sec", group: "Navigate", label: "Security settings", run: () => setView("security") });
 
     if (words.length) {
