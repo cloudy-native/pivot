@@ -1,0 +1,24 @@
+{
+  "name": "relay-infra",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "build:lambdas": "cd ../services && cargo lambda build --release --arm64",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "synth": "cdk synth --strict",
+    "diff:dev": "cdk diff Relay-dev",
+    "deploy:dev": "npm run build:lambdas && cdk deploy Relay-dev",
+    "deploy:prod": "npm run build:lambdas && cdk deploy Relay-prod"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "2.278.0",
+    "constructs": "10.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "aws-cdk": "2.1149.0",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
+  }
+}

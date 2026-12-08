@@ -1,0 +1,26 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: services }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: infra/package-lock.json }
+      - run: pip install cargo-lambda
+      - run: cargo test --locked
+        working-directory: services
+      - run: cargo lambda build --release --arm64 --locked
+        working-directory: services
+      - run: npm ci && npm run typecheck && npm test && npx cdk synth --strict -q
+        working-directory: infra
+        env:
+          CDK_DEFAULT_ACCOUNT: "111111111111"
