@@ -4,12 +4,13 @@
   "type": "commonjs",
   "scripts": {
     "build:lambdas": "cd ../services && cargo lambda build --release --arm64",
+    "build:web": "cd ../web && npm ci && npm run build",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts",
     "synth": "cdk synth --strict",
     "diff:dev": "cdk diff Relay-dev",
-    "deploy:dev": "npm run build:lambdas && cdk deploy Relay-dev",
-    "deploy:prod": "npm run build:lambdas && cdk deploy Relay-prod"
+    "deploy:dev": "npm run build:lambdas && npm run build:web && cdk deploy Relay-dev",
+    "deploy:prod": "npm run build:lambdas && npm run build:web && cdk deploy Relay-prod"
   },
   "dependencies": {
     "aws-cdk-lib": "2.278.0",

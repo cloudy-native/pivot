@@ -2,6 +2,7 @@ import { CfnOutput, Stack, StackProps, Tags } from "aws-cdk-lib";
 import { Construct } from "constructs";
 import { StageConfig } from "./config";
 import { Api } from "./constructs/api";
+import { Auth } from "./constructs/auth";
 import { Events } from "./constructs/events";
 import { Web } from "./constructs/web";
 import { Worker } from "./constructs/worker";
@@ -16,13 +17,14 @@ export interface RelayStackProps extends StackProps {
 /**
  * Everything serverless for one stage, in one stack (no cross-stack exports to
  * get stuck on). Every resource here bills per request: idle cost is ~$0.
- * Aurora and Cognito land as separate stacks/stories and consume `api`.
+ * Cognito (Essentials plan) is free up to 10k MAU. Aurora lands separately.
  */
 export class RelayStack extends Stack {
   readonly events: Events;
   readonly api: Api;
   readonly worker: Worker;
   readonly web: Web;
+  readonly auth: Auth;
 
   constructor(scope: Construct, id: string, props: RelayStackProps) {
     super(scope, id, props);
@@ -37,7 +39,16 @@ export class RelayStack extends Stack {
       codeDir: props.workerCodeDir,
       queue: this.events.workQueue,
     });
-    this.web = new Web(this, "Web", { cfg, httpApi: this.api.httpApi, siteDir: props.siteDir });
+    this.web = new Web(this, "Web", { cfg, httpApi: this.api.httpApi });
+    this.auth = new Auth(this, "Auth", {
+      cfg,
+      webDomain: this.web.distribution.distributionDomainName,
+    });
+    this.web.deploySite(props.siteDir, {
+      region: this.region,
+      userPoolId: this.auth.userPool.userPoolId,
+      userPoolClientId: this.auth.client.userPoolClientId,
+    });
 
     new CfnOutput(this, "EventBusName", { value: this.events.bus.eventBusName });
   }

@@ -88,6 +88,25 @@ describe("RelayStack", () => {
     dev.resourceCountIs("AWS::CloudFront::OriginAccessControl", 1);
   });
 
+  it("has a Cognito pool with passkeys and optional TOTP, and a public SPA client", () => {
+    dev.hasResourceProperties("AWS::Cognito::UserPool", {
+      UserPoolTier: "ESSENTIALS",
+      MfaConfiguration: "OPTIONAL",
+      EnabledMfas: ["SOFTWARE_TOKEN_MFA"],
+      Policies: Match.objectLike({
+        SignInPolicy: { AllowedFirstAuthFactors: ["PASSWORD", "WEB_AUTHN"] },
+      }),
+      WebAuthnRelyingPartyID: { "Fn::GetAtt": [Match.stringLikeRegexp("Cdn"), "DomainName"] },
+      UsernameAttributes: ["email"],
+    });
+    dev.hasResourceProperties("AWS::Cognito::UserPoolClient", {
+      GenerateSecret: false,
+      AllowedOAuthFlows: Match.absent(),
+      ExplicitAuthFlows: Match.arrayWith(["ALLOW_USER_SRP_AUTH", "ALLOW_USER_AUTH"]),
+    });
+    prod.hasResourceProperties("AWS::Cognito::UserPool", { DeletionProtection: "ACTIVE" });
+  });
+
   it("retains data in prod only", () => {
     prod.hasResource("AWS::S3::Bucket", { DeletionPolicy: "Retain" });
     dev.hasResource("AWS::S3::Bucket", { DeletionPolicy: "Delete" });

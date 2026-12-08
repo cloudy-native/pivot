@@ -1,0 +1,75 @@
+import { CfnOutput, Duration, RemovalPolicy } from "aws-cdk-lib";
+import {
+  AccountRecovery,
+  FeaturePlan,
+  Mfa,
+  PasskeyUserVerification,
+  UserPool,
+  UserPoolClient,
+} from "aws-cdk-lib/aws-cognito";
+import { Construct } from "constructs";
+import { StageConfig } from "../config";
+
+export interface AuthProps {
+  cfg: StageConfig;
+  /** Host the SPA is served from (CloudFront domain): the passkey relying party. */
+  webDomain: string;
+}
+
+/**
+ * Cognito user pool + public SPA client. Essentials plan: needed for passkeys
+ * (choice-based USER_AUTH sign-in); 10k MAU/month free, so idle cost is $0.
+ * MFA is optional TOTP: Cognito rejects passwordless first factors when MFA is
+ * required, and a user-verified passkey already counts as two factors.
+ */
+export class Auth extends Construct {
+  readonly userPool: UserPool;
+  readonly client: UserPoolClient;
+
+  constructor(scope: Construct, id: string, props: AuthProps) {
+    super(scope, id);
+    const { cfg } = props;
+
+    this.userPool = new UserPool(this, "Users", {
+      userPoolName: `relay-${cfg.stage}`,
+      featurePlan: FeaturePlan.ESSENTIALS,
+      selfSignUpEnabled: true,
+      signInAliases: { email: true },
+      autoVerify: { email: true },
+      keepOriginal: { email: true },
+      standardAttributes: { email: { required: true, mutable: true } },
+      passwordPolicy: {
+        minLength: 12,
+        requireLowercase: true,
+        requireUppercase: true,
+        requireDigits: true,
+        requireSymbols: false,
+      },
+      accountRecovery: AccountRecovery.EMAIL_ONLY,
+      mfa: Mfa.OPTIONAL,
+      mfaSecondFactor: { otp: true, sms: false },
+      signInPolicy: { allowedFirstAuthFactors: { password: true, passkey: true } },
+      passkeyRelyingPartyId: props.webDomain,
+      passkeyUserVerification: PasskeyUserVerification.REQUIRED,
+      deletionProtection: cfg.retainData,
+      removalPolicy: cfg.retainData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
+    });
+
+    // Public browser client: no secret. USER_AUTH for passkeys; SRP for passwords.
+    this.client = this.userPool.addClient("Spa", {
+      userPoolClientName: `relay-spa-${cfg.stage}`,
+      generateSecret: false,
+      // Custom UI calls the Cognito API directly: no hosted UI, no OAuth redirects.
+      disableOAuth: true,
+      authFlows: { user: true, userSrp: true },
+      preventUserExistenceErrors: true,
+      enableTokenRevocation: true,
+      accessTokenValidity: Duration.minutes(60),
+      idTokenValidity: Duration.minutes(60),
+      refreshTokenValidity: Duration.days(30),
+    });
+
+    new CfnOutput(this, "UserPoolId", { value: this.userPool.userPoolId });
+    new CfnOutput(this, "UserPoolClientId", { value: this.client.userPoolClientId });
+  }
+}

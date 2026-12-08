@@ -23,8 +23,6 @@ import { StageConfig } from "../config";
 export interface WebProps {
   cfg: StageConfig;
   httpApi: HttpApi;
-  /** Built SPA (e.g. web/dist). */
-  siteDir: string;
 }
 
 // Paths without a file extension are client-side routes: serve index.html.
@@ -87,15 +85,21 @@ export class Web extends Construct {
       },
     });
 
+    new CfnOutput(this, "WebUrl", { value: `https://${this.distribution.distributionDomainName}` });
+  }
+
+  /**
+   * Upload the built SPA (e.g. web/dist) plus `/config.json`, the runtime
+   * config (Cognito ids) the SPA reads at startup, so one build fits any stage.
+   */
+  deploySite(siteDir: string, runtimeConfig: Record<string, string>): void {
     new BucketDeployment(this, "Deploy", {
-      sources: [Source.asset(props.siteDir)],
+      sources: [Source.asset(siteDir), Source.jsonData("config.json", runtimeConfig)],
       destinationBucket: this.bucket,
       distribution: this.distribution,
-      distributionPaths: ["/index.html"],
+      distributionPaths: ["/index.html", "/config.json"],
       cacheControl: [],
       memoryLimit: 256,
     });
-
-    new CfnOutput(this, "WebUrl", { value: `https://${this.distribution.distributionDomainName}` });
   }
 }
