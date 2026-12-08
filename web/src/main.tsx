@@ -1,38 +1,19 @@
-import { Amplify } from "aws-amplify";
 import { render } from "@solidjs/web";
-import { App } from "./App";
 import "./styles.css";
 
-interface RuntimeConfig {
-  region: string;
-  userPoolId: string;
-  userPoolClientId: string;
+/**
+ * Local mode (no Cognito env in dev, or VITE_AUTH=off): skip sign-in and
+ * never load Amplify. Otherwise boot the real auth flow.
+ */
+const env = import.meta.env;
+const local = env.VITE_AUTH === "off" || (env.DEV && !env.VITE_USER_POOL_ID);
+const root = document.getElementById("root")!;
+
+if (local) {
+  const { Workspace } = await import("./app/Workspace");
+  root.classList.add("app");
+  render(() => <Workspace />, root);
+} else {
+  const { boot } = await import("./boot");
+  await boot(root);
 }
-
-/** Deployed: /config.json from CDK. Local dev: VITE_* env vars. */
-async function loadConfig(): Promise<RuntimeConfig> {
-  const env = import.meta.env;
-  if (env.DEV && env.VITE_USER_POOL_ID) {
-    return {
-      region: env.VITE_REGION ?? "us-east-1",
-      userPoolId: env.VITE_USER_POOL_ID,
-      userPoolClientId: env.VITE_USER_POOL_CLIENT_ID,
-    };
-  }
-  const res = await fetch("/config.json", { cache: "no-store" });
-  if (!res.ok) throw new Error(`config.json: ${res.status}`);
-  return res.json();
-}
-
-const cfg = await loadConfig();
-Amplify.configure({
-  Auth: {
-    Cognito: {
-      userPoolId: cfg.userPoolId,
-      userPoolClientId: cfg.userPoolClientId,
-      loginWith: { email: true },
-    },
-  },
-});
-
-render(() => <App />, document.getElementById("root")!);
