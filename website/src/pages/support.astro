@@ -1,0 +1,34 @@
+---
+import Base from "../layouts/Base.astro";
+import { PRODUCT } from "../config";
+---
+<Base title="Support" description={`Get help with ${PRODUCT}.`}>
+  <section class="section" aria-labelledby="page-title">
+    <p class="overline">Support</p>
+    <h1 id="page-title" class="display">Support</h1>
+    <div class="notice cta" role="status">
+      <p class="notice-title">Placeholder</p>
+      <p>Support opens with early access. Contact details will be listed here.</p>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="faq-title">
+    <div class="section-head">
+      <h2 id="faq-title">Common questions</h2>
+    </div>
+    <div class="accordion">
+      <details>
+        <summary>Does the Jira import change anything in Jira?</summary>
+        <p>No. The import only reads. It never creates, edits or deletes anything in your Jira site.</p>
+      </details>
+      <details>
+        <summary>Can I undo something the AI did?</summary>
+        <p>Yes. Every AI change is an ordinary edit with a receipt, and you can undo it like any other.</p>
+      </details>
+      <details>
+        <summary>Where is the keyboard reference?</summary>
+        <p>Press <kbd>?</kbd> anywhere in the app. A full reference is planned for the <a href="/docs/">docs</a>.</p>
+      </details>
+    </div>
+  </section>
+</Base>

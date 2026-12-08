@@ -5,6 +5,10 @@
   "scripts": {
     "build:lambdas": "cd ../services && cargo lambda build --release --arm64",
     "build:web": "cd ../web && bun install --frozen-lockfile && bun run build",
+    "build:website": "cd ../website && bun install --frozen-lockfile && bun run build",
+    "diff:site:dev": "bun run build:website && cdk diff RelaySite-dev",
+    "deploy:site:dev": "bun run build:website && cdk deploy RelaySite-dev",
+    "deploy:site:prod": "bun run build:website && cdk deploy RelaySite-prod",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "synth": "cdk synth --strict",

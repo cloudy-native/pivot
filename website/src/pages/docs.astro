@@ -1,0 +1,39 @@
+---
+import Base from "../layouts/Base.astro";
+import { PRODUCT } from "../config";
+
+const outline = [
+  ["Getting started", ["Create a workspace", "Your first project", "Capture, then file"]],
+  ["The command bar", ["Open it with ⌘K", "Search, jump and act", "Ask a question"]],
+  ["Keyboard reference", ["Navigation", "Editing", "Views and filters"]],
+  ["Work hierarchy", ["Epics, stories, tasks and bugs", "Moving work between parents", "Orphans and how to file them"]],
+  ["Boards and sprints", ["Backlog", "Board grouped by epic", "Planning a sprint"]],
+  ["AI", ["Turning notes into tickets", "The delegation ladder", "Receipts: sources, diff, undo", "Models and cost"]],
+  ["Importing from Jira", ["What is read", "What is never written", "Mapping fields and keys"]],
+  ["API", ["Authentication", "Issues", "Errors an agent can repair"]],
+] as const;
+---
+<Base title="Docs" description={`${PRODUCT} documentation. Coming soon.`}>
+  <section class="section" aria-labelledby="page-title">
+    <p class="overline">Docs</p>
+    <h1 id="page-title" class="display">Documentation</h1>
+    <div class="notice cta" role="status">
+      <p class="notice-title">Coming soon</p>
+      <p>This is the planned outline. Pages will appear here as each feature ships.</p>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="outline-title">
+    <h2 id="outline-title" class="visually-hidden">Outline</h2>
+    <div class="split">
+      {outline.map(([head, items]) => (
+        <div>
+          <h3>{head}</h3>
+          <ul class="plain">
+            {items.map((i) => <li>{i}</li>)}
+          </ul>
+        </div>
+      ))}
+    </div>
+  </section>
+</Base>

@@ -35,7 +35,17 @@ jobs:
         working-directory: services
       - run: bun install --frozen-lockfile && bun run build && bun run seed:check
         working-directory: web
-      - run: bun install --frozen-lockfile && bun run typecheck && bun run test && bunx cdk synth --strict -q
+      - run: bun install --frozen-lockfile && bun run typecheck && bun run test && bun run build:website && bunx cdk synth --strict -q
         working-directory: infra
         env:
           CDK_DEFAULT_ACCOUNT: "111111111111"
+  website:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      # Build, then: astro check, dinsor-design lint (source + built pages), size and no-JS budget.
+      - run: bun install --frozen-lockfile && bun run build && bun run check
+        working-directory: website

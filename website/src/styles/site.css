@@ -1,0 +1,80 @@
+/* Page layout for the marketing site. Built only from dinsor-design tokens;
+   components (btn, card, tag, table, notice, accordion...) come from the system. */
+
+/* Keys: <kbd> is not in the system. Sans (keys are not code), so no mono font download. */
+kbd {
+  display: inline-block;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: var(--text-caption);
+  line-height: 1.45;
+}
+
+.hero { padding-bottom: var(--space-48); }
+.hero .row { margin-top: var(--space-32); }
+
+/* Command bar illustration: static HTML, no image, no script. */
+.cmdk { max-width: 640px; margin-top: var(--space-48); }
+.cmdk-input {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding-bottom: var(--space-16);
+  border-bottom: 1px solid var(--line);
+}
+.cmdk-input span { color: var(--ink-soft); }
+.cmdk-list { margin-top: var(--space-16); }
+.cmdk-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-8) var(--space-12);
+}
+.cmdk-list .indent-1 { padding-left: var(--space-24); }
+.cmdk-list .indent-2 { padding-left: var(--space-48); }
+.cmdk-receipt { margin-top: var(--space-16); }
+
+/* Numbered flow: serif numerals, no icons. */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-32); counter-reset: step; }
+.steps li { display: grid; grid-template-columns: var(--space-48) 1fr; gap: var(--space-16); counter-increment: step; }
+.steps li::before {
+  content: counter(step);
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: var(--text-metric);
+  line-height: 1.1;
+  color: var(--accent);
+}
+.steps h3 + p { margin-top: var(--space-8); }
+
+/* Two columns from 768 up. */
+.split { display: grid; gap: var(--space-32); }
+.split h3 { margin-bottom: var(--space-16); }
+
+.status { margin-top: var(--space-12); }
+.prose > * + * { margin-top: var(--space-16); }
+.prose h2 { margin-top: var(--space-48); }
+.prose h3 { margin-top: var(--space-32); }
+.prose ul, .prose ol { padding-left: var(--space-24); }
+.prose li + li { margin-top: var(--space-8); }
+
+.table-wrap { overflow-x: auto; }
+.site-footer nav { gap: var(--space-4) var(--space-16); }
+
+@media (min-width: 768px) {
+  .split { grid-template-columns: 1fr 1fr; }
+  .steps { grid-template-columns: 1fr 1fr; gap: var(--space-48) var(--space-32); }
+}
+.cta { margin-top: var(--space-24); }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
