@@ -9,17 +9,18 @@ AI-first minimal work tracker on serverless AWS. Idle cost is ~$0: everything bi
 | `services/api` | Rust API Lambda (axum on `lambda_http`), modular monolith behind one HTTP API `$default` route |
 | `services/worker` | Rust SQS worker for domain events (partial batch failures, DLQ) |
 | `infra` | AWS CDK (TypeScript): one `Relay-<stage>` stack per stage, `dev` and `prod` |
-| `web` | React SPA (later story). Until `web/dist` exists, a placeholder page ships |
+| `web` | React SPA (Vite, Amplify Auth): sign-up, sign-in, password reset, TOTP MFA, passkeys |
 
 ## Per stage (`Relay-dev`, `Relay-prod`)
 
 - CloudFront + private S3 (OAC) for the SPA; `/api/*` proxied to the HTTP API (same origin, no CORS)
 - API Gateway HTTP API, throttled, to the API Lambda (arm64, `provided.al2023`)
 - EventBridge bus `relay-<stage>`; rule `source: relay.*` to an SQS work queue + DLQ, drained by the worker
+- Cognito user pool (Essentials plan, free to 10k MAU): email sign-up, password or passkey sign-in, optional TOTP MFA. Passkey relying party is the CloudFront domain. The SPA reads pool ids from `/config.json`, written by CDK
 - Logs with fixed retention; no VPC, NAT, KMS keys, or provisioned concurrency
 - prod: termination protection, bucket and logs retained
 
-Aurora (DIN-353) and Cognito (DIN-354) come as separate stories; they hook into `RelayStack.api` (`httpApi` for the JWT authorizer, `handler` for DB grants).
+Aurora (DIN-353) hooks into `RelayStack.api` (`handler` for DB grants). The API has no JWT authorizer yet: it lands with the first protected route.
 
 ## Commands
 
@@ -28,7 +29,8 @@ Needs Rust, Node 24, and [cargo-lambda](https://www.cargo-lambda.info/) (`uv too
 ```bash
 cd services && cargo test
 cd infra && npm ci && npm test
-cd infra && npm run build:lambdas && npm run synth
+cd infra && npm run build:lambdas && npm run build:web && npm run synth
+cd web && cp .env.example .env.local && npm run dev   # fill in pool ids from Relay-dev outputs
 cd infra && npm run diff:dev
 ```
 

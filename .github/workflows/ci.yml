@@ -14,12 +14,19 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: services }
       - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm, cache-dependency-path: infra/package-lock.json }
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            infra/package-lock.json
+            web/package-lock.json
       - run: pip install cargo-lambda
       - run: cargo test --locked
         working-directory: services
       - run: cargo lambda build --release --arm64 --locked
         working-directory: services
+      - run: npm ci && npm run build
+        working-directory: web
       - run: npm ci && npm run typecheck && npm test && npx cdk synth --strict -q
         working-directory: infra
         env:

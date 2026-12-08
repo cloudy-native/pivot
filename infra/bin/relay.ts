@@ -15,11 +15,10 @@ for (const name of ["api", "worker"]) {
   }
 }
 
-// Until the frontend story lands, ship a placeholder page.
-const webDist = path.join(root, "web", "dist");
-const siteDir = existsSync(path.join(webDist, "index.html"))
-  ? webDist
-  : path.join(__dirname, "..", "assets", "placeholder");
+const siteDir = path.join(root, "web", "dist");
+if (!existsSync(path.join(siteDir, "index.html"))) {
+  throw new Error(`Missing ${siteDir}/index.html. Run: npm run build:web`);
+}
 
 // Account comes from the CLI profile; region defaults to us-east-1.
 const env = {
