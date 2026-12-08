@@ -1,5 +1,5 @@
 {
-  "app": "npx tsx bin/relay.ts",
+  "app": "bun bin/relay.ts",
   "watch": {
     "include": [
       "bin/**",

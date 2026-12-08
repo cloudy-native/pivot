@@ -1,0 +1,131 @@
+//! Relay data layer: Aurora PostgreSQL over the RDS Data API.
+//!
+//! Every query returns at most one text value (usually JSON built in SQL), so
+//! the backend interface stays tiny and the HTTP layer passes JSON through.
+//! Parameters are named (`:name`) text values; SQL casts them with `CAST`.
+//!
+//! Request traffic runs in a transaction as role `relay_app` with `app.ws` set,
+//! so row-level security confines it to one workspace (see `Db::begin_ws`).
+//! Admin work (migrations, provisioning, seeding) runs as the owner.
+
+use async_trait::async_trait;
+use std::sync::Arc;
+use uuid::Uuid;
+
+mod data_api;
+pub mod migrate;
+#[cfg(feature = "pg")]
+pub mod pg;
+pub mod repo;
+pub mod seed;
+pub mod sqlsplit;
+
+pub use data_api::DataApi;
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// Aurora is resuming from auto-pause (~15 s). Retry shortly.
+    #[error("database is resuming")]
+    Resuming,
+    #[error("not found")]
+    NotFound,
+    #[error("{0}")]
+    BadRequest(String),
+    #[error("{0}")]
+    Conflict(String),
+    #[error("{0}")]
+    Forbidden(String),
+    #[error("{0}")]
+    Other(String),
+}
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+impl Error {
+    /// Classify a Postgres error by SQLSTATE (class 22/23: the caller's fault).
+    pub fn from_sqlstate(state: &str, message: String) -> Self {
+        match state {
+            "23505" => Error::Conflict(message),
+            s if s.starts_with("22") || s.starts_with("23") => Error::BadRequest(message),
+            _ => Error::Other(message),
+        }
+    }
+}
+
+/// Named text parameters; `None` binds SQL NULL.
+pub type Params<'a> = &'a [(&'a str, Option<String>)];
+
+/// `Some(v.to_string())`, for building params.
+pub fn p(v: impl ToString) -> Option<String> {
+    Some(v.to_string())
+}
+
+#[async_trait]
+pub trait Tx: Send {
+    /// First column of the first row as text (`None`: no row, or NULL).
+    async fn query(&mut self, sql: &str, params: Params<'_>) -> Result<Option<String>>;
+    /// Run a statement; returns rows affected.
+    async fn exec(&mut self, sql: &str, params: Params<'_>) -> Result<u64>;
+    async fn commit(self: Box<Self>) -> Result<()>;
+    async fn rollback(self: Box<Self>) -> Result<()>;
+}
+
+#[async_trait]
+pub trait Backend: Send + Sync {
+    async fn begin(&self) -> Result<Box<dyn Tx>>;
+    /// One autocommit statement (first column of first row, as text).
+    async fn query(&self, sql: &str, params: Params<'_>) -> Result<Option<String>>;
+}
+
+/// Shared handle to a backend.
+#[derive(Clone)]
+pub struct Db(pub Arc<dyn Backend>);
+
+impl Db {
+    /// Owner transaction: bypasses row-level security. Admin paths only.
+    pub async fn begin_admin(&self) -> Result<Box<dyn Tx>> {
+        self.0.begin().await
+    }
+
+    /// Transaction confined to one workspace by row-level security.
+    pub async fn begin_ws(&self, ws: Uuid) -> Result<Box<dyn Tx>> {
+        let mut tx = self.0.begin().await?;
+        let set = tx
+            .query(
+                "SELECT set_config('role', 'relay_app', true) || set_config('app.ws', :ws, true)",
+                &[("ws", p(ws))],
+            )
+            .await;
+        match set {
+            Ok(_) => Ok(tx),
+            Err(e) => {
+                let _ = tx.rollback().await;
+                Err(e)
+            }
+        }
+    }
+
+    pub async fn query(&self, sql: &str, params: Params<'_>) -> Result<Option<String>> {
+        self.0.query(sql, params).await
+    }
+}
+
+/// Commit on success, roll back on error.
+pub async fn finish<T>(tx: Box<dyn Tx>, r: Result<T>) -> Result<T> {
+    match r {
+        Ok(v) => {
+            tx.commit().await?;
+            Ok(v)
+        }
+        Err(e) => {
+            let _ = tx.rollback().await;
+            Err(e)
+        }
+    }
+}
+
+/// Parse a JSON text result.
+pub fn json<T: serde::de::DeserializeOwned>(s: Option<String>) -> Result<T> {
+    let s = s.ok_or(Error::NotFound)?;
+    serde_json::from_str(&s).map_err(|e| Error::Other(format!("bad JSON from database: {e}")))
+}

@@ -4,22 +4,24 @@
   "type": "commonjs",
   "scripts": {
     "build:lambdas": "cd ../services && cargo lambda build --release --arm64",
-    "build:web": "cd ../web && npm ci && npm run build",
+    "build:web": "cd ../web && bun install --frozen-lockfile && bun run build",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test test/*.test.ts",
+    "test": "bun test",
     "synth": "cdk synth --strict",
     "diff:dev": "cdk diff Relay-dev",
-    "deploy:dev": "npm run build:lambdas && npm run build:web && cdk deploy Relay-dev",
-    "deploy:prod": "npm run build:lambdas && npm run build:web && cdk deploy Relay-prod"
+    "deploy:dev": "bun run build:lambdas && bun run build:web && cdk deploy Relay-dev",
+    "deploy:prod": "bun run build:lambdas && bun run build:web && cdk deploy Relay-prod",
+    "migrate:dev": "scripts/ops.sh dev migrate",
+    "reset:dev": "scripts/ops.sh dev reset"
   },
   "dependencies": {
     "aws-cdk-lib": "2.278.0",
     "constructs": "10.8.1"
   },
   "devDependencies": {
+    "@types/bun": "1.4.5",
     "@types/node": "24.19.4",
     "aws-cdk": "2.1149.0",
-    "tsx": "4.23.15",
     "typescript": "7.0.2"
   }
 }

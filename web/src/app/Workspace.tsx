@@ -1,5 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, lazy, Loading, Match, onSettled, Show, Switch } from "solid-js";
+import { canReset } from "../data/backend";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
 import { Avatar, Kbd, Modal, MOD } from "./bits";
 import { Backlog } from "./Backlog";
@@ -28,6 +29,7 @@ import {
   undoLast,
   updateIssue,
   view,
+  waking,
   type Overlay,
 } from "./store";
 import { navIds } from "./views";
@@ -50,7 +52,14 @@ export function Workspace(props: WorkspaceProps) {
   useShortcuts();
 
   return (
-    <Show when={db.ready} fallback={<div class="boot">{error() ?? "Loading…"}</div>}>
+    <Show
+      when={db.ready}
+      fallback={
+        <div class="boot">
+          {error() ?? (waking() ? "Waking the database (about 15 seconds)…" : "Loading…")}
+        </div>
+      }
+    >
       <div class={{ ws: true, withpanel: !!openId() }}>
         <nav class="side">
           <div class="brand">LucidRelay</div>
@@ -78,9 +87,11 @@ export function Workspace(props: WorkspaceProps) {
           <button class="navlink" onClick={() => setOverlay({ kind: "help" })}>
             Shortcuts <span class="muted small">?</span>
           </button>
-          <button class="navlink" onClick={resetDemo}>
-            Reset demo data
-          </button>
+          <Show when={canReset()}>
+            <button class="navlink" onClick={resetDemo}>
+              Reset demo data
+            </button>
+          </Show>
           <Show when={props.security}>
             <button class={{ navlink: true, on: view() === "security" }} onClick={() => setView("security")}>
               Security
@@ -107,7 +118,7 @@ export function Workspace(props: WorkspaceProps) {
             </h1>
             <span class="spacer" />
             <span class="sync muted small" title="Changes apply instantly and save in the background">
-              {pending() ? "Saving…" : "Saved"}
+              {waking() ? "Waking database…" : pending() ? "Saving…" : "Saved"}
             </span>
             <button class="ghost" onClick={() => setOverlay({ kind: "cmdk" })}>
               Search or ask… <Kbd>{MOD} K</Kbd>

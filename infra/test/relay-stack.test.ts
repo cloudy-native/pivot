@@ -21,6 +21,7 @@ function synth(stage: Stage): Template {
     cfg: STAGES[stage],
     apiCodeDir: fakeDir("bootstrap"),
     workerCodeDir: fakeDir("bootstrap"),
+    opsCodeDir: fakeDir("bootstrap"),
     siteDir: fakeDir("index.html"),
   });
   return Template.fromStack(stack);
@@ -34,7 +35,7 @@ describe("RelayStack", () => {
     dev.resourcePropertiesCountIs(
       "AWS::Lambda::Function",
       { Runtime: "provided.al2023", Architectures: ["arm64"], Handler: "bootstrap" },
-      2,
+      3,
     );
   });
 
@@ -42,9 +43,10 @@ describe("RelayStack", () => {
     for (const t of [dev, prod]) {
       for (const type of [
         "AWS::EC2::NatGateway",
-        "AWS::EC2::VPC",
+        "AWS::EC2::InternetGateway",
+        "AWS::EC2::VPCEndpoint",
+        "AWS::RDS::DBProxy",
         "AWS::KMS::Key",
-        "AWS::RDS::DBCluster",
         "AWS::ElastiCache::CacheCluster",
       ]) {
         t.resourceCountIs(type, 0);
@@ -54,9 +56,45 @@ describe("RelayStack", () => {
     }
   });
 
-  it("fronts the API with one throttled HTTP API $default route", () => {
+  it("runs Aurora Serverless v2 at 0 ACU with auto-pause and the Data API", () => {
+    for (const [t, pause, del] of [
+      [dev, 300, false],
+      [prod, 1800, true],
+    ] as const) {
+      t.hasResourceProperties("AWS::RDS::DBCluster", {
+        Engine: "aurora-postgresql",
+        EnableHttpEndpoint: true,
+        StorageEncrypted: true,
+        DeletionProtection: del,
+        ServerlessV2ScalingConfiguration: Match.objectLike({ MinCapacity: 0, SecondsUntilAutoPause: pause }),
+      });
+      t.hasResourceProperties("AWS::RDS::DBInstance", { DBInstanceClass: "db.serverless" });
+      t.resourceCountIs("Custom::Trigger", 1);
+    }
+    dev.hasResourceProperties("AWS::Lambda::Function", {
+      FunctionName: "relay-dev-ops",
+      Environment: { Variables: Match.objectLike({ ALLOW_DEMO_RESET: "true" }) },
+    });
+    prod.hasResourceProperties("AWS::Lambda::Function", {
+      FunctionName: "relay-prod-ops",
+      Environment: { Variables: Match.objectLike({ ALLOW_DEMO_RESET: "false" }) },
+    });
+    prod.hasResource("AWS::RDS::DBCluster", { DeletionPolicy: "Snapshot" });
+  });
+
+  it("fronts the API with a throttled HTTP API: public health, JWT everywhere else", () => {
     dev.resourceCountIs("AWS::ApiGatewayV2::Api", 1);
-    dev.hasResourceProperties("AWS::ApiGatewayV2::Route", { RouteKey: "$default" });
+    dev.hasResourceProperties("AWS::ApiGatewayV2::Route", {
+      RouteKey: "GET /api/health",
+      AuthorizationType: "NONE",
+    });
+    for (const m of ["GET", "POST", "PUT", "PATCH", "DELETE"]) {
+      dev.hasResourceProperties("AWS::ApiGatewayV2::Route", {
+        RouteKey: `${m} /api/{proxy+}`,
+        AuthorizationType: "JWT",
+      });
+    }
+    dev.hasResourceProperties("AWS::ApiGatewayV2::Authorizer", { AuthorizerType: "JWT" });
     prod.hasResourceProperties("AWS::ApiGatewayV2::Stage", {
       DefaultRouteSettings: { ThrottlingRateLimit: 100, ThrottlingBurstLimit: 200 },
     });

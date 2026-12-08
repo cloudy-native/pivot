@@ -8,26 +8,34 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04-arm
+    services:
+      # Integration tests for the API run against Postgres + pgvector.
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: relay
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: services }
-      - uses: actions/setup-node@v4
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            infra/package-lock.json
-            web/package-lock.json
+          bun-version-file: .bun-version
       - run: pip install cargo-lambda
       - run: cargo test --locked
         working-directory: services
+        env:
+          RELAY_TEST_PG: postgres://postgres@localhost:5432/relay
       - run: cargo lambda build --release --arm64 --locked
         working-directory: services
-      - run: npm ci && npm run build
+      - run: bun install --frozen-lockfile && bun run build && bun run seed:check
         working-directory: web
-      - run: npm ci && npm run typecheck && npm test && npx cdk synth --strict -q
+      - run: bun install --frozen-lockfile && bun run typecheck && bun run test && bunx cdk synth --strict -q
         working-directory: infra
         env:
           CDK_DEFAULT_ACCOUNT: "111111111111"
