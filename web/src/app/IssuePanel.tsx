@@ -119,6 +119,19 @@ export function IssuePanel(props: { id: string }) {
               if (v && v !== i().summary) set({ summary: v }, `Renamed ${i().key}`);
             }}
           />
+          <Show when={i().external}>
+            {(x) => (
+              <p class="muted small external">
+                Imported from Jira{" "}
+                <a href={x().url} target="_blank" rel="noopener noreferrer">
+                  {x().key} ↗
+                </a>
+                <Show when={x().attachments > 0}>
+                  {" "}· {x().attachments} attachment{x().attachments === 1 ? "" : "s"} not imported (open in Jira)
+                </Show>
+              </p>
+            )}
+          </Show>
           <div class="fields">
             {sel("status", "Status", STATUSES.map((s) => [s, STATUS_LABEL[s]]))}
             {sel("assigneeId", "Assignee", [["", "Unassigned"], ...Object.values(db.users).map((u) => [u.id, u.name] as [string, string])], (v) => v || null)}

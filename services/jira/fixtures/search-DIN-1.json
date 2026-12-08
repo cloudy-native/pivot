@@ -1,0 +1,416 @@
+{
+  "issues": [
+    {
+      "id": "10001",
+      "key": "DIN-1",
+      "self": "https://example.atlassian.net/rest/api/3/issue/10001",
+      "fields": {
+        "summary": "Guest checkout",
+        "description": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Let people buy without signing up."
+                }
+              ]
+            }
+          ]
+        },
+        "issuetype": {
+          "id": "10000",
+          "name": "Epic",
+          "subtask": false,
+          "hierarchyLevel": 1
+        },
+        "status": {
+          "name": "To Do",
+          "statusCategory": {
+            "key": "new"
+          }
+        },
+        "priority": {
+          "name": "High"
+        },
+        "assignee": null,
+        "reporter": {
+          "accountId": "acc-alice",
+          "displayName": "Alice Ng",
+          "emailAddress": "alice@example.com",
+          "active": true
+        },
+        "labels": [
+          "checkout"
+        ],
+        "created": "2026-10-01T10:00:00.000+0000",
+        "updated": "2026-11-20T12:30:00.000+0000",
+        "comment": {
+          "comments": [],
+          "maxResults": 20,
+          "total": 0,
+          "startAt": 0
+        },
+        "attachment": [],
+        "issuelinks": [],
+        "customfield_10020": null,
+        "customfield_10016": null
+      }
+    },
+    {
+      "id": "10002",
+      "key": "DIN-2",
+      "self": "https://example.atlassian.net/rest/api/3/issue/10002",
+      "fields": {
+        "summary": "Pay as guest",
+        "description": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "As a guest I can pay "
+                },
+                {
+                  "type": "text",
+                  "text": "without an account",
+                  "marks": [
+                    {
+                      "type": "strong"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "."
+                }
+              ]
+            },
+            {
+              "type": "bulletList",
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Card"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Apple Pay"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "mediaSingle",
+              "content": [
+                {
+                  "type": "media",
+                  "attrs": {
+                    "type": "file",
+                    "id": "abc"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "issuetype": {
+          "id": "10001",
+          "name": "Story",
+          "subtask": false,
+          "hierarchyLevel": 0
+        },
+        "status": {
+          "name": "In Progress",
+          "statusCategory": {
+            "key": "indeterminate"
+          }
+        },
+        "priority": {
+          "name": "Medium"
+        },
+        "assignee": {
+          "accountId": "acc-alice",
+          "displayName": "Alice Ng",
+          "emailAddress": "alice@example.com",
+          "active": true
+        },
+        "reporter": {
+          "accountId": "acc-bob",
+          "displayName": "Bob Ruiz",
+          "active": true
+        },
+        "labels": [],
+        "created": "2026-10-01T10:00:00.000+0000",
+        "updated": "2026-11-20T12:30:00.000+0000",
+        "comment": {
+          "comments": [
+            {
+              "id": "50001",
+              "author": {
+                "accountId": "acc-alice",
+                "displayName": "Alice Ng",
+                "emailAddress": "alice@example.com",
+                "active": true
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Started on this."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "created": "2026-11-02T09:00:00.000+0000",
+              "updated": "2026-11-02T09:00:00.000+0000"
+            },
+            {
+              "id": "50002",
+              "author": {
+                "accountId": "acc-bob",
+                "displayName": "Bob Ruiz",
+                "active": true
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Needs the new API."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "created": "2026-11-03T09:00:00.000+0000",
+              "updated": "2026-11-03T09:00:00.000+0000"
+            }
+          ],
+          "maxResults": 2,
+          "total": 3,
+          "startAt": 0
+        },
+        "attachment": [],
+        "issuelinks": [],
+        "customfield_10020": [
+          {
+            "id": 1,
+            "name": "DIN Sprint 1",
+            "state": "closed",
+            "boardId": 1,
+            "goal": "",
+            "originBoardId": 1,
+            "startDate": "2026-11-01T09:00:00.000Z",
+            "endDate": "2026-11-14T17:00:00.000Z"
+          },
+          {
+            "id": 2,
+            "name": "DIN Sprint 2",
+            "state": "active",
+            "boardId": 1,
+            "goal": "",
+            "originBoardId": 1,
+            "startDate": "2026-11-15T09:00:00.000Z",
+            "endDate": "2026-11-28T17:00:00.000Z"
+          }
+        ],
+        "customfield_10016": 5,
+        "parent": {
+          "id": "10001",
+          "key": "DIN-1",
+          "fields": {
+            "summary": "(parent)",
+            "issuetype": {
+              "id": "10000",
+              "name": "Epic",
+              "subtask": false,
+              "hierarchyLevel": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "10003",
+      "key": "DIN-3",
+      "self": "https://example.atlassian.net/rest/api/3/issue/10003",
+      "fields": {
+        "summary": "Wire payment form",
+        "description": null,
+        "issuetype": {
+          "id": "10002",
+          "name": "Task",
+          "subtask": false,
+          "hierarchyLevel": 0
+        },
+        "status": {
+          "name": "Code Review",
+          "statusCategory": {
+            "key": "indeterminate"
+          }
+        },
+        "priority": {
+          "name": "Blocker"
+        },
+        "assignee": {
+          "accountId": "acc-carol",
+          "displayName": "Carol Diaz",
+          "emailAddress": "carol@example.com",
+          "active": true
+        },
+        "reporter": {
+          "accountId": "acc-alice",
+          "displayName": "Alice Ng",
+          "emailAddress": "alice@example.com",
+          "active": true
+        },
+        "labels": [],
+        "created": "2026-10-01T10:00:00.000+0000",
+        "updated": "2026-11-20T12:30:00.000+0000",
+        "comment": {
+          "comments": [],
+          "maxResults": 20,
+          "total": 0,
+          "startAt": 0
+        },
+        "attachment": [],
+        "issuelinks": [],
+        "customfield_10020": [
+          {
+            "id": 2,
+            "name": "DIN Sprint 2",
+            "state": "active",
+            "boardId": 1,
+            "goal": "",
+            "originBoardId": 1,
+            "startDate": "2026-11-15T09:00:00.000Z",
+            "endDate": "2026-11-28T17:00:00.000Z"
+          }
+        ],
+        "customfield_10016": 3,
+        "parent": {
+          "id": "10001",
+          "key": "DIN-1",
+          "fields": {
+            "summary": "(parent)",
+            "issuetype": {
+              "id": "10000",
+              "name": "Epic",
+              "subtask": false,
+              "hierarchyLevel": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "10004",
+      "key": "DIN-4",
+      "self": "https://example.atlassian.net/rest/api/3/issue/10004",
+      "fields": {
+        "summary": "Card declined twice",
+        "description": null,
+        "issuetype": {
+          "id": "10003",
+          "name": "Bug",
+          "subtask": false,
+          "hierarchyLevel": 0
+        },
+        "status": {
+          "name": "Done",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "priority": {
+          "name": "Highest"
+        },
+        "assignee": null,
+        "reporter": {
+          "accountId": "acc-alice",
+          "displayName": "Alice Ng",
+          "emailAddress": "alice@example.com",
+          "active": true
+        },
+        "labels": [],
+        "created": "2026-10-01T10:00:00.000+0000",
+        "updated": "2026-11-20T12:30:00.000+0000",
+        "comment": {
+          "comments": [],
+          "maxResults": 20,
+          "total": 0,
+          "startAt": 0
+        },
+        "attachment": [],
+        "issuelinks": [
+          {
+            "id": "30001",
+            "type": {
+              "id": "1",
+              "name": "Blocks",
+              "inward": "is blocked by",
+              "outward": "blocks"
+            },
+            "outwardIssue": {
+              "id": "10002",
+              "key": "DIN-2"
+            }
+          }
+        ],
+        "customfield_10020": null,
+        "customfield_10016": null,
+        "parent": {
+          "id": "10001",
+          "key": "DIN-1",
+          "fields": {
+            "summary": "(parent)",
+            "issuetype": {
+              "id": "10000",
+              "name": "Epic",
+              "subtask": false,
+              "hierarchyLevel": 1
+            }
+          }
+        }
+      }
+    }
+  ],
+  "nextPageToken": "page-2",
+  "isLast": false
+}

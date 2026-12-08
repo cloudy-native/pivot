@@ -1,0 +1,23 @@
+{
+  "startAt": 0,
+  "maxResults": 50,
+  "total": 2,
+  "isLast": true,
+  "values": [
+    {
+      "id": "10100",
+      "key": "DIN",
+      "name": "Dinsor",
+      "projectTypeKey": "software",
+      "simplified": true,
+      "self": "https://example.atlassian.net/rest/api/3/project/10100"
+    },
+    {
+      "id": "10200",
+      "key": "OPS",
+      "name": "Operations",
+      "projectTypeKey": "business",
+      "simplified": false
+    }
+  ]
+}

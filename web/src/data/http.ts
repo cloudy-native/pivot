@@ -13,11 +13,13 @@ export interface HttpOptions {
 const RESUME_BUDGET_MS = 60_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Repository over the Relay REST API (services/api). */
-export function createHttpRepository(opts: HttpOptions): Repository {
+export type ApiCall = <T>(method: string, path: string, body?: unknown) => Promise<T>;
+
+/** Authenticated JSON calls to `/api<path>`, waiting out an Aurora resume. */
+export function createApiCaller(opts: HttpOptions): ApiCall {
   const base = opts.base ?? "";
 
-  async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  return async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
     const started = Date.now();
     let waking = false;
     try {
@@ -44,8 +46,12 @@ export function createHttpRepository(opts: HttpOptions): Repository {
     } finally {
       if (waking) opts.onWaking?.(false);
     }
-  }
+  };
+}
 
+/** Repository over the Relay REST API (services/api). */
+export function createHttpRepository(opts: HttpOptions): Repository {
+  const call = createApiCaller(opts);
   return {
     load: () => call<Snapshot>("GET", "/snapshot"),
     createIssue: (input) => call<Issue>("POST", "/issues", input),

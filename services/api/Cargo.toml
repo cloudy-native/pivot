@@ -6,6 +6,8 @@ publish.workspace = true
 
 [dependencies]
 db.workspace = true
+importer.workspace = true
+jira.workspace = true
 lambda_http.workspace = true
 axum.workspace = true
 tokio.workspace = true
@@ -16,6 +18,8 @@ tracing-subscriber.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+importer = { workspace = true, features = ["fixtures"] }
+async-trait.workspace = true
 db = { workspace = true, features = ["pg"] }
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"

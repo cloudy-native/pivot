@@ -1,0 +1,84 @@
+{
+  "startAt": 0,
+  "maxResults": 100,
+  "total": 3,
+  "comments": [
+    {
+      "id": "50001",
+      "author": {
+        "accountId": "acc-alice",
+        "displayName": "Alice Ng",
+        "emailAddress": "alice@example.com",
+        "active": true
+      },
+      "body": {
+        "type": "doc",
+        "version": 1,
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Started on this."
+              }
+            ]
+          }
+        ]
+      },
+      "created": "2026-11-02T09:00:00.000+0000",
+      "updated": "2026-11-02T09:00:00.000+0000"
+    },
+    {
+      "id": "50002",
+      "author": {
+        "accountId": "acc-bob",
+        "displayName": "Bob Ruiz",
+        "active": true
+      },
+      "body": {
+        "type": "doc",
+        "version": 1,
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Needs the new API."
+              }
+            ]
+          }
+        ]
+      },
+      "created": "2026-11-03T09:00:00.000+0000",
+      "updated": "2026-11-03T09:00:00.000+0000"
+    },
+    {
+      "id": "50003",
+      "author": {
+        "accountId": "acc-carol",
+        "displayName": "Carol Diaz",
+        "emailAddress": "carol@example.com",
+        "active": true
+      },
+      "body": {
+        "type": "doc",
+        "version": 1,
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "API is live."
+              }
+            ]
+          }
+        ]
+      },
+      "created": "2026-11-04T09:00:00.000+0000",
+      "updated": "2026-11-04T09:00:00.000+0000"
+    }
+  ]
+}

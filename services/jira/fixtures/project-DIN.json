@@ -1,0 +1,8 @@
+{
+  "id": "10100",
+  "key": "DIN",
+  "name": "Dinsor",
+  "projectTypeKey": "software",
+  "simplified": true,
+  "self": "https://example.atlassian.net/rest/api/3/project/10100"
+}

@@ -8,6 +8,7 @@ import { Backlog } from "./Backlog";
 import { Board } from "./Board";
 import { CommandBar } from "./CommandBar";
 import { FilterBar, focusFilter } from "./FilterBar";
+import { Import } from "./Import";
 import { IssuePanel } from "./IssuePanel";
 import { QuickCreate } from "./QuickCreate";
 import { Settings } from "./Settings";
@@ -23,6 +24,7 @@ import {
   overlay,
   pending,
   resetDemo,
+  selectProject,
   setCursor,
   setOpenId,
   setOverlay,
@@ -68,8 +70,17 @@ export function Workspace(props: WorkspaceProps) {
           <div class="brand">LucidRelay</div>
           <div class="proj">
             <span class="projicon">{db.project?.key}</span>
-            <div>
-              <b>{db.project?.name}</b>
+            <div class="ellipsis">
+              <Show when={db.projects.length > 1} fallback={<b>{db.project?.name}</b>}>
+                <select
+                  class="projpick"
+                  aria-label="Project"
+                  value={db.project?.id}
+                  onChange={(e) => selectProject(e.currentTarget.value)}
+                >
+                  <For each={db.projects}>{(p) => <option value={p.id}>{p.name}</option>}</For>
+                </select>
+              </Show>
               <div class="muted small">Software project</div>
             </div>
           </div>
@@ -89,6 +100,9 @@ export function Workspace(props: WorkspaceProps) {
           <span class="spacer" />
           <button class="navlink" onClick={() => setOverlay({ kind: "help" })}>
             Shortcuts <span class="muted small">?</span>
+          </button>
+          <button class={{ navlink: true, on: view() === "import" }} onClick={() => setView("import")}>
+            Import from Jira <span class="muted small">g i</span>
           </button>
           <button class={{ navlink: true, on: view() === "settings" }} onClick={() => setView("settings")}>
             Settings <span class="muted small">g s</span>
@@ -126,7 +140,9 @@ export function Workspace(props: WorkspaceProps) {
                   ? "Security"
                   : view() === "settings"
                     ? "Settings"
-                    : "Backlog"}
+                    : view() === "import"
+                      ? "Import from Jira"
+                      : "Backlog"}
             </h1>
             <span class="spacer" />
             <span class="sync muted small" title="Changes apply instantly and save in the background">
@@ -151,6 +167,9 @@ export function Workspace(props: WorkspaceProps) {
             </Match>
             <Match when={view() === "settings"}>
               <Settings />
+            </Match>
+            <Match when={view() === "import"}>
+              <Import />
             </Match>
             <Match when={view() === "security" && props.security}>
               <div class="secwrap">{props.security!()}</div>
@@ -287,6 +306,7 @@ const SHORTCUTS: [string, string][] = [
   ["1 / g l", "Backlog"],
   ["2 / g b", "Board"],
   ["g s", "Settings: priorities, work style, persona"],
+  ["g i", "Import from Jira (read-only)"],
   [`${MOD} Z`, "Undo"],
   ["?", "This help"],
 ];
@@ -363,6 +383,7 @@ function useShortcuts() {
       if (e.key === "b") return setView("board");
       if (e.key === "l") return setView("backlog");
       if (e.key === "s") return setView("settings");
+      if (e.key === "i") return setView("import");
     }
     switch (e.key) {
       case "g":

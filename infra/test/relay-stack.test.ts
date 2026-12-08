@@ -22,6 +22,7 @@ function synth(stage: Stage): Template {
     apiCodeDir: fakeDir("bootstrap"),
     workerCodeDir: fakeDir("bootstrap"),
     opsCodeDir: fakeDir("bootstrap"),
+    importerCodeDir: fakeDir("bootstrap"),
     siteDir: fakeDir("index.html"),
   });
   return Template.fromStack(stack);
@@ -35,7 +36,7 @@ describe("RelayStack", () => {
     dev.resourcePropertiesCountIs(
       "AWS::Lambda::Function",
       { Runtime: "provided.al2023", Architectures: ["arm64"], Handler: "bootstrap" },
-      3,
+      4,
     );
   });
 
@@ -143,6 +144,31 @@ describe("RelayStack", () => {
       ExplicitAuthFlows: Match.arrayWith(["ALLOW_USER_SRP_AUTH", "ALLOW_USER_AUTH"]),
     });
     prod.hasResourceProperties("AWS::Cognito::UserPool", { DeletionProtection: "ACTIVE" });
+  });
+
+  it("runs the Jira importer from its own queue, with a sealing key the API can read", () => {
+    dev.hasResourceProperties("AWS::Lambda::EventSourceMapping", {
+      BatchSize: 1,
+      FunctionResponseTypes: ["ReportBatchItemFailures"],
+      ScalingConfig: { MaximumConcurrency: 2 },
+    });
+    dev.hasResourceProperties("AWS::SQS::Queue", {
+      VisibilityTimeout: 1800,
+      RedrivePolicy: Match.objectLike({ maxReceiveCount: 5 }),
+    });
+    dev.hasResourceProperties("AWS::SecretsManager::Secret", {
+      GenerateSecretString: { PasswordLength: 64, ExcludePunctuation: true },
+    });
+    // The API gets the queue URL and secret ARN.
+    dev.hasResourceProperties("AWS::Lambda::Function", {
+      Description: "Relay API (dev)",
+      Environment: {
+        Variables: Match.objectLike({
+          IMPORT_QUEUE_URL: Match.anyValue(),
+          JIRA_SEAL_SECRET_ARN: Match.anyValue(),
+        }),
+      },
+    });
   });
 
   it("retains data in prod only", () => {

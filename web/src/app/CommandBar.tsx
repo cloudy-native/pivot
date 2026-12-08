@@ -15,6 +15,7 @@ import {
   openIssue,
   openSprints,
   resetDemo,
+  selectProject,
   setChips,
   setOverlay,
   setView,
@@ -101,6 +102,10 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
       hint: "swimlanes",
       run: () => (setBoardGroup(boardGroup() === "epic" ? "none" : "epic"), setView("board")),
     });
+    push({ id: "imp", group: "Navigate", label: "Import from Jira (read-only)", hint: "g i", run: () => setView("import") });
+    for (const p of db.projects)
+      if (p.id !== db.project?.id)
+        push({ id: `proj-${p.id}`, group: "Navigate", label: `Switch to project ${p.name} (${p.key})`, run: () => selectProject(p.id) });
     push({ id: "set", group: "Navigate", label: "Open settings: priorities, work style, persona", hint: "g s", run: () => setView("settings") });
     if (props.hasAuth) push({ id: "sec", group: "Navigate", label: "Security settings", run: () => setView("security") });
 

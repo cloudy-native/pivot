@@ -70,6 +70,8 @@ export interface Issue {
   rank: number;
   createdAt: string;
   updatedAt: string;
+  /** Where an imported issue came from (read-only reference). */
+  external?: { source: "jira"; key: string; url: string; attachments: number };
 }
 
 export interface Comment {

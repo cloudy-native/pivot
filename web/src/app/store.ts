@@ -20,6 +20,7 @@ interface DB {
   ready: boolean;
   me: string;
   project: Project | null;
+  projects: Project[];
   users: Record<string, User>;
   sprints: Record<string, Sprint>;
   issues: Record<string, Issue>;
@@ -30,6 +31,7 @@ export const [db, setDb] = createStore<DB>({
   ready: false,
   me: "u1",
   project: null,
+  projects: [],
   users: {},
   sprints: {},
   issues: {},
@@ -45,24 +47,38 @@ const byId = <T extends { id: string }>(xs: T[]) => Object.fromEntries(xs.map((x
 /** Next issue number, tracked outside the store: store reads lag until flush. */
 let nextNumber = 0;
 
+const PROJECT_KEY = "lr.project";
+
+/** Load everything, showing one project (the last one picked, else the first). */
 export async function load() {
   const s = await repo.load();
   onLoaded.forEach((f) => f(s.me));
-  nextNumber = s.projects[0].nextNumber;
+  const picked = localStorage.getItem(PROJECT_KEY);
+  const project = s.projects.find((p) => p.id === picked) ?? s.projects[0];
+  nextNumber = project.nextNumber;
   setDb((d) => {
     d.me = s.me;
-    d.project = s.projects[0];
+    d.project = project;
+    d.projects = s.projects;
     d.users = byId(s.users);
-    d.sprints = byId(s.sprints);
-    d.issues = byId(s.issues);
+    d.sprints = byId(s.sprints.filter((x) => x.projectId === project.id));
+    d.issues = byId(s.issues.filter((x) => x.projectId === project.id));
     d.comments = {};
     d.ready = true;
   });
 }
 
+/** Switch project (reloads, so the board and backlog are current). */
+export async function selectProject(id: string) {
+  localStorage.setItem(PROJECT_KEY, id);
+  setOpenId(null);
+  setCursor(null);
+  await load();
+}
+
 // ---------- UI state ----------
 
-export type View = "backlog" | "board" | "settings" | "security";
+export type View = "backlog" | "board" | "settings" | "security" | "import";
 export const [view, setView] = createSignal<View>("backlog");
 /** Keyboard cursor (highlighted row/card). */
 export const [cursor, setCursor] = createSignal<string | null>(null);

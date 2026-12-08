@@ -265,3 +265,21 @@ ins { color: light-dark(#006644, #8fe0b6); text-decoration: none; font-weight: 6
 .settings textarea { width: 100%; }
 .diff .why { color: var(--accent); }
 .receipt .prefsused { margin-top: 4px; }
+
+/* Import from Jira */
+.import { max-width: 820px; }
+.import .promise { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 6px; padding: 12px 14px; }
+.import .err { color: var(--danger); }
+.import .projlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 14px; }
+.import .check { display: flex; gap: 8px; align-items: center; }
+.import .row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.import .progress { margin: 0; }
+.import .report { display: grid; gap: 10px; }
+.import .report h3 { margin: 6px 0 0; font-size: 14px; }
+.import .counts { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.import .maps { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; align-items: start; }
+.maptable { border-collapse: collapse; font-size: 12px; width: 100%; }
+.maptable th, .maptable td { text-align: left; padding: 3px 8px 3px 0; border-bottom: 1px solid var(--line); }
+.maptable th { color: var(--muted); font-weight: 600; }
+.projpick { font-weight: 700; max-width: 140px; border: 0; background: transparent; padding: 0; }
+.external { margin: 0 0 8px; }
