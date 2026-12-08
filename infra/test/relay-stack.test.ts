@@ -14,10 +14,10 @@ function fakeDir(file: string): string {
   return dir;
 }
 
-function synth(stage: Stage): Template {
+function synth(stage: Stage, region = "us-east-1"): Template {
   const app = new App();
   const stack = new RelayStack(app, `Relay-${stage}`, {
-    env: { account: "111111111111", region: "us-east-1" },
+    env: { account: "111111111111", region },
     cfg: STAGES[stage],
     apiCodeDir: fakeDir("bootstrap"),
     workerCodeDir: fakeDir("bootstrap"),
@@ -31,6 +31,22 @@ function synth(stage: Stage): Template {
 describe("RelayStack", () => {
   const dev = synth("dev");
   const prod = synth("prod");
+
+  it("names account-global CloudFront resources per stage and region", () => {
+    // OACs and CloudFront Functions are global: the same stage deployed to two
+    // regions of one account must not reuse a name.
+    const names = (t: Template) => [
+      ...Object.values(t.findResources("AWS::CloudFront::OriginAccessControl")).map(
+        (r) => r.Properties.OriginAccessControlConfig.Name,
+      ),
+      ...Object.values(t.findResources("AWS::CloudFront::Function")).map((r) => r.Properties.Name),
+    ];
+    const east = names(dev);
+    const bkk = names(synth("dev", "ap-southeast-7"));
+    assert.equal(east.length, 2);
+    assert.ok(east.includes("relay-dev-us-east-1-site"));
+    for (const n of bkk) assert.ok(!east.includes(n), `${n} collides across regions`);
+  });
 
   it("runs app Lambdas as Rust on arm64", () => {
     dev.resourcePropertiesCountIs(

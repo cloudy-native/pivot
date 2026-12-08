@@ -3,7 +3,8 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
-    "build:lambdas": "cd ../services && cargo lambda build --release --arm64",
+    "preflight": "scripts/preflight.sh",
+    "build:lambdas": "scripts/preflight.sh && cd ../services && cargo lambda build --release --arm64",
     "build:web": "cd ../web && bun install --frozen-lockfile && bun run build",
     "build:website": "cd ../website && bun install --frozen-lockfile && bun run build",
     "diff:site:dev": "bun run build:website && cdk diff RelaySite-dev",
