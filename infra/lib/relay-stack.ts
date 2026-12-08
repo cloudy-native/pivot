@@ -1,4 +1,4 @@
-import { CfnOutput, Stack, StackProps, Tags } from "aws-cdk-lib";
+import { CfnOutput, Fn, Stack, StackProps, Tags } from "aws-cdk-lib";
 import { Construct } from "constructs";
 import { StageConfig } from "./config";
 import { Api } from "./constructs/api";
@@ -34,11 +34,13 @@ export class RelayStack extends Stack {
   readonly importer: Importer;
 
   /**
-   * Fixed AZ names instead of a context lookup, so synth needs no AWS
-   * credentials (CI). Every region has "a" and "b".
+   * First two AZs resolved by CloudFormation (Fn::GetAZs) at deploy time, not
+   * a context lookup, so synth needs no AWS credentials (CI) and no AZ name is
+   * hardcoded (cfn-lint W3010). GetAZs lists AZs in name order, so this picks
+   * the same "a" and "b" zones the subnets were created in.
    */
   override get availabilityZones(): string[] {
-    return [`${this.region}a`, `${this.region}b`];
+    return [Fn.select(0, Fn.getAzs()), Fn.select(1, Fn.getAzs())];
   }
 
   constructor(scope: Construct, id: string, props: RelayStackProps) {
