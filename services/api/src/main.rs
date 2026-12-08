@@ -6,7 +6,7 @@ use axum::{
     extract::{FromRequestParts, Path, State},
     http::{HeaderValue, StatusCode, header, request::Parts},
     response::{IntoResponse, Response},
-    routing::{get, post, put},
+    routing::{get, patch, post, put},
 };
 use db::{Db, Error, repo};
 use lambda_http::request::RequestContext;
@@ -18,9 +18,13 @@ use std::{
 };
 use uuid::Uuid;
 
+mod import;
+
 #[derive(Clone)]
 struct App {
     db: Db,
+    /// Jira import (queue, sealing key, Jira client); None where not configured.
+    import: Option<importer::Services>,
     /// Cognito sub -> workspace context, so warm requests skip the lookup.
     ctx_cache: Arc<Mutex<HashMap<String, repo::Ctx>>>,
 }
@@ -38,7 +42,9 @@ fn router(app: App) -> Router {
             "/api/issues/{id}/comments",
             get(list_comments).post(add_comment),
         )
+        .route("/api/me", patch(update_me))
         .route("/api/admin/reset", post(reset))
+        .merge(import::routes())
         .fallback(not_found)
         .with_state(app)
 }
@@ -196,6 +202,15 @@ async fn add_comment(
     ))
 }
 
+/// The caller's working preferences, read by the AI.
+async fn update_me(
+    State(app): State<App>,
+    Caller(ctx): Caller,
+    Json(body): Json<Value>,
+) -> ApiResult<Json<Value>> {
+    Ok(Json(repo::update_profile(&app.db, ctx, &body).await?))
+}
+
 /// Wipe and reseed the caller's workspace (dev stage only).
 async fn reset(State(app): State<App>, Caller(ctx): Caller) -> ApiResult<StatusCode> {
     repo::reset_workspace(&app.db, ctx).await?;
@@ -215,8 +230,13 @@ async fn main() -> Result<(), lambda_http::Error> {
         .without_time()
         .init();
     let db = Db(Arc::new(db::DataApi::from_env(false).await?));
+    let import = match std::env::var("IMPORT_QUEUE_URL") {
+        Ok(_) => Some(importer::aws::services_from_env().await?),
+        Err(_) => None,
+    };
     lambda_http::run(router(App {
         db,
+        import,
         ctx_cache: Default::default(),
     }))
     .await

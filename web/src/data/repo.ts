@@ -1,4 +1,4 @@
-import type { Comment, Issue, IssuePatch, NewIssue, Snapshot } from "./types";
+import type { Comment, Issue, IssuePatch, NewIssue, ProfilePatch, Snapshot, User } from "./types";
 
 /**
  * The only data boundary the UI knows about. The prototype backs it with
@@ -14,6 +14,8 @@ export interface Repository {
   restoreIssue(issue: Issue): Promise<Issue>;
   listComments(issueId: string): Promise<Comment[]>;
   addComment(issueId: string, body: string): Promise<Comment>;
+  /** Change the signed-in member's own preferences. */
+  updateProfile(patch: ProfilePatch): Promise<User>;
   /** Drop all local data and reseed (prototype only). */
   reset(): Promise<void>;
 }
@@ -31,6 +33,7 @@ export function withLatency(repo: Repository, ms: number): Repository {
     restoreIssue: (i) => wait(() => repo.restoreIssue(i)),
     listComments: (id) => wait(() => repo.listComments(id)),
     addComment: (id, b) => wait(() => repo.addComment(id, b)),
+    updateProfile: (p) => wait(() => repo.updateProfile(p)),
     reset: () => repo.reset(),
   };
 }

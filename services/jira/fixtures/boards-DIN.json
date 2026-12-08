@@ -1,0 +1,18 @@
+{
+  "maxResults": 50,
+  "startAt": 0,
+  "total": 2,
+  "isLast": true,
+  "values": [
+    {
+      "id": 1,
+      "name": "DIN board",
+      "type": "scrum"
+    },
+    {
+      "id": 7,
+      "name": "DIN kanban",
+      "type": "kanban"
+    }
+  ]
+}

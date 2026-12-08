@@ -6,9 +6,20 @@ import type { Comment, Issue, IssueType, Priority, Snapshot, Sprint, Status, Use
  */
 
 const P = "p1";
+// Alex is "me": preferences start empty so Settings is yours to fill in.
+// Sam's are filled in so the AI has a teammate's work style to cite.
 const users: User[] = [
-  { id: "u1", name: "Alex Rivera", initials: "AR", color: "#3b5bdb" },
-  { id: "u2", name: "Sam Chen", initials: "SC", color: "#c2255c" },
+  { id: "u1", name: "Alex Rivera", initials: "AR", color: "#3b5bdb", priorities: "", workStyle: "", persona: null },
+  {
+    id: "u2",
+    name: "Sam Chen",
+    initials: "SC",
+    color: "#c2255c",
+    priorities: "Payments v2 cut-over before Black Friday. Keep duplicate and failed charges at zero.",
+    workStyle:
+      "I take backend, payments and performance work. Mornings are for deep work, so I prefer a few large tasks over many small ones. Pair with me on anything touching the payment service.",
+    persona: "engineer",
+  },
 ];
 
 const EPICS: [string, string][] = [

@@ -14,6 +14,7 @@ use tower::ServiceExt;
 fn app(url: &str) -> Router {
     router(App {
         db: Db(Arc::new(Pg::new(url))),
+        import: None,
         ctx_cache: Default::default(),
     })
 }
@@ -333,6 +334,59 @@ async fn hierarchy_is_enforced() {
 }
 
 #[tokio::test]
+async fn preferences_round_trip() {
+    let Some(c) = signed_in().await else { return };
+    let (_, snap) = c.call("GET", "/api/snapshot", None).await;
+    let users = snap["users"].as_array().unwrap();
+    let me = users.iter().find(|u| u["id"] == snap["me"]).unwrap();
+    assert_eq!(
+        (me["priorities"].as_str(), me["persona"].clone()),
+        (Some(""), Value::Null)
+    );
+    let sam = users.iter().find(|u| u["id"] != snap["me"]).unwrap();
+    assert!(
+        sam["workStyle"].as_str().unwrap().contains("payments"),
+        "seeded teammate prefs"
+    );
+
+    let (s, m) = c
+        .call(
+            "PATCH",
+            "/api/me",
+            Some(json!({ "priorities": "Ship guest checkout", "persona": "lead" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{m}");
+    assert_eq!(
+        (
+            m["priorities"].as_str(),
+            m["persona"].as_str(),
+            m["workStyle"].as_str()
+        ),
+        (Some("Ship guest checkout"), Some("lead"), Some(""))
+    );
+    let (_, m) = c
+        .call("PATCH", "/api/me", Some(json!({ "persona": null })))
+        .await;
+    assert_eq!(
+        (m["persona"].clone(), m["priorities"].as_str()),
+        (Value::Null, Some("Ship guest checkout"))
+    );
+    assert_eq!(
+        c.call("PATCH", "/api/me", Some(json!({ "persona": "wizard" })))
+            .await
+            .0,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        c.call("PATCH", "/api/me", Some(json!({ "name": "Root" })))
+            .await
+            .0,
+        StatusCode::BAD_REQUEST
+    );
+}
+
+#[tokio::test]
 async fn workspaces_are_isolated() {
     let (Some(a), Some(b)) = (signed_in().await, signed_in().await) else {
         return;
@@ -414,4 +468,107 @@ async fn reset_reseeds_only_when_allowed() {
     assert_eq!(after["me"], snap["me"], "the signed-in member survives");
     assert_eq!(after["projects"][0]["nextNumber"], 63);
     assert_eq!(after["users"].as_array().unwrap().len(), 2);
+}
+
+#[derive(Default)]
+struct Queued(std::sync::Mutex<Vec<importer::JobMsg>>);
+
+#[async_trait::async_trait]
+impl importer::Queue for Queued {
+    async fn send(&self, msg: importer::JobMsg, _delay: u32) -> importer::Result<()> {
+        self.0.lock().unwrap().push(msg);
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn jira_connect_and_start_a_dry_run() {
+    let Some(mut c) = signed_in().await else {
+        return;
+    };
+    let url = std::env::var("RELAY_TEST_PG").unwrap();
+    let fake = importer::fixtures::Fixtures::new();
+    let queue = Arc::new(Queued::default());
+    let sealer = jira::seal::Sealer::new("api-test-secret-api-test-secret-api-test").unwrap();
+    c.app = router(App {
+        db: Db(Arc::new(Pg::new(&url))),
+        import: Some(importer::Services {
+            keys: Arc::new(importer::StaticKeys(Arc::new(sealer))),
+            queue: queue.clone(),
+            connect: fake.connector(),
+        }),
+        ctx_cache: Default::default(),
+    });
+
+    let (s, b) = c.call("GET", "/api/import/jira", None).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(b["connection"], Value::Null);
+    assert_eq!(b["readOnly"], true);
+
+    let (s, _) = c
+        .call(
+            "POST",
+            "/api/import/jira/jobs",
+            Some(json!({"projects": ["DIN"]})),
+        )
+        .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "connect first");
+
+    let (s, b) = c
+        .call(
+            "PUT",
+            "/api/import/jira/connection",
+            Some(json!({"site": "https://evil.example.com", "email": "a@b.c", "token": "t"})),
+        )
+        .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{b}");
+
+    let (s, b) = c
+        .call(
+            "PUT",
+            "/api/import/jira/connection",
+            Some(json!({"site": "example", "email": "alice@example.com", "token": "ATATT-secret"})),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{b}");
+    assert_eq!(b["site"], "https://example.atlassian.net");
+    assert_eq!(b["account"]["displayName"], "Alice Ng");
+    assert!(
+        !b.to_string().contains("ATATT"),
+        "the token never comes back"
+    );
+
+    let (s, b) = c.call("GET", "/api/import/jira/projects", None).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(b.as_array().unwrap().len(), 2);
+
+    let (s, job) = c
+        .call(
+            "POST",
+            "/api/import/jira/jobs",
+            Some(json!({"projects": ["din"]})),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{job}");
+    assert_eq!(job["dryRun"], true, "dry run unless asked otherwise");
+    assert_eq!(job["projects"], json!(["DIN"]));
+    assert_eq!(queue.0.lock().unwrap().len(), 1);
+    let (s, b) = c
+        .call(
+            "GET",
+            &format!("/api/import/jira/jobs/{}", job["id"].as_str().unwrap()),
+            None,
+        )
+        .await;
+    assert_eq!((s, b["status"].clone()), (StatusCode::OK, json!("queued")));
+
+    // Only reads went to Jira.
+    for r in fake.requests() {
+        assert!(jira::guard::is_allowed(r.split('?').next().unwrap()), "{r}");
+    }
+
+    let (s, _) = c.call("DELETE", "/api/import/jira/connection", None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (_, b) = c.call("GET", "/api/import/jira", None).await;
+    assert_eq!(b["connection"], Value::Null);
 }

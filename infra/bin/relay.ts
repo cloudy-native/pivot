@@ -10,7 +10,7 @@ const app = new App();
 const root = path.join(__dirname, "..", "..");
 const lambdaDir = (name: string) => path.join(root, "services", "target", "lambda", name);
 
-for (const name of ["api", "worker", "ops"]) {
+for (const name of ["api", "worker", "ops", "importer"]) {
   if (!existsSync(path.join(lambdaDir(name), "bootstrap"))) {
     throw new Error(`Missing ${lambdaDir(name)}/bootstrap. Run: bun run build:lambdas`);
   }
@@ -34,6 +34,7 @@ for (const cfg of Object.values(STAGES)) {
     apiCodeDir: lambdaDir("api"),
     workerCodeDir: lambdaDir("worker"),
     opsCodeDir: lambdaDir("ops"),
+    importerCodeDir: lambdaDir("importer"),
     siteDir,
     terminationProtection: cfg.stage === "prod",
     description: `Relay ${cfg.stage}: SPA, HTTP API, Rust Lambdas, Aurora Serverless v2, EventBridge, SQS`,

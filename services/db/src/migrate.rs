@@ -9,6 +9,11 @@ pub const MIGRATIONS: &[(&str, &str)] = &[
         "0002_hierarchy",
         include_str!("../migrations/0002_hierarchy.sql"),
     ),
+    (
+        "0003_profile",
+        include_str!("../migrations/0003_profile.sql"),
+    ),
+    ("0004_import", include_str!("../migrations/0004_import.sql")),
 ];
 
 /// Apply pending migrations; returns the versions applied.

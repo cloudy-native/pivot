@@ -1,0 +1,35 @@
+{
+  "maxResults": 50,
+  "startAt": 0,
+  "isLast": true,
+  "values": [
+    {
+      "id": 1,
+      "name": "DIN Sprint 1",
+      "state": "closed",
+      "boardId": 1,
+      "goal": "",
+      "originBoardId": 1,
+      "startDate": "2026-11-01T09:00:00.000Z",
+      "endDate": "2026-11-14T17:00:00.000Z"
+    },
+    {
+      "id": 2,
+      "name": "DIN Sprint 2",
+      "state": "active",
+      "boardId": 1,
+      "goal": "",
+      "originBoardId": 1,
+      "startDate": "2026-11-15T09:00:00.000Z",
+      "endDate": "2026-11-28T17:00:00.000Z"
+    },
+    {
+      "id": 3,
+      "name": "DIN Sprint 3",
+      "state": "future",
+      "boardId": 1,
+      "goal": "",
+      "originBoardId": 1
+    }
+  ]
+}

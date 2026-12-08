@@ -1,3 +1,5 @@
+import type { PersonaId } from "./personas";
+
 /** Domain types shared by the UI and every Repository implementation. */
 
 export type IssueType = "epic" | "story" | "task" | "bug";
@@ -20,7 +22,14 @@ export interface User {
   name: string;
   initials: string;
   color: string;
+  /** Free text the AI reads when ranking and assigning work. */
+  priorities: string;
+  workStyle: string;
+  persona: PersonaId | null;
 }
+
+/** Preferences a member may change on their own profile. */
+export type ProfilePatch = Partial<Pick<User, "priorities" | "workStyle" | "persona">>;
 
 export interface Project {
   id: string;
@@ -61,6 +70,8 @@ export interface Issue {
   rank: number;
   createdAt: string;
   updatedAt: string;
+  /** Where an imported issue came from (read-only reference). */
+  external?: { source: "jira"; key: string; url: string; attachments: number };
 }
 
 export interface Comment {

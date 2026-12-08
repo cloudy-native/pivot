@@ -19,8 +19,12 @@ const SYSTEM_TOKENS = 420;
 /** Project context (issue index) is prompt-cached between calls. */
 const contextTokens = (c: Ctx) => 600 + Object.keys(c.issues).length * 38;
 
+/** Every member's preferences go in the prompt (small, so not cached). */
+const prefsTokens = (c: Ctx) =>
+  Object.values(c.users).reduce((n, u) => n + countTokens(`${u.priorities ?? ""} ${u.workStyle ?? ""} ${u.persona ?? ""}`), 0);
+
 export function estimate(mode: "ask" | "intake", text: string, c: Ctx): Usage {
-  const inTok = SYSTEM_TOKENS + countTokens(text);
+  const inTok = SYSTEM_TOKENS + countTokens(text) + prefsTokens(c);
   const lines = splitItems(text).length || 1;
   return {
     input: inTok,
@@ -53,7 +57,38 @@ export interface Proposal {
   labels: string[];
   source: string;
   dupOf?: string;
+  /** Why the AI chose the assignee and priority, citing preferences. */
+  why: string[];
 }
+
+// ---------- Preferences ----------
+
+/** A preference the AI relied on; shown on the receipt. */
+export interface PrefUse {
+  userId: string;
+  field: "priorities" | "workStyle";
+  quote: string;
+}
+const stem = (w: string) => w.replace(/(ing|ed|es|s)$/, "");
+
+/** The sentence of `pref` that shares a meaningful word with `text` (plus hint words). */
+function prefQuote(pref: string | undefined, text: string, hints: string[] = []): string | null {
+  return prefHit(pref, text, hints)?.q ?? null;
+}
+/** Like prefQuote, plus the sentence's position: people list what matters most first. */
+function prefHit(pref: string | undefined, text: string, hints: string[] = []): { q: string; at: number } | null {
+  if (!pref?.trim()) return null;
+  const words = new Set([...sig(text), ...hints].map(stem));
+  const sentences = pref.split(/(?<=[.!?;])\s+/);
+  for (let at = 0; at < sentences.length; at++)
+    for (const w of sig(sentences[at])) if (words.has(stem(w))) return { q: sentences[at].trim().replace(/[.;]$/, ""), at };
+  return null;
+}
+const short = (q: string) => (q.length > 80 ? q.slice(0, 77).replace(/\s\S*$/, "") + "…" : q);
+export const prefLabel = (u: PrefUse, c: Pick<Ctx, "me" | "users">) =>
+  `${u.userId === c.me ? "your" : `${c.users[u.userId]?.name.split(" ")[0]}'s`} ${u.field === "workStyle" ? "work style" : "priorities"}`;
+/** People the AI must not hand work to (persona says read-only or bot). */
+const assignable = (u: User) => u.persona !== "stakeholder" && u.persona !== "agent" && !/don'?t assign me/i.test(u.workStyle ?? "");
 export interface Edit {
   issueId: string;
   patch: IssuePatch;
@@ -102,7 +137,11 @@ function tidy(line: string) {
   return s[0].toUpperCase() + s.slice(1);
 }
 
-export function intake(text: string, c: Ctx): { proposals: Proposal[]; edits: Edit[] } {
+export function intake(text: string, c: Ctx): { proposals: Proposal[]; edits: Edit[]; prefs: PrefUse[] } {
+  const prefs: PrefUse[] = [];
+  const use = (p: PrefUse) => {
+    if (!prefs.some((x) => x.userId === p.userId && x.field === p.field)) prefs.push(p);
+  };
   const epics = Object.values(c.issues).filter((i) => i.type === "epic");
   const proposals: Proposal[] = [];
   const edits: Edit[] = [];
@@ -129,15 +168,43 @@ export function intake(text: string, c: Ctx): { proposals: Proposal[]; edits: Ed
       : /\b(as a|let users|so (that )?(returning|users|customers)|checkbox|page|weekly email)\b/i.test(line)
         ? "story"
         : "task";
-    const priority: Priority = /\b(urgent|asap|blocker|critical|outage|live for)\b/i.test(line)
+    let priority: Priority = /\b(urgent|asap|blocker|critical|outage|live for)\b/i.test(line)
       ? "highest"
       : /\b(important|soon|customers|before \w+day)\b/i.test(line)
         ? "high"
         : "medium";
     const hint = EPIC_HINTS.find(([re]) => re.test(line))?.[1];
     const epic = hint ? epics.find((e) => e.summary.toLowerCase().includes(hint) || e.description.toLowerCase().includes(hint)) : undefined;
-    const who = users.find((u) => new RegExp(`\\b${u.name.split(" ")[0]}\\b`, "i").test(line));
+    const named = users.find((u) => new RegExp(`\\b${u.name.split(" ")[0]}\\b`, "i").test(line));
     const summary = tidy(line);
+    const why: string[] = [];
+    const hints = hint ? [hint] : [];
+    // Assignee: named in the notes, else whoever's work style fits the work.
+    let who = named;
+    if (named) why.push(`${named.name.split(" ")[0]} is named in the notes`);
+    else
+      for (const u of users.filter(assignable)) {
+        const q = prefQuote(u.workStyle, line, hints);
+        if (q) {
+          who = u;
+          const pu: PrefUse = { userId: u.id, field: "workStyle", quote: q };
+          use(pu);
+          why.push(`Assigned to ${u.name.split(" ")[0]} because ${prefLabel(pu, c)} says “${short(q)}”`);
+          break;
+        }
+      }
+    // Priority: raise anything your (or the assignee's) priorities call out.
+    for (const id of [c.me, who?.id].filter((x, k, a): x is string => !!x && a.indexOf(x) === k)) {
+      const q = prefQuote(c.users[id]?.priorities, line, hints);
+      if (!q) continue;
+      const pu: PrefUse = { userId: id, field: "priorities", quote: q };
+      use(pu);
+      if (rankP({ priority } as Issue) > 1) {
+        priority = "high";
+        why.push(`Priority raised to high: ${prefLabel(pu, c)} say “${short(q)}”`);
+      } else why.push(`Matches ${prefLabel(pu, c)}: “${short(q)}”`);
+      break;
+    }
     const words = sig(summary);
     const dup = Object.values(c.issues).find((i) => {
       if (i.type === "epic") return false;
@@ -159,9 +226,10 @@ export function intake(text: string, c: Ctx): { proposals: Proposal[]; edits: Ed
       labels: hint === "performance" ? ["perf"] : [],
       source: line,
       dupOf: dup?.id,
+      why,
     });
   });
-  return { proposals, edits };
+  return { proposals, edits, prefs };
 }
 
 /**
@@ -192,6 +260,7 @@ export type Seg = { t: string } | { cite: string };
 export interface Answer {
   segs: Seg[];
   sources: string[];
+  prefs: PrefUse[];
 }
 
 const open = (i: Issue) => i.type !== "epic" && i.status !== "done";
@@ -213,6 +282,44 @@ export function ask(question: string, c: Ctx): Answer {
     });
   const name = (id: string | null) => (id ? c.users[id]?.name.split(" ")[0] : "nobody");
 
+  if (/(what|which).*(should|do|can) i (work on|do|pick|take)|my next|next for me|focus on/.test(q)) {
+    const me = c.users[c.me];
+    const prefs: PrefUse[] = [];
+    const mine = inSprint.filter((i) => open(i) && (i.assigneeId === c.me || !i.assigneeId));
+    // Priorities first (earlier sentences matter more), then work style, then priority.
+    const fit = (i: Issue) => {
+      const t = `${i.summary} ${epicName(i, c)}`;
+      const p = prefHit(me?.priorities, t);
+      if (p) return { q: p.q, at: p.at };
+      const w = prefHit(me?.workStyle, t);
+      return w ? { q: w.q, at: 100 + w.at } : null;
+    };
+    const ranked = mine
+      .map((i) => ({ i, f: fit(i) }))
+      .sort((a, b) => (a.f?.at ?? 1e9) - (b.f?.at ?? 1e9) || rankP(a.i) - rankP(b.i) || (a.i.status === "in_progress" ? -1 : 1))
+      .map(({ i, f }) => ({ i, q: f?.q ?? null }))
+      .slice(0, 3);
+    if (!ranked.length) {
+      say(`Nothing open for you in ${active?.name ?? "the sprint"}. Pull from the backlog, or ask “what's at risk?”.`);
+      return { segs, sources: [], prefs };
+    }
+    say(`In ${active?.name}, next for you:`);
+    list(
+      ranked.map((r) => r.i),
+      (i) => `“${i.summary}” (${i.priority}${i.assigneeId ? "" : ", unassigned"})`,
+    );
+    say(".");
+    const hit = ranked.find((r) => r.q);
+    if (hit && me) {
+      const field = prefQuote(me.priorities, `${hit.i.summary} ${epicName(hit.i, c)}`) ? "priorities" : "workStyle";
+      const pu: PrefUse = { userId: me.id, field, quote: hit.q! };
+      prefs.push(pu);
+      say(` First because ${prefLabel(pu, c)} say${field === "workStyle" ? "s" : ""} “${short(hit.q!)}”.`);
+    } else if (!me?.priorities && !me?.workStyle) say(" Ranked by priority; add your priorities in Settings (g s) to tailor this.");
+    else say(" Nothing matched your priorities or work style, so this is by priority.");
+    return { segs, sources: [...src], prefs };
+  }
+
   if (/risk|block|stuck|late|slip|danger|worr/.test(q)) {
     const risky = inSprint
       .filter((i) => open(i) && (i.priority === "highest" || (i.priority === "high" && i.status === "todo")))
@@ -227,7 +334,7 @@ export function ask(question: string, c: Ctx): Answer {
       say(" ");
       cite(pci);
     }
-    return { segs, sources: [...src] };
+    return { segs, sources: [...src], prefs: [] };
   }
 
   if (/left|remaining|progress|on track|status|burn|how.*sprint/.test(q)) {
@@ -243,7 +350,7 @@ export function ask(question: string, c: Ctx): Answer {
       (i) => `${i.points ?? "?"} pts “${i.summary}”`,
     );
     say(".");
-    return { segs, sources: [...src] };
+    return { segs, sources: [...src], prefs: [] };
   }
 
   const who = Object.values(c.users).find((u) => q.includes(u.name.split(" ")[0].toLowerCase()));
@@ -254,7 +361,7 @@ export function ask(question: string, c: Ctx): Answer {
       list(mine.slice(0, 4), (i) => `“${i.summary}”`);
       say(". ");
     }
-    return { segs, sources: [...src] };
+    return { segs, sources: [...src], prefs: [] };
   }
 
   if (/bug|defect|broken/.test(q)) {
@@ -262,7 +369,7 @@ export function ask(question: string, c: Ctx): Answer {
     say(`${bugs.length} open bugs. Most severe:`);
     list(bugs.slice(0, 5), (i) => `${i.priority} “${i.summary}”`);
     say(".");
-    return { segs, sources: [...src] };
+    return { segs, sources: [...src], prefs: [] };
   }
 
   // Fallback: keyword retrieval.
@@ -277,7 +384,7 @@ export function ask(question: string, c: Ctx): Answer {
     .slice(0, 5);
   if (!hits.length) {
     say("I couldn't find issues about that in this project. Try naming a feature, person or epic.");
-    return { segs, sources: [] };
+    return { segs, sources: [], prefs: [] };
   }
   say(`These look most relevant:`);
   list(
@@ -285,7 +392,12 @@ export function ask(question: string, c: Ctx): Answer {
     (i) => `“${i.summary}” (${STATUS_LABEL[i.status].toLowerCase()}, ${name(i.assigneeId)})`,
   );
   say(".");
-  return { segs, sources: [...src] };
+  return { segs, sources: [...src], prefs: [] };
 }
 
-const rankP = (i: Issue) => ["highest", "high", "medium", "low", "lowest"].indexOf(i.priority);
+const epicName = (i: Issue, c: Ctx) => {
+  let p = i.parentId ? c.issues[i.parentId] : undefined;
+  while (p && p.type !== "epic") p = p.parentId ? c.issues[p.parentId] : undefined;
+  return p?.summary ?? "";
+};
+const rankP = (i: Pick<Issue, "priority">) => ["highest", "high", "medium", "low", "lowest"].indexOf(i.priority);

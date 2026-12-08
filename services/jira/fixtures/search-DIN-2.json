@@ -1,0 +1,281 @@
+{
+  "issues": [
+    {
+      "id": "10005",
+      "key": "DIN-5",
+      "self": "https://example.atlassian.net/rest/api/3/issue/10005",
+      "fields": {
+        "summary": "Validate postcode",
+        "description": null,
+        "issuetype": {
+          "id": "10004",
+          "name": "Sub-task",
+          "subtask": true,
+          "hierarchyLevel": -1
+        },
+        "status": {
+          "name": "To Do",
+          "statusCategory": {
+            "key": "new"
+          }
+        },
+        "priority": {
+          "name": "Medium"
+        },
+        "assignee": {
+          "accountId": "acc-bob",
+          "displayName": "Bob Ruiz",
+          "active": true
+        },
+        "reporter": {
+          "accountId": "acc-alice",
+          "displayName": "Alice Ng",
+          "emailAddress": "alice@example.com",
+          "active": true
+        },
+        "labels": [],
+        "created": "2026-10-01T10:00:00.000+0000",
+        "updated": "2026-11-20T12:30:00.000+0000",
+        "comment": {
+          "comments": [],
+          "maxResults": 20,
+          "total": 0,
+          "startAt": 0
+        },
+        "attachment": [
+          {
+            "id": "1",
+            "filename": "a.png"
+          },
+          {
+            "id": "2",
+            "filename": "b.pdf"
+          }
+        ],
+        "issuelinks": [],
+        "customfield_10020": [
+          {
+            "id": 2,
+            "name": "DIN Sprint 2",
+            "state": "active",
+            "boardId": 1,
+            "goal": "",
+            "originBoardId": 1,
+            "startDate": "2026-11-15T09:00:00.000Z",
+            "endDate": "2026-11-28T17:00:00.000Z"
+          }
+        ],
+        "customfield_10016": null,
+        "parent": {
+          "id": "10002",
+          "key": "DIN-2",
+          "fields": {
+            "summary": "(parent)",
+            "issuetype": {
+              "id": "10001",
+              "name": "Story",
+              "subtask": false,
+              "hierarchyLevel": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "10006",
+      "key": "DIN-6",
+      "self": "https://example.atlassian.net/rest/api/3/issue/10006",
+      "fields": {
+        "summary": "Repro on Safari",
+        "description": null,
+        "issuetype": {
+          "id": "10004",
+          "name": "Sub-task",
+          "subtask": true,
+          "hierarchyLevel": -1
+        },
+        "status": {
+          "name": "In Progress",
+          "statusCategory": {
+            "key": "indeterminate"
+          }
+        },
+        "priority": {
+          "name": "Medium"
+        },
+        "assignee": null,
+        "reporter": {
+          "accountId": "acc-alice",
+          "displayName": "Alice Ng",
+          "emailAddress": "alice@example.com",
+          "active": true
+        },
+        "labels": [],
+        "created": "2026-10-01T10:00:00.000+0000",
+        "updated": "2026-11-20T12:30:00.000+0000",
+        "comment": {
+          "comments": [],
+          "maxResults": 20,
+          "total": 0,
+          "startAt": 0
+        },
+        "attachment": [],
+        "issuelinks": [],
+        "customfield_10020": null,
+        "customfield_10016": null,
+        "parent": {
+          "id": "10004",
+          "key": "DIN-4",
+          "fields": {
+            "summary": "(parent)",
+            "issuetype": {
+              "id": "10003",
+              "name": "Bug",
+              "subtask": false,
+              "hierarchyLevel": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "10007",
+      "key": "DIN-7",
+      "self": "https://example.atlassian.net/rest/api/3/issue/10007",
+      "fields": {
+        "summary": "Saved cards",
+        "description": null,
+        "issuetype": {
+          "id": "10001",
+          "name": "Story",
+          "subtask": false,
+          "hierarchyLevel": 0
+        },
+        "status": {
+          "name": "To Do",
+          "statusCategory": {
+            "key": "new"
+          }
+        },
+        "priority": null,
+        "assignee": null,
+        "reporter": {
+          "accountId": "acc-alice",
+          "displayName": "Alice Ng",
+          "emailAddress": "alice@example.com",
+          "active": true
+        },
+        "labels": [
+          "payments",
+          "later"
+        ],
+        "created": "2026-10-01T10:00:00.000+0000",
+        "updated": "2026-11-20T12:30:00.000+0000",
+        "comment": {
+          "comments": [],
+          "maxResults": 20,
+          "total": 0,
+          "startAt": 0
+        },
+        "attachment": [],
+        "issuelinks": [
+          {
+            "id": "30002",
+            "type": {
+              "id": "2",
+              "name": "Relates",
+              "inward": "relates to",
+              "outward": "relates to"
+            },
+            "outwardIssue": {
+              "id": "99999",
+              "key": "OPS-9"
+            }
+          },
+          {
+            "id": "30001",
+            "type": {
+              "id": "1",
+              "name": "Blocks",
+              "inward": "is blocked by",
+              "outward": "blocks"
+            },
+            "inwardIssue": {
+              "id": "10004",
+              "key": "DIN-4"
+            }
+          }
+        ],
+        "customfield_10020": [
+          {
+            "id": 3,
+            "name": "DIN Sprint 3",
+            "state": "future",
+            "boardId": 1,
+            "goal": "",
+            "originBoardId": 1
+          }
+        ],
+        "customfield_10016": null
+      }
+    },
+    {
+      "id": "10008",
+      "key": "DIN-8",
+      "self": "https://example.atlassian.net/rest/api/3/issue/10008",
+      "fields": {
+        "summary": "Story under another project's epic",
+        "description": null,
+        "issuetype": {
+          "id": "10001",
+          "name": "Story",
+          "subtask": false,
+          "hierarchyLevel": 0
+        },
+        "status": {
+          "name": "To Do",
+          "statusCategory": {
+            "key": "new"
+          }
+        },
+        "priority": {
+          "name": "Medium"
+        },
+        "assignee": null,
+        "reporter": {
+          "accountId": "acc-alice",
+          "displayName": "Alice Ng",
+          "emailAddress": "alice@example.com",
+          "active": true
+        },
+        "labels": [],
+        "created": "2026-10-01T10:00:00.000+0000",
+        "updated": "2026-11-20T12:30:00.000+0000",
+        "comment": {
+          "comments": [],
+          "maxResults": 20,
+          "total": 0,
+          "startAt": 0
+        },
+        "attachment": [],
+        "issuelinks": [],
+        "customfield_10020": null,
+        "customfield_10016": null,
+        "parent": {
+          "id": "20001",
+          "key": "OPS-1",
+          "fields": {
+            "summary": "(parent)",
+            "issuetype": {
+              "id": "10000",
+              "name": "Epic",
+              "subtask": false,
+              "hierarchyLevel": 1
+            }
+          }
+        }
+      }
+    }
+  ],
+  "isLast": true
+}

@@ -71,9 +71,11 @@ pub async fn insert(tx: &mut dyn Tx, ws: Uuid, me: Uuid) -> Result<()> {
     let ws = p(ws);
 
     tx.exec(
-        "INSERT INTO members (id, workspace_id, name, initials, color)
-         SELECT r.id, CAST(:ws AS uuid), r.name, r.initials, r.color
-         FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS r(id uuid, name text, initials text, color text)",
+        r#"INSERT INTO members (id, workspace_id, name, initials, color, priorities, work_style, persona)
+         SELECT r.id, CAST(:ws AS uuid), r.name, r.initials, r.color,
+           COALESCE(r.priorities, ''), COALESCE(r."workStyle", ''), r.persona
+         FROM jsonb_to_recordset(CAST(:rows AS jsonb))
+           AS r(id uuid, name text, initials text, color text, priorities text, "workStyle" text, persona text)"#,
         &[("ws", ws.clone()), ("rows", part("users"))],
     )
     .await?;

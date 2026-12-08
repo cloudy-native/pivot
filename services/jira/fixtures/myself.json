@@ -1,0 +1,8 @@
+{
+  "accountId": "acc-alice",
+  "displayName": "Alice Ng",
+  "emailAddress": "alice@example.com",
+  "active": true,
+  "self": "https://example.atlassian.net/rest/api/3/user?accountId=acc-alice",
+  "timeZone": "UTC"
+}

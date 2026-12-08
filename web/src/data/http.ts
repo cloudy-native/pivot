@@ -1,5 +1,5 @@
 import type { Repository } from "./repo";
-import type { Comment, Issue, Snapshot } from "./types";
+import type { Comment, Issue, Snapshot, User } from "./types";
 
 export interface HttpOptions {
   /** Base URL; "" means same origin (CloudFront proxies /api/*). */
@@ -13,11 +13,13 @@ export interface HttpOptions {
 const RESUME_BUDGET_MS = 60_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Repository over the Relay REST API (services/api). */
-export function createHttpRepository(opts: HttpOptions): Repository {
+export type ApiCall = <T>(method: string, path: string, body?: unknown) => Promise<T>;
+
+/** Authenticated JSON calls to `/api<path>`, waiting out an Aurora resume. */
+export function createApiCaller(opts: HttpOptions): ApiCall {
   const base = opts.base ?? "";
 
-  async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  return async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
     const started = Date.now();
     let waking = false;
     try {
@@ -44,8 +46,12 @@ export function createHttpRepository(opts: HttpOptions): Repository {
     } finally {
       if (waking) opts.onWaking?.(false);
     }
-  }
+  };
+}
 
+/** Repository over the Relay REST API (services/api). */
+export function createHttpRepository(opts: HttpOptions): Repository {
+  const call = createApiCaller(opts);
   return {
     load: () => call<Snapshot>("GET", "/snapshot"),
     createIssue: (input) => call<Issue>("POST", "/issues", input),
@@ -54,6 +60,7 @@ export function createHttpRepository(opts: HttpOptions): Repository {
     restoreIssue: (issue) => call<Issue>("PUT", `/issues/${issue.id}`, issue),
     listComments: (issueId) => call<Comment[]>("GET", `/issues/${issueId}/comments`),
     addComment: (issueId, body) => call<Comment>("POST", `/issues/${issueId}/comments`, { body }),
+    updateProfile: (patch) => call<User>("PATCH", "/me", patch),
     reset: () => call<void>("POST", "/admin/reset"),
   };
 }

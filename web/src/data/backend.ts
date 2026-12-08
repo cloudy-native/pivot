@@ -1,5 +1,6 @@
 import { createIdbRepository } from "./idb";
-import { createHttpRepository, type HttpOptions } from "./http";
+import { createApiCaller, createHttpRepository, type HttpOptions } from "./http";
+import { createImportApi, type ImportApi } from "./importApi";
 import type { Repository } from "./repo";
 
 /**
@@ -27,4 +28,9 @@ export function createRepository(): Repository {
   return backend.kind === "api"
     ? createHttpRepository({ ...backend, onWaking: (w) => wakingListener(w) })
     : createIdbRepository();
+}
+
+/** Jira import client, or null offline (import runs on the server). */
+export function importApi(): ImportApi | null {
+  return backend.kind === "api" ? createImportApi(createApiCaller({ ...backend, onWaking: (w) => wakingListener(w) })) : null;
 }
