@@ -191,4 +191,11 @@ describe("RelayStack", () => {
     prod.hasResource("AWS::S3::Bucket", { DeletionPolicy: "Retain" });
     dev.hasResource("AWS::S3::Bucket", { DeletionPolicy: "Delete" });
   });
+  it("leaves subnet AZs to CloudFormation (no hardcoded AZ names)", () => {
+    const subnets = Object.values(dev.findResources("AWS::EC2::Subnet"));
+    assert.equal(subnets.length, 2);
+    subnets.forEach((s, i) => {
+      assert.deepEqual(s.Properties.AvailabilityZone, { "Fn::Select": [i, { "Fn::GetAZs": "" }] });
+    });
+  });
 });
