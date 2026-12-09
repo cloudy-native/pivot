@@ -43,6 +43,7 @@ import { navIds } from "./views";
 import "./app.css";
 
 const AiPanel = lazy(() => import("../ai/AiPanel"));
+const Waking = lazy(() => import("./Waking"));
 
 export interface WorkspaceProps {
   email?: string;
@@ -62,9 +63,11 @@ export function Workspace(props: WorkspaceProps) {
     <Show
       when={db.ready}
       fallback={
-        <div class="boot">
-          {error() ?? (waking() ? "Waking the database (about 15 seconds)…" : "Loading…")}
-        </div>
+        <Show when={!error() && waking()} fallback={<div class="boot">{error() ?? "Loading…"}</div>}>
+          <Loading fallback={<div class="boot">Waking the database…</div>}>
+            <Waking />
+          </Loading>
+        </Show>
       }
     >
       <div class={{ ws: true, withpanel: !!openId() }}>
@@ -147,7 +150,14 @@ export function Workspace(props: WorkspaceProps) {
                       : "Backlog"}
             </h1>
             <span class="spacer" />
-            <span class="sync muted small" title="Changes apply instantly and save in the background">
+            <span
+              class="sync muted small"
+              title={
+                waking()
+                  ? "The database paused after a long idle break; waking takes about 15 seconds, once"
+                  : "Changes apply instantly and save in the background"
+              }
+            >
               {waking() ? "Waking database…" : pending() ? "Saving…" : "Saved"}
             </span>
             <button class="ghost" onClick={() => setOverlay({ kind: "cmdk" })}>
