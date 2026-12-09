@@ -1,7 +1,7 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
-import { ancestors, CHILD_TYPES, PARENT_TYPE } from "../data/hierarchy";
+import { allowedTypes, ancestors, CHILD_TYPES, PARENT_TYPE } from "../data/hierarchy";
 import type { Issue, IssuePatch, IssueType } from "../data/types";
-import { PRIORITIES, STATUS_LABEL, STATUSES, TYPES } from "../data/types";
+import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
 import { Avatar, Kbd, PriorityIcon, relTime, StatusPill, TypeIcon } from "./bits";
 import { ParentOptions } from "./ParentSelect";
 import {
@@ -136,7 +136,7 @@ export function IssuePanel(props: { id: string }) {
             {sel("status", "Status", STATUSES.map((s) => [s, STATUS_LABEL[s]]))}
             {sel("assigneeId", "Assignee", [["", "Unassigned"], ...Object.values(db.users).map((u) => [u.id, u.name] as [string, string])], (v) => v || null)}
             {sel("priority", "Priority", PRIORITIES.map((p) => [p, p[0].toUpperCase() + p.slice(1)]))}
-            {sel("type", "Type", TYPES.map((t) => [t, t[0].toUpperCase() + t.slice(1)]))}
+            {sel("type", "Type", allowedTypes(i(), db.issues).map((t) => [t, t[0].toUpperCase() + t.slice(1)]))}
             <Show when={PARENT_TYPE[i().type]}>
               {(want) => (
                 <label class="field">
