@@ -1,4 +1,5 @@
 import type { Issue, IssueType } from "./types";
+import { TYPES } from "./types";
 
 /**
  * Work hierarchy: epic → story → task or bug. Orphans are allowed; the wrong
@@ -31,6 +32,15 @@ export function hierarchyError(next: Pick<Issue, "id" | "key" | "type" | "parent
         return `${next.key} has child issues, so it must stay ${an(prevType)}`;
   }
   return null;
+}
+
+/**
+ * Types `i` may switch to without breaking the hierarchy: under a story only
+ * task ↔ bug, under an epic only story, with children it keeps its type, and
+ * an orphan with no children may be anything. Always includes the current type.
+ */
+export function allowedTypes(i: Pick<Issue, "id" | "key" | "type" | "parentId" | "projectId">, issues: Lookup): IssueType[] {
+  return TYPES.filter((t) => t === i.type || !hierarchyError({ ...i, type: t }, issues, i.type));
 }
 
 /** Ancestors, nearest last: [epic, story] for a task. */
