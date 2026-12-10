@@ -1,0 +1,29 @@
+/* Waking screen (Aurora resume). Pure CSS; static under reduced motion. */
+.waking {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 100vh; max-width: 440px; margin: 0 auto; padding: 24px; gap: 12px; text-align: center;
+}
+.waking h2 { margin: 4px 0 0; font-size: 18px; color: var(--fg); }
+.waking p { margin: 0; line-height: 1.5; }
+.wk-db { overflow: visible; }
+.wk-body, .wk-ring { fill: none; stroke: var(--muted); stroke-width: 2.5; stroke-linecap: round; }
+.wk-top { fill: var(--card); stroke: var(--muted); stroke-width: 2.5; }
+.wk-led { fill: var(--line); animation: wk-led 1.8s ease-in-out infinite; }
+.wk-l2 { animation-delay: 0.3s; }
+.wk-l3 { animation-delay: 0.6s; }
+.wk-zzz text { font: 600 9px/1 ui-sans-serif, system-ui, sans-serif; fill: var(--muted); animation: wk-z 2.4s ease-in infinite; opacity: 0; }
+.wk-zzz text:nth-child(2) { animation-delay: 0.4s; font-size: 11px; }
+.wk-zzz text:nth-child(3) { animation-delay: 0.8s; font-size: 13px; }
+.wk-bar { width: 100%; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; margin: 4px 0; }
+.wk-bar span { display: block; height: 100%; width: 92%; background: var(--accent); transform-origin: left; animation: wk-fill 15s cubic-bezier(0.2, 0.6, 0.3, 1) both; }
+.wk-quote { margin: 12px 0 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); box-shadow: var(--shadow-card); width: 100%; box-sizing: border-box; }
+.wk-quote blockquote { margin: 6px 0; color: var(--fg); font-style: italic; line-height: 1.45; }
+.wk-quote cite { font-style: normal; }
+@keyframes wk-led { 0%, 100% { fill: var(--line); } 50% { fill: var(--accent); } }
+@keyframes wk-z { 0% { opacity: 0; transform: translate(0, 4px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -8px); } }
+@keyframes wk-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .wk-led, .wk-zzz text, .wk-bar span { animation: none; }
+  .wk-zzz text { opacity: 1; }
+  .wk-bar { display: none; }
+}
