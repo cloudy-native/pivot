@@ -12,14 +12,15 @@
   --s-rev-fg: light-dark(#403294, #cfc4ff);
   --s-done: light-dark(#e3fcef, #173d2b);
   --s-done-fg: light-dark(#006644, #8fe0b6);
-  /* Surface levels. Dark mode is "dark chrome, paper cards": board cards and
-     the issue panel switch to color-scheme: light (see .bcard, .panel), so every
-     light-dark() token inside them resolves to its light value. */
-  --raised: #ffffff;                             /* board cards, always paper */
-  --raised-hover: #f4f6f9;
-  --overlay: light-dark(#ffffff, #1f2228);       /* issue panel, modals, popovers */
+  /* Surface levels. Dark mode: dark chrome, cards a clear slate step up with
+     light ink. Explicit tokens only: nested color-scheme flips of light-dark()
+     inside custom properties don't resolve in Safari. */
+  --raised: light-dark(#ffffff, #343b47);        /* board cards */
+  --raised-hover: light-dark(#f4f6f9, #3c4451);
+  --card-muted: light-dark(#5e6673, #b9c0cb);    /* secondary text on cards */
+  --overlay: light-dark(#ffffff, #1c2027);       /* issue panel, modals, popovers */
   --edge: light-dark(var(--line), #3b4049);      /* borders on raised/overlay surfaces */
-  --card-edge: light-dark(#dce0e6, transparent);
+  --card-edge: light-dark(#dce0e6, #4a5363);
   --shadow-card: 0 1px 2px rgb(16 24 40 / 0.06);
   --st-todo: #8a93a3; --st-prog: #2f6feb; --st-rev: #8b6cf0; --st-done: #2f9e44;
   --shadow-pop: 0 8px 24px rgb(0 0 0 / 0.18);
@@ -191,20 +192,21 @@ input, select { padding: 6px 8px; border-radius: 6px; }
 .board:not(.grouped) .colbody { padding: 8px; }
 .dropcol .colbody { box-shadow: inset 0 -3px 0 var(--accent); }
 .bcard {
-  color-scheme: light; color: var(--fg);
+  color: var(--fg);
   width: 100%; padding: 12px; gap: 8px; border-radius: 8px; cursor: grab; display: grid; background: var(--raised);
   border: 1px solid var(--card-edge); box-shadow: var(--shadow-card);
 }
 .bcard .epic { justify-self: start; }
 .bcard p { margin: 0; color: var(--fg); font-size: 14px; font-weight: 500; line-height: 1.4; }
-.bcard .pts { color: var(--fg); font-weight: 600; font-size: 11px; padding: 1px 7px; }
+.bcard .pts { color: var(--fg); background: light-dark(#eef0f3, #262b33); font-weight: 600; font-size: 11px; padding: 1px 7px; }
+.bcard .muted, .bcard .key { color: var(--card-muted); }
 .bcard footer { display: flex; align-items: center; gap: 6px; }
 .bcard.cur, .bcard.open { outline: 2px solid var(--accent); outline-offset: 1px; }
 .bcard.dropbefore { box-shadow: 0 -3px 0 var(--accent); }
 .bcard:hover { background: var(--raised-hover); }
 
 /* Side panel */
-.panel { color-scheme: light; color: var(--fg); position: relative; z-index: 1; border-left: 1px solid var(--edge); background: light-dark(#ffffff, #f7f8fa); box-shadow: var(--shadow-panel); overflow: auto; padding: 14px 24px 30px; display: flex; flex-direction: column; gap: 14px; }
+.panel { color: var(--fg); position: relative; z-index: 1; border-left: 1px solid var(--edge); background: var(--overlay); box-shadow: var(--shadow-panel); overflow: auto; padding: 14px 24px 30px; display: flex; flex-direction: column; gap: 14px; }
 .panel > * { flex-shrink: 0; }
 .panel .iconbtn { border: 0; padding: 6px 9px; color: var(--muted); position: relative; }
 .panel .menu { position: relative; }
@@ -213,7 +215,7 @@ input, select { padding: 6px 8px; border-radius: 6px; }
 .panel .title { font-size: 22px; line-height: 1.3; font-weight: 650; border: 1px solid transparent; background: transparent; padding: 4px 6px; margin: 0 -6px; resize: none; field-sizing: content; min-height: 2.6em; }
 .statusrow button.link { font-size: 14px; }
 .panel .title:hover { border-color: var(--line); }
-.fields { display: grid; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+.fields { display: grid; border: 1px solid var(--edge); border-radius: 10px; padding: 6px 10px; }
 .fields .field { grid-template-columns: 116px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 38px; font-size: 13px; }
 .fields .field select, .fields .field input { border-color: transparent; background: transparent; font-size: 14px; padding: 5px 8px; }
 .fields .field select:hover, .fields .field input:hover { background: var(--hover); }
