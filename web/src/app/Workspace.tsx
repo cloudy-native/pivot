@@ -3,7 +3,7 @@ import { createSignal, For, lazy, Loading, Match, onSettled, Show, Switch } from
 import { canReset } from "../data/backend";
 import { CHILD_TYPES } from "../data/hierarchy";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
-import { Avatar, isMac, Kbd, Modal, MOD } from "./bits";
+import { Avatar, Icon, isMac, Kbd, Modal, MOD } from "./bits";
 import { isRedoKey, isUndoKey } from "./history";
 import { Backlog } from "./Backlog";
 import { Board } from "./Board";
@@ -89,51 +89,28 @@ export function Workspace(props: WorkspaceProps) {
               <div class="muted small">Software project</div>
             </div>
           </div>
-          <button class={{ navlink: true, on: view() === "backlog" }} onClick={() => setView("backlog")}>
-            Backlog <span class="muted small">1</span>
+          <div class="navsep">Planning</div>
+          <button class={{ navlink: true, on: view() === "backlog" }} title="Backlog (1 or g l)" onClick={() => setView("backlog")}>
+            <Icon name="backlog" /> Backlog
           </button>
-          <button class={{ navlink: true, on: view() === "board" }} onClick={() => setView("board")}>
-            Board <span class="muted small">2</span>
+          <button class={{ navlink: true, on: view() === "board" }} title="Board (2 or g b)" onClick={() => setView("board")}>
+            <Icon name="board" /> Board
           </button>
-          <div class="navsep">AI</div>
-          <button class="navlink" onClick={() => setOverlay({ kind: "ai", mode: "ask", text: "" })}>
-            Ask about project
+          <div class="navsep">AI assist</div>
+          <button class="navlink aiitem" onClick={() => setOverlay({ kind: "ai", mode: "ask", text: "" })}>
+            <Icon name="spark" /> Ask about project
           </button>
-          <button class="navlink" onClick={() => setOverlay({ kind: "ai", mode: "intake", text: "" })}>
-            Notes → tickets
+          <button class="navlink aiitem" onClick={() => setOverlay({ kind: "ai", mode: "intake", text: "" })}>
+            <Icon name="notes" /> Notes to tickets
           </button>
           <span class="spacer" />
-          <button class="navlink" onClick={() => setOverlay({ kind: "help" })}>
-            Shortcuts <span class="muted small">?</span>
+          <button class={{ navlink: true, on: view() === "import" }} title="Import from Jira (g i)" onClick={() => setView("import")}>
+            <Icon name="import" /> Import from Jira
           </button>
-          <button class={{ navlink: true, on: view() === "import" }} onClick={() => setView("import")}>
-            Import from Jira <span class="muted small">g i</span>
+          <button class={{ navlink: true, on: view() === "settings" }} title="Settings (g s)" onClick={() => setView("settings")}>
+            <Icon name="settings" /> Settings
           </button>
-          <button class={{ navlink: true, on: view() === "settings" }} onClick={() => setView("settings")}>
-            Settings <span class="muted small">g s</span>
-          </button>
-          <Show when={canReset()}>
-            <button class="navlink" onClick={resetDemo}>
-              Reset demo data
-            </button>
-          </Show>
-          <Show when={props.security}>
-            <button class={{ navlink: true, on: view() === "security" }} onClick={() => setView("security")}>
-              Security
-            </button>
-          </Show>
-          <div class="me">
-            <Avatar user={me()} size={26} />
-            <div class="ellipsis">
-              <div>{me()?.name}</div>
-              <div class="muted small ellipsis">{props.email ?? "local demo"}</div>
-            </div>
-          </div>
-          <Show when={props.onSignOut}>
-            <button class="navlink" onClick={() => props.onSignOut?.()}>
-              Sign out
-            </button>
-          </Show>
+          <AccountMenu email={props.email} onSignOut={props.onSignOut} security={!!props.security} />
         </nav>
 
         <main class="main">
@@ -151,7 +128,7 @@ export function Workspace(props: WorkspaceProps) {
             </h1>
             <span class="spacer" />
             <span
-              class="sync muted small"
+              class={{ "sync muted small": true, busy: !!(waking() || pending()) }}
               title={
                 waking()
                   ? "The database paused after a long idle break; waking takes about 15 seconds, once"
@@ -161,7 +138,10 @@ export function Workspace(props: WorkspaceProps) {
               {waking() ? "Waking database…" : pending() ? "Saving…" : "Saved"}
             </span>
             <button class="ghost" onClick={() => setOverlay({ kind: "cmdk" })}>
-              Search or ask… <Kbd>{MOD} K</Kbd>
+              Search or ask AI… <Kbd>{MOD} K</Kbd>
+            </button>
+            <button class="ghost iconbtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onClick={() => setOverlay({ kind: "help" })}>
+              <Icon name="help" size={18} />
             </button>
             <button onClick={() => setOverlay({ kind: "create" })}>
               Create <Kbd>C</Kbd>
@@ -479,4 +459,58 @@ function useShortcuts() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+}
+
+/** Account and rarely used actions, out of the main nav. */
+function AccountMenu(props: { email?: string; onSignOut?: () => void; security: boolean }) {
+  const [open, setOpen] = createSignal(false);
+  let el!: HTMLDivElement;
+  onSettled(() => {
+    const down = (e: MouseEvent) => !el.contains(e.target as Node) && setOpen(false);
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("mousedown", down, true);
+    window.addEventListener("keydown", key, true);
+    return () => {
+      window.removeEventListener("mousedown", down, true);
+      window.removeEventListener("keydown", key, true);
+    };
+  });
+  const pick = (fn: () => void) => () => {
+    setOpen(false);
+    fn();
+  };
+  return (
+    <div class="mewrap" ref={el}>
+      <Show when={open()}>
+        <div class="popover" role="menu">
+          <button class="ghost menuitem" role="menuitem" onClick={pick(() => setOverlay({ kind: "help" }))}>
+            Keyboard shortcuts <Kbd>?</Kbd>
+          </button>
+          <Show when={props.security}>
+            <button class="ghost menuitem" role="menuitem" onClick={pick(() => setView("security"))}>
+              Security
+            </button>
+          </Show>
+          <Show when={canReset()}>
+            <button class="ghost menuitem" role="menuitem" onClick={pick(resetDemo)}>
+              Reset demo data
+            </button>
+          </Show>
+          <Show when={props.onSignOut}>
+            <button class="ghost menuitem" role="menuitem" onClick={pick(() => props.onSignOut?.())}>
+              Sign out
+            </button>
+          </Show>
+        </div>
+      </Show>
+      <button class="me" aria-haspopup="menu" aria-expanded={open() ? "true" : "false"} onClick={() => setOpen(!open())}>
+        <Avatar user={me()} size={28} />
+        <div class="grow ellipsis">
+          <div>{me()?.name}</div>
+          <div class="muted small ellipsis">{props.email ?? "local demo"}</div>
+        </div>
+        <Icon name="more" />
+      </button>
+    </div>
+  );
 }

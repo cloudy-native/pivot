@@ -95,8 +95,10 @@ export function Board() {
           <TypeIcon type={issue().type} />
           <span class="key">{issue().key}</span>
           <span class="spacer" />
-          <span class="pts">{issue().points ?? ""}</span>
           <PriorityIcon priority={issue().priority} />
+          <Show when={issue().points != null}>
+            <span class="pts">{issue().points} pts</span>
+          </Show>
           <Avatar user={issue().assigneeId ? db.users[issue().assigneeId!] : undefined} />
         </footer>
       </article>
@@ -160,8 +162,8 @@ export function Board() {
           <div class="colheads">
             <For each={STATUSES}>
               {(s) => (
-                <header>
-                  {STATUS_LABEL[s]} <span class="muted">{boardColumns()[s].length}</span>
+                <header class={`sh-${s}`}>
+                  {STATUS_LABEL[s]} <span class="count">{boardColumns()[s].length}</span>
                 </header>
               )}
             </For>
@@ -193,7 +195,7 @@ export function Board() {
                       )}
                     </Show>
                     <span class="muted small">
-                      {lane.done}/{lane.count} done · {lane.points} pts
+                      {lane.done} of {lane.count} done · {lane.points} pts
                     </span>
                     <span class="lanebar" aria-hidden="true">
                       <span style={{ width: `${lane.count ? (100 * lane.done) / lane.count : 0}%` }} />

@@ -2,7 +2,7 @@ import { createEffect, createSignal, For, Show } from "solid-js";
 import { allowedTypes, ancestors, CHILD_TYPES, PARENT_TYPE } from "../data/hierarchy";
 import type { Issue, IssuePatch, IssueType } from "../data/types";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
-import { Avatar, Kbd, PriorityIcon, relTime, StatusPill, TypeIcon } from "./bits";
+import { Avatar, Icon, Kbd, PriorityIcon, relTime, StatusPill, TypeIcon } from "./bits";
 import { ParentOptions } from "./ParentSelect";
 import {
   addComment,
@@ -25,6 +25,7 @@ export function IssuePanel(props: { id: string }) {
   let commentEl!: HTMLTextAreaElement;
   let childEl: HTMLInputElement | undefined;
   const [comment, setComment] = createSignal("");
+  const [menu, setMenu] = createSignal(false);
 
   createEffect(
     () => (db.comments[props.id] ? null : props.id),
@@ -92,17 +93,43 @@ export function IssuePanel(props: { id: string }) {
               <TypeIcon type={i().type} />
               <span class="key">{i().key}</span>
             </nav>
-            <button class="ghost" title="Delete" onClick={() => deleteIssue(i().id)}>
-              Delete
-            </button>
-            <button class="ghost" title="Close (Esc)" onClick={() => setOpenId(null)}>
-              ✕
+            <span class="menu" onFocusOut={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setMenu(false)}>
+              <button class="ghost iconbtn" aria-label="More actions" aria-haspopup="menu" aria-expanded={menu() ? "true" : "false"} onClick={() => setMenu(!menu())}>
+                <Icon name="more" size={18} />
+              </button>
+              <Show when={menu()}>
+                <div class="popover" role="menu" onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), setMenu(false))}>
+                  <button
+                    class="ghost menuitem"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenu(false);
+                      navigator.clipboard?.writeText(i().key);
+                    }}
+                  >
+                    Copy key <span class="muted">{i().key}</span>
+                  </button>
+                  <button
+                    class="ghost menuitem danger"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenu(false);
+                      deleteIssue(i().id);
+                    }}
+                  >
+                    Delete issue
+                  </button>
+                </div>
+              </Show>
+            </span>
+            <button class="ghost iconbtn" title="Close (Esc)" aria-label="Close" onClick={() => setOpenId(null)}>
+              <Icon name="close" size={18} />
             </button>
           </header>
           <textarea
             ref={summaryEl}
             class="title"
-            rows={2}
+            rows={1}
             value={i().summary}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
@@ -132,8 +159,22 @@ export function IssuePanel(props: { id: string }) {
               </p>
             )}
           </Show>
+          <div class="statusrow">
+            <select
+              class={`st-${i().status}`}
+              aria-label="Status"
+              value={i().status}
+              onChange={(e) => choose(e.currentTarget, i().status, { status: e.currentTarget.value as Issue["status"] }, `${i().key} status changed`)}
+            >
+              <For each={STATUSES}>{(s) => <option value={s}>{STATUS_LABEL[s]}</option>}</For>
+            </select>
+            <Show when={i().assigneeId !== db.me}>
+              <button class="link" onClick={() => set({ assigneeId: db.me }, `Assigned ${i().key} to you`)}>
+                Assign to me
+              </button>
+            </Show>
+          </div>
           <div class="fields">
-            {sel("status", "Status", STATUSES.map((s) => [s, STATUS_LABEL[s]]))}
             {sel("assigneeId", "Assignee", [["", "Unassigned"], ...Object.values(db.users).map((u) => [u.id, u.name] as [string, string])], (v) => v || null)}
             {sel("priority", "Priority", PRIORITIES.map((p) => [p, p[0].toUpperCase() + p.slice(1)]))}
             {sel("type", "Type", allowedTypes(i(), db.issues).map((t) => [t, t[0].toUpperCase() + t.slice(1)]))}
@@ -195,7 +236,7 @@ export function IssuePanel(props: { id: string }) {
           <Show when={CHILD_TYPES[i().type].length}>
             <Children issue={i()} ref={(el) => (childEl = el)} />
           </Show>
-          <h3>Comments</h3>
+          <h3>Activity</h3>
           <ul class="comments">
             <For each={db.comments[props.id] ?? []}>
               {(c) => (

@@ -51,6 +51,12 @@ export function QuickCreate(props: { sprintId?: string | null; parentId?: string
     <Modal onClose={close} label="Create issue" class="create">
       <form onSubmit={submit}>
         <h2>Create issue</h2>
+        <input
+          ref={input}
+          placeholder="What needs to be done?"
+          value={summary()}
+          onInput={(e) => setSummary(e.currentTarget.value)}
+        />
         <div class="row-fields">
           <select value={type()} onChange={(e) => setType(e.currentTarget.value as IssueType)}>
             <option value="story">Story</option>
@@ -71,12 +77,6 @@ export function QuickCreate(props: { sprintId?: string | null; parentId?: string
             )}
           </Show>
         </div>
-        <input
-          ref={input}
-          placeholder="What needs to be done?"
-          value={summary()}
-          onInput={(e) => setSummary(e.currentTarget.value)}
-        />
         <div class="row-fields">
           <label class="check">
             <input type="checkbox" checked={mine()} onChange={(e) => setMine(e.currentTarget.checked)} /> Assign to me
