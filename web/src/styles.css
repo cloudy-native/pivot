@@ -1,10 +1,10 @@
 :root {
   color-scheme: light dark;
   --fg: light-dark(#1b1d21, #e8e9ec);
-  --muted: light-dark(#60646c, #9a9ea6);
-  --bg: light-dark(#f6f7f9, #111214);
+  --muted: light-dark(#5e6673, #a3aab6);
+  --bg: light-dark(#f4f5f7, #111318);
   --card: light-dark(#ffffff, #1b1d21);
-  --line: light-dark(#e2e4e8, #2c2f35);
+  --line: light-dark(#e1e4ea, #262b33);
   --accent: #3b5bdb;
   --danger: light-dark(#c92a2a, #ff8787);
   font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;

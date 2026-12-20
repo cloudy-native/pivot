@@ -142,3 +142,39 @@ export function relTime(iso: string) {
   if (d < 86400) return `${Math.floor(d / 3600)}h ago`;
   return `${Math.floor(d / 86400)}d ago`;
 }
+
+const ICONS = {
+  backlog: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
+  board: "M4 4h5v16H4zM10.5 4h5v11h-5zM17 4h4v7h-4z",
+  spark: "M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8zM19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z",
+  notes: "M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5",
+  import: "M12 3v12M7 10l5 5 5-5M5 21h14",
+  settings: "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4",
+  help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01",
+  more: "M4.5 12h1M11.5 12h1M18.5 12h1",
+  close: "M18 6 6 18M6 6l12 12",
+  link: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
+} as const;
+export type IconName = keyof typeof ICONS;
+
+/** Stroke icon in currentColor; decorative unless given a label. */
+export function Icon(props: { name: IconName; size?: number; label?: string }) {
+  const s = () => props.size ?? 16;
+  return (
+    <svg
+      width={s()}
+      height={s()}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden={props.label ? undefined : "true"}
+      aria-label={props.label}
+      role={props.label ? "img" : undefined}
+    >
+      <path d={ICONS[props.name]} />
+    </svg>
+  );
+}

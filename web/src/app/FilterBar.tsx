@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, onSettled, Show } from "solid-js";
 import { chip, chipLabel, FIELD_LABEL, fieldOptions, parseQuery, valueLabel, type Chip, type Field } from "./filters";
 import { chips, db, setChips, visible } from "./store";
 
@@ -12,6 +12,18 @@ export function FilterBar() {
   const [text, setText] = createSignal("");
   const [editing, setEditing] = createSignal<string | null>(null);
   const [adding, setAdding] = createSignal(false);
+  let addEl!: HTMLSpanElement;
+  // The field menu closes on Escape or a click anywhere outside it, not only on mouse-out.
+  onSettled(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setAdding(false);
+    const down = (e: MouseEvent) => !addEl.contains(e.target as Node) && setAdding(false);
+    window.addEventListener("keydown", key, true);
+    window.addEventListener("mousedown", down, true);
+    return () => {
+      window.removeEventListener("keydown", key, true);
+      window.removeEventListener("mousedown", down, true);
+    };
+  });
 
   const update = (id: string, fn: (c: Chip) => Chip) => setChips((cs) => cs.map((c) => (c.id === id ? fn(c) : c)));
   const remove = (id: string) => setChips((cs) => cs.filter((c) => c.id !== id));
@@ -41,7 +53,7 @@ export function FilterBar() {
           </span>
         )}
       </For>
-      <span class="chipadd">
+      <span class="chipadd" ref={addEl}>
         <button class="ghost small" title="Add filter field" onClick={() => setAdding(!adding())}>
           + Filter
         </button>
