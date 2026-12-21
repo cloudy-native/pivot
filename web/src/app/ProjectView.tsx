@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
-import type { Issue, PlaceKind, Project, Status } from "../data/types";
+import type { Issue, IssuePatch, PlaceKind, Project, Status } from "../data/types";
+import { placeIn } from "./order";
 import { ARTIFACT_KINDS, FLOW, isOpen, PLACE_KINDS, PLACE_LABEL, STAGE_LABEL, STATUS_LABEL } from "../data/types";
 import { badgeError, BadgeEditor, Icon, PriorityIcon, ProjBadge, relDay, relTime, StagePill, StatusPill, TypeIcon } from "./bits";
 import {
@@ -22,7 +23,6 @@ import {
   projectIssues,
   projects,
   projectTracks,
-  rankBetween,
   route,
   setOverlay,
   today,
@@ -86,9 +86,73 @@ export function ProjectView(props: { project: Project }) {
   );
 }
 
-/** Tasks grouped by track; Later and closed work fold away. */
+/** Row drag state shared by a task list's groups. */
+interface RowDnd {
+  drag: () => string | null;
+  before: () => string | null;
+  start: (id: string) => void;
+  end: () => void;
+  /** Pointer is over this row: drop before it or after it. */
+  hover: (id: string, items: Issue[], upper: boolean) => void;
+}
+
+/** Tasks grouped by track; Later and closed work fold away. Drag a row to another track, or within one to reorder. */
 function WorkList(props: { project: Project }) {
   const [showClosed, setShowClosed] = createSignal(false);
+  const [drag, setDrag] = createSignal<string | null>(null);
+  /** Group under the pointer: a track id, "" for no track, or "later". */
+  const [overGroup, setOverGroup] = createSignal<string | null>(null);
+  const [before, setBefore] = createSignal<string | null>(null);
+  const end = () => {
+    setDrag(null);
+    setOverGroup(null);
+    setBefore(null);
+  };
+  const dnd: RowDnd = {
+    drag,
+    before,
+    start: setDrag,
+    end,
+    hover: (id, items, upper) => {
+      const k = items.findIndex((x) => x.id === id);
+      setBefore(upper ? id : (items[k + 1]?.id ?? null));
+    },
+  };
+  /** Drop into a track group (null = no track) or into Later. */
+  const drop = (target: { trackId: string | null; name: string } | "later", items: Issue[]) => {
+    const id = drag();
+    const at = before();
+    end();
+    const i = id ? db.issues[id] : undefined;
+    if (!i || at === i.id) return;
+    const patch: IssuePatch = {};
+    if (target === "later") {
+      if (i.status !== "later" && isOpen(i.status)) patch.status = "later";
+    } else {
+      if ((i.trackId ?? null) !== target.trackId) patch.trackId = target.trackId;
+      // Out of Later and into a track means it's on the list again.
+      if (i.status === "later") patch.status = "ready";
+    }
+    const { rank, moved } = placeIn(items, i.id, at);
+    if (moved || Object.keys(patch).length) patch.rank = rank;
+    if (!Object.keys(patch).length) return;
+    const undo = target === "later" ? `${i.key} → Later` : "trackId" in patch ? `${i.key} → ${target.name}` : `Moved ${i.key}`;
+    updateIssue(i.id, patch, { undo });
+  };
+  const zone = (key: string, target: Parameters<typeof drop>[0], items: () => Issue[]) => ({
+    onDragOver: (e: DragEvent) => {
+      if (!drag()) return;
+      e.preventDefault();
+      if (overGroup() !== key) setOverGroup(key);
+      const t = e.target as HTMLElement;
+      if (!t.closest("li.row")) setBefore(null);
+    },
+    onDragLeave: (e: DragEvent) => {
+      const cur = e.currentTarget as HTMLElement;
+      if (overGroup() === key && !cur.contains(e.relatedTarget as Node | null)) setOverGroup(null);
+    },
+    onDrop: (e: DragEvent) => (e.preventDefault(), drop(target, items())),
+  });
   const [newTrack, setNewTrack] = createSignal("");
   const all = () => projectIssues(props.project.id);
   const groups = createMemo(() => {
@@ -122,7 +186,7 @@ function WorkList(props: { project: Project }) {
       </div>
       <For each={groups()}>
         {(g) => (
-          <section class="trackgroup">
+          <section class={{ trackgroup: true, dropzone: !!drag() && overGroup() === (g.id ?? "") }} {...zone(g.id ?? "", { trackId: g.id, name: g.name }, () => g.items)}>
             <header>
               <Show when={g.id} fallback={<b>{g.name}</b>}>
                 <input
@@ -149,20 +213,20 @@ function WorkList(props: { project: Project }) {
               <span class="muted small">{g.items.length}</span>
             </header>
             <ul class="rows">
-              <For each={g.items}>{(i) => <TaskRow issue={i} />}</For>
+              <For each={g.items}>{(i) => <TaskRow issue={i} dnd={dnd} items={() => g.items} />}</For>
             </ul>
             <AddRow projectId={props.project.id} trackId={g.id} />
           </section>
         )}
       </For>
       <Show when={!showClosed() && later().length}>
-        <section class="trackgroup">
+        <section class={{ trackgroup: true, dropzone: !!drag() && overGroup() === "later" }} {...zone("later", "later", later)}>
           <header>
             <b>Later</b>
             <span class="muted small">{later().length}</span>
           </header>
           <ul class="rows">
-            <For each={later()}>{(i) => <TaskRow issue={i} />}</For>
+            <For each={later()}>{(i) => <TaskRow issue={i} dnd={dnd} items={later} />}</For>
           </ul>
         </section>
       </Show>
@@ -170,13 +234,32 @@ function WorkList(props: { project: Project }) {
   );
 }
 
-function TaskRow(props: { issue: Issue }) {
+function TaskRow(props: { issue: Issue; dnd?: RowDnd; items?: () => Issue[] }) {
   const i = () => props.issue;
   const ms = () => (i().milestoneId ? db.milestones[i().milestoneId!] : undefined);
+  const d = () => props.dnd;
   return (
     <li
       data-nav={i().id}
-      class={{ row: true, cur: cursor() === i().id, open: openId() === i().id, closed: !isOpen(i().status) }}
+      class={{
+        row: true,
+        cur: cursor() === i().id,
+        open: openId() === i().id,
+        closed: !isOpen(i().status),
+        dragging: d()?.drag() === i().id,
+        dropbefore: !!d()?.drag() && d()?.before() === i().id && d()?.drag() !== i().id,
+      }}
+      draggable={d() ? "true" : undefined}
+      onDragStart={(e) => {
+        d()?.start(i().id);
+        e.dataTransfer?.setData("text/plain", i().key);
+      }}
+      onDragEnd={() => d()?.end()}
+      onDragOver={(e) => {
+        if (!d()?.drag() || !props.items) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        d()!.hover(i().id, props.items(), e.clientY < r.top + r.height / 2);
+      }}
       onClick={() => openIssue(i().id)}
     >
       <TypeIcon type={i().type} />
@@ -222,97 +305,189 @@ function AddRow(props: { projectId: string; trackId: string | null }) {
   );
 }
 
-/** The flow as columns; drag a card to change its status or its place in the column (rank, saved). */
+const GROUP_KEY = "pivot.board.group";
+const [groupByTrack, setGroupByTrackRaw] = createSignal(localStorage.getItem(GROUP_KEY) === "track");
+const setGroupByTrack = (on: boolean) => {
+  setGroupByTrackRaw(on);
+  localStorage.setItem(GROUP_KEY, on ? "track" : "none");
+};
+
+/** Board lane: one per shown track, "" for no track, "*" for everything (ungrouped). */
+interface Lane {
+  key: string;
+  name: string;
+  cells: Record<Status, Issue[]>;
+}
+
+/**
+ * The flow as columns, optionally in one swimlane per track. Drag a card to
+ * change its status, its track (across lanes), or its place in the cell (rank, saved).
+ */
 function Board(props: { project: Project }) {
   const [drag, setDrag] = createSignal<string | null>(null);
-  const [over, setOver] = createSignal<Status | null>(null);
-  /** Drop goes before this card; null means the end of the column. */
+  /** The cell under the pointer: status column and lane. */
+  const [over, setOver] = createSignal<{ s: Status; lane: string } | null>(null);
+  /** Drop goes before this card; null means the end of the cell. */
   const [before, setBefore] = createSignal<string | null>(null);
-  const cols = createMemo(() => {
-    const out = Object.fromEntries(FLOW.map((s) => [s, [] as Issue[]])) as Record<Status, Issue[]>;
-    for (const i of projectIssues(props.project.id)) out[i.status]?.push(i);
-    out.done = out.done.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 15);
+  const [folded, setFolded] = createSignal<ReadonlySet<string>>(new Set());
+  const emptyCells = () => Object.fromEntries(FLOW.map((s) => [s, [] as Issue[]])) as Record<Status, Issue[]>;
+  const finish = (cells: Record<Status, Issue[]>) => {
+    cells.done = cells.done.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 15);
+    return cells;
+  };
+  const lanes = createMemo<Lane[]>(() => {
+    const all = projectIssues(props.project.id).filter((i) => FLOW.includes(i.status));
+    if (!groupByTrack()) {
+      const cells = emptyCells();
+      for (const i of all) cells[i.status].push(i);
+      return [{ key: "*", name: "", cells: finish(cells) }];
+    }
+    // Active tracks, plus any other track that still has open work on the board.
+    const tracks = projectTracks(props.project.id).filter((t) => t.state === "active" || all.some((i) => i.trackId === t.id && i.status !== "done"));
+    const out: Lane[] = tracks.map((t) => ({ key: t.id, name: t.name, cells: emptyCells() }));
+    out.push({ key: "", name: "No track", cells: emptyCells() });
+    const byKey = new Map(out.map((l) => [l.key, l]));
+    for (const i of all) {
+      // A finished track's done cards stay out of the way rather than land in No track.
+      const lane = i.trackId && db.tracks[i.trackId] ? byKey.get(i.trackId) : byKey.get("");
+      lane?.cells[i.status].push(i);
+    }
+    for (const l of out) finish(l.cells);
     return out;
   });
+  const count = (s: Status) => lanes().reduce((n, l) => n + l.cells[s].length, 0);
   const end = () => {
     setDrag(null);
     setOver(null);
     setBefore(null);
   };
-  const drop = (s: Status) => {
+  const drop = (s: Status, lane: Lane) => {
     const id = drag();
     const at = before();
     end();
     const i = id ? db.issues[id] : undefined;
-    if (!i || at === i.id) return;
-    // Done is shown newest first, so a place in it means nothing: only the status changes.
-    const list = s === "done" ? [] : cols()[s].filter((x) => x.id !== i.id);
-    const k = at ? list.findIndex((x) => x.id === at) : -1;
-    const rank = k < 0 ? rankBetween(list.at(-1)?.rank) : rankBetween(list[k - 1]?.rank, list[k].rank);
-    if (i.status === s) {
-      const next = [...list];
-      next.splice(k < 0 ? next.length : k, 0, i);
-      if (s === "done" || next.every((x, n) => x.id === cols()[s][n]?.id)) return;
-      updateIssue(i.id, { rank }, { undo: `Moved ${i.key}` });
-    } else updateIssue(i.id, { status: s, rank }, { undo: `${i.key} → ${STATUS_LABEL[s]}` });
+    if (!i) return;
+    const patch: IssuePatch = {};
+    if (i.status !== s) patch.status = s;
+    const track = lane.key === "*" ? i.trackId : lane.key || null;
+    if ((track ?? null) !== (i.trackId ?? null)) patch.trackId = track;
+    // Done is shown newest first, so a place in it means nothing: only status and track change.
+    if (s !== "done" && at !== i.id) {
+      const { rank, moved } = placeIn(lane.cells[s], i.id, at);
+      if (moved || Object.keys(patch).length) patch.rank = rank;
+    }
+    if (!Object.keys(patch).length) return;
+    const undo =
+      "trackId" in patch
+        ? `${i.key} → ${lane.name}${patch.status ? `, ${STATUS_LABEL[s]}` : ""}`
+        : patch.status
+          ? `${i.key} → ${STATUS_LABEL[s]}`
+          : `Moved ${i.key}`;
+    updateIssue(i.id, patch, { undo });
   };
-  return (
-    <div class="board">
-      <div class="colheads">
-        <For each={FLOW}>
-          {(s) => (
-            <header class={`sh-${s}`}>
-              {STATUS_LABEL[s]} <span class="count">{cols()[s].length}</span>
-            </header>
-          )}
-        </For>
-      </div>
-      <div class="lanecols">
-        <For each={FLOW}>
-          {(s) => (
-            <div
-              class={{ col: true, dropcol: over() === s && !before() }}
-              onDragOver={(e) => {
-                e.preventDefault();
-                if (over() !== s) setOver(s);
-                if (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains("colbody")) setBefore(null);
-              }}
-              onDragLeave={() => over() === s && setOver(null)}
-              onDrop={(e) => (e.preventDefault(), drop(s))}
-            >
-              <div class="colbody">
-                <For each={cols()[s]}>
-                  {(i) => (
-                    <div
-                      class={{ bcard: true, cur: cursor() === i.id, open: openId() === i.id, dropbefore: !!drag() && before() === i.id && drag() !== i.id, dragging: drag() === i.id }}
-                      data-nav={i.id}
-                      draggable="true"
-                      onDragStart={(e) => (setDrag(i.id), e.dataTransfer?.setData("text/plain", i.key))}
-                      onDragEnd={end}
-                      onDragOver={(e) => {
-                        const r = e.currentTarget.getBoundingClientRect();
-                        const list = cols()[s];
-                        const k = list.findIndex((x) => x.id === i.id);
-                        setBefore(e.clientY < r.top + r.height / 2 ? i.id : (list[k + 1]?.id ?? null));
-                      }}
-                      onClick={() => openIssue(i.id)}
-                    >
-                      <p>{i.summary}</p>
-                      <Show when={i.status === "needs_you" && i.needsWhere}>
-                        <span class="where small">@ {i.needsWhere}</span>
-                      </Show>
-                      <footer>
-                        <TypeIcon type={i.type} />
-                        <span class="key">{i.key}</span>
-                        <span class="spacer" />
-                        <Show when={i.trackId ? db.tracks[i.trackId] : undefined}>{(t) => <span class="muted small ellipsis">{t().name}</span>}</Show>
-                        <PriorityIcon priority={i.priority} />
-                      </footer>
-                    </div>
-                  )}
-                </For>
-              </div>
+  const toggle = (key: string) => {
+    const next = new Set(folded());
+    if (!next.delete(key)) next.add(key);
+    setFolded(next);
+  };
+  const cellCols = (lane: Lane) => (
+    <div class="lanecols">
+      <For each={FLOW}>
+        {(s) => (
+          <div
+            class={{ col: true, dropcol: over()?.s === s && over()?.lane === lane.key && !before() }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              const o = over();
+              if (o?.s !== s || o.lane !== lane.key) setOver({ s, lane: lane.key });
+              if (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains("colbody")) setBefore(null);
+            }}
+            onDragLeave={(e) => {
+              const o = over();
+              if (o?.s === s && o.lane === lane.key && !e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null);
+            }}
+            onDrop={(e) => (e.preventDefault(), drop(s, lane))}
+          >
+            <div class="colbody">
+              <For each={lane.cells[s]}>
+                {(i) => (
+                  <div
+                    class={{ bcard: true, cur: cursor() === i.id, open: openId() === i.id, dropbefore: !!drag() && before() === i.id && drag() !== i.id, dragging: drag() === i.id }}
+                    data-nav={i.id}
+                    draggable="true"
+                    onDragStart={(e) => (setDrag(i.id), e.dataTransfer?.setData("text/plain", i.key))}
+                    onDragEnd={end}
+                    onDragOver={(e) => {
+                      const r = e.currentTarget.getBoundingClientRect();
+                      const list = lane.cells[s];
+                      const k = list.findIndex((x) => x.id === i.id);
+                      setBefore(e.clientY < r.top + r.height / 2 ? i.id : (list[k + 1]?.id ?? null));
+                    }}
+                    onClick={() => openIssue(i.id)}
+                  >
+                    <p>{i.summary}</p>
+                    <Show when={i.status === "needs_you" && i.needsWhere}>
+                      <span class="where small">@ {i.needsWhere}</span>
+                    </Show>
+                    <footer>
+                      <TypeIcon type={i.type} />
+                      <span class="key">{i.key}</span>
+                      <span class="spacer" />
+                      <Show when={lane.key === "*" && i.trackId ? db.tracks[i.trackId] : undefined}>{(t) => <span class="muted small ellipsis">{t().name}</span>}</Show>
+                      <PriorityIcon priority={i.priority} />
+                    </footer>
+                  </div>
+                )}
+              </For>
             </div>
+          </div>
+        )}
+      </For>
+    </div>
+  );
+  return (
+    <div class="boardwrap">
+      <div class="boardbar">
+        <label class="check small">
+          <input type="checkbox" checked={groupByTrack()} onChange={(e) => setGroupByTrack(e.currentTarget.checked)} /> Group by track
+        </label>
+        <Show when={groupByTrack()}>
+          <span class="muted small">Drag a card to another lane to move it to that track.</span>
+        </Show>
+      </div>
+      <div class={{ board: true, grouped: groupByTrack() }}>
+        <div class="colheads">
+          <For each={FLOW}>
+            {(s) => (
+              <header class={`sh-${s}`}>
+                {STATUS_LABEL[s]} <span class="count">{count(s)}</span>
+              </header>
+            )}
+          </For>
+        </div>
+        <For each={lanes()}>
+          {(lane) => (
+            <Show when={lane.key !== "*"} fallback={cellCols(lane)}>
+              <section class={{ lane: true, droplane: !!drag() && over()?.lane === lane.key }}>
+                <button
+                  class="lanehead"
+                  aria-expanded={folded().has(lane.key) ? "false" : "true"}
+                  title="Fold or unfold. Drop a card here to move it to this track, keeping its status."
+                  onClick={() => toggle(lane.key)}
+                  onDragOver={(e) => (e.preventDefault(), setBefore(null), over()?.lane !== lane.key && setOver({ s: "ready", lane: lane.key }))}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const i = drag() ? db.issues[drag()!] : undefined;
+                    if (i) drop(i.status, lane);
+                  }}
+                >
+                  <span class="caret">{folded().has(lane.key) ? "▸" : "▾"}</span>
+                  <b class="ellipsis">{lane.name}</b>
+                  <span class="muted small">{FLOW.filter((s) => s !== "done").reduce((n, s) => n + lane.cells[s].length, 0)} open</span>
+                </button>
+                <Show when={!folded().has(lane.key)}>{cellCols(lane)}</Show>
+              </section>
+            </Show>
           )}
         </For>
       </div>

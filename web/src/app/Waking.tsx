@@ -1,5 +1,7 @@
 /**
- * Shown while Aurora resumes from auto-pause. Pure CSS/SVG animation; the
+ * Modal shown while Aurora resumes from auto-pause, which can happen on any
+ * call (first load, or a save after a long idle), so the workspace mounts it
+ * over whatever is on screen. Pure CSS/SVG animation; the
  * quote is picked from a bundled list by date (no network: the CSP allows
  * same-origin connects only, and a third-party call would slow the wait).
  */
@@ -33,7 +35,8 @@ export function quoteOfTheDay(d = new Date()): [string, string] {
 export default function Waking() {
   const [text, by] = quoteOfTheDay();
   return (
-    <div class="waking" role="status" aria-live="polite">
+    <div class="backdrop wk-backdrop">
+    <div class="modal waking" role="alertdialog" aria-modal="true" aria-labelledby="wk-title" aria-describedby="wk-why" aria-live="polite">
       <svg class="wk-db" viewBox="0 0 64 72" width="72" height="81" aria-hidden="true">
         <g class="wk-zzz">
           <text x="44" y="14">z</text>
@@ -48,10 +51,11 @@ export default function Waking() {
         <circle class="wk-led wk-l2" cx="46" cy="51" r="2" />
         <circle class="wk-led wk-l3" cx="46" cy="64" r="2" />
       </svg>
-      <h2>Waking the database…</h2>
-      <p class="muted">
+      <h2 id="wk-title">Waking the database…</h2>
+      <p class="muted" id="wk-why">
         After a long idle break the database pauses itself, so it costs nothing while nobody's using it. The first
-        visit back wakes it up, which takes about 15 seconds. After that it's full speed.
+        request back wakes it up, which takes about 15 seconds. Nothing you just did is lost: it saves as soon as
+        the database is awake.
       </p>
       <div class="wk-bar" aria-hidden="true">
         <span />
@@ -61,6 +65,7 @@ export default function Waking() {
         <blockquote>“{text}”</blockquote>
         <cite class="muted small">— {by}</cite>
       </figure>
+    </div>
     </div>
   );
 }

@@ -506,9 +506,4 @@ export async function resetDemo() {
 }
 
 /** Rank that sorts between two neighbours (either may be missing). */
-export function rankBetween(before?: number, after?: number) {
-  if (before === undefined && after === undefined) return Date.now();
-  if (before === undefined) return after! - 1000;
-  if (after === undefined) return before + 1000;
-  return (before + after) / 2;
-}
+export { rankBetween } from "./order";

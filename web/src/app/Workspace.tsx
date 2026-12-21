@@ -62,17 +62,15 @@ export function Workspace(props: WorkspaceProps) {
   useShortcuts();
 
   return (
-    <Show
-      when={db.ready}
-      fallback={
-        <Show when={!error() && waking()} fallback={<div class="boot">{error() ?? "Loading…"}</div>}>
-          <Loading fallback={<div class="boot">Waking the database…</div>}>
-            <Waking />
-          </Loading>
-        </Show>
-      }
-    >
-      <div class={{ ws: true, withpanel: !!openId(), navclosed: !navOpen() }}>
+    <>
+    {/* Waking can happen on any call, not just the first load: show it over whatever is on screen. */}
+    <Show when={waking() && !error()}>
+      <Loading fallback={<div class="backdrop wk-backdrop"><div class="modal waking">Waking the database…</div></div>}>
+        <Waking />
+      </Loading>
+    </Show>
+    <Show when={db.ready} fallback={<div class="boot">{error() ?? "Loading…"}</div>}>
+      <div class={{ ws: true, withpanel: !!openId(), navclosed: !navOpen() }} inert={waking() || undefined}>
         <nav class={{ side: true, closed: !navOpen() }} aria-label="App">
           <div class="brandrow">
             <button class="ghost iconbtn navtoggle" title={navOpen() ? "Close sidebar ([)" : "Open sidebar ([)"} aria-label={navOpen() ? "Close sidebar" : "Open sidebar"} aria-expanded={navOpen() ? "true" : "false"} onClick={() => setNavOpen(!navOpen())}>
@@ -219,6 +217,7 @@ export function Workspace(props: WorkspaceProps) {
         </div>
       </div>
     </Show>
+    </>
   );
 }
 

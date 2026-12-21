@@ -1,7 +1,8 @@
-/* Waking screen (Aurora resume). Pure CSS; static under reduced motion. */
+/* Waking modal (Aurora resume). Pure CSS; static under reduced motion. */
+.wk-backdrop { place-items: center; padding-top: 0; z-index: 100; animation: wk-in 0.2s ease-out both; }
 .waking {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  min-height: 100vh; max-width: 440px; margin: 0 auto; padding: 24px; gap: 12px; text-align: center;
+  width: min(440px, 92vw); padding: 24px; gap: 12px; text-align: center; box-sizing: border-box;
 }
 .waking h2 { margin: 4px 0 0; font-size: 18px; color: var(--fg); }
 .waking p { margin: 0; line-height: 1.5; }
@@ -19,11 +20,12 @@
 .wk-quote { margin: 12px 0 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); box-shadow: var(--shadow-card); width: 100%; box-sizing: border-box; }
 .wk-quote blockquote { margin: 6px 0; color: var(--fg); font-style: italic; line-height: 1.45; }
 .wk-quote cite { font-style: normal; }
+@keyframes wk-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes wk-led { 0%, 100% { fill: var(--line); } 50% { fill: var(--accent); } }
 @keyframes wk-z { 0% { opacity: 0; transform: translate(0, 4px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -8px); } }
 @keyframes wk-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) {
-  .wk-led, .wk-zzz text, .wk-bar span { animation: none; }
+  .wk-backdrop, .wk-led, .wk-zzz text, .wk-bar span { animation: none; }
   .wk-zzz text { opacity: 1; }
   .wk-bar { display: none; }
 }

@@ -11,6 +11,13 @@ export type Backend = { kind: "idb" } | ({ kind: "api"; canReset: boolean } & Om
 
 let backend: Backend = { kind: "idb" };
 let wakingListener: (waking: boolean) => void = () => {};
+/** Calls waiting on a resume. Several can wait at once; the app is waking until the last one gets through. */
+let waiting = 0;
+const onCallWaking = (w: boolean) => {
+  const was = waiting > 0;
+  waiting = Math.max(0, waiting + (w ? 1 : -1));
+  if (was !== waiting > 0) wakingListener(waiting > 0);
+};
 
 export function useBackend(b: Backend) {
   backend = b;
@@ -26,11 +33,11 @@ export const canReset = () => backend.kind === "idb" || backend.canReset;
 
 export function createRepository(): Repository {
   return backend.kind === "api"
-    ? createHttpRepository({ ...backend, onWaking: (w) => wakingListener(w) })
+    ? createHttpRepository({ ...backend, onWaking: onCallWaking })
     : createIdbRepository();
 }
 
 /** Jira import client, or null offline (import runs on the server). */
 export function importApi(): ImportApi | null {
-  return backend.kind === "api" ? createImportApi(createApiCaller({ ...backend, onWaking: (w) => wakingListener(w) })) : null;
+  return backend.kind === "api" ? createImportApi(createApiCaller({ ...backend, onWaking: onCallWaking })) : null;
 }
