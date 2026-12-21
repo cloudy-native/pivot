@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { For, Match, Switch } from "solid-js";
-import { CopyBlock } from "../app/bits";
+import { AGENT_TOC, AgentDocs } from "./AgentDocs";
 import "./site.css";
 
 /**
@@ -87,38 +87,6 @@ function Overview(props: { go: (p: SitePage) => void }) {
   );
 }
 
-const SKILLS_URL = "https://github.com/cloudy-native/relay-the-work-organizer/tree/main/skills";
-
-const AGENT_SKILLS: [string, string][] = [
-  ["pivot-standup", "The daily standup. Asks about blockers, stalled tasks, carried items and idle projects before it changes anything."],
-  ["pivot-checkin", "Start of a coding session: check in, follow the project's rules, pick a task with you."],
-  ["pivot-wrap-up", "End of a session: log, link, record artifacts and needs-you steps, propose tomorrow."],
-  ["pivot-capture", "A sentence becomes a task, bug or idea in the right project, with Done-when checks."],
-  ["pivot-triage-ideas", "Go through the ideas inbox: explore, fold into a project, keep or let go."],
-  ["pivot-plan-day", "Propose today's Must and Stretch, then save what you agree to."],
-  ["pivot-weekly-review", "Every project once a week: what shipped, what stalled, milestones, next week's focus."],
-  ["pivot-needs-you", "Clear the steps waiting on you, one place at a time."],
-  ["pivot-verify-task", "Close a task against its Done-when checks with evidence the agent actually saw."],
-  ["pivot-shelve-project", "Pause, abandon, retire or ship a project with a reason and a trail for later."],
-  ["pivot-revive-project", "Catch up on a shelved project and bring it back."],
-  ["pivot-new-project", "Interview you for a brief, rules, places, tracks and first tasks."],
-];
-
-const MCP_TOOLS: [string, string][] = [
-  ["checkin", "Start of every session: finds the project for this repo and returns its brief, rules, places, what needs you and what's ready."],
-  ["whats_next", "Ready tasks, ranked: today's plan first, then priority and your order. New tasks start at the top."],
-  ["capture", "A task or bug from one sentence, or a new idea (Spark)."],
-  ["start / log / link", "Take a task, write to its work log, attach PRs, commits and docs."],
-  ["needs_you", "Hand a step to you, and say where it has to happen."],
-  ["verify / done / drop", "Close work against its Done-when checks, or let it go with a reason."],
-  ["plan_day / standup", "Today's plan, and the daily look across projects."],
-  ["project_stage / project_update", "Move a project through its life; edit its brief, rules and idle window."],
-  ["place_add / where / artifact", "Where the work lives on each device; outputs worth finding again."],
-  ["wrap_up", "End a session with a summary."],
-  ["delete_task / delete_project", "Remove mistakes and test items for good. The key must be typed back, and only a spark, abandoned or retired project can go."],
-  ["unlink / place_remove / artifact_remove", "Take back a link, a place (or one device's path) or an artifact."],
-];
-
 function Docs() {
   const url = typeof location === "undefined" ? "https://<your-pivot>/mcp" : `${location.origin}/mcp`;
   return (
@@ -129,9 +97,7 @@ function Docs() {
         <a href="#d-model">The model</a>
         <a href="#d-stages">Stages</a>
         <a href="#d-tasks">Tasks</a>
-        <a href="#d-agents">Connect an agent</a>
-        <a href="#d-tools">MCP tools</a>
-        <a href="#d-skills">Agent skills</a>
+        <For each={AGENT_TOC}>{([id, label]) => <a href={`#${id}`}>{label}</a>}</For>
         <a href="#d-keys">Keyboard</a>
         <a href="#d-import">Import from Jira</a>
       </nav>
@@ -198,60 +164,7 @@ function Docs() {
         supersedes it. Press <kbd>t</kbd> to put a task on Today.
       </p>
 
-      <h2 id="d-agents">Connect an agent</h2>
-      <ol>
-        <li>
-          Open <i>Settings</i>, then <i>Connect an agent (MCP)</i>. Create a token for each agent; read-only tokens can
-          look but not change anything.
-        </li>
-        <li>
-          Add the server to your agent. For Claude Code:
-          <CopyBlock text={`claude mcp add --transport http pivot ${url} --header "Authorization: Bearer <token>"`} label="Copy command" />
-        </li>
-        <li>
-          Register the repo as a place on the project (or let the agent's first <code>checkin</code> do it), so
-          sessions find the right project.
-        </li>
-      </ol>
-
-      <h2 id="d-tools">MCP tools</h2>
-      <table>
-        <tbody>
-          <For each={MCP_TOOLS}>
-            {([t, d]) => (
-              <tr>
-                <td>
-                  <code>{t}</code>
-                </td>
-                <td>{d}</td>
-              </tr>
-            )}
-          </For>
-        </tbody>
-      </table>
-
-      <h2 id="d-skills">Agent skills</h2>
-      <p>
-        Skills teach an agent Pivot's routines, such as a standup that asks you before it changes anything. They live
-        in the repo's <a href={SKILLS_URL}>skills folder</a>. For Claude Code, copy them into{" "}
-        <code>~/.claude/skills</code>, start a new session, and say “run my standup” or type{" "}
-        <code>/pivot-standup</code>.
-      </p>
-      <CopyBlock text="cp -R skills/pivot-* ~/.claude/skills/" label="Copy command" />
-      <table>
-        <tbody>
-          <For each={AGENT_SKILLS}>
-            {([t, d]) => (
-              <tr>
-                <td>
-                  <code>{t}</code>
-                </td>
-                <td>{d}</td>
-              </tr>
-            )}
-          </For>
-        </tbody>
-      </table>
+      <AgentDocs url={url} />
 
       <h2 id="d-keys">Keyboard</h2>
       <p>

@@ -4,7 +4,7 @@ Skills that teach an agent how to run common Pivot routines with the Pivot MCP s
 `SKILL.md` in the [Agent Skills](https://docs.claude.com/en/docs/claude-code/skills) format, so Claude Code (and
 other agents that read the format) loads it when the human's words match its description.
 
-They all need the Pivot MCP server connected as `pivot` (see *Docs → Connect an agent* in the app).
+They all need the Pivot MCP server connected as `pivot`. Setup for Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, Codex, Gemini CLI and Cline, plus a typical day, is in [docs/agents.md](../docs/agents.md) and the app's *Docs* page.
 
 | Skill | Use it to |
 | --- | --- |
