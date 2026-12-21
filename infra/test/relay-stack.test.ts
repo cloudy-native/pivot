@@ -111,6 +111,10 @@ describe("RelayStack", () => {
         AuthorizationType: "JWT",
       });
     }
+    // MCP checks a personal access token in the Lambda instead.
+    for (const m of ["GET", "POST", "DELETE"]) {
+      dev.hasResourceProperties("AWS::ApiGatewayV2::Route", { RouteKey: `${m} /mcp`, AuthorizationType: "NONE" });
+    }
     dev.hasResourceProperties("AWS::ApiGatewayV2::Authorizer", { AuthorizerType: "JWT" });
     prod.hasResourceProperties("AWS::ApiGatewayV2::Stage", {
       DefaultRouteSettings: { ThrottlingRateLimit: 100, ThrottlingBurstLimit: 200 },
@@ -137,7 +141,7 @@ describe("RelayStack", () => {
     dev.hasResourceProperties("AWS::CloudFront::Distribution", {
       DistributionConfig: Match.objectLike({
         PriceClass: "PriceClass_100",
-        CacheBehaviors: [Match.objectLike({ PathPattern: "/api/*" })],
+        CacheBehaviors: [Match.objectLike({ PathPattern: "/api/*" }), Match.objectLike({ PathPattern: "/mcp" })],
       }),
     });
     dev.resourceCountIs("AWS::CloudFront::OriginAccessControl", 1);

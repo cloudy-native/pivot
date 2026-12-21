@@ -1,7 +1,7 @@
 import type { ApiCall } from "./http";
 
 /**
- * Jira import (services/api/src/import.rs). Relay only ever reads from Jira:
+ * Jira import (services/api/src/import.rs). Pivot only ever reads from Jira:
  * the server's Jira client can send nothing but GET requests to a fixed list
  * of read endpoints.
  */

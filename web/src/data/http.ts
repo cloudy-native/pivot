@@ -1,5 +1,21 @@
 import type { Repository } from "./repo";
-import type { Comment, Issue, Snapshot, User } from "./types";
+import { refKind } from "./rules";
+import type {
+  Artifact,
+  Comment,
+  DayPlan,
+  Issue,
+  IssueDetail,
+  Milestone,
+  Place,
+  Project,
+  Ref,
+  Session,
+  Snapshot,
+  Token,
+  Track,
+  User,
+} from "./types";
 
 export interface HttpOptions {
   /** Base URL; "" means same origin (CloudFront proxies /api/*). */
@@ -49,18 +65,47 @@ export function createApiCaller(opts: HttpOptions): ApiCall {
   };
 }
 
-/** Repository over the Relay REST API (services/api). */
+/** Repository over the Pivot REST API (services/api). */
 export function createHttpRepository(opts: HttpOptions): Repository {
   const call = createApiCaller(opts);
   return {
     load: () => call<Snapshot>("GET", "/snapshot"),
+
+    createProject: (input) => call<Project>("POST", "/projects", input),
+    updateProject: (id, patch) => call<Project>("PATCH", `/projects/${id}`, patch),
+    deleteProject: (id) => call<void>("DELETE", `/projects/${id}`),
+    mergeProject: (src, dst) => call<Project>("POST", `/projects/${src}/merge`, { into: dst }),
+    sessions: (id) => call<Session[]>("GET", `/projects/${id}/sessions`),
+
+    createTrack: (t) => call<Track>("POST", "/tracks", t),
+    updateTrack: (id, p) => call<Track>("PATCH", `/tracks/${id}`, p),
+    createMilestone: (m) => call<Milestone>("POST", "/milestones", m),
+    updateMilestone: (id, p) => call<Milestone>("PATCH", `/milestones/${id}`, p),
+    createPlace: (x) => call<Place>("POST", "/places", x),
+    updatePlace: (id, p) => call<Place>("PATCH", `/places/${id}`, p),
+    deletePlace: (id) => call<void>("DELETE", `/places/${id}`),
+    createArtifact: (a) => call<Artifact>("POST", "/artifacts", a),
+    updateArtifact: (id, p) => call<Artifact>("PATCH", `/artifacts/${id}`, p),
+    deleteArtifact: (id) => call<void>("DELETE", `/artifacts/${id}`),
+
     createIssue: (input) => call<Issue>("POST", "/issues", input),
     updateIssue: (id, patch) => call<Issue>("PATCH", `/issues/${id}`, patch),
     deleteIssue: (id) => call<void>("DELETE", `/issues/${id}`),
     restoreIssue: (issue) => call<Issue>("PUT", `/issues/${issue.id}`, issue),
-    listComments: (issueId) => call<Comment[]>("GET", `/issues/${issueId}/comments`),
+    issueDetail: (id) => call<IssueDetail>("GET", `/issues/${id}/detail`),
     addComment: (issueId, body) => call<Comment>("POST", `/issues/${issueId}/comments`, { body }),
+    addRef: (issueId, ref) => call<Ref>("POST", `/issues/${issueId}/refs`, { kind: refKind(ref.url), ...ref }),
+    setBlock: (from, to, on) => call<void>(on ? "PUT" : "DELETE", `/issues/${from}/blocks/${to}`),
+
+    today: () => call<DayPlan>("GET", "/today"),
+    setToday: (items) => call<DayPlan>("PUT", "/today", { items }),
+
     updateProfile: (patch) => call<User>("PATCH", "/me", patch),
+    tokens: {
+      list: () => call<Token[]>("GET", "/tokens"),
+      create: (name, scope) => call<Token>("POST", "/tokens", { name, scope }),
+      revoke: (id) => call<void>("DELETE", `/tokens/${id}`),
+    },
     reset: () => call<void>("POST", "/admin/reset"),
   };
 }

@@ -1,48 +1,47 @@
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, lazy, Loading, Match, onSettled, Show, Switch } from "solid-js";
 import { canReset } from "../data/backend";
-import { CHILD_TYPES } from "../data/hierarchy";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
 import { Avatar, Icon, isMac, Kbd, Modal, MOD } from "./bits";
 import { isRedoKey, isUndoKey } from "./history";
-import { Backlog } from "./Backlog";
-import { Board } from "./Board";
 import { CommandBar } from "./CommandBar";
-import { FilterBar, focusFilter } from "./FilterBar";
+import { Home, ProjectShelf } from "./Home";
 import { Import } from "./Import";
 import { IssuePanel } from "./IssuePanel";
-import { QuickCreate } from "./QuickCreate";
+import { ProjectView } from "./ProjectView";
+import { NewProject, QuickCreate, StageDialog } from "./QuickCreate";
 import { Settings } from "./Settings";
 import {
-  activeSprint,
+  current,
   cursor,
   db,
   dismissToast,
+  go,
+  home,
   load,
   me,
   openId,
   openIssue,
+  openProject,
   overlay,
   pending,
+  planToggle,
+  projects,
   resetDemo,
-  selectProject,
+  route,
   setCursor,
   setOpenId,
   setOverlay,
-  setView,
-  toast,
   toasts,
   undoLast,
   redoLast,
   updateIssue,
-  view,
   waking,
   type Overlay,
 } from "./store";
-import { navIds } from "./views";
 import "./app.css";
+import "./pivot.css";
 
-const AiPanel = lazy(() => import("../ai/AiPanel"));
 const Waking = lazy(() => import("./Waking"));
 
 export interface WorkspaceProps {
@@ -55,7 +54,7 @@ export function Workspace(props: WorkspaceProps) {
   const [error, setError] = createSignal<string>();
   onSettled(() => {
     load().catch((e) => setError(String(e)));
-    document.title = "LucidRelay";
+    document.title = "Pivot";
   });
   useShortcuts();
 
@@ -72,42 +71,46 @@ export function Workspace(props: WorkspaceProps) {
     >
       <div class={{ ws: true, withpanel: !!openId() }}>
         <nav class="side">
-          <div class="brand">LucidRelay</div>
-          <div class="proj">
-            <span class="projicon">{db.project?.key}</span>
-            <div class="ellipsis">
-              <Show when={db.projects.length > 1} fallback={<b>{db.project?.name}</b>}>
-                <select
-                  class="projpick"
-                  aria-label="Project"
-                  value={db.project?.id}
-                  onChange={(e) => selectProject(e.currentTarget.value)}
+          <div class="brand">Pivot</div>
+          <button class={{ navlink: true, on: route().view === "home" }} title="Home (g h)" onClick={() => go({ view: "home" })}>
+            <Icon name="home" /> Home
+            <Show when={db.plan?.items.length}>
+              <span class="navcount">{db.plan!.items.filter((x) => x.status !== "done" && x.status !== "dropped").length}</span>
+            </Show>
+          </button>
+          <button class={{ navlink: true, on: route().view === "ideas" }} title="Ideas (g i)" onClick={() => go({ view: "ideas" })}>
+            <Icon name="bulb" /> Ideas
+            <span class="navcount">{projects().filter((p) => p.stage === "spark").length}</span>
+          </button>
+          <button class={{ navlink: true, on: route().view === "shelf" }} title="Shelf (g s)" onClick={() => go({ view: "shelf" })}>
+            <Icon name="shelf" /> Shelf
+          </button>
+          <div class="navsep">Projects</div>
+          <div class="navprojects">
+            <For each={home().alive}>
+              {(a) => (
+                <button
+                  class={{ navlink: true, on: current()?.id === a.project.id }}
+                  title={a.stale ? `Idle ${a.idle} days` : a.project.name}
+                  onClick={() => openProject(a.project.id)}
                 >
-                  <For each={db.projects}>{(p) => <option value={p.id}>{p.name}</option>}</For>
-                </select>
-              </Show>
-              <div class="muted small">Software project</div>
-            </div>
+                  <span class="projicon xs">{a.project.key.slice(0, 2)}</span>
+                  <span class="ellipsis">{a.project.name}</span>
+                  <Show when={a.stale}>
+                    <span class="staledot" aria-label="Idle past its window" />
+                  </Show>
+                </button>
+              )}
+            </For>
           </div>
-          <div class="navsep">Planning</div>
-          <button class={{ navlink: true, on: view() === "backlog" }} title="Backlog (1 or g l)" onClick={() => setView("backlog")}>
-            <Icon name="backlog" /> Backlog
-          </button>
-          <button class={{ navlink: true, on: view() === "board" }} title="Board (2 or g b)" onClick={() => setView("board")}>
-            <Icon name="board" /> Board
-          </button>
-          <div class="navsep">AI assist</div>
-          <button class="navlink aiitem" onClick={() => setOverlay({ kind: "ai", mode: "ask", text: "" })}>
-            <Icon name="spark" /> Ask about project
-          </button>
-          <button class="navlink aiitem" onClick={() => setOverlay({ kind: "ai", mode: "intake", text: "" })}>
-            <Icon name="notes" /> Notes to tickets
+          <button class="navlink muted" onClick={() => setOverlay({ kind: "newProject", stage: "exploring" })}>
+            <Icon name="plus" /> New project
           </button>
           <span class="spacer" />
-          <button class={{ navlink: true, on: view() === "import" }} title="Import from Jira (g i)" onClick={() => setView("import")}>
+          <button class={{ navlink: true, on: route().view === "import" }} title="Import from Jira (g j)" onClick={() => go({ view: "import" })}>
             <Icon name="import" /> Import from Jira
           </button>
-          <button class={{ navlink: true, on: view() === "settings" }} title="Settings (g s)" onClick={() => setView("settings")}>
+          <button class={{ navlink: true, on: route().view === "settings" }} title="Settings and agents (g ,)" onClick={() => go({ view: "settings" })}>
             <Icon name="settings" /> Settings
           </button>
           <AccountMenu email={props.email} onSignOut={props.onSignOut} security={!!props.security} />
@@ -115,17 +118,7 @@ export function Workspace(props: WorkspaceProps) {
 
         <main class="main">
           <header class="top">
-            <h1>
-              {view() === "board"
-                ? `${activeSprint()?.name ?? ""} board`
-                : view() === "security"
-                  ? "Security"
-                  : view() === "settings"
-                    ? "Settings"
-                    : view() === "import"
-                      ? "Import from Jira"
-                      : "Backlog"}
-            </h1>
+            <h1>{TITLES[route().view] ?? ""}</h1>
             <span class="spacer" />
             <span
               class={{ "sync muted small": true, busy: !!(waking() || pending()) }}
@@ -138,32 +131,41 @@ export function Workspace(props: WorkspaceProps) {
               {waking() ? "Waking database…" : pending() ? "Saving…" : "Saved"}
             </span>
             <button class="ghost" onClick={() => setOverlay({ kind: "cmdk" })}>
-              Search or ask AI… <Kbd>{MOD} K</Kbd>
+              Find or run… <Kbd>{MOD} K</Kbd>
             </button>
             <button class="ghost iconbtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onClick={() => setOverlay({ kind: "help" })}>
               <Icon name="help" size={18} />
             </button>
-            <button onClick={() => setOverlay({ kind: "create" })}>
+            <button onClick={() => setOverlay({ kind: "create", projectId: current()?.id })}>
               Create <Kbd>C</Kbd>
             </button>
           </header>
-          <Show when={view() === "backlog" || view() === "board"}>
-            <FilterBar />
-          </Show>
           <Switch>
-            <Match when={view() === "backlog"}>
-              <Backlog />
+            <Match when={route().view === "home"}>
+              <Home />
             </Match>
-            <Match when={view() === "board"}>
-              <Board />
+            <Match when={route().view === "project" && current()}>{(p) => <ProjectView project={p()} />}</Match>
+            <Match when={route().view === "project"}>
+              <div class="empty">
+                That project is gone.{" "}
+                <button class="link" onClick={() => go({ view: "home" })}>
+                  Go home
+                </button>
+              </div>
             </Match>
-            <Match when={view() === "settings"}>
+            <Match when={route().view === "ideas"}>
+              <ProjectShelf kind="ideas" />
+            </Match>
+            <Match when={route().view === "shelf"}>
+              <ProjectShelf kind="shelf" />
+            </Match>
+            <Match when={route().view === "settings"}>
               <Settings />
             </Match>
-            <Match when={view() === "import"}>
+            <Match when={route().view === "import"}>
               <Import />
             </Match>
-            <Match when={view() === "security" && props.security}>
+            <Match when={route().view === "security" && props.security}>
               <div class="secwrap">{props.security!()}</div>
             </Match>
           </Switch>
@@ -201,6 +203,16 @@ export function Workspace(props: WorkspaceProps) {
   );
 }
 
+const TITLES: Record<string, string> = {
+  home: "Home",
+  project: "",
+  ideas: "Ideas",
+  shelf: "Shelf",
+  settings: "Settings",
+  import: "Import from Jira",
+  security: "Security",
+};
+
 function Overlays(props: { o: Overlay; hasAuth: boolean }) {
   return (
     <Switch>
@@ -208,7 +220,13 @@ function Overlays(props: { o: Overlay; hasAuth: boolean }) {
         {(o) => <CommandBar query={o().query} hasAuth={props.hasAuth} />}
       </Match>
       <Match when={props.o.kind === "create" && (props.o as Extract<Overlay, { kind: "create" }>)}>
-        {(o) => <QuickCreate sprintId={o().sprintId} parentId={o().parentId} type={o().type} />}
+        {(o) => <QuickCreate projectId={o().projectId} trackId={o().trackId} status={o().status} />}
+      </Match>
+      <Match when={props.o.kind === "newProject" && (props.o as Extract<Overlay, { kind: "newProject" }>)}>
+        {(o) => <NewProject stage={o().stage} />}
+      </Match>
+      <Match when={props.o.kind === "stage" && (props.o as Extract<Overlay, { kind: "stage" }>)}>
+        {(o) => <StageDialog projectId={o().projectId} stage={o().stage} />}
       </Match>
       <Match when={props.o.kind === "help"}>
         <Help />
@@ -216,31 +234,17 @@ function Overlays(props: { o: Overlay; hasAuth: boolean }) {
       <Match when={props.o.kind === "pick" && (props.o as Extract<Overlay, { kind: "pick" }>)}>
         {(o) => <Picker field={o().field} issueId={o().issueId} />}
       </Match>
-      <Match when={props.o.kind === "ai" && (props.o as Extract<Overlay, { kind: "ai" }>)}>
-        {(o) => (
-          <Loading fallback={<div class="backdrop" />}>
-            <AiPanel mode={o().mode} text={o().text} />
-          </Loading>
-        )}
-      </Match>
     </Switch>
   );
 }
 
-/** Small keyboard picker for a (assignee), s (status), p (priority). */
-function Picker(props: { field: "assigneeId" | "status" | "priority" | "sprintId"; issueId: string }) {
+/** Small keyboard picker for s (status) and p (priority). */
+function Picker(props: { field: "status" | "priority"; issueId: string }) {
   const issue = () => db.issues[props.issueId];
   const options = (): [string | null, string][] => {
-    switch (props.field) {
-      case "assigneeId":
-        return [[null, "Unassigned"], ...Object.values(db.users).map((u) => [u.id, u.name] as [string, string])];
-      case "status":
-        return STATUSES.map((s) => [s, STATUS_LABEL[s]]);
-      case "priority":
-        return PRIORITIES.map((p) => [p, p[0].toUpperCase() + p.slice(1)]);
-      case "sprintId":
-        return [[null, "Backlog"], ...Object.values(db.sprints).filter((s) => s.state !== "closed").map((s) => [s.id, s.name] as [string, string])];
-    }
+    return props.field === "status"
+      ? STATUSES.map((s) => [s, STATUS_LABEL[s]] as [string, string])
+      : PRIORITIES.map((p) => [p, p[0].toUpperCase() + p.slice(1)] as [string, string]);
   };
   const [sel, setSel] = createSignal(() => Math.max(0, options().findIndex(([v]) => v === issue()?.[props.field])));
   let el!: HTMLDivElement;
@@ -266,7 +270,7 @@ function Picker(props: { field: "assigneeId" | "status" | "priority" | "sprintId
         }}
       >
         <h3>
-          {issue()?.key} · {props.field === "assigneeId" ? "Assignee" : props.field === "sprintId" ? "Sprint" : props.field}
+          {issue()?.key} · {props.field}
         </h3>
         <For each={options()}>
           {([v, label], i) => (
@@ -281,24 +285,22 @@ function Picker(props: { field: "assigneeId" | "status" | "priority" | "sprintId
 }
 
 const SHORTCUTS: [string, string][] = [
-  [`${MOD} K`, "Command bar: search, actions, plain-English filters, AI"],
-  ["c", "Create issue"],
-  ["/", "Filter in plain English"],
-  ["j / k", "Next / previous issue"],
-  ["⏎ or o", "Open issue"],
+  [`${MOD} K`, "Command bar: find tasks and projects, run actions"],
+  ["c", "New task (in the project on screen)"],
+  ["⇧ P", "New project"],
+  ["j / k", "Next / previous task"],
+  ["⏎ or o", "Open task"],
   ["esc", "Close panel or dialog"],
-  ["i", "Assign to me"],
-  ["a", "Assign…"],
+  ["t", "Add to / take off Today"],
   ["s", "Change status…"],
   ["p", "Change priority…"],
-  ["m", "Comment"],
+  ["m", "Add a note"],
   ["e", "Edit summary"],
-  ["n", "New child: story in an epic, task or bug in a story"],
-  ["u", "Up to parent (task → story → epic)"],
-  ["1 / g l", "Backlog"],
-  ["2 / g b", "Board"],
-  ["g s", "Settings: priorities, work style, persona"],
-  ["g i", "Import from Jira (read-only)"],
+  ["g h", "Home: Today, Needs you, projects"],
+  ["g i", "Ideas"],
+  ["g s", "Shelf"],
+  ["g j", "Import from Jira (read-only)"],
+  ["g ,", "Settings and agent tokens"],
   [`${MOD} Z`, "Undo"],
   [isMac ? "⇧⌘ Z" : "Ctrl ⇧ Z / Ctrl Y", "Redo"],
   ["?", "This help"],
@@ -332,6 +334,9 @@ function Help() {
 const typing = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
+/** Keyboard-navigable rows on screen, in order (tasks, and "p:<id>" for projects). */
+const navIds = () => [...document.querySelectorAll<HTMLElement>("main [data-nav]")].map((el) => el.dataset.nav!);
+
 function useShortcuts() {
   let gAt = 0;
   const onKey = (e: KeyboardEvent) => {
@@ -364,24 +369,24 @@ function useShortcuts() {
 
     const ids = navIds();
     const cur = cursor();
-    const target = openId() ?? cur;
+    const target = openId() ?? (cur && db.issues[cur] ? cur : null);
     const step = (d: number) => {
       if (!ids.length) return;
       const i = cur ? ids.indexOf(cur) : -1;
       const next = ids[Math.min(ids.length - 1, Math.max(0, i < 0 ? 0 : i + d))];
       setCursor(next);
-      if (openId()) setOpenId(next);
+      document.querySelector(`[data-nav="${CSS.escape(next)}"]`)?.scrollIntoView({ block: "nearest" });
+      if (openId() && db.issues[next]) setOpenId(next);
     };
-    const pick = (field: "assigneeId" | "status" | "priority" | "sprintId") =>
-      target && setOverlay({ kind: "pick", field, issueId: target });
+    const pick = (field: "status" | "priority") => target && setOverlay({ kind: "pick", field, issueId: target });
 
-    // Two-key "g" sequences.
     if (Date.now() - gAt < 1000) {
       gAt = 0;
-      if (e.key === "b") return setView("board");
-      if (e.key === "l") return setView("backlog");
-      if (e.key === "s") return setView("settings");
-      if (e.key === "i") return setView("import");
+      if (e.key === "h") return go({ view: "home" });
+      if (e.key === "i") return go({ view: "ideas" });
+      if (e.key === "s") return go({ view: "shelf" });
+      if (e.key === "j") return go({ view: "import" });
+      if (e.key === ",") return go({ view: "settings" });
     }
     switch (e.key) {
       case "g":
@@ -389,16 +394,12 @@ function useShortcuts() {
         return;
       case "c":
         e.preventDefault();
-        return setOverlay({ kind: "create" });
-      case "/":
+        return setOverlay({ kind: "create", projectId: current()?.id });
+      case "P":
         e.preventDefault();
-        return focusFilter();
+        return setOverlay({ kind: "newProject", stage: "exploring" });
       case "?":
         return setOverlay({ kind: "help" });
-      case "1":
-        return setView("backlog");
-      case "2":
-        return setView("board");
       case "j":
       case "ArrowDown":
         e.preventDefault();
@@ -409,20 +410,15 @@ function useShortcuts() {
         return step(-1);
       case "Enter":
       case "o":
-        if (cur) openIssue(cur);
+        if (cur?.startsWith("p:")) openProject(cur.slice(2));
+        else if (cur && db.issues[cur]) openIssue(cur);
         return;
       case "Escape":
         if (openId()) setOpenId(null);
         return;
-      case "i":
-        if (target) {
-          const i = db.issues[target];
-          if (i && i.assigneeId !== db.me) updateIssue(target, { assigneeId: db.me }, { undo: `${i.key} assigned to you` });
-        }
+      case "t":
+        if (target) planToggle(target);
         return;
-      case "a":
-        e.preventDefault();
-        return pick("assigneeId");
       case "s":
         e.preventDefault();
         return pick("status");
@@ -436,22 +432,6 @@ function useShortcuts() {
       case "e":
         e.preventDefault();
         if (target) openIssue(target, "summary");
-        return;
-      case "n":
-        e.preventDefault();
-        if (target) {
-          const i = db.issues[target];
-          if (i && CHILD_TYPES[i.type].length) openIssue(target, "child");
-          else if (i) toast(`A ${i.type} can't have children. Press u for its parent.`);
-        }
-        return;
-      case "u":
-        e.preventDefault();
-        if (target) {
-          const p = db.issues[target]?.parentId;
-          if (p && db.issues[p]) openIssue(p);
-          else toast("No parent");
-        }
         return;
     }
   };
@@ -487,7 +467,7 @@ function AccountMenu(props: { email?: string; onSignOut?: () => void; security: 
             Keyboard shortcuts <Kbd>?</Kbd>
           </button>
           <Show when={props.security}>
-            <button class="ghost menuitem" role="menuitem" onClick={pick(() => setView("security"))}>
+            <button class="ghost menuitem" role="menuitem" onClick={pick(() => go({ view: "security" }))}>
               Security
             </button>
           </Show>
@@ -507,7 +487,7 @@ function AccountMenu(props: { email?: string; onSignOut?: () => void; security: 
         <Avatar user={me()} size={28} />
         <div class="grow ellipsis">
           <div>{me()?.name}</div>
-          <div class="muted small ellipsis">{props.email ?? "local demo"}</div>
+          <div class="muted small ellipsis">{props.email ?? "offline demo"}</div>
         </div>
         <Icon name="more" />
       </button>

@@ -1,12 +1,50 @@
 import type { Repository } from "./repo";
-import { hierarchyError, PARENT_TYPE } from "./hierarchy";
+import { applyIssue, applyStage, projectKey, refKind, todayIn } from "./rules";
 import { seed } from "./seed";
-import type { Comment, Issue, Project, Snapshot, Sprint, User } from "./types";
+import type { Artifact, Comment, DayPlan, Issue, IssueDetail, Milestone, Place, PlanItem, Project, Ref, Session, Track, User } from "./types";
 
-const DB_NAME = "lucidrelay-proto";
+/**
+ * IndexedDB-backed Repository: the offline demo. Seeds itself on first run
+ * and applies the same rules as the server (see rules.ts).
+ */
+
+const DB_NAME = "pivot-demo";
 const DB_VERSION = 1;
-const STORES = ["meta", "projects", "users", "sprints", "issues", "comments"] as const;
+const STORES = [
+  "meta",
+  "projects",
+  "users",
+  "tracks",
+  "milestones",
+  "places",
+  "artifacts",
+  "issues",
+  "comments",
+  "refs",
+  "links",
+  "sessions",
+  "dayplan",
+] as const;
 type StoreName = (typeof STORES)[number];
+type Stores = Record<StoreName, IDBObjectStore>;
+
+interface Link {
+  from: string;
+  to: string;
+}
+interface PlanRow {
+  day: string;
+  issueId: string;
+  slot: "must" | "stretch";
+  carried: number;
+  ord: number;
+}
+
+const KEYS: Partial<Record<StoreName, string | string[]>> = {
+  meta: "k",
+  links: ["from", "to"],
+  dayplan: ["day", "issueId"],
+};
 
 const req = <T>(r: IDBRequest<T>) =>
   new Promise<T>((res, rej) => {
@@ -24,59 +62,26 @@ function open(): Promise<IDBDatabase> {
   const r = indexedDB.open(DB_NAME, DB_VERSION);
   r.onupgradeneeded = () => {
     const db = r.result;
-    for (const s of STORES) {
-      if (db.objectStoreNames.contains(s)) continue;
-      const os = db.createObjectStore(s, { keyPath: s === "meta" ? "k" : "id" });
-      if (s === "comments") os.createIndex("issueId", "issueId");
-    }
+    for (const s of STORES) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { keyPath: KEYS[s] ?? "id" });
   };
   return req(r);
 }
 
 const now = () => new Date().toISOString();
+const all = <T>(s: IDBObjectStore) => req<T[]>(s.getAll());
+const get = <T>(s: IDBObjectStore, k: IDBValidKey) => req<T | undefined>(s.get(k));
+const fail = (msg: string): never => {
+  throw new Error(msg);
+};
+const DAY = 86_400_000;
 
-/**
- * Data version in meta "v". 2: epicId became parentId (epic → story → task/bug).
- * 3: users gained priorities, workStyle, persona.
- */
-const DATA_VERSION = 3;
-
-/** Bring v1 issues (epicId) to v2 (parentId), as migration 0002 does on the server. */
-function migrateV1(issues: (Issue & { epicId?: string | null })[]): Issue[] {
-  const by = Object.fromEntries(issues.map((i) => [i.id, i]));
-  const firstStory = (epicId: string) =>
-    issues.filter((s) => s.type === "story" && s.epicId === epicId).sort((a, b) => a.rank - b.rank)[0];
-  return issues.map(({ epicId = null, ...i }) => {
-    let parentId = epicId;
-    if (epicId && i.type !== "story" && by[epicId]?.type === "epic") parentId = firstStory(epicId)?.id ?? null;
-    if (parentId && by[parentId]?.type !== PARENT_TYPE[i.type]) parentId = null;
-    return { ...i, parentId };
-  });
-}
-
-/** Throw the same plain message the API returns for a bad nesting. */
-async function checkHierarchy(s: IDBObjectStore, next: Issue, prevType?: Issue["type"]) {
-  const all = await req<Issue[]>(s.getAll());
-  const by: Record<string, Issue> = Object.fromEntries(all.map((i) => [i.id, i]));
-  const err = hierarchyError(next, by, prevType);
-  if (err) throw new Error(err);
-}
-
-/** IndexedDB-backed Repository. Seeds itself on first run. */
 export function createIdbRepository(): Repository {
   let dbp: Promise<IDBDatabase> | undefined;
   const db = () => (dbp ??= open());
 
-  async function tx<T>(
-    names: StoreName[],
-    mode: IDBTransactionMode,
-    fn: (s: Record<StoreName, IDBObjectStore>) => Promise<T> | T,
-  ): Promise<T> {
+  async function tx<T>(names: readonly StoreName[], mode: IDBTransactionMode, fn: (s: Stores) => Promise<T> | T): Promise<T> {
     const t = (await db()).transaction(names, mode);
-    const stores = Object.fromEntries(names.map((n) => [n, t.objectStore(n)])) as Record<
-      StoreName,
-      IDBObjectStore
-    >;
+    const stores = Object.fromEntries(names.map((n) => [n, t.objectStore(n)])) as Stores;
     const completion = done(t);
     try {
       const result = await fn(stores);
@@ -95,62 +100,238 @@ export function createIdbRepository(): Repository {
 
   async function writeSeed() {
     const s = seed();
-    await tx([...STORES], "readwrite", (st) => {
+    const t0 = new Date();
+    t0.setHours(12, 0, 0, 0);
+    await tx(STORES, "readwrite", (st) => {
       for (const n of STORES) st[n].clear();
       st.meta.put({ k: "me", v: s.me });
-      st.meta.put({ k: "v", v: DATA_VERSION });
-      s.projects.forEach((p) => st.projects.put(p));
-      s.users.forEach((u) => st.users.put(u));
-      s.sprints.forEach((x) => st.sprints.put(x));
-      s.issues.forEach((i) => st.issues.put(i));
-      s.comments.forEach((c) => st.comments.put(c));
+      for (const n of ["projects", "users", "tracks", "milestones", "places", "artifacts", "issues", "comments", "sessions"] as const)
+        for (const x of s[n]) st[n].put(x);
+      for (const p of s.dayPlan) {
+        const { day, ...rest } = p;
+        st.dayplan.put({ ...rest, day: new Date(t0.getTime() + day * DAY).toISOString().slice(0, 10) });
+      }
     });
   }
 
-  const getIssue = (id: string) =>
-    tx(["issues"], "readonly", (s) => req<Issue | undefined>(s.issues.get(id)));
+  const me = (s: Stores) => get<{ v: string }>(s.meta, "me").then((m) => m!.v);
+  const today = async (s: Stores) => {
+    const u = await get<User>(s.users, await me(s));
+    return todayIn(u?.timeZone ?? "UTC");
+  };
+  /** Any write in a project wakes its pulse. */
+  const touch = async (s: Stores, projectId: string) => {
+    const p = await get<Project>(s.projects, projectId);
+    if (p) s.projects.put({ ...p, activeAt: now() });
+  };
+
+  async function readPlan(s: Stores): Promise<DayPlan> {
+    const day = await today(s);
+    const rows = await all<PlanRow>(s.dayplan);
+    let mine = rows.filter((r) => r.day === day);
+    if (!mine.length) {
+      // Carry over the last planned day's unfinished items.
+      const last = rows.map((r) => r.day).filter((d) => d < day).sort().at(-1);
+      for (const r of rows.filter((x) => x.day === last)) {
+        const i = await get<Issue>(s.issues, r.issueId);
+        if (i && i.status !== "done" && i.status !== "dropped") {
+          const row = { ...r, day, carried: r.carried + 1 };
+          s.dayplan.put(row);
+          mine.push(row);
+        }
+      }
+    }
+    mine = mine.sort((a, b) => (a.slot === b.slot ? a.ord - b.ord : a.slot === "must" ? -1 : 1));
+    const items: PlanItem[] = [];
+    for (const r of mine) {
+      const i = await get<Issue>(s.issues, r.issueId);
+      if (i) items.push({ issueId: i.id, slot: r.slot, carried: r.carried, key: i.key, summary: i.summary, status: i.status, projectId: i.projectId });
+    }
+    return { day, items };
+  }
+
+  /** Create-or-update a row in a project-owned store. */
+  function put<T extends { id: string; projectId: string }>(name: StoreName, defaults: (input: Partial<T>) => T) {
+    return {
+      create: (input: Partial<T>) =>
+        tx([name, "projects"], "readwrite", async (s) => {
+          const row = defaults(input);
+          s[name].put(row);
+          await touch(s, row.projectId);
+          return row;
+        }),
+      update: (id: string, patch: Partial<T>) =>
+        tx([name, "projects"], "readwrite", async (s) => {
+          const cur = (await get<T>(s[name], id)) ?? fail(`Not found: ${id}`);
+          const row = { ...cur, ...patch };
+          s[name].put(row);
+          await touch(s, row.projectId);
+          return row;
+        }),
+      remove: (id: string) => tx([name], "readwrite", (s) => void s[name].delete(id)),
+    };
+  }
+
+  const tracks = put<Track>("tracks", (t) => ({
+    id: crypto.randomUUID(),
+    description: "",
+    state: "active",
+    supersededBy: null,
+    order: Date.now(),
+    ...t,
+  }) as Track);
+  const milestones = put<Milestone>("milestones", (m) => ({
+    id: crypto.randomUUID(),
+    due: null,
+    state: "open",
+    ...m,
+  }) as Milestone);
+  const places = put<Place>("places", (p) => ({
+    id: crypto.randomUUID(),
+    description: "",
+    paths: {},
+    ...p,
+  }) as Place);
+  const artifacts = put<Artifact>("artifacts", (a) => ({
+    id: crypto.randomUUID(),
+    issueId: null,
+    sessionId: null,
+    placeId: null,
+    milestoneId: null,
+    kind: "other",
+    description: "",
+    status: "draft",
+    expiresAt: null,
+    createdAt: now(),
+    ...a,
+  }) as Artifact);
+
+  async function detail(s: Stores, id: string): Promise<IssueDetail> {
+    const issue = (await get<Issue>(s.issues, id)) ?? fail(`Issue ${id} not found`);
+    const links = await all<Link>(s.links);
+    const brief = async (x: string) => {
+      const o = await get<Issue>(s.issues, x);
+      return o ? [{ id: o.id, key: o.key, summary: o.summary, status: o.status }] : [];
+    };
+    const comments = (await all<Comment>(s.comments)).filter((c) => c.issueId === id).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    return {
+      ...issue,
+      comments,
+      refs: (await all<Ref>(s.refs)).filter((r) => r.issueId === id),
+      artifacts: (await all<Artifact>(s.artifacts)).filter((a) => a.issueId === id),
+      blocks: (await Promise.all(links.filter((l) => l.from === id).map((l) => brief(l.to)))).flat(),
+      blockedBy: (await Promise.all(links.filter((l) => l.to === id).map((l) => brief(l.from)))).flat(),
+    };
+  }
 
   return {
-    async load(): Promise<Snapshot> {
-      const seeded = await tx(["meta"], "readonly", (s) => req(s.meta.get("me")));
-      if (!seeded) await writeSeed();
-      else
-        await tx(["meta", "issues", "users"], "readwrite", async (s) => {
-          const v = await req<{ v: number } | undefined>(s.meta.get("v"));
-          if ((v?.v ?? 1) >= DATA_VERSION) return;
-          if ((v?.v ?? 1) < 2) for (const i of migrateV1(await req<Issue[]>(s.issues.getAll()))) s.issues.put(i);
-          const prefs = Object.fromEntries(seed().users.map((u) => [u.id, u]));
-          for (const u of await req<User[]>(s.users.getAll()))
-            if (u.workStyle === undefined)
-              s.users.put({ ...u, priorities: prefs[u.id]?.priorities ?? "", workStyle: prefs[u.id]?.workStyle ?? "", persona: prefs[u.id]?.persona ?? null });
-          s.meta.put({ k: "v", v: DATA_VERSION });
-        });
-      return tx(["meta", "projects", "users", "sprints", "issues"], "readonly", async (s) => {
-        const [me, projects, users, sprints, issues] = await Promise.all([
-          req<{ v: string }>(s.meta.get("me")),
-          req<Project[]>(s.projects.getAll()),
-          req<User[]>(s.users.getAll()),
-          req<Sprint[]>(s.sprints.getAll()),
-          req<Issue[]>(s.issues.getAll()),
-        ]);
-        return { me: me.v, projects, users, sprints, issues };
+    async load() {
+      if (!(await tx(["meta"], "readonly", (s) => get(s.meta, "me")))) await writeSeed();
+      return tx(STORES, "readonly", async (s) => ({
+        me: await me(s),
+        projects: (await all<Project>(s.projects)).sort((a, b) => a.key.localeCompare(b.key)),
+        users: await all<User>(s.users),
+        tracks: (await all<Track>(s.tracks)).sort((a, b) => a.order - b.order),
+        milestones: await all<Milestone>(s.milestones),
+        places: await all<Place>(s.places),
+        artifacts: (await all<Artifact>(s.artifacts)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+        issues: (await all<Issue>(s.issues)).sort((a, b) => a.rank - b.rank),
+      }));
+    },
+
+    createProject(input) {
+      return tx(["projects"], "readwrite", async (s) => {
+        const taken = (await all<Project>(s.projects)).map((p) => p.key);
+        const key = (input.key ?? projectKey(input.name, taken)).toUpperCase();
+        if (taken.includes(key)) fail(`Key ${key} is taken`);
+        const t = now();
+        const p: Project = {
+          id: input.id ?? crypto.randomUUID(),
+          key,
+          name: input.name,
+          nextNumber: 1,
+          stage: input.stage ?? "spark",
+          stageNote: input.stageNote ?? "",
+          stageAt: t,
+          wakeOn: null,
+          idleDays: input.idleDays ?? 14,
+          brief: input.brief ?? "",
+          rules: input.rules ?? "",
+          createdAt: t,
+          activeAt: t,
+        };
+        s.projects.put(p);
+        return p;
       });
     },
 
+    updateProject(id, patch) {
+      return tx(["projects"], "readwrite", async (s) => {
+        const cur = (await get<Project>(s.projects, id)) ?? fail(`Project ${id} not found`);
+        const r = applyStage(cur, patch);
+        if ("error" in r) return fail(r.error);
+        s.projects.put(r.next);
+        return r.next;
+      });
+    },
+
+    deleteProject(id) {
+      return tx(STORES, "readwrite", async (s) => {
+        for (const n of ["tracks", "milestones", "places", "artifacts", "issues"] as const)
+          for (const x of await all<{ id: string; projectId: string }>(s[n])) if (x.projectId === id) s[n].delete(x.id);
+        s.projects.delete(id);
+      });
+    },
+
+    mergeProject(src, dst) {
+      return tx(STORES, "readwrite", async (s) => {
+        const from = (await get<Project>(s.projects, src)) ?? fail("Project not found");
+        const into = (await get<Project>(s.projects, dst)) ?? fail("Project not found");
+        for (const n of ["tracks", "milestones", "places", "artifacts", "issues", "sessions"] as const)
+          for (const x of await all<{ id: string; projectId: string | null }>(s[n]))
+            if (x.projectId === src) s[n].put({ ...x, projectId: dst });
+        const join = (a: string, b: string) => [a, b].filter((x) => x.trim()).join("\n\n");
+        const next = { ...into, brief: join(into.brief, from.brief), rules: join(into.rules, from.rules), activeAt: now() };
+        s.projects.put(next);
+        s.projects.delete(src);
+        return next;
+      });
+    },
+
+    sessions(projectId) {
+      return tx(["sessions"], "readonly", async (s) =>
+        (await all<Session>(s.sessions)).filter((x) => x.projectId === projectId).sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
+      );
+    },
+
+    createTrack: (t) => tracks.create(t),
+    updateTrack: (id, p) => tracks.update(id, p),
+    createMilestone: (m) => milestones.create(m),
+    updateMilestone: (id, p) => milestones.update(id, p),
+    createPlace: (p) => places.create(p),
+    updatePlace: (id, p) => places.update(id, p),
+    deletePlace: (id) => places.remove(id),
+    createArtifact: (a) => artifacts.create(a),
+    updateArtifact: (id, p) => artifacts.update(id, p),
+    deleteArtifact: (id) => artifacts.remove(id),
+
     createIssue(input) {
-      return tx(["projects", "issues"], "readwrite", async (s) => {
-        const project = await req<Project>(s.projects.get(input.projectId));
+      return tx(["meta", "projects", "issues"], "readwrite", async (s) => {
+        const project = (await get<Project>(s.projects, input.projectId)) ?? fail("Project not found");
         const t = now();
-        const issue: Issue = {
+        const base: Issue = {
           type: "task",
           description: "",
-          status: "todo",
+          status: "ready",
           priority: "medium",
           assigneeId: null,
-          reporterId: "u1",
-          parentId: null,
-          sprintId: null,
-          points: null,
+          reporterId: await me(s),
+          trackId: null,
+          milestoneId: null,
+          needsWhere: null,
+          doneWhen: [],
+          resolution: "",
+          supersededBy: null,
           labels: [],
           rank: Date.now(),
           ...input,
@@ -159,68 +340,90 @@ export function createIdbRepository(): Repository {
           createdAt: t,
           updatedAt: t,
         };
-        await checkHierarchy(s.issues, issue);
-        project.nextNumber++;
-        s.projects.put(project);
+        const r = applyIssue(null, base);
+        if ("error" in r) return fail(r.error);
+        s.projects.put({ ...project, nextNumber: project.nextNumber + 1, activeAt: t });
+        const issue = r.next as Issue;
         s.issues.put(issue);
         return issue;
       });
     },
 
     updateIssue(id, patch) {
-      return tx(["issues"], "readwrite", async (s) => {
-        const cur = await req<Issue | undefined>(s.issues.get(id));
-        if (!cur) throw new Error(`Issue ${id} not found`);
-        const next = { ...cur, ...patch, updatedAt: now() };
-        await checkHierarchy(s.issues, next, cur.type);
+      return tx(["issues", "projects"], "readwrite", async (s) => {
+        const cur = (await get<Issue>(s.issues, id)) ?? fail(`Issue ${id} not found`);
+        const r = applyIssue(cur, patch);
+        if ("error" in r) return fail(r.error);
+        const next = { ...(r.next as Issue), updatedAt: now() };
         s.issues.put(next);
+        await touch(s, next.projectId);
         return next;
       });
     },
 
-    async deleteIssue(id) {
-      // Children are orphaned, as ON DELETE SET NULL does on the server.
-      await tx(["issues"], "readwrite", async (s) => {
-        for (const c of await req<Issue[]>(s.issues.getAll()))
-          if (c.parentId === id) s.issues.put({ ...c, parentId: null });
+    deleteIssue(id) {
+      return tx(["issues", "links", "dayplan"], "readwrite", async (s) => {
+        for (const l of await all<Link>(s.links)) if (l.from === id || l.to === id) s.links.delete([l.from, l.to]);
+        for (const r of await all<PlanRow>(s.dayplan)) if (r.issueId === id) s.dayplan.delete([r.day, r.issueId]);
         s.issues.delete(id);
       });
     },
 
     async restoreIssue(issue) {
-      await tx(["issues"], "readwrite", async (s) => {
-        await checkHierarchy(s.issues, issue);
-        s.issues.put(issue);
-      });
-      return (await getIssue(issue.id))!;
+      await tx(["issues"], "readwrite", (s) => void s.issues.put(issue));
+      return issue;
     },
 
-    listComments(issueId) {
-      return tx(["comments"], "readonly", async (s) => {
-        const all = await req<Comment[]>(s.comments.index("issueId").getAll(issueId));
-        return all.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-      });
-    },
+    issueDetail: (id) => tx(STORES, "readonly", (s) => detail(s, id)),
 
     addComment(issueId, body) {
-      return tx(["meta", "comments"], "readwrite", async (s) => {
-        const me = await req<{ v: string }>(s.meta.get("me"));
-        const c: Comment = { id: crypto.randomUUID(), issueId, authorId: me.v, body, createdAt: now() };
+      return tx(["meta", "comments", "issues", "projects"], "readwrite", async (s) => {
+        const c: Comment = { id: crypto.randomUUID(), issueId, authorId: await me(s), body, kind: "note", sessionId: null, createdAt: now() };
         s.comments.put(c);
+        const i = await get<Issue>(s.issues, issueId);
+        if (i) await touch(s, i.projectId);
         return c;
+      });
+    },
+
+    addRef(issueId, ref) {
+      return tx(["refs"], "readwrite", async (s) => {
+        const dup = (await all<Ref>(s.refs)).find((r) => r.issueId === issueId && r.url === ref.url);
+        if (dup) return dup;
+        const r: Ref = { id: crypto.randomUUID(), issueId, kind: ref.kind ?? refKind(ref.url), url: ref.url, title: ref.title ?? "", sessionId: null, createdAt: now() };
+        s.refs.put(r);
+        return r;
+      });
+    },
+
+    setBlock(from, to, on) {
+      if (from === to) return Promise.reject(new Error("A task can't block itself"));
+      return tx(["links"], "readwrite", (s) => void (on ? s.links.put({ from, to }) : s.links.delete([from, to])));
+    },
+
+    today: () => tx(["meta", "users", "dayplan", "issues"], "readwrite", readPlan),
+
+    setToday(items) {
+      return tx(["meta", "users", "dayplan", "issues"], "readwrite", async (s) => {
+        const day = await today(s);
+        const rows = (await all<PlanRow>(s.dayplan)).filter((r) => r.day === day);
+        const carried = Object.fromEntries(rows.map((r) => [r.issueId, r.carried]));
+        for (const r of rows) s.dayplan.delete([r.day, r.issueId]);
+        items.forEach((it, ord) => s.dayplan.put({ day, issueId: it.issueId, slot: it.slot, carried: carried[it.issueId] ?? 0, ord }));
+        return readPlan(s);
       });
     },
 
     updateProfile(patch) {
       return tx(["meta", "users"], "readwrite", async (s) => {
-        const me = await req<{ v: string }>(s.meta.get("me"));
-        const cur = await req<User>(s.users.get(me.v));
+        const cur = (await get<User>(s.users, await me(s)))!;
         const next = { ...cur, ...patch };
         s.users.put(next);
         return next;
       });
     },
 
+    tokens: null,
     reset: writeSeed,
   };
 }

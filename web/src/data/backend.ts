@@ -5,7 +5,7 @@ import type { Repository } from "./repo";
 
 /**
  * Which Repository the app uses. Set once at startup, before the workspace
- * loads: "idb" (offline prototype, IndexedDB) or "api" (Relay API + Aurora).
+ * loads: "idb" (offline prototype, IndexedDB) or "api" (Pivot API + Aurora).
  */
 export type Backend = { kind: "idb" } | ({ kind: "api"; canReset: boolean } & Omit<HttpOptions, "onWaking">);
 

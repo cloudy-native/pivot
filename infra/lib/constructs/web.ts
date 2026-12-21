@@ -67,6 +67,7 @@ export class Web extends Construct {
       originAccessControlName: `relay-${cfg.stage}-${Stack.of(this).region}-site`,
     });
 
+    const apiOrigin = new HttpOrigin(apiDomain);
     this.distribution = new Distribution(this, "Cdn", {
       comment: `Relay web (${cfg.stage})`,
       defaultRootObject: "index.html",
@@ -81,15 +82,19 @@ export class Web extends Construct {
           { function: spaRewrite, eventType: FunctionEventType.VIEWER_REQUEST },
         ],
       },
-      additionalBehaviors: {
-        "/api/*": {
-          origin: new HttpOrigin(apiDomain),
-          viewerProtocolPolicy: ViewerProtocolPolicy.HTTPS_ONLY,
-          allowedMethods: AllowedMethods.ALLOW_ALL,
-          cachePolicy: CachePolicy.CACHING_DISABLED,
-          originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
-        },
-      },
+      additionalBehaviors: Object.fromEntries(
+        // /mcp: agents reach Pivot's MCP server at the same origin as the app.
+        ["/api/*", "/mcp"].map((path) => [
+          path,
+          {
+            origin: apiOrigin,
+            viewerProtocolPolicy: ViewerProtocolPolicy.HTTPS_ONLY,
+            allowedMethods: AllowedMethods.ALLOW_ALL,
+            cachePolicy: CachePolicy.CACHING_DISABLED,
+            originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+          },
+        ]),
+      ),
     });
 
     new CfnOutput(this, "WebUrl", { value: `https://${this.distribution.distributionDomainName}` });

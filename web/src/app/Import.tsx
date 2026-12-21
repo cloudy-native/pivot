@@ -2,11 +2,11 @@ import { createSignal, For, onSettled, Show } from "solid-js";
 import { importApi } from "../data/backend";
 import type { ImportJob, ImportReport, JiraConnection, JiraProject, Mapping } from "../data/importApi";
 import { STATUS_LABEL, type Status } from "../data/types";
-import { selectProject, setView, toast } from "./store";
+import { load, openProject, toast } from "./store";
 
 /**
  * Import from Jira Cloud: connect, choose projects, preview (dry run), then
- * import. Relay only reads from Jira; the promise is enforced in the server's
+ * import. Pivot only reads from Jira; the promise is enforced in the server's
  * Jira client (GET-only, allowlisted read endpoints) and stated up front.
  */
 export function Import() {
@@ -95,7 +95,7 @@ export function Import() {
       <section class="promise">
         <h2>Read-only, always</h2>
         <p>
-          Relay <b>only reads</b> from Jira. Its Jira client can send nothing but GET requests to a fixed list of read
+          Pivot <b>only reads</b> from Jira. Its Jira client can send nothing but GET requests to a fixed list of read
           endpoints (projects, fields, issue search, comments, boards, sprints); it has no code path that creates,
           edits, transitions, comments on or deletes anything in Jira. Disconnecting only forgets the token here.
         </p>
@@ -106,7 +106,7 @@ export function Import() {
         </p>
       </section>
 
-      <Show when={api} fallback={<p>Import runs on the Relay API. Sign in on a deployed stage to use it.</p>}>
+      <Show when={api} fallback={<p>Import runs on the Pivot API. Sign in on a deployed stage to use it.</p>}>
         <Show when={error()}>
           <p class="err" role="alert">
             {error()}
@@ -200,8 +200,8 @@ export function Import() {
               {(p) => (
                 <button
                   onClick={async () => {
-                    await selectProject(p().relayId);
-                    setView("backlog");
+                    await load();
+                    openProject(p().relayId);
                   }}
                 >
                   Open {p().relayKey}
@@ -326,7 +326,7 @@ function ReportView(props: { report: ImportReport; dry: boolean }) {
           <b>{users().filter((u) => !u.matched).length}</b> {verb()} become placeholder members
         </li>
         <li>
-          <b>{r().parentsKept}</b> parent links kept, <b>{r().parentsDropped}</b> dropped (Relay is epic › story › task or bug)
+          <b>{r().parentsKept}</b> parent links kept, <b>{r().parentsDropped}</b> dropped. Epics became projects; stories with children became tracks
           <Show when={r().parentsMissing}>, {r().parentsMissing} parents outside the imported projects</Show>
         </li>
         <li>
@@ -340,7 +340,7 @@ function ReportView(props: { report: ImportReport; dry: boolean }) {
       <For each={r().projects ?? []}>
         {(p) => (
           <p class="small">
-            Jira <b>{p.jiraKey}</b> → Relay <b>{p.relayKey}</b> ({p.existing ? "updates the earlier import" : "new project"}),{" "}
+            Jira <b>{p.jiraKey}</b> → Pivot <b>{p.relayKey}</b> ({p.existing ? "updates the earlier import" : "new project"}),{" "}
             {p.issues} issues. Old keys stay on each issue as a link to Jira.
           </p>
         )}
@@ -373,7 +373,7 @@ function MapTable(props: { title: string; map?: Record<string, Mapping>; label: 
       <thead>
         <tr>
           <th>{props.title} in Jira</th>
-          <th>In Relay</th>
+          <th>In Pivot</th>
           <th>Issues</th>
         </tr>
       </thead>

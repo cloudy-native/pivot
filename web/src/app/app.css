@@ -1,4 +1,4 @@
-/* LucidRelay workspace. Dense, Jira-like, light/dark via light-dark(). */
+/* Pivot workspace. Dense, keyboard-first, light/dark via light-dark(). */
 :root {
   --hover: light-dark(#eef0f4, #23262c);
   --sel: light-dark(#e7edff, #1f2a4a);
@@ -156,9 +156,11 @@ input, select { padding: 6px 8px; border-radius: 6px; }
 .pri-medium { color: #f79232; }
 .pri-low, .pri-lowest { color: #2a8735; }
 .lozenge { font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; white-space: nowrap; justify-self: start; }
-.st-todo { background: var(--s-todo); color: var(--s-todo-fg); }
-.st-in_progress { background: var(--s-prog); color: var(--s-prog-fg); }
-.st-in_review { background: var(--s-rev); color: var(--s-rev-fg); }
+.st-later, .st-dropped { background: var(--s-todo); color: var(--s-todo-fg); opacity: .8; }
+.st-needs_you { background: light-dark(#fff0d9, #4a3210); color: light-dark(#a35200, #ffc27a); }
+.st-ready { background: var(--s-todo); color: var(--s-todo-fg); }
+.st-doing { background: var(--s-prog); color: var(--s-prog-fg); }
+.st-verify { background: var(--s-rev); color: var(--s-rev-fg); }
 .st-done { background: var(--s-done); color: var(--s-done-fg); }
 .epic { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--fg); white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .epic::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ep); flex: none; }
@@ -172,11 +174,11 @@ input, select { padding: 6px 8px; border-radius: 6px; }
 .boardwrap { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .boardbar { display: flex; align-items: center; gap: 8px; padding: 10px 20px 0; }
 .board { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 10px 20px 14px; overflow: auto; min-height: 0; }
-.colheads, .lanecols { display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: 12px; }
+.colheads, .lanecols { display: grid; grid-template-columns: repeat(5, minmax(200px, 1fr)); gap: 12px; }
 .colheads { position: sticky; top: -10px; z-index: 2; background: var(--bg, var(--card)); padding-top: 2px; }
 .colheads header { padding: 9px 12px; font-size: 13px; font-weight: 600; color: var(--fg); display: flex; align-items: center; gap: 8px; background: var(--col); border-radius: 8px; border-top: 3px solid var(--stc, var(--line)); }
 .colheads .count { font-size: 12px; color: var(--muted); background: var(--bg); border-radius: 10px; padding: 0 7px; }
-.sh-todo { --stc: var(--st-todo); } .sh-in_progress { --stc: var(--st-prog); } .sh-in_review { --stc: var(--st-rev); } .sh-done { --stc: var(--st-done); }
+.sh-ready { --stc: var(--st-todo); } .sh-doing { --stc: var(--st-prog); } .sh-needs_you { --stc: #e8590c; } .sh-verify { --stc: var(--st-rev); } .sh-done { --stc: var(--st-done); }
 .board:not(.grouped) .lane, .board:not(.grouped) .lanecols { flex: 1; }
 .lanehead { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; border-top: 1px solid var(--line); padding: 9px 4px; color: inherit; cursor: pointer; text-align: left; font-weight: 500; }
 .lanehead .epic { font-size: 14px; font-weight: 600; max-width: 280px; }
@@ -223,7 +225,7 @@ input, select { padding: 6px 8px; border-radius: 6px; }
 .statusrow { display: flex; align-items: center; gap: 10px; }
 .statusrow select { font-weight: 600; color: #fff; border: 0; padding: 7px 10px; border-radius: 6px; background: var(--stc); }
 .statusrow select option { color: #1b1d21; background: #fff; }
-.statusrow .st-todo { --stc: #5f6878; } .statusrow .st-in_progress { --stc: var(--st-prog); } .statusrow .st-in_review { --stc: #7048e8; } .statusrow .st-done { --stc: #2b8a3e; }
+.statusrow .st-todo { --stc: #5f6878; } .statusrow .st-doing { --stc: var(--st-prog); } .statusrow .st-verify { --stc: #7048e8; } .statusrow .st-done { --stc: #2b8a3e; }
 .field { display: grid; gap: 4px; font-size: 12px; }
 .field.block { grid-column: 1 / -1; }
 .field input, .field select { width: 100%; }

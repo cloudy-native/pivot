@@ -1,12 +1,11 @@
-import { For, Show } from "solid-js";
+import { createSignal, For, onSettled, Show } from "solid-js";
 import { PERSONAS, type PersonaId } from "../data/personas";
-import { me, pending, updateProfile } from "./store";
-import { boardGroup, setBoardGroup } from "./views";
+import type { Token } from "../data/types";
+import { me, pending, repo, toast, updateProfile } from "./store";
 
 /**
- * Your preferences. Priorities, work style and persona are stored on your
- * profile (both backends) and read by the AI when it ranks and assigns work;
- * every AI receipt says which of them it used.
+ * Your preferences, your time zone (what "today" means), and the tokens
+ * your agents use to reach Pivot over MCP.
  */
 export function Settings() {
   const persona = () => PERSONAS.find((p) => p.id === me()?.persona);
@@ -21,8 +20,8 @@ export function Settings() {
       <section>
         <h2>How you work</h2>
         <p class="muted">
-          The AI reads these when it suggests assignees, ranks “what should I work on?”, and triages notes into
-          tickets. Teammates can see them; only you can edit them. Changes save when you leave a field.
+          Your agents read these (MCP checkin and standup) when they suggest what to work on next. Changes save when
+          you leave a field.
         </p>
         <label class="field block">
           <span>Persona</span>
@@ -77,15 +76,106 @@ export function Settings() {
         <p class="muted small">{pending() ? "Saving…" : "Saved"}</p>
       </section>
       <section>
-        <h2>Board</h2>
+        <h2>Time zone</h2>
+        <p class="muted">Decides when “today” starts: Today’s plan, carry-over and idle days.</p>
         <label class="field">
-          <span>Group the sprint board by</span>
-          <select value={boardGroup()} onChange={(e) => setBoardGroup(e.currentTarget.value as "epic" | "none")}>
-            <option value="epic">Epic (swimlanes)</option>
-            <option value="none">Nothing</option>
+          <span>Time zone</span>
+          <select value={me()?.timeZone ?? "UTC"} onChange={(e) => updateProfile({ timeZone: e.currentTarget.value })}>
+            <For each={ZONES()}>{(z) => <option value={z}>{z}</option>}</For>
           </select>
         </label>
+        <Show when={me()?.timeZone !== browserZone}>
+          <button class="link" onClick={() => updateProfile({ timeZone: browserZone })}>
+            Use this device’s zone ({browserZone})
+          </button>
+        </Show>
       </section>
+      <Agents />
     </div>
+  );
+}
+
+const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const ZONES = () => {
+  const all = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
+  const z = new Set(["UTC", browserZone, me()?.timeZone ?? "UTC", ...all]);
+  return [...z];
+};
+
+/** Personal access tokens and the MCP client config that uses them. */
+function Agents() {
+  const api = repo.tokens;
+  const [list, setList] = createSignal<Token[]>([]);
+  const [name, setName] = createSignal("Claude Code");
+  const [scope, setScope] = createSignal<Token["scope"]>("write");
+  const [fresh, setFresh] = createSignal<Token | null>(null);
+  const url = `${location.origin}/mcp`;
+  onSettled(() => void api?.list().then(setList, () => {}));
+  const create = async () => {
+    if (!api || !name().trim()) return;
+    try {
+      const t = await api.create(name().trim(), scope());
+      setFresh(t);
+      setList([t, ...list()]);
+    } catch (e) {
+      toast(`Couldn't create the token: ${e instanceof Error ? e.message : e}`, undefined, true);
+    }
+  };
+  const revoke = async (t: Token) => {
+    if (!api) return;
+    await api.revoke(t.id).then(() => setList(list().filter((x) => x.id !== t.id)), (e) => toast(String(e), undefined, true));
+  };
+  const cli = () => `claude mcp add --transport http pivot ${url} --header "Authorization: Bearer ${fresh()?.token ?? "<token>"}"`;
+  const json = () =>
+    JSON.stringify({ mcpServers: { pivot: { type: "http", url, headers: { Authorization: `Bearer ${fresh()?.token ?? "<token>"}` } } } }, null, 2);
+  return (
+    <section>
+      <h2>Connect an agent (MCP)</h2>
+      <p class="muted">
+        Agents check in to a project, log work, hand you steps (“needs you on the Windows laptop”), attach evidence and
+        artifacts, and plan your day. Each agent gets its own token; read-only tokens can look but not change anything.
+      </p>
+      <Show when={api} fallback={<p class="muted small">Tokens need the online version: the offline demo has no server for agents to reach.</p>}>
+        <div class="inlineform">
+          <input aria-label="Token name" value={name()} onInput={(e) => setName(e.currentTarget.value)} />
+          <select aria-label="Scope" value={scope()} onChange={(e) => setScope(e.currentTarget.value as Token["scope"])}>
+            <option value="write">Read and write</option>
+            <option value="read">Read only</option>
+          </select>
+          <button onClick={create}>Create token</button>
+        </div>
+        <Show when={fresh()}>
+          {(t) => (
+            <div class="fresh">
+              <p class="small">
+                <b>Copy it now:</b> this is the only time the token is shown.
+              </p>
+              <code class="secret">{t().token}</code>
+              <p class="small">Claude Code:</p>
+              <pre>{cli()}</pre>
+              <p class="small">Other clients (mcp.json):</p>
+              <pre>{json()}</pre>
+            </div>
+          )}
+        </Show>
+        <ul class="plain">
+          <For each={list()}>
+            {(t) => (
+              <li>
+                <b>{t.name}</b>
+                <span class="muted small">
+                  {t.scope} · created {t.createdAt.slice(0, 10)}
+                  {t.lastUsedAt ? ` · used ${t.lastUsedAt.slice(0, 10)}` : " · never used"}
+                </span>
+                <span class="spacer" />
+                <button class="link" onClick={() => revoke(t)}>
+                  Revoke
+                </button>
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
+    </section>
   );
 }
