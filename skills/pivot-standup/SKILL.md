@@ -1,0 +1,67 @@
+---
+name: pivot-standup
+description: Run the human's daily standup in Pivot, asking them about stale work, blockers and what's next before changing anything. Use when they say "standup", "morning check", "what's going on" or start their day.
+---
+
+# Pivot standup
+
+A short, interactive standup across all of the human's projects. You gather the facts from Pivot, then **ask** the
+human about everything that needs a judgment call. Change nothing until they answer.
+
+Needs the Pivot MCP server (`pivot`). If its tools are missing, say so and stop.
+
+## 1. Gather (no questions yet)
+
+1. Call `standup` (pass `day` only if the human named one). It returns:
+   - `needsYou`: steps waiting on the human, with `where` they happen.
+   - `verify`: tasks waiting for evidence or a look.
+   - `projects`: active projects with `idle` days, their `idleDays` window, `open` count and `stale` flag.
+   - `waking`: paused projects whose wake date has come.
+   - `recommendations`: one per stale or waking project (`recommend` and `why`).
+2. Call `plan_day` with no items to read today's plan and its carry-over counts (`carried`).
+3. Call `search` with `status: ["doing"]`. For each Doing task, call `get` and note the date of the newest entry in its
+   work log (`comments`). A task in Doing with no log for 3 days or more is **stalled**.
+
+## 2. Report, then ask
+
+Write one compact report, grouped like this, skipping empty groups:
+
+- **Needs you** (grouped by `where`): the step and the task key. One line each.
+- **Waiting to verify**: key and title.
+- **Today**: Must, then Stretch. Mark carried items with how many days they have carried.
+- **Stalled in Doing**: key, title, days since the last log.
+- **Idle projects**: name, idle days against its window, and Pivot's recommendation with its reason.
+- **Waking**: paused projects whose wake date came.
+
+Then ask the clarifying questions, **one group at a time**, in this order. Number the items so the human can answer
+"1 keep, 2 pause till March, 3 drop".
+
+1. **Blockers**: for each Needs-you item: "Done, still blocked, or no longer needed?"
+2. **Stalled tasks**: "Still on it, back to Ready, park in Later, or drop?" Ask what is in the way if it is
+   still on.
+3. **Carried items** (carried 2+ days): "Keep it on Must, move to Stretch, or take it off today?"
+4. **Idle and waking projects**: offer the recommendation and the alternatives: keep going, pause (ask for a wake
+   date or what it waits for), abandon (ask for a one-line reason), retire or ship.
+5. **What's next**: "Anything new since yesterday that should go on today?" If the plan is thin, call `whats_next`
+   and offer the top three ready tasks.
+
+Keep each question to a line. Accept short answers. If an answer is ambiguous, ask once more; do not guess.
+
+## 3. Apply what they decided
+
+Only after the human answers, and only what they said:
+
+| Answer | Call |
+| --- | --- |
+| Blocker done | `log` on the task (`did`: what the human said), then `update` `status: "ready"` or carry on |
+| No longer needed | `drop` with their reason |
+| Stalled, back to Ready / Later | `update` with `status` `ready` or `later`, and `log` the reason in `found` |
+| Keep / pause / abandon / retire a project | `project_stage` with `note` (and `wakeOn` for paused) |
+| Today's plan changes | `plan_day` with the full new `items` list, Must first |
+| New work | `capture` (see the pivot-capture skill) |
+
+Never change a project's stage, drop a task or rewrite the plan without an explicit answer. Silence is "leave it".
+
+## 4. Close
+
+Finish with three lines at most: what changed, today's Must list, and the one thing that needs the human first.
