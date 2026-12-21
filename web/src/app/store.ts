@@ -1,7 +1,7 @@
 import { createMemo, createSignal, createStore, snapshot } from "solid-js";
 import { createRepository, onWaking } from "../data/backend";
 import { withLatency, type Repository } from "../data/repo";
-import { applyIssue, applyStage, pulse, todayIn, unmetChecks } from "../data/rules";
+import { applyIssue, applyStage, pulse, todayIn, unmetChecks, withBadges } from "../data/rules";
 import type {
   Artifact,
   Comment,
@@ -22,6 +22,7 @@ import type {
   User,
 } from "../data/types";
 import { isOpen } from "../data/types";
+import type { SitePage } from "../site/Site";
 import { createHistory } from "./history";
 
 /**
@@ -76,7 +77,7 @@ export async function load() {
   const plan = await repo.today();
   setDb((d) => {
     d.me = s.me;
-    d.projects = byId(s.projects);
+    d.projects = byId(withBadges(s.projects));
     d.users = byId(s.users);
     d.tracks = byId(s.tracks);
     d.milestones = byId(s.milestones);
@@ -99,7 +100,8 @@ export type Route =
   | { view: "shelf" }
   | { view: "settings" }
   | { view: "import" }
-  | { view: "security" };
+  | { view: "security" }
+  | { view: "site"; page: SitePage };
 
 const ROUTE_KEY = "pivot.route";
 const savedRoute = (() => {
@@ -122,6 +124,15 @@ export const current = () => {
   const r = route();
   return r.view === "project" ? db.projects[r.id] : undefined;
 };
+
+/** Sidebar drawer: open shows labels, closed shows icons and project badges. */
+const NAV_KEY = "pivot.nav";
+const [navOpenRaw, setNavOpenRaw] = createSignal(localStorage.getItem(NAV_KEY) !== "closed");
+export const navOpen = navOpenRaw;
+export function setNavOpen(open: boolean) {
+  setNavOpenRaw(open);
+  localStorage.setItem(NAV_KEY, open ? "open" : "closed");
+}
 
 /** Keyboard cursor (highlighted row/card). */
 export const [cursor, setCursor] = createSignal<string | null>(null);

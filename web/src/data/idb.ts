@@ -1,5 +1,5 @@
 import type { Repository } from "./repo";
-import { applyIssue, applyStage, projectKey, refKind, todayIn } from "./rules";
+import { applyIssue, applyStage, PROJECT_COLORS, projectKey, projectShort, refKind, SHORT_RE, todayIn, withBadges } from "./rules";
 import { seed } from "./seed";
 import type { Artifact, Comment, DayPlan, Issue, IssueDetail, Milestone, Place, PlanItem, Project, Ref, Session, Track, User } from "./types";
 
@@ -229,7 +229,7 @@ export function createIdbRepository(): Repository {
       if (!(await tx(["meta"], "readonly", (s) => get(s.meta, "me")))) await writeSeed();
       return tx(STORES, "readonly", async (s) => ({
         me: await me(s),
-        projects: (await all<Project>(s.projects)).sort((a, b) => a.key.localeCompare(b.key)),
+        projects: withBadges(await all<Project>(s.projects)).sort((a, b) => a.key.localeCompare(b.key)),
         users: await all<User>(s.users),
         tracks: (await all<Track>(s.tracks)).sort((a, b) => a.order - b.order),
         milestones: await all<Milestone>(s.milestones),
@@ -242,12 +242,19 @@ export function createIdbRepository(): Repository {
     createProject(input) {
       return tx(["projects"], "readwrite", async (s) => {
         const taken = (await all<Project>(s.projects)).map((p) => p.key);
+        const existing = withBadges(await all<Project>(s.projects));
         const key = (input.key ?? projectKey(input.name, taken)).toUpperCase();
         if (taken.includes(key)) fail(`Key ${key} is taken`);
+        const shorts = existing.map((p) => p.short);
+        const short = (input.short ?? projectShort(input.name, key, shorts)).toUpperCase();
+        if (!SHORT_RE.test(short)) fail("A badge is a letter, then a letter or digit");
+        if (shorts.includes(short)) fail(`Badge ${short} is taken by ${existing.find((p) => p.short === short)?.name}`);
         const t = now();
         const p: Project = {
           id: input.id ?? crypto.randomUUID(),
           key,
+          short,
+          color: input.color ?? PROJECT_COLORS[existing.length % PROJECT_COLORS.length],
           name: input.name,
           nextNumber: 1,
           stage: input.stage ?? "spark",
@@ -268,7 +275,15 @@ export function createIdbRepository(): Repository {
 
     updateProject(id, patch) {
       return tx(["projects"], "readwrite", async (s) => {
-        const cur = (await get<Project>(s.projects, id)) ?? fail(`Project ${id} not found`);
+        const everyone = withBadges(await all<Project>(s.projects));
+        const cur = everyone.find((p) => p.id === id) ?? fail(`Project ${id} not found`);
+        if (patch.short !== undefined) {
+          patch = { ...patch, short: patch.short.toUpperCase() };
+          if (!SHORT_RE.test(patch.short!)) fail("A badge is a letter, then a letter or digit");
+          const clash = everyone.find((p) => p.id !== id && p.short === patch.short);
+          if (clash) fail(`Badge ${patch.short} is taken by ${clash.name}`);
+        }
+        if (patch.color !== undefined && !/^#[0-9a-f]{6}$/i.test(patch.color)) fail("Colour must be #rrggbb");
         const r = applyStage(cur, patch);
         if ("error" in r) return fail(r.error);
         s.projects.put(r.next);

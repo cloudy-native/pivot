@@ -368,6 +368,41 @@ async fn project_lifecycle_and_places() {
         (Some("spark"), Some("GR"))
     );
     let id = p["id"].as_str().unwrap();
+    // Badge: derived from the name, with a palette colour; unique per workspace.
+    assert_eq!(p["short"], "GR", "{p}");
+    assert!(p["color"].as_str().unwrap().starts_with('#'), "{p}");
+    let (s, p2) = c
+        .call(
+            "POST",
+            "/api/projects",
+            Some(json!({ "name": "Green roof", "color": "#AABBCC" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{p2}");
+    assert_eq!(
+        (p2["short"].as_str(), p2["color"].as_str()),
+        (Some("GE"), Some("#aabbcc"))
+    );
+    let path2 = format!("/api/projects/{}", p2["id"].as_str().unwrap());
+    let (s, _) = c
+        .call("PATCH", &path2, Some(json!({ "short": "gr" })))
+        .await;
+    assert_eq!(s, StatusCode::CONFLICT);
+    let (s, _) = c
+        .call("PATCH", &path2, Some(json!({ "short": "9X" })))
+        .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, r) = c
+        .call(
+            "PATCH",
+            &path2,
+            Some(json!({ "short": "rf", "color": "#123456" })),
+        )
+        .await;
+    assert_eq!(
+        (s, r["short"].as_str(), r["color"].as_str()),
+        (StatusCode::OK, Some("RF"), Some("#123456"))
+    );
 
     let path = format!("/api/projects/{id}");
     let stage = |body: Value| c.call("PATCH", &path, Some(body));

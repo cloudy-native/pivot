@@ -188,7 +188,8 @@ export function Import() {
           <section>
             <h2>3. Preview, then import</h2>
             <p class="muted">
-              The preview reads everything and shows what would change, without writing anything.
+              First a preview: it reads everything and shows what would change, without writing anything. Import
+              unlocks once the preview of these projects finishes.
             </p>
             <Show when={earlier()}>
               <fieldset class="modes">
@@ -210,19 +211,23 @@ export function Import() {
               </fieldset>
             </Show>
             <div class="row-actions">
-              <button disabled={busy() || running() || !picked().length} onClick={() => start(true)}>
-                Preview (dry run)
+              <button
+                class={{ ghost: samePicks() }}
+                disabled={busy() || running() || !picked().length}
+                onClick={() => start(true)}
+              >
+                {running() && job()?.dryRun ? "Previewing…" : samePicks() ? "Preview again" : "1 · Preview (dry run)"}
               </button>
               <Show
                 when={mode() === "fresh"}
                 fallback={
                   <button
-                    class="ghost"
+                    class={{ ghost: !samePicks() }}
                     disabled={busy() || running() || !samePicks()}
                     title={samePicks() ? "" : "Preview these projects first"}
                     onClick={() => start(false)}
                   >
-                    Import {preview()?.report?.issues ?? ""} issues
+                    {samePicks() ? `2 · Import ${preview()?.report?.issues ?? ""} issues` : "2 · Import"}
                   </button>
                 }
               >
@@ -235,6 +240,17 @@ export function Import() {
                   Delete and re-import…
                 </button>
               </Show>
+              <span class="muted small stephint" aria-live="polite">
+                {!picked().length
+                  ? "Choose at least one project above."
+                  : running() && job()?.dryRun
+                    ? "Previewing. Import unlocks when it finishes."
+                    : samePicks()
+                      ? "Preview done. Check it below, then import."
+                      : preview()
+                        ? "The choice changed since the preview. Preview again to unlock import."
+                        : "Import unlocks after the preview."}
+              </span>
             </div>
             <Show when={confirming() && preview()?.report}>
               {(r) => (
@@ -331,7 +347,7 @@ function ConnectForm(props: { busy: boolean; onConnect: (site: string, email: st
   let token!: HTMLInputElement;
   return (
     <form
-      class="fields"
+      class="connect"
       onSubmit={(e) => {
         e.preventDefault();
         props.onConnect(site.value, email.value, token.value);

@@ -86,13 +86,13 @@ pub async fn insert(tx: &mut dyn Tx, ws: Uuid, me: Uuid) -> Result<()> {
         ),
         run(
             format!(
-                r#"INSERT INTO projects (id, workspace_id, key, name, next_number, stage, stage_note, stage_at,
+                r#"INSERT INTO projects (id, workspace_id, key, short, color, name, next_number, stage, stage_note, stage_at,
                    wake_on, idle_days, brief, rules, created_at, active_at)
-                 SELECT r.id, CAST(:ws AS uuid), r.key, r.name, r."nextNumber", r.stage, r."stageNote",
+                 SELECT r.id, CAST(:ws AS uuid), r.key, r.short, r.color, r.name, r."nextNumber", r.stage, r."stageNote",
                    {AT}"stageAt" / 1000.0),
                    CAST(date_trunc('day', now() AT TIME ZONE 'UTC') AS date) + r."wakeOn",
                    r."idleDays", r.brief, r.rules, {AT}"createdAt" / 1000.0), {AT}"activeAt" / 1000.0)
-                 FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS r(id uuid, key text, name text, "nextNumber" int,
+                 FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS r(id uuid, key text, short text, color text, name text, "nextNumber" int,
                    stage text, "stageNote" text, "stageAt" bigint, "wakeOn" int, "idleDays" int, brief text,
                    rules text, "createdAt" bigint, "activeAt" bigint)"#
             ),

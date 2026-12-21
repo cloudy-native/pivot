@@ -1,6 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, onSettled } from "solid-js";
-import type { IssueType, Priority, Stage, Status, User } from "../data/types";
+import { inkOn, PROJECT_COLORS, SHORT_RE } from "../data/rules";
+import type { IssueType, Priority, Project, Stage, Status, User } from "../data/types";
 import { STAGE_HINT, STAGE_LABEL, STATUS_LABEL } from "../data/types";
 
 export function Avatar(props: { user?: User; size?: number }) {
@@ -19,6 +20,71 @@ export function Avatar(props: { user?: User; size?: number }) {
     >
       {props.user?.initials ?? ""}
     </span>
+  );
+}
+
+/** A project's two-character badge in its colour. */
+export function ProjBadge(props: { project: Pick<Project, "short" | "color" | "name">; size?: "xs" | "sm" | "md" | "lg"; title?: string }) {
+  return (
+    <span
+      class={`projicon ${props.size ?? "sm"}`}
+      title={props.title ?? props.project.name}
+      style={{ background: props.project.color || "var(--accent)", color: inkOn(props.project.color || "#3b5bdb") }}
+    >
+      {props.project.short}
+    </span>
+  );
+}
+
+/** Why a badge can't be used, or null. `others` are the other projects' badges. */
+export function badgeError(short: string, others: Pick<Project, "short" | "name">[]): string | null {
+  if (!SHORT_RE.test(short)) return "Two characters: a letter, then a letter or digit.";
+  const clash = others.find((p) => p.short === short);
+  return clash ? `${short} is taken by ${clash.name}.` : null;
+}
+
+/** Edit a project's two-character badge and its colour. */
+export function BadgeEditor(props: {
+  short: string;
+  color: string;
+  name: string;
+  error?: string | null;
+  onShort: (v: string) => void;
+  onColor: (v: string) => void;
+}) {
+  return (
+    <div class="badgeedit">
+      <ProjBadge project={{ short: props.short || "?", color: props.color, name: props.name }} size="lg" />
+      <label class="field">
+        <span>Badge</span>
+        <input
+          class="shortin"
+          maxlength={2}
+          value={props.short}
+          aria-invalid={props.error ? "true" : undefined}
+          onInput={(e) => props.onShort(e.currentTarget.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+        />
+      </label>
+      <div class="swatches" role="radiogroup" aria-label="Badge colour">
+        <For each={PROJECT_COLORS}>
+          {(c) => (
+            <button
+              type="button"
+              role="radio"
+              aria-checked={props.color === c ? "true" : "false"}
+              aria-label={c}
+              class={{ swatch: true, on: props.color === c }}
+              style={{ background: c }}
+              onClick={() => props.onColor(c)}
+            />
+          )}
+        </For>
+        <label class="swatch custom" title="Any colour">
+          <input type="color" value={props.color || "#3b5bdb"} onInput={(e) => props.onColor(e.currentTarget.value)} aria-label="Custom colour" />
+        </label>
+      </div>
+      {props.error ? <p class="err small">{props.error}</p> : null}
+    </div>
   );
 }
 
@@ -176,6 +242,11 @@ const ICONS = {
   plus: "M12 5v14M5 12h14",
   folder: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
   star: "M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z",
+  book: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5",
+  info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16v-5M12 8h.01",
+  lifebuoy: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6",
+  panel: "M4 4h16v16H4zM9 4v16",
+  archive: "M3 4h18v4H3zM5 8v12h14V8M10 12h4",
   link: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
 } as const;
 export type IconName = keyof typeof ICONS;
