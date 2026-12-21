@@ -89,7 +89,7 @@ function Overview(props: { go: (p: SitePage) => void }) {
 
 const MCP_TOOLS: [string, string][] = [
   ["checkin", "Start of every session: finds the project for this repo and returns its brief, rules, places, what needs you and what's ready."],
-  ["whats_next", "Ready tasks, ranked: today's plan first, then priority."],
+  ["whats_next", "Ready tasks, ranked: today's plan first, then priority and your order. New tasks start at the top."],
   ["capture", "A task or bug from one sentence, or a new idea (Spark)."],
   ["start / log / link", "Take a task, write to its work log, attach PRs, commits and docs."],
   ["needs_you", "Hand a step to you, and say where it has to happen."],
@@ -98,6 +98,8 @@ const MCP_TOOLS: [string, string][] = [
   ["project_stage / project_update", "Move a project through its life; edit its brief, rules and idle window."],
   ["place_add / where / artifact", "Where the work lives on each device; outputs worth finding again."],
   ["wrap_up", "End a session with a summary."],
+  ["delete_task / delete_project", "Remove mistakes and test items for good. The key must be typed back, and only a spark, abandoned or retired project can go."],
+  ["unlink / place_remove / artifact_remove", "Take back a link, a place (or one device's path) or an artifact."],
 ];
 
 function Docs() {

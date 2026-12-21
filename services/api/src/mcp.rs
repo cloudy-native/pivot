@@ -161,7 +161,8 @@ fn rpc_error(id: Value, code: i64, message: &str) -> Value {
 }
 
 const INSTRUCTIONS: &str = "Pivot tracks your human's AI-agent projects. Start every session with \
-`checkin` (pass the git remote and path of the repo you are in): it returns the project's brief, its \
+`checkin` (pass the git remote and path of the repo you are in, and ephemeral true in a throwaway \
+container or CI): it returns the project's brief, its \
 rules (follow them), what needs the human, and the next ready tasks. Then: `start` a task before \
 working on it, `log` what you did and found, `link` PRs and commits, `artifact` for outputs worth \
 finding again. When a step needs the human (a device, an account, a decision), call `needs_you` with \
@@ -225,6 +226,20 @@ fn tool(
     })
 }
 
+/// A tool that deletes: clients that honour the hint ask the human first.
+fn destructive(
+    name: &str,
+    title: &str,
+    description: &str,
+    props: Value,
+    required: &[&str],
+) -> Value {
+    let mut t = tool(name, title, description, props, required, false);
+    t["annotations"]["destructiveHint"] = json!(true);
+    t["annotations"]["idempotentHint"] = json!(true);
+    t
+}
+
 fn tools() -> Vec<Value> {
     let task = s("Task key (e.g. TIDE-12) or id");
     let project = s("Project key, name or id");
@@ -240,6 +255,7 @@ fn tools() -> Vec<Value> {
                 "device": s("this machine's name, e.g. MacBook"),
                 "project": s("project key or name, when the repo is not registered yet"),
                 "model": s("model you are running as"),
+                "ephemeral": { "type": "boolean", "description": "true in a throwaway container, CI runner or cloud sandbox: the git remote is remembered, but not this path" },
             }),
             &[],
             false,
@@ -255,7 +271,7 @@ fn tools() -> Vec<Value> {
         tool(
             "capture",
             "Capture",
-            "Create a task or bug from one sentence, or capture an idea as a new Spark project (kind spark).",
+            "Create a task or bug from one sentence, or capture an idea as a new Spark project (kind spark). New tasks go to the top of their project's list.",
             json!({
                 "text": s("One line: the task title, or the idea"),
                 "kind": { "type": "string", "enum": ["task", "bug", "spark"] },
@@ -346,7 +362,7 @@ fn tools() -> Vec<Value> {
         tool(
             "update",
             "Update task",
-            "Change a task's title, description, priority, track, milestone, Done-when checks or status (later, ready, doing).",
+            "Change a task's title, description, priority, track, milestone, Done-when checks or status (later, ready, doing), or move it in the ranking (before or after another task).",
             json!({
                 "task": task.clone(),
                 "summary": s("Title"),
@@ -357,6 +373,8 @@ fn tools() -> Vec<Value> {
                 "doneWhen": { "type": "array", "items": { "type": "string" }, "description": "Replaces the checks (evidence kept for unchanged text)" },
                 "status": { "type": "string", "enum": ["later", "ready", "doing"] },
                 "type": { "type": "string", "enum": ["task", "bug"] },
+                "before": s("Rank it just above this task (key)"),
+                "after": s("Rank it just below this task (key)"),
             }),
             &["task"],
             false,
@@ -503,6 +521,41 @@ fn tools() -> Vec<Value> {
             &["from", "into"],
             false,
         ),
+        destructive(
+            "delete_task",
+            "Delete task",
+            "Delete a task for good, with its log, links and plan entries. Only for mistakes and test items: to close real work use done or drop. Ask the human first.",
+            json!({ "task": task.clone(), "confirm": s("The task's key again, to confirm") }),
+            &["task", "confirm"],
+        ),
+        destructive(
+            "delete_project",
+            "Delete project",
+            "Delete a project and everything in it, for good. Only a spark, abandoned or retired project. Ask the human first; to set one aside use project_stage.",
+            json!({ "project": project.clone(), "confirm": s("The project's key again, to confirm") }),
+            &["project", "confirm"],
+        ),
+        destructive(
+            "unlink",
+            "Remove link",
+            "Remove a link (PR, commit, doc...) from a task by its URL.",
+            json!({ "task": task.clone(), "url": s("The linked URL") }),
+            &["task", "url"],
+        ),
+        destructive(
+            "place_remove",
+            "Remove place",
+            "Forget a place: give its location. With device, forget only that device's path.",
+            json!({ "project": project.clone(), "location": s("Path, URL or remote"), "device": s("Only this device's path") }),
+            &["project", "location"],
+        ),
+        destructive(
+            "artifact_remove",
+            "Remove artifact",
+            "Forget a recorded artifact (the file itself is not touched).",
+            json!({ "project": project.clone(), "artifact": s("Artifact id or name") }),
+            &["project", "artifact"],
+        ),
         tool(
             "wrap_up",
             "Wrap up",
@@ -641,7 +694,7 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
             let Some(project) = found else {
                 return Ok(json!({
                     "project": null,
-                    "message": "No project is registered for this repo. Call checkin again with project set, then place_add (kind git with the remote, and kind local with this device and path) so the next session finds it.",
+                    "message": "No project is registered for this repo. Pick one from projects (or capture a spark) and call checkin again with project set, keeping remote, path and device: that registers this repo, so the next session finds it alone.",
                     "projects": pivot::project_list(db, ctx, &["spark", "exploring", "building", "shipped"]).await?,
                 }));
             };
@@ -655,7 +708,9 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
                 )
                 .await?;
             }
-            if let (Some(path), Some(device)) = (arg(a, "path"), arg(a, "device")) {
+            if let (Some(path), Some(device), false) =
+                (arg(a, "path"), arg(a, "device"), a["ephemeral"] == true)
+            {
                 pivot::create_place(
                     db,
                     ctx,
@@ -712,14 +767,18 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
                 .await?;
                 return Ok(json!({ "spark": { "key": p["key"], "name": p["name"] } }));
             }
-            let project = project_of(app, call, a)
-                .await
-                .map_err(|_| Error::BadRequest("project is required for a task or bug".into()))?;
+            if arg(a, "project").is_none() {
+                return Err(Error::BadRequest(
+                    "project is required for a task or bug".into(),
+                ));
+            }
+            let project = project_of(app, call, a).await?;
             let mut body = json!({
                 "projectId": project, "summary": text, "type": if kind == "bug" { "bug" } else { "task" },
                 "status": if a["later"] == true { "later" } else { "ready" },
                 "description": arg(a, "description").unwrap_or(""),
                 "doneWhen": checks(a.get("doneWhen"), &json!([])),
+                "rank": pivot::top_rank(db, ctx, project).await?,
             });
             if let Some(t) = arg(a, "track") {
                 body["trackId"] = json!(pivot::resolve_track(db, ctx, project, t, true).await?);
@@ -889,6 +948,18 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
                     checks(a.get("doneWhen"), &cur["doneWhen"]),
                 );
             }
+            for (k, before) in [("before", true), ("after", false)] {
+                if let Some(other) = arg(a, k) {
+                    let o = pivot::resolve_issue(db, ctx, other).await?;
+                    if o == id {
+                        return Err(Error::BadRequest(format!("{k} must be another task")));
+                    }
+                    p.insert(
+                        "rank".into(),
+                        json!(pivot::rank_beside(db, ctx, o, before).await?),
+                    );
+                }
+            }
             patch(app, call, id, Value::Object(p)).await
         }
         "block" => {
@@ -1017,10 +1088,12 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
                     .as_str()
                     .and_then(|s| s.parse::<Uuid>().ok())
                     .ok_or(Error::NotFound)?
+            } else if arg(a, "project").is_some() {
+                project_of(app, call, a).await?
             } else {
-                project_of(app, call, a).await.map_err(|_| {
-                    Error::BadRequest("give the task or project it belongs to".into())
-                })?
+                return Err(Error::BadRequest(
+                    "give the task or project it belongs to".into(),
+                ));
             };
             b["projectId"] = json!(project);
             if let Some(m) = arg(a, "milestone") {
@@ -1030,6 +1103,52 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
                 b["expiresAt"] = json!(e);
             }
             pivot::create_artifact(db, ctx, &b).await
+        }
+        "delete_task" => {
+            let id = task_of(app, call, a).await?;
+            let key = pivot::issue_detail(db, ctx, id).await?["key"]
+                .as_str()
+                .unwrap_or("")
+                .to_owned();
+            if !need(a, "confirm")?.eq_ignore_ascii_case(&key) {
+                return Err(Error::BadRequest(format!(
+                    "confirm must be the task's key, {key}"
+                )));
+            }
+            repo::delete_issue(db, ctx, id).await?;
+            Ok(json!({ "deleted": key }))
+        }
+        "delete_project" => {
+            let id = project_of(app, call, a).await?;
+            let head = pivot::project_head(db, ctx, id).await?;
+            let key = head["key"].as_str().unwrap_or("").to_owned();
+            if !need(a, "confirm")?.eq_ignore_ascii_case(&key) {
+                return Err(Error::BadRequest(format!(
+                    "confirm must be the project's key, {key}"
+                )));
+            }
+            if !["spark", "abandoned", "retired"].contains(&head["stage"].as_str().unwrap_or("")) {
+                return Err(Error::BadRequest(format!(
+                    "{key} is {}; only a spark, abandoned or retired project can be deleted (see project_stage)",
+                    head["stage"].as_str().unwrap_or("active")
+                )));
+            }
+            pivot::delete_project(db, ctx, id).await?;
+            Ok(json!({ "deleted": key, "name": head["name"], "tasks": head["tasks"] }))
+        }
+        "unlink" => {
+            let id = task_of(app, call, a).await?;
+            pivot::delete_ref(db, ctx, id, need(a, "url")?).await?;
+            Ok(json!({ "ok": true }))
+        }
+        "place_remove" => {
+            let id = project_of(app, call, a).await?;
+            pivot::remove_place(db, ctx, id, need(a, "location")?, arg(a, "device")).await
+        }
+        "artifact_remove" => {
+            let id = project_of(app, call, a).await?;
+            pivot::remove_artifact(db, ctx, id, need(a, "artifact")?).await?;
+            Ok(json!({ "ok": true }))
         }
         "standup" => pivot::standup(db, ctx, arg(a, "day")).await,
         "projects" => {

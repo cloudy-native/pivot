@@ -52,6 +52,23 @@ pub const STAGES: &[&str] = &[
     "abandoned",
     "retired",
 ];
+/// Stages whose work is set aside: their tasks stay out of Needs you,
+/// Verify, Today and what's next until the project comes back.
+pub const SHELVED: &str = "('paused', 'abandoned', 'retired')";
+
+/// A plain message for a stage that isn't one (instead of the check constraint).
+fn stage_ok(v: &Value) -> Result<()> {
+    match v.get("stage") {
+        None => Ok(()),
+        Some(s) if s.as_str().is_some_and(|s| STAGES.contains(&s)) => Ok(()),
+        Some(s) => Err(bad(format!(
+            "no stage {}; use one of {}",
+            s.as_str().map_or_else(|| s.to_string(), str::to_owned),
+            STAGES.join(", ")
+        ))),
+    }
+}
+
 pub const STATUSES: &[&str] = &[
     "later",
     "ready",
@@ -92,6 +109,7 @@ pub async fn create_project(db: &Db, ctx: Ctx, body: &Value) -> Result<Value> {
         return Err(bad("name is required"));
     }
     badge(body)?;
+    stage_ok(body)?;
     in_ws!(db, ctx, |tx| async {
         json(
             tx.query(
@@ -131,6 +149,7 @@ pub async fn update_project(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Resul
         ],
     )?;
     badge(patch)?;
+    stage_ok(patch)?;
     in_ws!(db, ctx, |tx| async {
         json(
             tx.query(
@@ -649,8 +668,10 @@ async fn plan(tx: &mut dyn Tx, ctx: Ctx, day: Option<&str>) -> Result<Value> {
                last AS (SELECT max(dp.day) AS day FROM day_plan dp, d WHERE dp.day < d.day)
              INSERT INTO day_plan (day, issue_id, slot, ord, carried)
              SELECT d.day, dp.issue_id, dp.slot, dp.ord, dp.carried + 1
-             FROM day_plan dp JOIN issues i ON i.id = dp.issue_id, d, last
+             FROM day_plan dp JOIN issues i ON i.id = dp.issue_id
+               JOIN projects pr ON pr.id = i.project_id, d, last
              WHERE dp.day = last.day AND i.status NOT IN ('done', 'dropped')
+               AND pr.stage NOT IN {SHELVED}
                AND NOT EXISTS (SELECT 1 FROM day_plan x WHERE x.day = d.day)"
         ),
         &params,
@@ -664,7 +685,9 @@ async fn plan(tx: &mut dyn Tx, ctx: Ctx, day: Option<&str>) -> Result<Value> {
                    SELECT jsonb_agg(jsonb_build_object('issueId', dp.issue_id, 'slot', dp.slot,
                      'carried', dp.carried, 'key', i.key, 'summary', i.summary, 'status', i.status,
                      'projectId', i.project_id) ORDER BY dp.slot, dp.ord)
-                   FROM day_plan dp JOIN issues i ON i.id = dp.issue_id WHERE dp.day = d.day), '[]')) AS text)
+                   FROM day_plan dp JOIN issues i ON i.id = dp.issue_id
+                     JOIN projects pr ON pr.id = i.project_id
+                   WHERE dp.day = d.day AND pr.stage NOT IN {SHELVED}), '[]')) AS text)
                  FROM d"
             ),
             &params,
@@ -722,10 +745,12 @@ pub async fn home(db: &Db, ctx: Ctx, day: Option<&str>) -> Result<Value> {
                    'needsYou', COALESCE((SELECT jsonb_agg(jsonb_build_object('issueId', i.id, 'key', i.key,
                        'summary', i.summary, 'where', COALESCE(i.needs_where, ''), 'projectId', i.project_id,
                        'project', p.name) ORDER BY COALESCE(i.needs_where, ''), i.rank)
-                     FROM issues i JOIN projects p ON p.id = i.project_id WHERE i.status = 'needs_you'), '[]'),
+                     FROM issues i JOIN projects p ON p.id = i.project_id
+                     WHERE i.status = 'needs_you' AND p.stage NOT IN {SHELVED}), '[]'),
                    'verify', COALESCE((SELECT jsonb_agg(jsonb_build_object('issueId', i.id, 'key', i.key,
                        'summary', i.summary, 'projectId', i.project_id, 'project', p.name) ORDER BY i.updated_at)
-                     FROM issues i JOIN projects p ON p.id = i.project_id WHERE i.status = 'verify'), '[]'),
+                     FROM issues i JOIN projects p ON p.id = i.project_id
+                     WHERE i.status = 'verify' AND p.stage NOT IN {SHELVED}), '[]'),
                    'projects', COALESCE((SELECT jsonb_agg(project_json(p) || jsonb_build_object(
                        'idle', (d.day - CAST(p.active_at AS date)),
                        'stale', (d.day - CAST(p.active_at AS date)) >= p.idle_days,
@@ -1175,6 +1200,153 @@ pub async fn project_list(db: &Db, ctx: Ctx, stages: &[&str]) -> Result<Value> {
                  FROM projects p WHERE jsonb_array_length(CAST(:stages AS jsonb)) = 0
                    OR p.stage IN (SELECT jsonb_array_elements_text(CAST(:stages AS jsonb)))",
                 &[("stages", p(json!(stages)))],
+            )
+            .await?,
+        )
+    })
+}
+
+// ---------- Ranking and clean-up (MCP) ----------
+
+/// A rank above every open task in `project`, so new work an agent captures
+/// lands at the top of its column instead of under imported tasks.
+pub async fn top_rank(db: &Db, ctx: Ctx, project: Uuid) -> Result<f64> {
+    in_ws!(db, ctx, |tx| async {
+        let v: Value = json(
+            tx.query(
+                "SELECT CAST(to_jsonb(COALESCE(min(rank), 1000) - 1000) AS text) FROM issues
+                 WHERE project_id = CAST(:project AS uuid) AND status NOT IN ('done', 'dropped')",
+                &[("project", p(project))],
+            )
+            .await?,
+        )?;
+        v.as_f64().ok_or_else(|| Error::Other("bad rank".into()))
+    })
+}
+
+/// A rank just before (or after) `target` in its project: halfway to its
+/// neighbour, or 1000 past it at the end.
+pub async fn rank_beside(db: &Db, ctx: Ctx, target: Uuid, before: bool) -> Result<f64> {
+    let (cmp, agg, step) = if before {
+        ("<", "max", "-")
+    } else {
+        (">", "min", "+")
+    };
+    in_ws!(db, ctx, |tx| async {
+        let v: Value = json(
+            tx.query(
+                &format!(
+                    "SELECT CAST(to_jsonb(COALESCE(
+                       (SELECT ({agg}(o.rank) + t.rank) / 2 FROM issues o
+                        WHERE o.project_id = t.project_id AND o.id <> t.id AND o.rank {cmp} t.rank),
+                       t.rank {step} 1000)) AS text)
+                     FROM issues t WHERE t.id = CAST(:id AS uuid)"
+                ),
+                &[("id", p(target))],
+            )
+            .await?,
+        )?;
+        v.as_f64().ok_or_else(|| Error::Other("bad rank".into()))
+    })
+}
+
+/// Remove a reference from a task by its URL (any kind).
+pub async fn delete_ref(db: &Db, ctx: Ctx, issue: Uuid, url: &str) -> Result<()> {
+    in_ws!(db, ctx, |tx| async {
+        let n = tx
+            .exec(
+                "DELETE FROM issue_refs WHERE issue_id = CAST(:issue AS uuid) AND url = :url",
+                &[("issue", p(issue)), ("url", p(url.trim()))],
+            )
+            .await?;
+        if n == 0 {
+            Err(bad(format!("no link {url} on that task")))
+        } else {
+            Ok(())
+        }
+    })
+}
+
+/// Remove a project's place by its location (path, URL or remote), or just
+/// one device's path from a local or synced place.
+pub async fn remove_place(
+    db: &Db,
+    ctx: Ctx,
+    project: Uuid,
+    location: &str,
+    device: Option<&str>,
+) -> Result<Value> {
+    let git = normalize_remote(location);
+    in_ws!(db, ctx, |tx| async {
+        let params = [
+            ("project", p(project)),
+            ("loc", p(location.trim())),
+            ("git", p(&git)),
+            ("device", device.map(str::to_owned)),
+        ];
+        let matches = "project_id = CAST(:project AS uuid)
+            AND (location = :loc OR (kind = 'git' AND lower(location) = :git))";
+        let n = match device {
+            // Drop this device's path; drop the place too when no path is left.
+            Some(_) => {
+                let n = tx
+                    .exec(
+                        &format!(
+                            "UPDATE places SET paths = paths - CAST(:device AS text)
+                             WHERE {matches} AND paths ? CAST(:device AS text)"
+                        ),
+                        &params,
+                    )
+                    .await?;
+                tx.exec(
+                    &format!(
+                        "DELETE FROM places WHERE {matches} AND kind IN ('local', 'synced')
+                         AND paths = '{{}}' AND location = :loc"
+                    ),
+                    &params,
+                )
+                .await?;
+                n
+            }
+            None => {
+                tx.exec(&format!("DELETE FROM places WHERE {matches}"), &params)
+                    .await?
+            }
+        };
+        if n == 0 {
+            return Err(bad(format!("no place {location} in that project")));
+        }
+        Ok(json!({ "removed": n }))
+    })
+}
+
+/// Remove an artifact by id or name within a project.
+pub async fn remove_artifact(db: &Db, ctx: Ctx, project: Uuid, r: &str) -> Result<()> {
+    in_ws!(db, ctx, |tx| async {
+        let n = tx
+            .exec(
+                "DELETE FROM artifacts WHERE project_id = CAST(:project AS uuid)
+                   AND (CAST(id AS text) = :r OR lower(name) = lower(:r))",
+                &[("project", p(project)), ("r", p(r.trim()))],
+            )
+            .await?;
+        if n == 0 {
+            Err(bad(format!("no artifact {r} in that project")))
+        } else {
+            Ok(())
+        }
+    })
+}
+
+/// A project's key and stage (for guarding a delete).
+pub async fn project_head(db: &Db, ctx: Ctx, id: Uuid) -> Result<Value> {
+    in_ws!(db, ctx, |tx| async {
+        json(
+            tx.query(
+                "SELECT CAST(jsonb_build_object('key', key, 'name', name, 'stage', stage,
+                   'tasks', (SELECT count(*) FROM issues i WHERE i.project_id = p.id)) AS text)
+                 FROM projects p WHERE id = CAST(:id AS uuid)",
+                &[("id", p(id))],
             )
             .await?,
         )

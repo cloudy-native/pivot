@@ -1360,3 +1360,305 @@ async fn mcp_session_end_to_end() {
     .await;
     assert_eq!(s, StatusCode::UNAUTHORIZED);
 }
+
+/// A signed-in client with a write token and an MCP session.
+async fn mcp_client() -> Option<(Client, String, String)> {
+    let c = signed_in().await?;
+    let (_, t) = c
+        .call("POST", "/api/tokens", Some(json!({ "name": "test" })))
+        .await;
+    let token = t["token"].as_str().unwrap().to_owned();
+    let (_, sid, _) = mcp(
+        &c.app,
+        &token,
+        None,
+        json!({ "jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {
+            "protocolVersion": "2025-06-18", "capabilities": {},
+            "clientInfo": { "name": "test", "version": "1" } } }),
+    )
+    .await;
+    Some((c, token, sid.unwrap()))
+}
+
+fn keys(v: &Value) -> Vec<String> {
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|x| x["key"].as_str().map(str::to_owned))
+        .collect()
+}
+
+#[tokio::test]
+async fn mcp_hides_shelved_projects_from_the_standup() {
+    let Some((c, token, sid)) = mcp_client().await else {
+        return;
+    };
+    let call = |name: &'static str, args: Value| {
+        let (app, token, sid) = (c.app.clone(), token.clone(), sid.clone());
+        async move { tool(&app, &token, &sid, name, args).await }
+    };
+    let (_, tide) = call("search", json!({ "project": "TIDE", "status": ["ready"] })).await;
+    let (_, book) = call("search", json!({ "project": "BOOK", "status": ["ready"] })).await;
+    let (t, b) = (keys(&tide)[0].clone(), keys(&book)[0].clone());
+    call(
+        "plan_day",
+        json!({ "items": [{ "task": t }, { "task": b }] }),
+    )
+    .await;
+
+    let (_, st) = call("standup", json!({})).await;
+    assert!(
+        st["needsYou"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|x| x["key"].as_str().unwrap().starts_with("TIDE-"))
+    );
+    assert!(keys(&st["today"]["items"]).contains(&t), "{st}");
+
+    let (err, r) = call(
+        "project_stage",
+        json!({ "project": "TIDE", "stage": "abandoned", "note": "lost interest" }),
+    )
+    .await;
+    assert!(!err, "{r}");
+    let (_, st) = call("standup", json!({})).await;
+    for list in [&st["needsYou"], &st["verify"], &st["today"]["items"]] {
+        assert!(!keys(list).iter().any(|k| k.starts_with("TIDE-")), "{list}");
+    }
+    assert_eq!(keys(&st["today"]["items"]), vec![b.clone()]);
+    // The needs-you resource reads the same list.
+    let (_, _, r) = mcp(
+        &c.app,
+        &token,
+        Some(&sid),
+        json!({ "jsonrpc": "2.0", "id": 9,
+        "method": "resources/read", "params": { "uri": "pivot://needs-you" } }),
+    )
+    .await;
+    assert!(
+        !r["result"]["contents"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("TIDE-"),
+        "{r}"
+    );
+    // Reviving it brings them back.
+    call(
+        "project_stage",
+        json!({ "project": "TIDE", "stage": "building" }),
+    )
+    .await;
+    let (_, st) = call("standup", json!({})).await;
+    assert!(keys(&st["today"]["items"]).contains(&t));
+}
+
+#[tokio::test]
+async fn mcp_errors_are_plain() {
+    let Some((c, token, sid)) = mcp_client().await else {
+        return;
+    };
+    let call = |name: &'static str, args: Value| {
+        let (app, token, sid) = (c.app.clone(), token.clone(), sid.clone());
+        async move { tool(&app, &token, &sid, name, args).await }
+    };
+    let (err, m) = call("capture", json!({ "text": "x", "project": "ZZZZ" })).await;
+    assert!(err && m == "no project called ZZZZ", "{m}");
+    let (err, m) = call("capture", json!({ "text": "x" })).await;
+    assert!(
+        err && m.as_str().unwrap().contains("project is required"),
+        "{m}"
+    );
+    let (err, m) = call(
+        "artifact",
+        json!({ "name": "x", "location": "y", "project": "ZZZZ" }),
+    )
+    .await;
+    assert!(err && m == "no project called ZZZZ", "{m}");
+
+    let (err, m) = call(
+        "project_stage",
+        json!({ "project": "BOOK", "stage": "bogus" }),
+    )
+    .await;
+    let m = m.as_str().unwrap();
+    assert!(
+        err && m.starts_with("no stage bogus") && m.contains("building"),
+        "{m}"
+    );
+    assert!(!m.contains("constraint"), "{m}");
+    let (err, m) = call(
+        "project_stage",
+        json!({ "project": "BOOK", "stage": "abandoned" }),
+    )
+    .await;
+    assert!(err && !m.as_str().unwrap().contains("SQLState"), "{m}");
+
+    let (_, r) = call(
+        "checkin",
+        json!({ "remote": "git@github.com:x/unknown.git" }),
+    )
+    .await;
+    let msg = r["message"].as_str().unwrap();
+    assert!(
+        msg.contains("checkin again with project") && !msg.contains("place_add"),
+        "{msg}"
+    );
+}
+
+#[tokio::test]
+async fn mcp_ranks_and_cleans_up() {
+    let Some((c, token, sid)) = mcp_client().await else {
+        return;
+    };
+    let call = |name: &'static str, args: Value| {
+        let (app, token, sid) = (c.app.clone(), token.clone(), sid.clone());
+        async move { tool(&app, &token, &sid, name, args).await }
+    };
+    // A new task goes to the top of its project.
+    let (_, made) = call(
+        "capture",
+        json!({ "text": "Fresh idea", "project": "BOOK" }),
+    )
+    .await;
+    let key = made["key"].as_str().unwrap().to_owned();
+    let (_, next) = call("whats_next", json!({ "project": "BOOK", "limit": 50 })).await;
+    assert_eq!(keys(&next)[0], key, "{next}");
+    // Move it below the other ready task, then back above it.
+    let other = keys(&next)[1].clone();
+    let (err, r) = call("update", json!({ "task": key, "after": other })).await;
+    assert!(!err, "{r}");
+    let (_, next) = call("whats_next", json!({ "project": "BOOK", "limit": 50 })).await;
+    assert_eq!(keys(&next)[..2], [other.clone(), key.clone()]);
+    call("update", json!({ "task": key, "before": other })).await;
+    let (_, next) = call("whats_next", json!({ "project": "BOOK", "limit": 50 })).await;
+    assert_eq!(keys(&next)[..2], [key.clone(), other.clone()]);
+
+    // Links, places and artifacts can be removed.
+    call(
+        "link",
+        json!({ "task": key, "url": "https://github.com/o/r/pull/9" }),
+    )
+    .await;
+    let (err, _) = call(
+        "unlink",
+        json!({ "task": key, "url": "https://github.com/o/r/pull/9" }),
+    )
+    .await;
+    assert!(!err);
+    let (_, d) = call("get", json!({ "task": key })).await;
+    assert_eq!(d["refs"], json!([]));
+    let (err, _) = call("unlink", json!({ "task": key, "url": "https://nope" })).await;
+    assert!(err);
+    call(
+        "artifact",
+        json!({ "task": key, "name": "proof.pdf", "location": "/tmp/proof.pdf" }),
+    )
+    .await;
+    let (err, m) = call(
+        "artifact_remove",
+        json!({ "project": "BOOK", "artifact": "proof.pdf" }),
+    )
+    .await;
+    assert!(!err, "{m}");
+
+    // An ephemeral check-in keeps the remote, not the sandbox path.
+    call(
+        "checkin",
+        json!({ "project": "BOOK", "remote": "git@github.com:me/book.git",
+        "path": "/home/user/book", "device": "cloud", "ephemeral": true }),
+    )
+    .await;
+    let (_, w) = call("where", json!({ "project": "BOOK" })).await;
+    let places = w["places"].as_array().unwrap();
+    assert!(
+        places.iter().any(|p| p["location"] == "github.com/me/book"),
+        "{w}"
+    );
+    assert!(
+        !places.iter().any(|p| p["location"] == "/home/user/book"),
+        "{w}"
+    );
+    // A wrong device path can be dropped on its own.
+    call(
+        "place_add",
+        json!({ "project": "BOOK", "kind": "local", "location": "/Users/me/book",
+        "device": "cloud", "path": "/Users/me/book" }),
+    )
+    .await;
+    call(
+        "place_add",
+        json!({ "project": "BOOK", "kind": "local", "location": "/Users/me/book",
+        "device": "MacBook", "path": "/Users/me/book" }),
+    )
+    .await;
+    let (err, r) = call(
+        "place_remove",
+        json!({ "project": "BOOK", "location": "/Users/me/book", "device": "cloud" }),
+    )
+    .await;
+    assert!(!err, "{r}");
+    let (_, w) = call("where", json!({ "project": "BOOK" })).await;
+    let p = w["places"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["location"] == "/Users/me/book")
+        .unwrap()
+        .clone();
+    assert_eq!(p["paths"], json!({ "MacBook": "/Users/me/book" }));
+    let (err, _) = call(
+        "place_remove",
+        json!({ "project": "BOOK", "location": "git@github.com:me/book.git" }),
+    )
+    .await;
+    assert!(!err);
+
+    // Delete needs the key typed back.
+    let (err, m) = call("delete_task", json!({ "task": key, "confirm": "BOOK-1" })).await;
+    assert!(err && m.as_str().unwrap().contains(&key), "{m}");
+    let (err, r) = call(
+        "delete_task",
+        json!({ "task": key, "confirm": key.to_lowercase() }),
+    )
+    .await;
+    assert!(!err, "{r}");
+    let (err, _) = call("get", json!({ "task": key })).await;
+    assert!(err);
+
+    // Only a set-aside project can be deleted.
+    let (err, m) = call(
+        "delete_project",
+        json!({ "project": "BOOK", "confirm": "BOOK" }),
+    )
+    .await;
+    assert!(err && m.as_str().unwrap().contains("building"), "{m}");
+    let (_, sp) = call(
+        "capture",
+        json!({ "text": "Throwaway idea", "kind": "spark" }),
+    )
+    .await;
+    let sk = sp["spark"]["key"].as_str().unwrap().to_owned();
+    let (err, r) = call("delete_project", json!({ "project": sk, "confirm": sk })).await;
+    assert!(!err, "{r}");
+    let (_, list) = call("projects", json!({})).await;
+    assert!(!keys(&list).contains(&sk));
+
+    // Deleting needs a write token too.
+    let (_, ro) = c
+        .call(
+            "POST",
+            "/api/tokens",
+            Some(json!({ "name": "ro", "scope": "read" })),
+        )
+        .await;
+    let (err, _) = tool(
+        &c.app,
+        ro["token"].as_str().unwrap(),
+        &sid,
+        "delete_project",
+        json!({ "project": "BOT", "confirm": "BOT" }),
+    )
+    .await;
+    assert!(err);
+}
