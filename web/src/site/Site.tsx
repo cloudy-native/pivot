@@ -1,5 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { For, Match, Switch } from "solid-js";
+import { CopyBlock } from "../app/bits";
 import "./site.css";
 
 /**
@@ -185,7 +186,7 @@ function Docs() {
         </li>
         <li>
           Add the server to your agent. For Claude Code:
-          <pre>{`claude mcp add --transport http pivot ${url} --header "Authorization: Bearer <token>"`}</pre>
+          <CopyBlock text={`claude mcp add --transport http pivot ${url} --header "Authorization: Bearer <token>"`} label="Copy command" />
         </li>
         <li>
           Register the repo as a place on the project (or let the agent's first <code>checkin</code> do it), so

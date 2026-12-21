@@ -1,6 +1,7 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
 import { PERSONAS, type PersonaId } from "../data/personas";
 import type { Token } from "../data/types";
+import { CopyBlock } from "./bits";
 import { me, pending, repo, toast, updateProfile } from "./store";
 
 /**
@@ -150,11 +151,11 @@ function Agents() {
               <p class="small">
                 <b>Copy it now:</b> this is the only time the token is shown.
               </p>
-              <code class="secret">{t().token}</code>
+              <CopyBlock text={t().token ?? ""} label="Copy token" class="secret" />
               <p class="small">Claude Code:</p>
-              <pre>{cli()}</pre>
+              <CopyBlock text={cli()} label="Copy command" />
               <p class="small">Other clients (mcp.json):</p>
-              <pre>{json()}</pre>
+              <CopyBlock text={json()} label="Copy JSON" />
             </div>
           )}
         </Show>

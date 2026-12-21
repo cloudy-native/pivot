@@ -222,24 +222,39 @@ function AddRow(props: { projectId: string; trackId: string | null }) {
   );
 }
 
-/** The flow as columns; drag a card to change its status. */
+/** The flow as columns; drag a card to change its status or its place in the column (rank, saved). */
 function Board(props: { project: Project }) {
   const [drag, setDrag] = createSignal<string | null>(null);
   const [over, setOver] = createSignal<Status | null>(null);
+  /** Drop goes before this card; null means the end of the column. */
+  const [before, setBefore] = createSignal<string | null>(null);
   const cols = createMemo(() => {
     const out = Object.fromEntries(FLOW.map((s) => [s, [] as Issue[]])) as Record<Status, Issue[]>;
     for (const i of projectIssues(props.project.id)) out[i.status]?.push(i);
     out.done = out.done.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 15);
     return out;
   });
-  const drop = (s: Status) => {
-    const id = drag();
+  const end = () => {
     setDrag(null);
     setOver(null);
+    setBefore(null);
+  };
+  const drop = (s: Status) => {
+    const id = drag();
+    const at = before();
+    end();
     const i = id ? db.issues[id] : undefined;
-    if (!i || i.status === s) return;
-    const last = cols()[s].at(-1);
-    updateIssue(i.id, { status: s, rank: rankBetween(last?.rank) }, { undo: `${i.key} → ${STATUS_LABEL[s]}` });
+    if (!i || at === i.id) return;
+    // Done is shown newest first, so a place in it means nothing: only the status changes.
+    const list = s === "done" ? [] : cols()[s].filter((x) => x.id !== i.id);
+    const k = at ? list.findIndex((x) => x.id === at) : -1;
+    const rank = k < 0 ? rankBetween(list.at(-1)?.rank) : rankBetween(list[k - 1]?.rank, list[k].rank);
+    if (i.status === s) {
+      const next = [...list];
+      next.splice(k < 0 ? next.length : k, 0, i);
+      if (s === "done" || next.every((x, n) => x.id === cols()[s][n]?.id)) return;
+      updateIssue(i.id, { rank }, { undo: `Moved ${i.key}` });
+    } else updateIssue(i.id, { status: s, rank }, { undo: `${i.key} → ${STATUS_LABEL[s]}` });
   };
   return (
     <div class="board">
@@ -256,8 +271,12 @@ function Board(props: { project: Project }) {
         <For each={FLOW}>
           {(s) => (
             <div
-              class={{ col: true, dropcol: over() === s }}
-              onDragOver={(e) => (e.preventDefault(), setOver(s))}
+              class={{ col: true, dropcol: over() === s && !before() }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (over() !== s) setOver(s);
+                if (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains("colbody")) setBefore(null);
+              }}
               onDragLeave={() => over() === s && setOver(null)}
               onDrop={(e) => (e.preventDefault(), drop(s))}
             >
@@ -265,10 +284,17 @@ function Board(props: { project: Project }) {
                 <For each={cols()[s]}>
                   {(i) => (
                     <div
-                      class={{ bcard: true, cur: cursor() === i.id, open: openId() === i.id }}
+                      class={{ bcard: true, cur: cursor() === i.id, open: openId() === i.id, dropbefore: !!drag() && before() === i.id && drag() !== i.id, dragging: drag() === i.id }}
                       data-nav={i.id}
                       draggable="true"
                       onDragStart={(e) => (setDrag(i.id), e.dataTransfer?.setData("text/plain", i.key))}
+                      onDragEnd={end}
+                      onDragOver={(e) => {
+                        const r = e.currentTarget.getBoundingClientRect();
+                        const list = cols()[s];
+                        const k = list.findIndex((x) => x.id === i.id);
+                        setBefore(e.clientY < r.top + r.height / 2 ? i.id : (list[k + 1]?.id ?? null));
+                      }}
                       onClick={() => openIssue(i.id)}
                     >
                       <p>{i.summary}</p>
