@@ -1,5 +1,7 @@
 # Website
 
+> Superseded (Dec 2026): the docs, about, support and privacy pages now live in the app ([web/src/site](../web/src/site)), so the same nav shows signed in or out. This Astro site and its `PivotSite-<stage>` stack can be retired.
+
 Marketing site: Astro, static, no client JavaScript. Pages: Home, Docs (placeholder), About, Support (placeholder), Privacy (placeholder, not legal text).
 
 - Product name, site URL, nav: [src/config.ts](src/config.ts). After a rename, run `bun scripts/og.ts` to redraw `public/og.png`.

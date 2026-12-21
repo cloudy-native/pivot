@@ -59,6 +59,58 @@ export function projectKey(name: string, taken: string[]): string {
   return key;
 }
 
+/** Badge colours for projects, in the order new projects take them. Mirrored in 0008_project_badge.sql. */
+export const PROJECT_COLORS = [
+  "#3b5bdb", "#e8590c", "#2b8a3e", "#c2255c", "#7048e8", "#0c8599",
+  "#a61e4d", "#5c940d", "#1971c2", "#d9480f", "#862e9c", "#495057",
+] as const;
+export const SHORT_RE = /^[A-Z][A-Z0-9]$/;
+
+/**
+ * A free two-character badge for a project: initials of the first two words,
+ * else its first two letters, else the key's, else the first letter with each
+ * later letter or a digit. Mirrored in pivot_short() (0008_project_badge.sql).
+ */
+export function projectShort(name: string, key: string, taken: string[]): string {
+  const used = new Set(taken.map((t) => t.toUpperCase()));
+  const words = name.toUpperCase().match(/[A-Z0-9]+/g) ?? [];
+  const letters = words.join("");
+  const tries: string[] = [];
+  if (words.length > 1) tries.push(words[0]![0] + words[1]![0]);
+  tries.push(letters.slice(0, 2), key.toUpperCase().slice(0, 2));
+  const first = (letters.match(/[A-Z]/) ?? key.match(/[A-Z]/) ?? ["P"])[0];
+  for (const c of letters.slice(letters.indexOf(first) + 1)) tries.push(first + c);
+  for (const c of "23456789ABCDEFGHIJKLMNOPQRSTUVWXYZ") tries.push(first + c);
+  for (const a of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") for (const b of "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") tries.push(a + b);
+  return tries.find((t) => SHORT_RE.test(t) && !used.has(t)) ?? "ZZ";
+}
+
+/** Give projects from older data (no badge yet) a free short and a colour, oldest first. */
+export function withBadges(projects: Project[]): Project[] {
+  const taken = projects.map((p) => p.short).filter(Boolean);
+  let n = 0;
+  return [...projects]
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .map((p) => {
+      const i = n++;
+      if (p.short && p.color) return p;
+      const short = p.short || projectShort(p.name, p.key, taken);
+      taken.push(short);
+      return { ...p, short, color: p.color || PROJECT_COLORS[i % PROJECT_COLORS.length] };
+    });
+}
+
+/** Readable text colour on a badge background. */
+export function inkOn(hex: string): string {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!m) return "#fff";
+  const [r, g, b] = m.slice(1).map((x) => {
+    const c = parseInt(x, 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? "#111318" : "#fff";
+}
+
 const DAY = 86_400_000;
 /** Today in a time zone, YYYY-MM-DD. */
 export function todayIn(timeZone: string, now = new Date()): string {

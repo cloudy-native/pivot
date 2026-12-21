@@ -2,7 +2,8 @@ import type { JSX } from "@solidjs/web";
 import { createSignal, For, lazy, Loading, Match, onSettled, Show, Switch } from "solid-js";
 import { canReset } from "../data/backend";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
-import { Avatar, Icon, isMac, Kbd, Modal, MOD } from "./bits";
+import { SITE_NAV, SitePages, type SitePage } from "../site/Site";
+import { Avatar, Icon, type IconName, isMac, Kbd, Modal, MOD, ProjBadge } from "./bits";
 import { isRedoKey, isUndoKey } from "./history";
 import { CommandBar } from "./CommandBar";
 import { Home, ProjectShelf } from "./Home";
@@ -20,6 +21,7 @@ import {
   home,
   load,
   me,
+  navOpen,
   openId,
   openIssue,
   openProject,
@@ -30,6 +32,7 @@ import {
   resetDemo,
   route,
   setCursor,
+  setNavOpen,
   setOpenId,
   setOverlay,
   toasts,
@@ -69,33 +72,36 @@ export function Workspace(props: WorkspaceProps) {
         </Show>
       }
     >
-      <div class={{ ws: true, withpanel: !!openId() }}>
-        <nav class="side">
-          <div class="brand">Pivot</div>
-          <button class={{ navlink: true, on: route().view === "home" }} title="Home (g h)" onClick={() => go({ view: "home" })}>
-            <Icon name="home" /> Home
+      <div class={{ ws: true, withpanel: !!openId(), navclosed: !navOpen() }}>
+        <nav class={{ side: true, closed: !navOpen() }} aria-label="App">
+          <div class="brandrow">
+            <button class="ghost iconbtn navtoggle" title={navOpen() ? "Close sidebar ([)" : "Open sidebar ([)"} aria-label={navOpen() ? "Close sidebar" : "Open sidebar"} aria-expanded={navOpen() ? "true" : "false"} onClick={() => setNavOpen(!navOpen())}>
+              <Icon name="panel" size={18} />
+            </button>
+            <button class="brand link" onClick={() => go({ view: "home" })}>
+              Pivot
+            </button>
+          </div>
+          <NavLink icon="home" label="Home" hint="g h" on={route().view === "home"} onClick={() => go({ view: "home" })}>
             <Show when={db.plan?.items.length}>
               <span class="navcount">{db.plan!.items.filter((x) => x.status !== "done" && x.status !== "dropped").length}</span>
             </Show>
-          </button>
-          <button class={{ navlink: true, on: route().view === "ideas" }} title="Ideas (g i)" onClick={() => go({ view: "ideas" })}>
-            <Icon name="bulb" /> Ideas
+          </NavLink>
+          <NavLink icon="bulb" label="Ideas" hint="g i" on={route().view === "ideas"} onClick={() => go({ view: "ideas" })}>
             <span class="navcount">{projects().filter((p) => p.stage === "spark").length}</span>
-          </button>
-          <button class={{ navlink: true, on: route().view === "shelf" }} title="Shelf (g s)" onClick={() => go({ view: "shelf" })}>
-            <Icon name="shelf" /> Shelf
-          </button>
+          </NavLink>
+          <NavLink icon="shelf" label="Shelf" hint="g s" on={route().view === "shelf"} onClick={() => go({ view: "shelf" })} />
           <div class="navsep">Projects</div>
           <div class="navprojects">
             <For each={home().alive}>
               {(a) => (
                 <button
-                  class={{ navlink: true, on: current()?.id === a.project.id }}
-                  title={a.stale ? `Idle ${a.idle} days` : a.project.name}
+                  class={{ navlink: true, proj: true, on: current()?.id === a.project.id }}
+                  title={a.stale ? `${a.project.name}: idle ${a.idle} days` : a.project.name}
                   onClick={() => openProject(a.project.id)}
                 >
-                  <span class="projicon xs">{a.project.key.slice(0, 2)}</span>
-                  <span class="ellipsis">{a.project.name}</span>
+                  <ProjBadge project={a.project} size="xs" title="" />
+                  <span class="label ellipsis">{a.project.name}</span>
                   <Show when={a.stale}>
                     <span class="staledot" aria-label="Idle past its window" />
                   </Show>
@@ -103,16 +109,22 @@ export function Workspace(props: WorkspaceProps) {
               )}
             </For>
           </div>
-          <button class="navlink muted" onClick={() => setOverlay({ kind: "newProject", stage: "exploring" })}>
-            <Icon name="plus" /> New project
-          </button>
+          <NavLink icon="plus" label="New project" hint="⇧ P" muted onClick={() => setOverlay({ kind: "newProject", stage: "exploring" })} />
           <span class="spacer" />
-          <button class={{ navlink: true, on: route().view === "import" }} title="Import from Jira (g j)" onClick={() => go({ view: "import" })}>
-            <Icon name="import" /> Import from Jira
-          </button>
-          <button class={{ navlink: true, on: route().view === "settings" }} title="Settings and agents (g ,)" onClick={() => go({ view: "settings" })}>
-            <Icon name="settings" /> Settings
-          </button>
+          <div class="navsep">Help</div>
+          <For each={SITE_NAV}>
+            {(n) => (
+              <NavLink
+                icon={SITE_ICON[n.page]}
+                label={n.label}
+                on={route().view === "site" && (route() as { page: SitePage }).page === n.page}
+                onClick={() => go({ view: "site", page: n.page })}
+              />
+            )}
+          </For>
+          <div class="navsep" />
+          <NavLink icon="import" label="Import from Jira" hint="g j" on={route().view === "import"} onClick={() => go({ view: "import" })} />
+          <NavLink icon="settings" label="Settings" hint="g ," on={route().view === "settings"} onClick={() => go({ view: "settings" })} />
           <AccountMenu email={props.email} onSignOut={props.onSignOut} security={!!props.security} />
         </nav>
 
@@ -165,6 +177,13 @@ export function Workspace(props: WorkspaceProps) {
             <Match when={route().view === "import"}>
               <Import />
             </Match>
+            <Match when={route().view === "site" && (route() as { page: SitePage })}>
+              {(r) => (
+                <div class="sitewrap">
+                  <SitePages page={r().page} go={(page) => go({ view: "site", page })} signedIn />
+                </div>
+              )}
+            </Match>
             <Match when={route().view === "security" && props.security}>
               <div class="secwrap">{props.security!()}</div>
             </Match>
@@ -203,6 +222,24 @@ export function Workspace(props: WorkspaceProps) {
   );
 }
 
+const SITE_ICON: Record<SitePage, IconName> = { overview: "home", docs: "book", about: "info", support: "lifebuoy", privacy: "info" };
+
+/** A sidebar entry; closed, only its icon shows and the label becomes the tooltip. */
+function NavLink(props: { icon: IconName; label: string; hint?: string; on?: boolean; muted?: boolean; onClick: () => void; children?: JSX.Element }) {
+  return (
+    <button
+      class={{ navlink: true, on: !!props.on, muted: !!props.muted }}
+      title={props.hint ? `${props.label} (${props.hint})` : props.label}
+      aria-label={props.label}
+      onClick={props.onClick}
+    >
+      <Icon name={props.icon} />
+      <span class="label">{props.label}</span>
+      {props.children}
+    </button>
+  );
+}
+
 const TITLES: Record<string, string> = {
   home: "Home",
   project: "",
@@ -211,6 +248,7 @@ const TITLES: Record<string, string> = {
   settings: "Settings",
   import: "Import from Jira",
   security: "Security",
+  site: "",
 };
 
 function Overlays(props: { o: Overlay; hasAuth: boolean }) {
@@ -306,6 +344,7 @@ const SHORTCUTS: [string, string][] = [
   ["g ,", "Settings and agent tokens"],
   [`${MOD} Z`, "Undo"],
   [isMac ? "⇧⌘ Z" : "Ctrl ⇧ Z / Ctrl Y", "Redo"],
+  ["[", "Open or close the sidebar"],
   ["?", "This help"],
 ];
 
@@ -403,6 +442,9 @@ function useShortcuts() {
         return setOverlay({ kind: "newProject", stage: "exploring" });
       case "?":
         return setOverlay({ kind: "help" });
+      case "[":
+        e.preventDefault();
+        return setNavOpen(!navOpen());
       case "j":
       case "ArrowDown":
         e.preventDefault();

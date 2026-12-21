@@ -23,6 +23,10 @@ pub const MIGRATIONS: &[(&str, &str)] = &[
         "0007_import_mode",
         include_str!("../migrations/0007_import_mode.sql"),
     ),
+    (
+        "0008_project_badge",
+        include_str!("../migrations/0008_project_badge.sql"),
+    ),
 ];
 
 /// Apply pending migrations; returns the versions applied.

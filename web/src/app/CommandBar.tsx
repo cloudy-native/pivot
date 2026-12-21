@@ -14,7 +14,9 @@ import {
   openIssue,
   openProject,
   planToggle,
+  navOpen,
   projects,
+  setNavOpen,
   resetDemo,
   setOverlay,
   undoLast,
@@ -89,9 +91,11 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
     push({ id: "gs", group: "Navigate", label: "Go to the Shelf: paused, abandoned, retired", hint: "g s", run: () => go({ view: "shelf" }) });
     push({ id: "imp", group: "Navigate", label: "Import from Jira (read-only)", hint: "g j", run: () => go({ view: "import" }) });
     push({ id: "set", group: "Navigate", label: "Settings: time zone, agent tokens (MCP), work style", hint: "g ,", run: () => go({ view: "settings" }) });
+    push({ id: "docs", group: "Navigate", label: "Docs: the model, stages, connecting an agent", run: () => go({ view: "site", page: "docs" }) });
+    push({ id: "side", group: "Navigate", label: "Open or close the sidebar", hint: "[", run: () => setNavOpen(!navOpen()) });
     if (props.hasAuth) push({ id: "sec", group: "Navigate", label: "Security settings", run: () => go({ view: "security" }) });
     for (const p of projects())
-      push({ id: `p-${p.id}`, group: "Projects", label: p.name, hint: `${p.key} · ${STAGE_LABEL[p.stage]}`, run: () => openProject(p.id) });
+      push({ id: `p-${p.id}`, group: "Projects", label: p.name, hint: `${p.short} · ${p.key} · ${STAGE_LABEL[p.stage]}`, run: () => openProject(p.id) });
 
     if (words.length) {
       const keyish = /^[a-z]+-\d+$/i.test(query);

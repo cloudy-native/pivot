@@ -86,6 +86,10 @@ export type ProfilePatch = Partial<Pick<User, "priorities" | "workStyle" | "pers
 export interface Project {
   id: string;
   key: string;
+  /** Two-character badge shown everywhere for the project; unique. */
+  short: string;
+  /** Badge background, #rrggbb. */
+  color: string;
   name: string;
   /** Next task number to allocate (server-owned). */
   nextNumber: number;
@@ -108,9 +112,9 @@ export interface Project {
 }
 
 export type ProjectPatch = Partial<
-  Pick<Project, "name" | "stage" | "stageNote" | "wakeOn" | "idleDays" | "brief" | "rules" | "checkWarnings">
+  Pick<Project, "name" | "short" | "color" | "stage" | "stageNote" | "wakeOn" | "idleDays" | "brief" | "rules" | "checkWarnings">
 >;
-export type NewProject = Partial<Pick<Project, "key" | "stage" | "stageNote" | "brief" | "rules" | "idleDays">> & {
+export type NewProject = Partial<Pick<Project, "key" | "short" | "color" | "stage" | "stageNote" | "brief" | "rules" | "idleDays">> & {
   id?: string;
   name: string;
 };

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { applyIssue, applyStage, needsYouByPlace, projectKey, pulse, refKind, todayIn, unmetChecks } from "../src/data/rules";
+import { applyIssue, applyStage, needsYouByPlace, projectKey, projectShort, pulse, refKind, todayIn, unmetChecks, withBadges, inkOn } from "../src/data/rules";
 import { seed } from "../src/data/seed";
 import type { Issue, Project } from "../src/data/types";
 
@@ -62,4 +62,24 @@ test("helpers", () => {
   expect(projectKey("Tidepool synth", ["TS"])).toBe("TS2");
   expect(projectKey("Podcast", [])).toBe("PODCA");
   expect(todayIn("Asia/Bangkok", new Date("2026-12-21T20:00:00Z"))).toBe("2026-12-22");
+});
+
+describe("Project badges", () => {
+  test("initials, then first letters, then the key, skipping taken ones", () => {
+    expect(projectShort("Lucid Harmony", "LUCI", [])).toBe("LH");
+    expect(projectShort("LucidHarmony", "LUCI", [])).toBe("LU");
+    expect(projectShort("LucidHarmony", "LUCI", ["LU"])).toBe("LC");
+    expect(projectShort("Lucid Harmony", "LUCI", ["LH", "LU"])).toBe("LC");
+    expect(projectShort("42", "PX", [])).toBe("PX");
+  });
+  test("older projects get unique badges and colours, oldest first", () => {
+    const ps = withBadges(s.projects.map((p) => ({ ...p, short: "", color: "" })));
+    const shorts = ps.map((p) => p.short);
+    expect(new Set(shorts).size).toBe(shorts.length);
+    expect(ps.every((p) => /^[A-Z][A-Z0-9]$/.test(p.short) && /^#[0-9a-f]{6}$/.test(p.color))).toBe(true);
+  });
+  test("ink is dark on light badges and white on dark ones", () => {
+    expect(inkOn("#ffe066")).toBe("#111318");
+    expect(inkOn("#3b5bdb")).toBe("#fff");
+  });
 });

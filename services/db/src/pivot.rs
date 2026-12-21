@@ -64,8 +64,9 @@ pub const STATUSES: &[&str] = &[
 
 // ---------- Projects ----------
 
-/// `{name, key?, stage?, brief?, rules?, idleDays?}`. Key defaults to one
-/// derived from the name.
+/// `{name, key?, short?, color?, stage?, brief?, rules?, idleDays?}`. Key
+/// and badge (`short`, two characters) default to ones derived from the name;
+/// colour to the next in the palette (trigger in 0008_project_badge.sql).
 pub async fn create_project(db: &Db, ctx: Ctx, body: &Value) -> Result<Value> {
     only(
         body,
@@ -73,6 +74,8 @@ pub async fn create_project(db: &Db, ctx: Ctx, body: &Value) -> Result<Value> {
             "id",
             "name",
             "key",
+            "short",
+            "color",
             "stage",
             "stageNote",
             "brief",
@@ -88,13 +91,15 @@ pub async fn create_project(db: &Db, ctx: Ctx, body: &Value) -> Result<Value> {
     {
         return Err(bad("name is required"));
     }
+    badge(body)?;
     in_ws!(db, ctx, |tx| async {
         json(
             tx.query(
                 "WITH j AS (SELECT CAST(:body AS jsonb) AS b)
-                 INSERT INTO projects (id, key, name, stage, stage_note, brief, rules, idle_days)
+                 INSERT INTO projects (id, key, short, color, name, stage, stage_note, brief, rules, idle_days)
                  SELECT COALESCE(CAST(b->>'id' AS uuid), gen_random_uuid()),
-                   COALESCE(upper(b->>'key'), pivot_key(app_ws(), b->>'name')), trim(b->>'name'),
+                   COALESCE(upper(b->>'key'), pivot_key(app_ws(), b->>'name')),
+                   upper(b->>'short'), lower(b->>'color'), trim(b->>'name'),
                    COALESCE(b->>'stage', 'spark'), COALESCE(b->>'stageNote', ''),
                    COALESCE(b->>'brief', ''), COALESCE(b->>'rules', ''),
                    COALESCE(CAST(b->>'idleDays' AS integer), 14)
@@ -107,13 +112,15 @@ pub async fn create_project(db: &Db, ctx: Ctx, body: &Value) -> Result<Value> {
     })
 }
 
-/// Name, stage (with `stageNote`, `wakeOn`), idle window, brief, rules,
-/// whether closing with unmet Done-when checks warns.
+/// Name, badge (`short`, `color`), stage (with `stageNote`, `wakeOn`), idle
+/// window, brief, rules, whether closing with unmet Done-when checks warns.
 pub async fn update_project(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Result<Value> {
     only(
         patch,
         &[
             "name",
+            "short",
+            "color",
             "stage",
             "stageNote",
             "wakeOn",
@@ -123,12 +130,15 @@ pub async fn update_project(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Resul
             "checkWarnings",
         ],
     )?;
+    badge(patch)?;
     in_ws!(db, ctx, |tx| async {
         json(
             tx.query(
                 "WITH j AS (SELECT CAST(:patch AS jsonb) AS b)
                  UPDATE projects SET
                    name = CASE WHEN b ? 'name' THEN b->>'name' ELSE name END,
+                   short = CASE WHEN b ? 'short' THEN upper(b->>'short') ELSE short END,
+                   color = CASE WHEN b ? 'color' THEN lower(b->>'color') ELSE color END,
                    stage = CASE WHEN b ? 'stage' THEN b->>'stage' ELSE stage END,
                    stage_note = CASE WHEN b ? 'stageNote' THEN COALESCE(b->>'stageNote', '') ELSE stage_note END,
                    wake_on = CASE WHEN b ? 'wakeOn' THEN CAST(b->>'wakeOn' AS date) ELSE wake_on END,
@@ -143,6 +153,33 @@ pub async fn update_project(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Resul
             .await?,
         )
     })
+}
+
+/// Check `short` and `color` when present, so a bad one gets a plain message
+/// (a clash still comes back from the unique constraint as a conflict).
+fn badge(v: &Value) -> Result<()> {
+    if let Some(s) = v.get("short") {
+        let ok = s.as_str().is_some_and(|s| {
+            let b = s.to_ascii_uppercase().into_bytes();
+            b.len() == 2
+                && b[0].is_ascii_uppercase()
+                && (b[1].is_ascii_uppercase() || b[1].is_ascii_digit())
+        });
+        if !ok {
+            return Err(bad(
+                "short must be two characters: a letter, then a letter or digit",
+            ));
+        }
+    }
+    if let Some(c) = v.get("color") {
+        let ok = c.as_str().is_some_and(|c| {
+            c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| b.is_ascii_hexdigit())
+        });
+        if !ok {
+            return Err(bad("color must be #rrggbb"));
+        }
+    }
+    Ok(())
 }
 
 /// Does this project warn when a task closes with unmet Done-when checks?

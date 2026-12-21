@@ -2,6 +2,7 @@ import { Hub } from "aws-amplify/utils";
 import { getCurrentUser, signOut } from "aws-amplify/auth";
 import { createSignal, lazy, Loading, Match, onSettled, Switch } from "solid-js";
 import { AuthScreens } from "./auth/AuthScreens";
+import { SITE_NAV, SitePages, type SitePage } from "./site/Site";
 
 type Session = { state: "loading" } | { state: "signedOut" } | { state: "signedIn"; email: string };
 
@@ -31,7 +32,7 @@ export function App() {
   return (
     <Switch>
       <Match when={session().state === "signedOut"}>
-        <AuthScreens />
+        <PublicShell />
       </Match>
       <Match when={email()}>
         {(email) => {
@@ -44,5 +45,48 @@ export function App() {
         }}
       </Match>
     </Switch>
+  );
+}
+
+/** Signed out: the site's nav over the public pages and the sign-in card. */
+function PublicShell() {
+  const [page, setPage] = createSignal<SitePage | "signin">("signin");
+  const go = (p: SitePage | "signin") => {
+    setPage(p);
+    window.scrollTo(0, 0);
+  };
+  return (
+    <div class="public">
+      <header>
+        <button class="link brand" onClick={() => go("overview")}>
+          Pivot
+        </button>
+        <nav aria-label="Site">
+          {SITE_NAV.map((n) => (
+            <button class={{ link: true, on: page() === n.page }} onClick={() => go(n.page)}>
+              {n.label}
+            </button>
+          ))}
+        </nav>
+        <span class="spacer" />
+        <button class={{ ghost: page() === "signin" }} onClick={() => go("signin")}>
+          Sign in
+        </button>
+      </header>
+      <Switch>
+        <Match when={page() === "signin"}>
+          <main class="auth">
+            <AuthScreens />
+          </main>
+        </Match>
+        <Match when={page() !== "signin" && (page() as SitePage)}>
+          {(p) => (
+            <main>
+              <SitePages page={p()} go={go} />
+            </main>
+          )}
+        </Match>
+      </Switch>
+    </div>
   );
 }

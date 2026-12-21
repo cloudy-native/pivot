@@ -397,10 +397,12 @@ fn tools() -> Vec<Value> {
         tool(
             "project_update",
             "Update project",
-            "Edit a project's name, brief, rules or idle window (days before the standup flags it).",
+            "Edit a project's name, two-character badge, badge colour, brief, rules or idle window (days before the standup flags it).",
             json!({
                 "project": project.clone(),
                 "name": s("Name"),
+                "short": s("Two-character badge, unique: a letter, then a letter or digit"),
+                "color": s("Badge colour, #rrggbb"),
                 "brief": s("Markdown brief"),
                 "rules": s("Standing instructions for agents"),
                 "idleDays": { "type": "integer", "minimum": 1, "maximum": 365 },
@@ -922,7 +924,7 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
         "project_update" => {
             let id = project_of(app, call, a).await?;
             let mut p = Map::new();
-            for k in ["name", "brief", "rules"] {
+            for k in ["name", "short", "color", "brief", "rules"] {
                 if let Some(v) = a.get(k).and_then(Value::as_str) {
                     p.insert(k.into(), json!(v));
                 }
@@ -931,7 +933,9 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
                 p.insert("idleDays".into(), json!(n));
             }
             let r = pivot::update_project(db, ctx, id, &Value::Object(p)).await?;
-            Ok(json!({ "key": r["key"], "name": r["name"], "idleDays": r["idleDays"] }))
+            Ok(
+                json!({ "key": r["key"], "short": r["short"], "color": r["color"], "name": r["name"], "idleDays": r["idleDays"] }),
+            )
         }
         "track_add" => {
             let id = project_of(app, call, a).await?;

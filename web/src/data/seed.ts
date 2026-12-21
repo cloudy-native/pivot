@@ -15,6 +15,7 @@ import type {
   Track,
   User,
 } from "./types";
+import { withBadges } from "./rules";
 
 /**
  * Deterministic demo workspace: one person running AI-agent projects at every
@@ -217,9 +218,11 @@ export function seed(): Seed {
   const iso = (t: number) => new Date(t).toISOString();
   const date = (t: number) => iso(t).slice(0, 10);
 
-  const projects: Project[] = PROJECTS.map((p) => ({
+  const projects: Project[] = withBadges(PROJECTS.map((p) => ({
     id: p.id,
     key: p.key,
+    short: "",
+    color: "",
     name: p.name,
     nextNumber: 1,
     stage: p.stage,
@@ -232,7 +235,7 @@ export function seed(): Seed {
     createdAt: iso(t0 - p.ageDays * day),
     activeAt: iso(t0 - p.idle * day + 9 * hour),
     checkWarnings: true,
-  }));
+  })));
   const byId = Object.fromEntries(projects.map((p) => [p.id, p]));
 
   const tracks: Track[] = TRACKS.map(([id, projectId, name], i) => ({

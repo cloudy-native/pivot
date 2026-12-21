@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import type { Issue, PlaceKind, Project, Status } from "../data/types";
 import { ARTIFACT_KINDS, FLOW, isOpen, PLACE_KINDS, PLACE_LABEL, STAGE_LABEL, STATUS_LABEL } from "../data/types";
-import { Icon, PriorityIcon, relDay, relTime, StagePill, StatusPill, TypeIcon } from "./bits";
+import { badgeError, BadgeEditor, Icon, PriorityIcon, ProjBadge, relDay, relTime, StagePill, StatusPill, TypeIcon } from "./bits";
 import {
   createArtifact,
   createIssue,
@@ -41,7 +41,7 @@ export function ProjectView(props: { project: Project }) {
   return (
     <div class="projview">
       <header class="phead">
-        <span class="projicon">{p().key}</span>
+        <ProjBadge project={p()} size="lg" title={`${p().name} · tasks are ${p().key}-1, ${p().key}-2…`} />
         <input
           class="pname"
           aria-label="Project name"
@@ -56,7 +56,7 @@ export function ProjectView(props: { project: Project }) {
         </button>
         <span class="spacer" />
         <nav class="seg" aria-label="Project view">
-          <For each={[["work", "Tasks"], ["board", "Board"], ["about", "About"]] as const}>
+          <For each={[["work", "Tasks"], ["board", "Board"], ["about", "Project"]] as const}>
             {([t, label]) => (
               <button class={{ on: tab() === t }} onClick={() => openProject(p().id, t)}>
                 {label}
@@ -294,7 +294,7 @@ function Board(props: { project: Project }) {
   );
 }
 
-/** Brief, rules, idle window, milestones, places, artifacts, sessions. */
+/** The Project tab: badge, brief, rules, idle window, milestones, places, artifacts, sessions, lifecycle. */
 function About(props: { project: Project }) {
   const p = () => props.project;
   createEffect(
@@ -308,9 +308,33 @@ function About(props: { project: Project }) {
   const [pl, setPl] = createSignal({ kind: "local" as PlaceKind, location: "", description: "" });
   const [ar, setAr] = createSignal({ name: "", location: "", kind: "build" as (typeof ARTIFACT_KINDS)[number] });
   const [mergeInto, setMergeInto] = createSignal("");
+  const [short, setShort] = createSignal<string | null>(null);
+  const shortNow = () => short() ?? p().short;
+  const shortError = () => badgeError(shortNow(), projects().filter((x) => x.id !== p().id));
+  createEffect(
+    () => p().id,
+    () => void setShort(null),
+  );
+  const saveShort = (v: string) => {
+    setShort(v);
+    if (v !== p().short && !badgeError(v, projects().filter((x) => x.id !== p().id))) updateProject(p().id, { short: v });
+  };
+  const shelve = (stage: "retired" | "abandoned" | "paused") => setOverlay({ kind: "stage", projectId: p().id, stage });
   return (
     <div class="about">
       <section class="box">
+        <h2>Badge</h2>
+        <p class="muted small">
+          Shows wherever the project does. Tasks keep their key ({p().key}-1, {p().key}-2…).
+        </p>
+        <BadgeEditor
+          short={shortNow()}
+          color={p().color}
+          name={p().name}
+          error={shortError()}
+          onShort={saveShort}
+          onColor={(c) => c !== p().color && updateProject(p().id, { color: c })}
+        />
         <h2>Brief</h2>
         <p class="muted small">What it is and why. Every agent session reads this first (MCP checkin).</p>
         <textarea rows={6} value={p().brief} onBlur={(e) => e.currentTarget.value !== p().brief && updateProject(p().id, { brief: e.currentTarget.value })} />
@@ -483,6 +507,25 @@ function About(props: { project: Project }) {
         </Show>
       </section>
 
+      <section class="box">
+        <h2>Archive or abandon</h2>
+        <p class="muted small">
+          Both keep everything and move the project to the Shelf, where you can revive it. Archive when it's finished;
+          abandon when you're letting it go, with a note on why.
+        </p>
+        <div class="inlineform">
+          <button class="ghost" disabled={p().stage === "retired"} onClick={() => shelve("retired")}>
+            <Icon name="archive" /> Archive…
+          </button>
+          <button class="ghost" disabled={p().stage === "abandoned"} onClick={() => shelve("abandoned")}>
+            Abandon…
+          </button>
+          <button class="ghost" disabled={p().stage === "paused"} onClick={() => shelve("paused")}>
+            Pause…
+          </button>
+        </div>
+      </section>
+
       <section class="box danger">
         <h2>Merge or delete</h2>
         <div class="inlineform">
@@ -494,7 +537,7 @@ function About(props: { project: Project }) {
             Merge
           </button>
           <span class="spacer" />
-          <button class="ghost dangerbtn" onClick={() => confirm(`Delete ${p().name} and all its tasks? Abandon keeps it revivable; delete can't be undone.`) && deleteProject(p().id)}>
+          <button class="ghost dangerbtn" onClick={() => confirm(`Delete ${p().name} and all its tasks? This can't be undone. Archive or abandon keeps it revivable.`) && deleteProject(p().id)}>
             Delete project
           </button>
         </div>

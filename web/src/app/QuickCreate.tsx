@@ -2,7 +2,8 @@ import { createSignal, For, onSettled, Show } from "solid-js";
 import { unmetChecks } from "../data/rules";
 import type { IssuePatch, IssueType, Project, Stage, Status } from "../data/types";
 import { ACTIVE_STAGES, STAGE_HINT, STAGE_LABEL, STAGES } from "../data/types";
-import { Modal } from "./bits";
+import { PROJECT_COLORS, projectKey, projectShort } from "../data/rules";
+import { badgeError, BadgeEditor, Modal } from "./bits";
 import { createIssue, createProject, db, openIssue, openProject, projects, projectTracks, setCursor, setOverlay, updateIssue, updateProject } from "./store";
 
 /** C opens, ⏎ creates, "create another" keeps it open. */
@@ -82,14 +83,23 @@ export function NewProject(props: { stage?: Stage }) {
   const [brief, setBrief] = createSignal("");
   const [stage, setStage] = createSignal<Stage>(() => props.stage ?? "spark");
   const [busy, setBusy] = createSignal(false);
+  // The badge follows the name until it's edited.
+  const [typedShort, setTypedShort] = createSignal<string | null>(null);
+  const [color, setColor] = createSignal<string>(PROJECT_COLORS[Object.keys(db.projects).length % PROJECT_COLORS.length]);
+  const autoShort = () => {
+    const ps = Object.values(db.projects);
+    return projectShort(name() || "P", projectKey(name() || "P", ps.map((p) => p.key)), ps.map((p) => p.short));
+  };
+  const short = () => typedShort() ?? autoShort();
+  const shortError = () => (typedShort() === null ? null : badgeError(short(), Object.values(db.projects)));
   let input!: HTMLInputElement;
   onSettled(() => input.focus());
   const close = () => setOverlay(null);
   const submit = async (e: Event) => {
     e.preventDefault();
-    if (!name().trim() || busy()) return;
+    if (!name().trim() || busy() || shortError()) return;
     setBusy(true);
-    const p = await createProject({ name: name().trim(), brief: brief().trim(), stage: stage() });
+    const p = await createProject({ name: name().trim(), brief: brief().trim(), stage: stage(), short: short(), color: color() });
     setBusy(false);
     if (!p) return;
     close();
@@ -101,6 +111,7 @@ export function NewProject(props: { stage?: Stage }) {
         <h2>{stage() === "spark" ? "Capture an idea" : "New project"}</h2>
         <input ref={input} placeholder="Name" value={name()} onInput={(e) => setName(e.currentTarget.value)} />
         <textarea rows={4} placeholder="What is it, and why? (the brief every agent reads)" value={brief()} onInput={(e) => setBrief(e.currentTarget.value)} />
+        <BadgeEditor short={short()} color={color()} name={name() || "New project"} error={shortError()} onShort={setTypedShort} onColor={setColor} />
         <div class="row-fields">
           <select aria-label="Stage" value={stage()} onChange={(e) => setStage(e.currentTarget.value as Stage)}>
             <For each={["spark", "exploring", "building"] as Stage[]}>{(s) => <option value={s}>{STAGE_LABEL[s]}</option>}</For>
@@ -110,7 +121,7 @@ export function NewProject(props: { stage?: Stage }) {
           <button type="button" class="ghost" onClick={close}>
             Cancel
           </button>
-          <button type="submit" disabled={!name().trim() || busy()}>
+          <button type="submit" disabled={!name().trim() || busy() || !!shortError()}>
             Create
           </button>
         </div>

@@ -2,7 +2,7 @@ import { For, Show } from "solid-js";
 import { needsYouByPlace } from "../data/rules";
 import type { Issue, PlanItem } from "../data/types";
 import { STAGE_LABEL } from "../data/types";
-import { Icon, relDay, StagePill, StatusPill, TypeIcon } from "./bits";
+import { Icon, ProjBadge, relDay, StagePill, StatusPill, TypeIcon } from "./bits";
 import { db, go, home, issues, openIssue, openProject, planToggle, projects, setOverlay, setToday, today } from "./store";
 
 /**
@@ -104,7 +104,7 @@ export function Home() {
             {(a) => (
               <button class={{ pcard: true, stale: a.stale }} data-nav={`p:${a.project.id}`} onClick={() => openProject(a.project.id)}>
                 <div class="row1">
-                  <span class="projicon sm">{a.project.key.slice(0, 4)}</span>
+                  <ProjBadge project={a.project} size="sm" title="" />
                   <b class="ellipsis">{a.project.name}</b>
                   <span class="spacer" />
                   <StagePill stage={a.project.stage} />
