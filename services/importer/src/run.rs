@@ -297,7 +297,7 @@ async fn setup_projects(
                     ("name", p(map::clip(&jp.name, 200).0)),
                     (
                         "external",
-                        p(json!({"source": "jira", "site": run.site, "id": jp.id, "key": jp.key})),
+                        p(json!({"source": "jira", "kind": "project", "site": run.site, "id": jp.id, "key": jp.key})),
                     ),
                 ],
             )

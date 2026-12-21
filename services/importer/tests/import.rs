@@ -355,3 +355,36 @@ async fn rate_limits_requeue_and_failures_resume() {
         Outcome::Done
     );
 }
+
+/// Jira numbers projects and issues from the same 10000 base, so a project's
+/// id can equal an epic's (DIN 10034 and DIN-1 10034 on a real site). The
+/// Jira project's row and the epic's converted project must both fit.
+#[tokio::test]
+async fn project_id_equal_to_an_epic_id_imports() {
+    let Some(e) = env().await else { return };
+    let same_as_epic = || {
+        (
+            "/rest/api/3/project/DIN".to_string(),
+            RawResponse {
+                status: 200,
+                retry_after: None,
+                // DIN-1, the epic, is issue 10001.
+                body: r#"{"id": "10001", "key": "DIN", "name": "Dinsor", "projectTypeKey": "software", "simplified": true}"#.into(),
+            },
+        )
+    };
+    for _ in 0..2 {
+        e.jira.inject.lock().unwrap().push(same_as_epic());
+        let m = e.start(false).await;
+        assert_eq!(
+            run::step(&e.db, &e.svc, m, budget()).await.unwrap(),
+            Outcome::Done
+        );
+        let job = e.job(m).await;
+        assert_eq!(job["status"], "done", "{job}");
+    }
+    let projects = e
+        .q("SELECT CAST(jsonb_agg(name ORDER BY name) AS text) FROM projects WHERE external->>'id' = '10001'")
+        .await;
+    assert_eq!(projects, json!(["Dinsor", "Guest checkout"]));
+}
