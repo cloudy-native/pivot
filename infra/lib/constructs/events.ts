@@ -18,7 +18,7 @@ export class Events extends Construct {
     super(scope, id);
     const removalPolicy = RemovalPolicy.DESTROY; // queues hold transient data only
 
-    this.bus = new EventBus(this, "Bus", { eventBusName: `relay-${cfg.stage}` });
+    this.bus = new EventBus(this, "Bus", { eventBusName: `pivot-${cfg.stage}` });
 
     this.deadLetterQueue = new Queue(this, "WorkDlq", {
       encryption: QueueEncryption.SQS_MANAGED,
@@ -37,7 +37,7 @@ export class Events extends Construct {
 
     new Rule(this, "AppEventsToWork", {
       eventBus: this.bus,
-      description: "Route all Relay domain events to the work queue",
+      description: "Route all Pivot domain events to the work queue",
       eventPattern: { source: Match.prefix("relay.") },
       targets: [new SqsQueue(this.workQueue, { deadLetterQueue: this.deadLetterQueue })],
     });

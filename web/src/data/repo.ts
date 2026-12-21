@@ -1,39 +1,96 @@
-import type { Comment, Issue, IssuePatch, NewIssue, ProfilePatch, Snapshot, User } from "./types";
+import type {
+  Artifact,
+  Comment,
+  DayPlan,
+  Issue,
+  IssueDetail,
+  IssuePatch,
+  Milestone,
+  NewIssue,
+  NewProject,
+  Place,
+  PlanItem,
+  ProfilePatch,
+  Project,
+  ProjectPatch,
+  Ref,
+  Session,
+  Snapshot,
+  Token,
+  Track,
+  User,
+} from "./types";
+
+export type NewTrack = Pick<Track, "projectId" | "name"> & Partial<Pick<Track, "description" | "order">>;
+export type TrackPatch = Partial<Pick<Track, "name" | "description" | "state" | "supersededBy" | "order">>;
+export type NewMilestone = Pick<Milestone, "projectId" | "name"> & Partial<Pick<Milestone, "due">>;
+export type MilestonePatch = Partial<Pick<Milestone, "name" | "due" | "state">>;
+export type NewPlace = Pick<Place, "projectId" | "kind" | "location"> & Partial<Pick<Place, "description" | "paths">>;
+export type PlacePatch = Partial<Pick<Place, "kind" | "location" | "description" | "paths">>;
+export type NewArtifact = Pick<Artifact, "projectId" | "name" | "location"> &
+  Partial<Pick<Artifact, "kind" | "description" | "status" | "issueId" | "placeId" | "milestoneId" | "expiresAt">>;
+export type ArtifactPatch = Partial<Omit<NewArtifact, "projectId">>;
+export type NewRef = Pick<Ref, "url"> & Partial<Pick<Ref, "kind" | "title">>;
 
 /**
- * The only data boundary the UI knows about. The prototype backs it with
- * IndexedDB; the real REST client implements the same interface later.
+ * The only data boundary the UI knows about: IndexedDB offline, the Pivot
+ * REST API online. Both enforce the same rules (Done-when gate, stage notes).
  */
 export interface Repository {
-  /** Everything needed to render a project's backlog and board. */
   load(): Promise<Snapshot>;
+
+  createProject(input: NewProject): Promise<Project>;
+  updateProject(id: string, patch: ProjectPatch): Promise<Project>;
+  deleteProject(id: string): Promise<void>;
+  /** Move everything in `src` into `dst`, then delete `src`. */
+  mergeProject(src: string, dst: string): Promise<Project>;
+  sessions(projectId: string): Promise<Session[]>;
+
+  createTrack(input: NewTrack): Promise<Track>;
+  updateTrack(id: string, patch: TrackPatch): Promise<Track>;
+  createMilestone(input: NewMilestone): Promise<Milestone>;
+  updateMilestone(id: string, patch: MilestonePatch): Promise<Milestone>;
+  createPlace(input: NewPlace): Promise<Place>;
+  updatePlace(id: string, patch: PlacePatch): Promise<Place>;
+  deletePlace(id: string): Promise<void>;
+  createArtifact(input: NewArtifact): Promise<Artifact>;
+  updateArtifact(id: string, patch: ArtifactPatch): Promise<Artifact>;
+  deleteArtifact(id: string): Promise<void>;
+
   createIssue(input: NewIssue): Promise<Issue>;
   updateIssue(id: string, patch: IssuePatch): Promise<Issue>;
   deleteIssue(id: string): Promise<void>;
   /** Re-insert a deleted issue exactly as it was (undo). */
   restoreIssue(issue: Issue): Promise<Issue>;
-  listComments(issueId: string): Promise<Comment[]>;
+  /** The issue with notes, work log, refs, artifacts and blocks. */
+  issueDetail(id: string): Promise<IssueDetail>;
   addComment(issueId: string, body: string): Promise<Comment>;
-  /** Change the signed-in member's own preferences. */
+  addRef(issueId: string, ref: NewRef): Promise<Ref>;
+  /** `from` blocks `to` (on) or no longer does (off). */
+  setBlock(from: string, to: string, on: boolean): Promise<void>;
+
+  /** Today's plan (carrying over yesterday's unfinished items). */
+  today(): Promise<DayPlan>;
+  setToday(items: Pick<PlanItem, "issueId" | "slot">[]): Promise<DayPlan>;
+
   updateProfile(patch: ProfilePatch): Promise<User>;
-  /** Drop all local data and reseed (prototype only). */
+  /** Personal access tokens for MCP clients; null offline. */
+  tokens: {
+    list(): Promise<Token[]>;
+    create(name: string, scope: Token["scope"]): Promise<Token>;
+    revoke(id: string): Promise<void>;
+  } | null;
+  /** Drop all data and reseed (demo only). */
   reset(): Promise<void>;
 }
 
 /** Wrap a repository with artificial latency, to judge optimistic UI. */
 export function withLatency(repo: Repository, ms: number): Repository {
   if (!ms) return repo;
-  const wait = <T>(p: () => Promise<T>) =>
-    new Promise<T>((res, rej) => setTimeout(() => p().then(res, rej), ms));
-  return {
-    load: () => repo.load(),
-    createIssue: (i) => wait(() => repo.createIssue(i)),
-    updateIssue: (id, p) => wait(() => repo.updateIssue(id, p)),
-    deleteIssue: (id) => wait(() => repo.deleteIssue(id)),
-    restoreIssue: (i) => wait(() => repo.restoreIssue(i)),
-    listComments: (id) => wait(() => repo.listComments(id)),
-    addComment: (id, b) => wait(() => repo.addComment(id, b)),
-    updateProfile: (p) => wait(() => repo.updateProfile(p)),
-    reset: () => repo.reset(),
-  };
+  const slow = <F extends (...a: never[]) => Promise<unknown>>(f: F) =>
+    ((...a: Parameters<F>) => new Promise((res, rej) => setTimeout(() => f(...a).then(res, rej), ms))) as F;
+  const out = { ...repo } as Record<string, unknown>;
+  for (const [k, v] of Object.entries(repo))
+    if (typeof v === "function" && k !== "load" && k !== "reset") out[k] = slow(v.bind(repo));
+  return out as unknown as Repository;
 }

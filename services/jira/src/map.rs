@@ -10,8 +10,11 @@
 //!   an epic under an initiative) is dropped: the issue becomes an orphan and
 //!   the import report says so.
 //!
-//! Statuses go by Jira status category: To Do -> todo, In Progress ->
-//! in_progress (in_review when the status name says "review"), Done -> done.
+//! Statuses go by Jira status category: To Do -> ready, In Progress ->
+//! doing (verify when the name says review, verify or test), Done -> done
+//! (dropped when the name says won't do, cancelled, duplicate...). After the
+//! import, Pivot turns epics into projects and stories into tracks or tasks
+//! (`pivot_convert` in services/db/migrations/0005_pivot.sql).
 
 use crate::adf;
 use crate::model::{Comment, Field, Issue, IssueType, Sprint, Status, User};
@@ -80,22 +83,38 @@ pub fn status(s: &Status) -> &'static str {
         .as_ref()
         .map(|c| c.key.as_str())
         .unwrap_or("");
+    let n = s.name.to_ascii_lowercase();
+    let dropped = [
+        "won't",
+        "wont",
+        "cancel",
+        "declined",
+        "duplicate",
+        "obsolete",
+        "rejected",
+    ]
+    .iter()
+    .any(|w| n.contains(w));
     match cat {
+        "done" if dropped => "dropped",
         "done" => "done",
-        "indeterminate" if s.name.to_ascii_lowercase().contains("review") => "in_review",
-        "indeterminate" => "in_progress",
-        "new" => "todo",
+        "indeterminate" if n.contains("review") || n.contains("verify") || n.contains("test") => {
+            "verify"
+        }
+        "indeterminate" => "doing",
+        "new" => "ready",
         // No category: guess from the name.
         _ => {
-            let n = s.name.to_ascii_lowercase();
-            if n.contains("done") || n.contains("closed") || n.contains("resolved") {
+            if dropped {
+                "dropped"
+            } else if n.contains("done") || n.contains("closed") || n.contains("resolved") {
                 "done"
             } else if n.contains("review") {
-                "in_review"
+                "verify"
             } else if n.contains("progress") {
-                "in_progress"
+                "doing"
             } else {
-                "todo"
+                "ready"
             }
         }
     }
@@ -296,7 +315,7 @@ pub fn map_issue(issue: &Issue, ids: &FieldIds, site: &str) -> Mapped {
         jira_type: itype.name,
         summary,
         description,
-        status: f.status.as_ref().map(status).unwrap_or("todo"),
+        status: f.status.as_ref().map(status).unwrap_or("ready"),
         jira_status: f
             .status
             .as_ref()
@@ -450,10 +469,11 @@ mod tests {
             name: name.into(),
             status_category: Some(StatusCategory { key: cat.into() }),
         };
-        assert_eq!(status(&s("Backlog", "new")), "todo");
-        assert_eq!(status(&s("Doing", "indeterminate")), "in_progress");
-        assert_eq!(status(&s("Code Review", "indeterminate")), "in_review");
-        assert_eq!(status(&s("Won't Do", "done")), "done");
+        assert_eq!(status(&s("Backlog", "new")), "ready");
+        assert_eq!(status(&s("Doing", "indeterminate")), "doing");
+        assert_eq!(status(&s("Code Review", "indeterminate")), "verify");
+        assert_eq!(status(&s("Won't Do", "done")), "dropped");
+        assert_eq!(status(&s("Done", "done")), "done");
         assert_eq!(priority(Some("Blocker")), "highest");
         assert_eq!(priority(None), "medium");
     }

@@ -33,7 +33,7 @@ export class Importer extends Construct {
     const timeout = Duration.minutes(5);
 
     this.sealKey = new Secret(this, "SealKey", {
-      description: `Relay ${cfg.stage}: key material for sealing Jira API tokens`,
+      description: `Pivot ${cfg.stage}: key material for sealing Jira API tokens`,
       generateSecretString: { passwordLength: 64, excludePunctuation: true },
       removalPolicy: cfg.retainData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
     });
@@ -55,7 +55,7 @@ export class Importer extends Construct {
 
     this.handler = new RustFunction(this, "Handler", {
       codeDir: props.codeDir,
-      description: `Relay Jira importer, read-only against Jira (${cfg.stage})`,
+      description: `Pivot Jira importer, read-only against Jira (${cfg.stage})`,
       memorySize: 512,
       timeout,
       logRetention: cfg.logRetention,

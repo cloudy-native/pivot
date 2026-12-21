@@ -14,15 +14,29 @@ const out = fileURLToPath(new URL("../../services/db/seed/demo.json", import.met
 const today = new Date();
 today.setHours(0, 0, 0, 0);
 const rel = (iso: string | null) => (iso === null ? null : Date.parse(iso) - today.getTime());
+/** A YYYY-MM-DD date as whole days from today. */
+const relDay = (d: string | null) =>
+  d === null ? null : Math.round((Date.parse(d) - Date.parse(today.toISOString().slice(0, 10))) / 86_400_000);
 
 const s = seed();
 const data = {
   me: s.me,
-  projects: s.projects,
   users: s.users,
-  sprints: s.sprints.map((x) => ({ ...x, start: rel(x.start), end: rel(x.end) })),
+  projects: s.projects.map((p) => ({
+    ...p,
+    stageAt: rel(p.stageAt),
+    createdAt: rel(p.createdAt),
+    activeAt: rel(p.activeAt),
+    wakeOn: relDay(p.wakeOn),
+  })),
+  tracks: s.tracks,
+  milestones: s.milestones.map((m) => ({ ...m, due: relDay(m.due) })),
+  places: s.places,
+  sessions: s.sessions.map((x) => ({ ...x, startedAt: rel(x.startedAt), endedAt: rel(x.endedAt) })),
   issues: s.issues.map((i) => ({ ...i, createdAt: rel(i.createdAt), updatedAt: rel(i.updatedAt) })),
   comments: s.comments.map((c) => ({ ...c, createdAt: rel(c.createdAt) })),
+  artifacts: s.artifacts.map((a) => ({ ...a, createdAt: rel(a.createdAt), expiresAt: rel(a.expiresAt) })),
+  dayPlan: s.dayPlan,
 };
 const json = JSON.stringify(data, null, 1) + "\n";
 

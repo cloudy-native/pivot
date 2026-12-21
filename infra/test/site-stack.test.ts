@@ -17,7 +17,7 @@ function fakeSite(): string {
 }
 
 function synth(stage: Stage): Template {
-  const stack = new SiteStack(new App(), `RelaySite-${stage}`, {
+  const stack = new SiteStack(new App(), `PivotSite-${stage}`, {
     env: { account: "111111111111", region: "us-east-1" },
     cfg: STAGES[stage],
     siteDir: fakeSite(),
@@ -71,10 +71,10 @@ describe("SiteStack", () => {
 
   it("names account-global CloudFront resources per stage and region", () => {
     dev.hasResourceProperties("AWS::CloudFront::OriginAccessControl", {
-      OriginAccessControlConfig: Match.objectLike({ Name: "relay-website-dev-us-east-1" }),
+      OriginAccessControlConfig: Match.objectLike({ Name: "pivot-website-dev-us-east-1" }),
     });
     dev.hasResourceProperties("AWS::CloudFront::ResponseHeadersPolicy", {
-      ResponseHeadersPolicyConfig: Match.objectLike({ Name: "relay-website-dev-us-east-1-headers" }),
+      ResponseHeadersPolicyConfig: Match.objectLike({ Name: "pivot-website-dev-us-east-1-headers" }),
     });
   });
 

@@ -28,7 +28,7 @@ const env = {
 };
 
 for (const cfg of Object.values(STAGES)) {
-  new RelayStack(app, `Relay-${cfg.stage}`, {
+  new RelayStack(app, `Pivot-${cfg.stage}`, {
     env,
     cfg,
     apiCodeDir: lambdaDir("api"),
@@ -37,7 +37,7 @@ for (const cfg of Object.values(STAGES)) {
     importerCodeDir: lambdaDir("importer"),
     siteDir,
     terminationProtection: cfg.stage === "prod",
-    description: `Relay ${cfg.stage}: SPA, HTTP API, Rust Lambdas, Aurora Serverless v2, EventBridge, SQS`,
+    description: `Pivot ${cfg.stage}: SPA, HTTP API, Rust Lambdas, Aurora Serverless v2, EventBridge, SQS`,
   });
 }
 
@@ -46,14 +46,14 @@ for (const cfg of Object.values(STAGES)) {
 const websiteDir = path.join(root, "website", "dist");
 if (existsSync(path.join(websiteDir, "index.html"))) {
   for (const cfg of Object.values(STAGES)) {
-    new SiteStack(app, `RelaySite-${cfg.stage}`, {
+    new SiteStack(app, `PivotSite-${cfg.stage}`, {
       env,
       cfg,
       siteDir: websiteDir,
       terminationProtection: cfg.stage === "prod",
-      description: `Relay website ${cfg.stage}: static Astro site on S3 + CloudFront`,
+      description: `Pivot website ${cfg.stage}: static Astro site on S3 + CloudFront`,
     });
   }
 } else {
-  console.error(`Note: ${websiteDir} not built; RelaySite-* stacks skipped. Run: bun run build:website`);
+  console.error(`Note: ${websiteDir} not built; PivotSite-* stacks skipped. Run: bun run build:website`);
 }

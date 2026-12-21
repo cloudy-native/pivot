@@ -46,7 +46,7 @@ export class RelayStack extends Stack {
   constructor(scope: Construct, id: string, props: RelayStackProps) {
     super(scope, id, props);
     const { cfg } = props;
-    Tags.of(this).add("app", "relay");
+    Tags.of(this).add("app", "pivot");
     Tags.of(this).add("stage", cfg.stage);
 
     this.events = new Events(this, "Events", cfg);

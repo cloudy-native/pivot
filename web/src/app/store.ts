@@ -1,14 +1,33 @@
 import { createMemo, createSignal, createStore, snapshot } from "solid-js";
 import { createRepository, onWaking } from "../data/backend";
 import { withLatency, type Repository } from "../data/repo";
-import { hierarchyError } from "../data/hierarchy";
-import type { Comment, Issue, IssuePatch, IssueType, NewIssue, ProfilePatch, Project, Sprint, User } from "../data/types";
-import { applyFilters, type Chip } from "./filters";
+import { applyIssue, applyStage, pulse, todayIn, unmetChecks } from "../data/rules";
+import type {
+  Artifact,
+  Comment,
+  DayPlan,
+  Issue,
+  IssueDetail,
+  IssuePatch,
+  Milestone,
+  NewIssue,
+  NewProject,
+  Place,
+  PlanItem,
+  ProfilePatch,
+  Project,
+  ProjectPatch,
+  Session,
+  Track,
+  User,
+} from "../data/types";
+import { isOpen } from "../data/types";
 import { createHistory } from "./history";
 
 /**
  * App state: one normalized store loaded from the Repository, mutated
- * optimistically (store first, repository second, revert on failure).
+ * optimistically where it matters (issues, projects, Today) and after the
+ * repository answers for the rest.
  */
 
 const latency = Number(new URLSearchParams(location.search).get("latency") ?? 0);
@@ -17,84 +36,107 @@ export const [waking, setWaking] = createSignal(false);
 onWaking(setWaking);
 export const repo: Repository = withLatency(createRepository(), latency);
 
+type Extras = Pick<IssueDetail, "comments" | "refs" | "artifacts" | "blocks" | "blockedBy">;
+
 interface DB {
   ready: boolean;
   me: string;
-  project: Project | null;
-  projects: Project[];
+  projects: Record<string, Project>;
   users: Record<string, User>;
-  sprints: Record<string, Sprint>;
+  tracks: Record<string, Track>;
+  milestones: Record<string, Milestone>;
+  places: Record<string, Place>;
+  artifacts: Record<string, Artifact>;
   issues: Record<string, Issue>;
-  comments: Record<string, Comment[]>;
+  /** Loaded when a task opens. */
+  details: Record<string, Extras>;
+  sessions: Record<string, Session[]>;
+  plan: DayPlan | null;
 }
 
 export const [db, setDb] = createStore<DB>({
   ready: false,
-  me: "u1",
-  project: null,
-  projects: [],
+  me: "",
+  projects: {},
   users: {},
-  sprints: {},
+  tracks: {},
+  milestones: {},
+  places: {},
+  artifacts: {},
   issues: {},
-  comments: {},
+  details: {},
+  sessions: {},
+  plan: null,
 });
-
-const onLoaded: ((me: string) => void)[] = [];
-/** Run `f(me)` after every (re)load, before the workspace renders. */
-export const afterLoad = (f: (me: string) => void) => void onLoaded.push(f);
 
 const byId = <T extends { id: string }>(xs: T[]) => Object.fromEntries(xs.map((x) => [x.id, x]));
 
-/** Next issue number, tracked outside the store: store reads lag until flush. */
-let nextNumber = 0;
-
-const PROJECT_KEY = "lr.project";
-
-/** Load everything, showing one project (the last one picked, else the first). */
 export async function load() {
   const s = await repo.load();
-  onLoaded.forEach((f) => f(s.me));
-  const picked = localStorage.getItem(PROJECT_KEY);
-  const project = s.projects.find((p) => p.id === picked) ?? s.projects[0];
-  nextNumber = project.nextNumber;
+  const plan = await repo.today();
   setDb((d) => {
     d.me = s.me;
-    d.project = project;
-    d.projects = s.projects;
+    d.projects = byId(s.projects);
     d.users = byId(s.users);
-    d.sprints = byId(s.sprints.filter((x) => x.projectId === project.id));
-    d.issues = byId(s.issues.filter((x) => x.projectId === project.id));
-    d.comments = {};
+    d.tracks = byId(s.tracks);
+    d.milestones = byId(s.milestones);
+    d.places = byId(s.places);
+    d.artifacts = byId(s.artifacts);
+    d.issues = byId(s.issues);
+    d.details = {};
+    d.sessions = {};
+    d.plan = plan;
     d.ready = true;
   });
 }
 
-/** Switch project (reloads, so the board and backlog are current). */
-export async function selectProject(id: string) {
-  localStorage.setItem(PROJECT_KEY, id);
-  setOpenId(null);
+// ---------- Navigation ----------
+
+export type Route =
+  | { view: "home" }
+  | { view: "project"; id: string; tab: "work" | "board" | "about" }
+  | { view: "ideas" }
+  | { view: "shelf" }
+  | { view: "settings" }
+  | { view: "import" }
+  | { view: "security" };
+
+const ROUTE_KEY = "pivot.route";
+const savedRoute = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(ROUTE_KEY) ?? "") as Route;
+  } catch {
+    return null;
+  }
+})();
+const [routeRaw, setRouteRaw] = createSignal<Route>(savedRoute ?? { view: "home" });
+export const route = routeRaw;
+export function go(r: Route) {
+  setRouteRaw(r);
+  localStorage.setItem(ROUTE_KEY, JSON.stringify(r));
   setCursor(null);
-  await load();
 }
+export const openProject = (id: string, tab: "work" | "board" | "about" = "work") => go({ view: "project", id, tab });
+/** The project on screen, if any. */
+export const current = () => {
+  const r = route();
+  return r.view === "project" ? db.projects[r.id] : undefined;
+};
 
-// ---------- UI state ----------
-
-export type View = "backlog" | "board" | "settings" | "security" | "import";
-export const [view, setView] = createSignal<View>("backlog");
 /** Keyboard cursor (highlighted row/card). */
 export const [cursor, setCursor] = createSignal<string | null>(null);
-/** Issue shown in the side panel. */
+/** Task shown in the side panel. */
 export const [openId, setOpenId] = createSignal<string | null>(null);
-export const [chips, setChips] = createSignal<Chip[]>([]);
 export type Overlay =
   | { kind: "cmdk"; query?: string }
-  | { kind: "create"; sprintId?: string | null; parentId?: string | null; type?: IssueType }
+  | { kind: "create"; projectId?: string; trackId?: string | null; status?: Issue["status"] }
+  | { kind: "newProject"; stage?: Project["stage"] }
+  | { kind: "stage"; projectId: string; stage: Project["stage"] }
   | { kind: "help" }
-  | { kind: "pick"; field: "assigneeId" | "status" | "priority" | "sprintId"; issueId: string }
-  | { kind: "ai"; mode: "ask" | "intake"; text: string };
+  | { kind: "doneWarn"; issueId: string; patch: IssuePatch; undo?: string | false }
+  | { kind: "pick"; field: "status" | "priority"; issueId: string };
 export const [overlay, setOverlay] = createSignal<Overlay | null>(null);
-/** Panel field to focus when opened from a shortcut. */
-export type PanelFocus = "summary" | "comment" | "child";
+export type PanelFocus = "summary" | "comment";
 export const [panelFocus, setPanelFocus] = createSignal<PanelFocus | null>(null);
 
 export function openIssue(id: string, focus: PanelFocus | null = null) {
@@ -106,31 +148,18 @@ export function openIssue(id: string, focus: PanelFocus | null = null) {
 // ---------- Derived ----------
 
 export const me = () => db.users[db.me];
-export const activeSprint = createMemo(() => Object.values(db.sprints).find((s) => s.state === "active"));
-export const openSprints = createMemo(() =>
-  Object.values(db.sprints)
-    .filter((s) => s.state !== "closed")
-    .sort((a, b) => a.order - b.order),
+export const today = () => todayIn(me()?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone);
+export const projects = createMemo(() => Object.values(db.projects).sort((a, b) => b.activeAt.localeCompare(a.activeAt)));
+export const issues = createMemo(() => Object.values(db.issues).sort((a, b) => a.rank - b.rank));
+export const home = createMemo(() =>
+  pulse({ projects: projects(), issues: issues(), milestones: Object.values(db.milestones) }, today()),
 );
-export const epics = createMemo(() =>
-  Object.values(db.issues)
-    .filter((i) => i.type === "epic")
-    .sort((a, b) => a.rank - b.rank),
-);
-/** Non-epic issues passing the filter chips, sorted by rank. */
-export const visible = createMemo(() =>
-  applyFilters(
-    Object.values(db.issues).filter((i) => i.type !== "epic"),
-    chips(),
-    { me: db.me, activeSprint: activeSprint()?.id ?? null, issues: db.issues },
-  ).sort((a, b) => a.rank - b.rank),
-);
-
-/** Direct children of an issue, by rank. */
-export const childrenOf = (id: string) =>
-  Object.values(db.issues)
-    .filter((i) => i.parentId === id)
-    .sort((a, b) => a.rank - b.rank);
+export const projectIssues = (projectId: string) => issues().filter((i) => i.projectId === projectId);
+export const projectTracks = (projectId: string) =>
+  Object.values(db.tracks)
+    .filter((t) => t.projectId === projectId)
+    .sort((a, b) => a.order - b.order);
+export const openCount = (projectId: string) => projectIssues(projectId).filter((i) => isOpen(i.status)).length;
 
 // ---------- Sync status, toasts, undo ----------
 
@@ -149,12 +178,9 @@ export function toast(text: string, undo?: () => void, error = false) {
   setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), error ? 8000 : 5000);
 }
 export const dismissToast = (id: number) => setToasts((t) => t.filter((x) => x.id !== id));
+const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 const history = createHistory((text) => toast(text));
-/**
- * Record an undoable action; optionally toast it with an Undo button.
- * Pass `redo` to make it redoable after an undo.
- */
 export function pushUndo(label: string, undo: () => void, showToast = false, redo?: () => void) {
   const entry = history.push({ label, undo, redo });
   if (showToast) toast(label, () => void history.undoEntry(entry));
@@ -167,25 +193,58 @@ function sync<T>(p: Promise<T>, revert: () => void, what: string): Promise<T | u
   return p
     .catch((e) => {
       revert();
-      toast(`Couldn't ${what}: ${e instanceof Error ? e.message : e}. Reverted.`, undefined, true);
+      toast(`Couldn't ${what}: ${errText(e)}. Reverted.`, undefined, true);
       return undefined;
     })
     .finally(() => setPending((n) => n - 1));
 }
 
-// ---------- Mutations (optimistic) ----------
+/** Not optimistic: wait for the repository, then apply. */
+async function call<T>(p: Promise<T>, what: string): Promise<T | undefined> {
+  setPending((n) => n + 1);
+  try {
+    return await p;
+  } catch (e) {
+    toast(`Couldn't ${what}: ${errText(e)}`, undefined, true);
+    return undefined;
+  } finally {
+    setPending((n) => n - 1);
+  }
+}
 
 const now = () => new Date().toISOString();
+const touch = (projectId: string) =>
+  setDb((d) => void (d.projects[projectId] && (d.projects[projectId].activeAt = now())));
 
-export function updateIssue(id: string, patch: IssuePatch, opts: { undo?: string | false; silent?: boolean } = {}) {
+// ---------- Issues ----------
+
+export function updateIssue(
+  id: string,
+  patch: IssuePatch,
+  opts: { undo?: string | false; silent?: boolean; confirmed?: boolean } = {},
+) {
   const cur = db.issues[id];
   if (!cur) return;
-  if ("type" in patch || "parentId" in patch) {
-    const err = hierarchyError({ ...snapshot(cur), ...patch } as Issue, db.issues, cur.type);
-    if (err) return void toast(err, undefined, true);
-  }
-  const prev = Object.fromEntries(Object.keys(patch).map((k) => [k, snapshot(cur)[k as keyof Issue]])) as IssuePatch;
-  setDb((d) => void Object.assign(d.issues[id], patch, { updatedAt: now() }));
+  const plain = snapshot(cur) as Issue;
+  const r = applyIssue(plain, patch);
+  if ("error" in r) return void toast(r.error, undefined, true);
+  // Closing with unmet Done-when checks: ask first, unless muted for the project.
+  const next = r.next as Issue;
+  if (
+    !opts.confirmed &&
+    next.status === "done" &&
+    plain.status !== "done" &&
+    !next.resolution &&
+    unmetChecks(next).length &&
+    db.projects[next.projectId]?.checkWarnings !== false
+  )
+    return void setOverlay({ kind: "doneWarn", issueId: id, patch, undo: opts.undo });
+  const keys = Object.keys(r.next).filter((k) => JSON.stringify(r.next[k as keyof Issue]) !== JSON.stringify(plain[k as keyof Issue]));
+  if (!keys.length) return Promise.resolve(plain);
+  const prev = Object.fromEntries(keys.map((k) => [k, plain[k as keyof Issue]])) as IssuePatch;
+  setDb((d) => void Object.assign(d.issues[id], r.next, { updatedAt: now() }));
+  touch(cur.projectId);
+  syncPlan(id);
   const label = opts.undo ?? `Updated ${cur.key}`;
   const revert = () => setDb((d) => void (d.issues[id] && Object.assign(d.issues[id], prev)));
   if (label !== false)
@@ -193,52 +252,50 @@ export function updateIssue(id: string, patch: IssuePatch, opts: { undo?: string
   return sync(repo.updateIssue(id, patch), revert, `update ${cur.key}`);
 }
 
-/** Optimistic create. Returns null (and toasts why) if the parent is the wrong level. */
-export function createIssue(input: Omit<NewIssue, "projectId">, opts: { undo?: boolean } = {}): Issue | null {
-  const project = db.project!;
-  const err = hierarchyError(
-    { id: "", key: "", type: input.type ?? "task", parentId: input.parentId ?? null, projectId: project.id },
-    db.issues,
-  );
-  if (err) {
-    toast(err, undefined, true);
-    return null;
-  }
+/** Optimistic create; the key is provisional until the repository answers. */
+export function createIssue(input: NewIssue, opts: { undo?: boolean } = {}): Issue | null {
+  const project = db.projects[input.projectId];
+  if (!project) return null;
   const id = crypto.randomUUID();
-  const key = `${project.key}-${nextNumber++}`;
+  const key = `${project.key}-${project.nextNumber}`;
   const t = now();
   const optimistic: Issue = {
     type: "task",
     description: "",
-    status: "todo",
+    status: "ready",
     priority: "medium",
     assigneeId: null,
     reporterId: db.me,
-    parentId: null,
-    sprintId: null,
-    points: null,
+    trackId: null,
+    milestoneId: null,
+    needsWhere: null,
+    doneWhen: [],
+    resolution: "",
+    supersededBy: null,
     labels: [],
     rank: Date.now(),
     ...input,
     id,
-    projectId: project.id,
     key,
     createdAt: t,
     updatedAt: t,
   };
+  const r = applyIssue(null, optimistic);
+  if ("error" in r) {
+    toast(r.error, undefined, true);
+    return null;
+  }
   setDb((d) => {
     d.issues[id] = optimistic;
-    d.project!.nextNumber = nextNumber;
+    d.projects[project.id].nextNumber++;
+    d.projects[project.id].activeAt = t;
   });
   if (opts.undo !== false) {
-    // Undo deletes it; redo puts back exactly what was deleted (edits included).
     let restore: (() => void) | undefined;
     pushUndo(`Created ${key}`, () => void (restore = removeIssue(id)), true, () => restore?.());
   }
-  const { id: _i, key: _k, createdAt: _c, updatedAt: _u, projectId: _p, ...fields } = optimistic;
   void sync(
-    repo.createIssue({ ...fields, id, projectId: project.id }).then((saved) => {
-      // Server owns the key; reconcile if it differs.
+    repo.createIssue({ ...input, id }).then((saved) => {
       if (saved.key !== key) setDb((d) => void (d.issues[id] && (d.issues[id].key = saved.key)));
     }),
     () =>
@@ -250,88 +307,183 @@ export function createIssue(input: Omit<NewIssue, "projectId">, opts: { undo?: b
   return optimistic;
 }
 
-export function deleteIssue(id: string, opts: { undo?: boolean } = {}) {
+export function deleteIssue(id: string) {
   const cur = db.issues[id];
   if (!cur) return;
-  const n = childrenOf(id).length;
-  const label = `Deleted ${cur.key}${n ? ` (${n} children unlinked)` : ""}`;
   let restore = removeIssue(id);
-  if (opts.undo !== false && restore)
-    pushUndo(label, () => restore?.(), true, () => void (restore = removeIssue(id)));
+  if (restore) pushUndo(`Deleted ${cur.key}`, () => restore?.(), true, () => void (restore = removeIssue(id)));
 }
 
-/** Optimistic delete. Returns a function that restores the issue (and re-links its children). */
 function removeIssue(id: string): (() => void) | undefined {
   const cur = db.issues[id];
   if (!cur) return;
-  const copy = snapshot(cur) as Issue;
-  const plain = JSON.parse(JSON.stringify(copy)) as Issue;
-  // Children are orphaned (the server does ON DELETE SET NULL); restoring re-links them.
-  const kids = childrenOf(id).map((c) => c.id);
-  const relink = (to: string | null) => setDb((d) => kids.forEach((k) => d.issues[k] && (d.issues[k].parentId = to)));
+  const plain = JSON.parse(JSON.stringify(snapshot(cur))) as Issue;
   setDb((d) => {
     delete d.issues[id];
+    if (d.plan) d.plan.items = d.plan.items.filter((x) => x.issueId !== id);
   });
-  relink(null);
   if (openId() === id) setOpenId(null);
-  void sync(
-    repo.deleteIssue(id),
-    () => {
-      setDb((d) => void (d.issues[id] = plain));
-      relink(id);
-    },
-    `delete ${plain.key}`,
-  );
+  void sync(repo.deleteIssue(id), () => setDb((d) => void (d.issues[id] = plain)), `delete ${plain.key}`);
   return () => {
     setDb((d) => void (d.issues[id] = plain));
-    relink(id);
-    void sync(
-      repo.restoreIssue(plain).then(() => Promise.all(kids.map((k) => repo.updateIssue(k, { parentId: id })))),
-      () => {
-        setDb((d) => void delete d.issues[id]);
-        relink(null);
-      },
-      `restore ${plain.key}`,
-    );
+    void sync(repo.restoreIssue(plain), () => setDb((d) => void delete d.issues[id]), `restore ${plain.key}`);
   };
 }
 
-export async function loadComments(issueId: string) {
-  const list = await repo.listComments(issueId);
-  setDb((d) => void (d.comments[issueId] = list));
+export async function loadDetail(id: string) {
+  const d = await call(repo.issueDetail(id), "load the task");
+  if (!d) return;
+  const { comments, refs, artifacts, blocks, blockedBy } = d;
+  setDb((s) => void (s.details[id] = { comments, refs, artifacts, blocks, blockedBy }));
 }
 
 export function addComment(issueId: string, body: string) {
-  const tmp: Comment = { id: crypto.randomUUID(), issueId, authorId: db.me, body, createdAt: now() };
-  setDb((d) => void (d.comments[issueId] = [...(d.comments[issueId] ?? []), tmp]));
+  const tmp: Comment = { id: crypto.randomUUID(), issueId, authorId: db.me, body, kind: "note", sessionId: null, createdAt: now() };
+  const list = (f: (c: Comment[]) => Comment[]) =>
+    setDb((d) => void (d.details[issueId] && (d.details[issueId].comments = f(d.details[issueId].comments))));
+  list((c) => [...c, tmp]);
   return sync(
-    repo.addComment(issueId, body).then((saved) =>
-      setDb((d) => void (d.comments[issueId] = d.comments[issueId].map((c) => (c.id === tmp.id ? saved : c)))),
-    ),
-    () => setDb((d) => void (d.comments[issueId] = d.comments[issueId].filter((c) => c.id !== tmp.id))),
-    "add comment",
+    repo.addComment(issueId, body).then((saved) => list((c) => c.map((x) => (x.id === tmp.id ? saved : x)))),
+    () => list((c) => c.filter((x) => x.id !== tmp.id)),
+    "add the note",
   );
 }
 
-/** Optimistic edit of my own preferences (Settings). */
+export async function addRef(issueId: string, url: string, title = "") {
+  if (await call(repo.addRef(issueId, { url, title }), "add the link")) await loadDetail(issueId);
+}
+
+export async function setBlock(from: string, to: string, on: boolean) {
+  if ((await call(repo.setBlock(from, to, on).then(() => true), "change the block")) === undefined) return;
+  await Promise.all([loadDetail(from), loadDetail(to)]);
+}
+
+// ---------- Projects ----------
+
+export async function createProject(input: NewProject) {
+  const p = await call(repo.createProject(input), `create ${input.name}`);
+  if (p) setDb((d) => void (d.projects[p.id] = p));
+  return p;
+}
+
+/** Optimistic, with the same stage rules as the server. */
+export function updateProject(id: string, patch: ProjectPatch, label?: string) {
+  const cur = db.projects[id];
+  if (!cur) return;
+  const plain = snapshot(cur) as Project;
+  const r = applyStage(plain, patch);
+  if ("error" in r) return void toast(r.error, undefined, true);
+  setDb((d) => void Object.assign(d.projects[id], r.next));
+  const revert = () => setDb((d) => void (d.projects[id] && Object.assign(d.projects[id], plain)));
+  if (label)
+    pushUndo(label, () => updateProject(id, { stage: plain.stage, stageNote: plain.stageNote, wakeOn: plain.wakeOn }), true);
+  return sync(
+    repo.updateProject(id, patch).then((saved) => setDb((d) => void (d.projects[id] && Object.assign(d.projects[id], saved)))),
+    revert,
+    `update ${cur.name}`,
+  );
+}
+
+export async function deleteProject(id: string) {
+  const name = db.projects[id]?.name;
+  if ((await call(repo.deleteProject(id).then(() => true), `delete ${name}`)) === undefined) return;
+  go({ view: "home" });
+  await load();
+  toast(`Deleted ${name}`);
+}
+
+export async function mergeProject(src: string, dst: string) {
+  const name = db.projects[src]?.name;
+  if (!(await call(repo.mergeProject(src, dst), `merge ${name}`))) return;
+  await load();
+  openProject(dst);
+  toast(`Merged ${name} into ${db.projects[dst]?.name}`);
+}
+
+export async function loadSessions(projectId: string) {
+  const list = await call(repo.sessions(projectId), "load sessions");
+  if (list) setDb((d) => void (d.sessions[projectId] = list));
+}
+
+// ---------- Tracks, milestones, places, artifacts ----------
+
+type Coll = "tracks" | "milestones" | "places" | "artifacts";
+async function saved<T extends { id: string }>(coll: Coll, p: Promise<T>, what: string) {
+  const row = await call(p, what);
+  if (row) setDb((d) => void ((d[coll] as unknown as Record<string, T>)[row.id] = row));
+  return row;
+}
+async function dropped(coll: Coll, p: Promise<void>, id: string, what: string) {
+  if ((await call(p.then(() => true), what)) !== undefined) setDb((d) => void delete d[coll][id]);
+}
+
+export const createTrack = (projectId: string, name: string) => saved("tracks", repo.createTrack({ projectId, name }), "add the track");
+export const updateTrack = (id: string, patch: Parameters<Repository["updateTrack"]>[1]) =>
+  saved("tracks", repo.updateTrack(id, patch), "update the track");
+export const createMilestone = (projectId: string, name: string, due: string | null) =>
+  saved("milestones", repo.createMilestone({ projectId, name, due }), "add the milestone");
+export const updateMilestone = (id: string, patch: Parameters<Repository["updateMilestone"]>[1]) =>
+  saved("milestones", repo.updateMilestone(id, patch), "update the milestone");
+export const createPlace = (input: Parameters<Repository["createPlace"]>[0]) => saved("places", repo.createPlace(input), "add the place");
+export const updatePlace = (id: string, patch: Parameters<Repository["updatePlace"]>[1]) =>
+  saved("places", repo.updatePlace(id, patch), "update the place");
+export const deletePlace = (id: string) => dropped("places", repo.deletePlace(id), id, "remove the place");
+export const createArtifact = (input: Parameters<Repository["createArtifact"]>[0]) =>
+  saved("artifacts", repo.createArtifact(input), "add the artifact");
+export const updateArtifact = (id: string, patch: Parameters<Repository["updateArtifact"]>[1]) =>
+  saved("artifacts", repo.updateArtifact(id, patch), "update the artifact");
+export const deleteArtifact = (id: string) => dropped("artifacts", repo.deleteArtifact(id), id, "remove the artifact");
+
+// ---------- Today ----------
+
+/** Keep a plan item's status and summary in step with its task. */
+function syncPlan(issueId: string) {
+  const i = db.issues[issueId];
+  setDb((d) => {
+    const it = d.plan?.items.find((x) => x.issueId === issueId);
+    if (it && i) Object.assign(it, { status: i.status, summary: i.summary, key: i.key });
+  });
+}
+
+export function setToday(items: PlanItem[]) {
+  const prev = snapshot(db.plan);
+  setDb((d) => void (d.plan = { day: d.plan?.day ?? today(), items }));
+  return sync(
+    repo.setToday(items.map(({ issueId, slot }) => ({ issueId, slot }))).then((p) => setDb((d) => void (d.plan = p))),
+    () => setDb((d) => void (d.plan = prev)),
+    "save Today",
+  );
+}
+
+export function planToggle(issueId: string, slot: PlanItem["slot"] = "must") {
+  const items = [...(snapshot(db.plan)?.items ?? [])];
+  const at = items.findIndex((x) => x.issueId === issueId);
+  if (at >= 0) items.splice(at, 1);
+  else {
+    const i = db.issues[issueId];
+    if (!i) return;
+    items.push({ issueId, slot, carried: 0, key: i.key, summary: i.summary, status: i.status, projectId: i.projectId });
+  }
+  return setToday(items);
+}
+export const inToday = (issueId: string) => !!db.plan?.items.some((x) => x.issueId === issueId);
+
+// ---------- Profile, demo ----------
+
 export function updateProfile(patch: ProfilePatch) {
   const cur = db.users[db.me];
   if (!cur) return;
   const prev = Object.fromEntries(Object.keys(patch).map((k) => [k, snapshot(cur)[k as keyof User]])) as ProfilePatch;
   setDb((d) => void Object.assign(d.users[d.me], patch));
-  return sync(
-    repo.updateProfile(patch),
-    () => setDb((d) => void Object.assign(d.users[d.me], prev)),
-    "save your preferences",
-  );
+  return sync(repo.updateProfile(patch), () => setDb((d) => void Object.assign(d.users[d.me], prev)), "save your preferences");
 }
 
 export async function resetDemo() {
   await repo.reset();
   setOpenId(null);
   setCursor(null);
-  setChips([]);
   history.clear();
+  go({ view: "home" });
   await load();
   toast("Demo data reset");
 }

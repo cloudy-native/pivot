@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, onSettled } from "solid-js";
-import type { IssueType, Priority, Status, User } from "../data/types";
-import { STATUS_LABEL } from "../data/types";
+import type { IssueType, Priority, Stage, Status, User } from "../data/types";
+import { STAGE_HINT, STAGE_LABEL, STATUS_LABEL } from "../data/types";
 
 export function Avatar(props: { user?: User; size?: number }) {
   const s = () => props.size ?? 22;
@@ -22,7 +22,7 @@ export function Avatar(props: { user?: User; size?: number }) {
   );
 }
 
-const TYPE_GLYPH: Record<IssueType, string> = { epic: "⚡", story: "■", task: "✓", bug: "●" };
+const TYPE_GLYPH: Record<IssueType, string> = { task: "✓", bug: "●" };
 export function TypeIcon(props: { type: IssueType }) {
   return (
     <span class={`type type-${props.type}`} title={props.type}>
@@ -42,6 +42,14 @@ export function PriorityIcon(props: { priority: Priority }) {
 
 export function StatusPill(props: { status: Status }) {
   return <span class={`lozenge st-${props.status}`}>{STATUS_LABEL[props.status]}</span>;
+}
+
+export function StagePill(props: { stage: Stage }) {
+  return (
+    <span class={`stage sg-${props.stage}`} title={STAGE_HINT[props.stage]}>
+      {STAGE_LABEL[props.stage]}
+    </span>
+  );
 }
 
 export function Kbd(props: { children: JSX.Element }) {
@@ -135,6 +143,15 @@ export function Modal(props: { onClose: () => void; children: JSX.Element; class
   );
 }
 
+/** "today", "yesterday", "5d ago", "in 3d" for a date or timestamp. */
+export function relDay(iso: string, today = new Date().toISOString().slice(0, 10)) {
+  const d = Math.round((Date.parse(iso.slice(0, 10)) - Date.parse(today)) / 86_400_000);
+  if (d === 0) return "today";
+  if (d === -1) return "yesterday";
+  if (d === 1) return "tomorrow";
+  return d < 0 ? `${-d}d ago` : `in ${d}d`;
+}
+
 export function relTime(iso: string) {
   const d = (Date.now() - Date.parse(iso)) / 1000;
   if (d < 60) return "just now";
@@ -153,6 +170,12 @@ const ICONS = {
   help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01",
   more: "M4.5 12h1M11.5 12h1M18.5 12h1",
   close: "M18 6 6 18M6 6l12 12",
+  home: "M3 11l9-8 9 8M5 9.5V21h14V9.5M10 21v-6h4v6",
+  bulb: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z",
+  shelf: "M4 20h16M4 4h4v16H4zM10 8h4v12h-4zM16.5 6.5l3.5-1 3 13.5-3.5 1z",
+  plus: "M12 5v14M5 12h14",
+  folder: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+  star: "M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z",
   link: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
 } as const;
 export type IconName = keyof typeof ICONS;

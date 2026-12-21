@@ -12,4 +12,4 @@ bun run dev                      # http://localhost:4321
 bun run build && bun run check   # types, design lint (source + built pages), size budget
 ```
 
-Hosting: `RelaySite-<stage>` stacks in [infra](../infra) (S3 + CloudFront), separate from the app. From `infra`: `bun run deploy:site:dev`. Set `SITE_URL` at build time once a domain exists.
+Hosting: `PivotSite-<stage>` stacks in [infra](../infra) (S3 + CloudFront), separate from the app. From `infra`: `bun run deploy:site:dev`. Set `SITE_URL` at build time once a domain exists.

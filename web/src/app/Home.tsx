@@ -1,0 +1,256 @@
+import { For, Show } from "solid-js";
+import { needsYouByPlace } from "../data/rules";
+import type { Issue, PlanItem } from "../data/types";
+import { STAGE_LABEL } from "../data/types";
+import { Icon, relDay, StagePill, StatusPill, TypeIcon } from "./bits";
+import { db, go, home, issues, openIssue, openProject, planToggle, projects, setOverlay, setToday, today } from "./store";
+
+/**
+ * Home: what needs you, today's plan, and the pulse of every live project.
+ * The same picture the agent's daily standup reads over MCP.
+ */
+export function Home() {
+  const needs = () => needsYouByPlace(issues());
+  const verify = () => issues().filter((i) => i.status === "verify");
+  const ideas = () => projects().filter((p) => p.stage === "spark").length;
+  const shelf = () => projects().filter((p) => ["paused", "abandoned", "retired"].includes(p.stage)).length;
+  const must = () => db.plan?.items.filter((x) => x.slot === "must") ?? [];
+  const stretch = () => db.plan?.items.filter((x) => x.slot === "stretch") ?? [];
+
+  return (
+    <div class="home">
+      <Show when={home().recommendations.length}>
+        <section class="box recs">
+          <h2>Standup</h2>
+          <ul>
+            <For each={home().recommendations}>
+              {(r) => {
+                const p = () => db.projects[r.projectId];
+                return (
+                  <li>
+                    <button class="link" onClick={() => openProject(r.projectId, "about")}>
+                      {p()?.name}
+                    </button>
+                    <span class="muted">{r.why}.</span>
+                    <span class="spacer" />
+                    <button
+                      class="ghost"
+                      onClick={() =>
+                        setOverlay({
+                          kind: "stage",
+                          projectId: r.projectId,
+                          stage: r.recommend.startsWith("Revive") ? "building" : r.recommend.startsWith("Retire") ? "retired" : r.recommend.startsWith("Abandon") ? "abandoned" : "paused",
+                        })
+                      }
+                    >
+                      {r.recommend}…
+                    </button>
+                  </li>
+                );
+              }}
+            </For>
+          </ul>
+        </section>
+      </Show>
+
+      <div class="homegrid">
+        <section class="box">
+          <header>
+            <h2>Today</h2>
+            <span class="muted small">{db.plan?.day ?? today()}</span>
+          </header>
+          <Show when={db.plan?.items.length} fallback={<p class="muted">Nothing planned. Press t on any task to add it, or ask your agent to plan the day.</p>}>
+            <PlanList title="Must" items={must()} />
+            <Show when={stretch().length}>
+              <PlanList title="Stretch" items={stretch()} />
+            </Show>
+          </Show>
+        </section>
+
+        <section class="box">
+          <header>
+            <h2>Needs you</h2>
+            <span class="count">{issues().filter((i) => i.status === "needs_you").length}</span>
+          </header>
+          <Show when={needs().length} fallback={<p class="muted">Nothing is waiting on you.</p>}>
+            <For each={needs()}>
+              {([where, list]) => (
+                <div class="place">
+                  <h3>
+                    <Icon name="folder" size={14} /> {where}
+                  </h3>
+                  <TaskList items={list} />
+                </div>
+              )}
+            </For>
+          </Show>
+          <Show when={verify().length}>
+            <h3 class="sub">Verify</h3>
+            <TaskList items={verify()} />
+          </Show>
+        </section>
+      </div>
+
+      <section class="box">
+        <header>
+          <h2>Projects</h2>
+          <span class="spacer" />
+          <button class="ghost" onClick={() => setOverlay({ kind: "newProject", stage: "exploring" })}>
+            <Icon name="plus" /> New project
+          </button>
+        </header>
+        <div class="pgrid">
+          <For each={home().alive}>
+            {(a) => (
+              <button class={{ pcard: true, stale: a.stale }} data-nav={`p:${a.project.id}`} onClick={() => openProject(a.project.id)}>
+                <div class="row1">
+                  <span class="projicon sm">{a.project.key.slice(0, 4)}</span>
+                  <b class="ellipsis">{a.project.name}</b>
+                  <span class="spacer" />
+                  <StagePill stage={a.project.stage} />
+                </div>
+                <div class="muted small">
+                  {a.open} open · {a.idle === 0 ? "active today" : `idle ${a.idle}d`}
+                  <Show when={a.stale}> (window {a.project.idleDays}d)</Show>
+                  <Show when={a.nextMilestone}>
+                    {(m) => (
+                      <>
+                        {" "}
+                        · {m().name}
+                        <Show when={m().due}>{(d) => <> {relDay(d(), today())}</>}</Show>
+                      </>
+                    )}
+                  </Show>
+                </div>
+              </button>
+            )}
+          </For>
+        </div>
+        <Show when={home().waking.length}>
+          <p class="muted small">
+            Waking: <For each={home().waking}>{(p) => <button class="link" onClick={() => openProject(p.id, "about")}>{p.name} </button>}</For>
+          </p>
+        </Show>
+        <p class="muted small">
+          <button class="link" onClick={() => go({ view: "ideas" })}>
+            {ideas()} idea{ideas() === 1 ? "" : "s"}
+          </button>{" "}
+          ·{" "}
+          <button class="link" onClick={() => go({ view: "shelf" })}>
+            {shelf()} on the shelf
+          </button>
+        </p>
+      </section>
+    </div>
+  );
+}
+
+function PlanList(props: { title: string; items: PlanItem[] }) {
+  const move = (it: PlanItem, slot: PlanItem["slot"]) =>
+    setToday((db.plan?.items ?? []).map((x) => (x.issueId === it.issueId ? { ...x, slot } : { ...x })));
+  return (
+    <>
+      <h3 class="sub">{props.title}</h3>
+      <ul class="tlist">
+        <For each={props.items}>
+          {(it) => (
+            <li class={{ done: it.status === "done" || it.status === "dropped" }} data-nav={it.issueId}>
+              <button class="trow" onClick={() => openIssue(it.issueId)}>
+                <span class="key">{it.key}</span>
+                <span class="ellipsis">{it.summary}</span>
+                <Show when={it.carried > 0}>
+                  <span class="carried" title={`Carried over ${it.carried} day(s)`}>
+                    ↻{it.carried}
+                  </span>
+                </Show>
+                <span class="spacer" />
+                <StatusPill status={it.status} />
+              </button>
+              <button class="ghost iconbtn small" title={it.slot === "must" ? "Make stretch" : "Make must"} onClick={() => move(it, it.slot === "must" ? "stretch" : "must")}>
+                {it.slot === "must" ? "↓" : "↑"}
+              </button>
+              <button class="ghost iconbtn small" title="Take off Today" aria-label="Take off Today" onClick={() => planToggle(it.issueId)}>
+                ×
+              </button>
+            </li>
+          )}
+        </For>
+      </ul>
+    </>
+  );
+}
+
+export function TaskList(props: { items: Issue[]; showProject?: boolean }) {
+  return (
+    <ul class="tlist">
+      <For each={props.items}>
+        {(i) => (
+          <li data-nav={i.id}>
+            <button class="trow" onClick={() => openIssue(i.id)}>
+              <TypeIcon type={i.type} />
+              <span class="key">{i.key}</span>
+              <span class="ellipsis">{i.summary}</span>
+              <span class="spacer" />
+              <Show when={props.showProject !== false}>
+                <span class="muted small ellipsis pname">{db.projects[i.projectId]?.name}</span>
+              </Show>
+            </button>
+          </li>
+        )}
+      </For>
+    </ul>
+  );
+}
+
+/** Ideas (Spark) and the Shelf (paused, abandoned, retired). */
+export function ProjectShelf(props: { kind: "ideas" | "shelf" }) {
+  const list = () =>
+    projects().filter((p) => (props.kind === "ideas" ? p.stage === "spark" : ["paused", "abandoned", "retired"].includes(p.stage)));
+  return (
+    <div class="home">
+      <section class="box">
+        <header>
+          <h2>{props.kind === "ideas" ? "Ideas" : "Shelf"}</h2>
+          <span class="muted small">
+            {props.kind === "ideas"
+              ? "Sparks: one line is enough. Start exploring when one won't leave you alone."
+              : "Paused, abandoned and retired projects, with the note that makes them revivable."}
+          </span>
+          <span class="spacer" />
+          <Show when={props.kind === "ideas"}>
+            <button onClick={() => setOverlay({ kind: "newProject", stage: "spark" })}>
+              <Icon name="plus" /> Capture an idea
+            </button>
+          </Show>
+        </header>
+        <Show when={list().length} fallback={<p class="muted">Empty.</p>}>
+          <ul class="shelf">
+            <For each={list()}>
+              {(p) => (
+                <li data-nav={`p:${p.id}`}>
+                  <div class="row1">
+                    <button class="link" onClick={() => openProject(p.id, "about")}>
+                      <b>{p.name}</b>
+                    </button>
+                    <StagePill stage={p.stage} />
+                    <span class="muted small">
+                      {STAGE_LABEL[p.stage]} {relDay(p.stageAt, today())}
+                      <Show when={p.wakeOn}>{(w) => <> · wakes {relDay(w(), today())}</>}</Show>
+                    </span>
+                    <span class="spacer" />
+                    <button class="ghost" onClick={() => setOverlay({ kind: "stage", projectId: p.id, stage: p.stage === "spark" ? "exploring" : "building" })}>
+                      {p.stage === "spark" ? "Start exploring…" : p.stage === "retired" ? "Reopen…" : "Revive…"}
+                    </button>
+                  </div>
+                  <Show when={p.stageNote || p.brief}>
+                    <p class="muted">{p.stageNote || p.brief.split("\n")[0]}</p>
+                  </Show>
+                </li>
+              )}
+            </For>
+          </ul>
+        </Show>
+      </section>
+    </div>
+  );
+}

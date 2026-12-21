@@ -16,7 +16,7 @@ function fakeDir(file: string): string {
 
 function synth(stage: Stage, region = "us-east-1"): Template {
   const app = new App();
-  const stack = new RelayStack(app, `Relay-${stage}`, {
+  const stack = new RelayStack(app, `Pivot-${stage}`, {
     env: { account: "111111111111", region },
     cfg: STAGES[stage],
     apiCodeDir: fakeDir("bootstrap"),
@@ -44,7 +44,7 @@ describe("RelayStack", () => {
     const east = names(dev);
     const bkk = names(synth("dev", "ap-southeast-7"));
     assert.equal(east.length, 2);
-    assert.ok(east.includes("relay-dev-us-east-1-site"));
+    assert.ok(east.includes("pivot-dev-us-east-1-site"));
     for (const n of bkk) assert.ok(!east.includes(n), `${n} collides across regions`);
   });
 
@@ -89,11 +89,11 @@ describe("RelayStack", () => {
       t.resourceCountIs("Custom::Trigger", 1);
     }
     dev.hasResourceProperties("AWS::Lambda::Function", {
-      FunctionName: "relay-dev-ops",
+      FunctionName: "pivot-dev-ops",
       Environment: { Variables: Match.objectLike({ ALLOW_DEMO_RESET: "true" }) },
     });
     prod.hasResourceProperties("AWS::Lambda::Function", {
-      FunctionName: "relay-prod-ops",
+      FunctionName: "pivot-prod-ops",
       Environment: { Variables: Match.objectLike({ ALLOW_DEMO_RESET: "false" }) },
     });
     prod.hasResource("AWS::RDS::DBCluster", { DeletionPolicy: "Snapshot" });
@@ -111,6 +111,10 @@ describe("RelayStack", () => {
         AuthorizationType: "JWT",
       });
     }
+    // MCP checks a personal access token in the Lambda instead.
+    for (const m of ["GET", "POST", "DELETE"]) {
+      dev.hasResourceProperties("AWS::ApiGatewayV2::Route", { RouteKey: `${m} /mcp`, AuthorizationType: "NONE" });
+    }
     dev.hasResourceProperties("AWS::ApiGatewayV2::Authorizer", { AuthorizerType: "JWT" });
     prod.hasResourceProperties("AWS::ApiGatewayV2::Stage", {
       DefaultRouteSettings: { ThrottlingRateLimit: 100, ThrottlingBurstLimit: 200 },
@@ -118,7 +122,7 @@ describe("RelayStack", () => {
   });
 
   it("routes relay.* events to the work queue with a DLQ", () => {
-    dev.hasResourceProperties("AWS::Events::EventBus", { Name: "relay-dev" });
+    dev.hasResourceProperties("AWS::Events::EventBus", { Name: "pivot-dev" });
     dev.hasResourceProperties("AWS::Events::Rule", {
       EventPattern: { source: [{ prefix: "relay." }] },
     });
@@ -137,7 +141,7 @@ describe("RelayStack", () => {
     dev.hasResourceProperties("AWS::CloudFront::Distribution", {
       DistributionConfig: Match.objectLike({
         PriceClass: "PriceClass_100",
-        CacheBehaviors: [Match.objectLike({ PathPattern: "/api/*" })],
+        CacheBehaviors: [Match.objectLike({ PathPattern: "/api/*" }), Match.objectLike({ PathPattern: "/mcp" })],
       }),
     });
     dev.resourceCountIs("AWS::CloudFront::OriginAccessControl", 1);
@@ -177,7 +181,7 @@ describe("RelayStack", () => {
     });
     // The API gets the queue URL and secret ARN.
     dev.hasResourceProperties("AWS::Lambda::Function", {
-      Description: "Relay API (dev)",
+      Description: "Pivot API (dev)",
       Environment: {
         Variables: Match.objectLike({
           IMPORT_QUEUE_URL: Match.anyValue(),

@@ -32,7 +32,7 @@ export class Api extends Construct {
 
     this.handler = new RustFunction(this, "Handler", {
       codeDir: props.codeDir,
-      description: `Relay API (${cfg.stage})`,
+      description: `Pivot API (${cfg.stage})`,
       memorySize: cfg.apiMemoryMb,
       timeout: cfg.apiTimeout,
       logRetention: cfg.logRetention,
@@ -48,8 +48,8 @@ export class Api extends Construct {
 
     this.integration = new HttpLambdaIntegration("LambdaIntegration", this.handler);
     this.httpApi = new HttpApi(this, "HttpApi", {
-      apiName: `relay-${cfg.stage}`,
-      description: `Relay API (${cfg.stage})`,
+      apiName: `pivot-${cfg.stage}`,
+      description: `Pivot API (${cfg.stage})`,
       // The SPA calls the API same-origin through CloudFront; CORS is only
       // for local dev servers.
       corsPreflight:
@@ -64,6 +64,13 @@ export class Api extends Construct {
     this.httpApi.addRoutes({
       path: "/api/health",
       methods: [HttpMethod.GET],
+      integration: this.integration,
+    });
+    // MCP (Streamable HTTP) for agents: no JWT authorizer here, because agents
+    // send a Pivot personal access token that the Lambda checks itself.
+    this.httpApi.addRoutes({
+      path: "/mcp",
+      methods: [HttpMethod.GET, HttpMethod.POST, HttpMethod.DELETE],
       integration: this.integration,
     });
     const stage = this.httpApi.defaultStage!.node.defaultChild as CfnStage;

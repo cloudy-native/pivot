@@ -1,25 +1,18 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
-import { ParentOptions } from "./ParentSelect";
-import { PARENT_TYPE } from "../data/hierarchy";
-import type { IssueType } from "../data/types";
+import { unmetChecks } from "../data/rules";
+import type { IssuePatch, IssueType, Project, Stage, Status } from "../data/types";
+import { ACTIVE_STAGES, STAGE_HINT, STAGE_LABEL, STAGES } from "../data/types";
 import { Modal } from "./bits";
-import { activeSprint, createIssue, db, openSprints, setCursor, setOverlay, view } from "./store";
+import { createIssue, createProject, db, openIssue, openProject, projects, projectTracks, setCursor, setOverlay, updateIssue, updateProject } from "./store";
 
-/** Jira-style quick create: C opens, ⏎ creates, "create another" keeps it open. */
-export function QuickCreate(props: { sprintId?: string | null; parentId?: string | null; type?: IssueType }) {
+/** C opens, ⏎ creates, "create another" keeps it open. */
+export function QuickCreate(props: { projectId?: string; trackId?: string | null; status?: Status }) {
+  const firstAlive = () => projects().find((p) => ACTIVE_STAGES.includes(p.stage))?.id ?? projects()[0]?.id ?? "";
   const [summary, setSummary] = createSignal("");
-  const [type, setTypeRaw] = createSignal<IssueType>(() => props.type ?? "story");
-  const [sprintId, setSprintId] = createSignal<string>(() =>
-    props.sprintId !== undefined ? (props.sprintId ?? "") : view() === "board" ? (activeSprint()?.id ?? "") : "",
-  );
-  const [parentId, setParentId] = createSignal(() => props.parentId ?? "");
-  // A type change can make the chosen parent the wrong level: drop it.
-  const setType = (t: IssueType) => {
-    setTypeRaw(t);
-    const p = parentId() ? db.issues[parentId()] : undefined;
-    if (p && p.type !== PARENT_TYPE[t]) setParentId("");
-  };
-  const [mine, setMine] = createSignal(false);
+  const [type, setType] = createSignal<IssueType>("task");
+  const [projectId, setProjectId] = createSignal(() => props.projectId ?? firstAlive());
+  const [trackId, setTrackId] = createSignal(() => props.trackId ?? "");
+  const [later, setLater] = createSignal(() => props.status === "later");
   const [another, setAnother] = createSignal(false);
   let input!: HTMLInputElement;
   onSettled(() => input.focus());
@@ -28,15 +21,13 @@ export function QuickCreate(props: { sprintId?: string | null; parentId?: string
   const submit = (e: Event) => {
     e.preventDefault();
     const s = summary().trim();
-    if (!s) return;
-    const sid = sprintId() || null;
+    if (!s || !projectId()) return;
     const created = createIssue({
+      projectId: projectId(),
       summary: s,
       type: type(),
-      sprintId: sid,
-      parentId: parentId() || null,
-      assigneeId: mine() ? db.me : null,
-      status: "todo",
+      trackId: trackId() || null,
+      status: later() ? "later" : (props.status ?? "ready"),
       rank: Date.now(),
     });
     if (!created) return;
@@ -48,50 +39,181 @@ export function QuickCreate(props: { sprintId?: string | null; parentId?: string
   };
 
   return (
-    <Modal onClose={close} label="Create issue" class="create">
+    <Modal onClose={close} label="New task" class="create">
       <form onSubmit={submit}>
-        <h2>Create issue</h2>
-        <input
-          ref={input}
-          placeholder="What needs to be done?"
-          value={summary()}
-          onInput={(e) => setSummary(e.currentTarget.value)}
-        />
+        <h2>New task</h2>
+        <input ref={input} placeholder="What needs doing?" value={summary()} onInput={(e) => setSummary(e.currentTarget.value)} />
         <div class="row-fields">
-          <select value={type()} onChange={(e) => setType(e.currentTarget.value as IssueType)}>
-            <option value="story">Story</option>
+          <select aria-label="Project" value={projectId()} onChange={(e) => (setProjectId(e.currentTarget.value), setTrackId(""))}>
+            <For each={projects()}>{(p) => <option value={p.id}>{p.name}</option>}</For>
+          </select>
+          <select aria-label="Track" value={trackId()} onChange={(e) => setTrackId(e.currentTarget.value)}>
+            <option value="">No track</option>
+            <For each={projectTracks(projectId()).filter((t) => t.state === "active")}>{(t) => <option value={t.id}>{t.name}</option>}</For>
+          </select>
+          <select aria-label="Type" value={type()} onChange={(e) => setType(e.currentTarget.value as IssueType)}>
             <option value="task">Task</option>
             <option value="bug">Bug</option>
-            <option value="epic">Epic</option>
           </select>
-          <select value={sprintId()} onChange={(e) => setSprintId(e.currentTarget.value)}>
-            <option value="">Backlog</option>
-            <For each={openSprints()}>{(s) => <option value={s.id}>{s.name}</option>}</For>
-          </select>
-          <Show when={PARENT_TYPE[type()]}>
-            {(want) => (
-              <select value={parentId()} onChange={(e) => setParentId(e.currentTarget.value)} aria-label="Parent">
-                <option value="">No parent {want() === "epic" ? "epic" : "story"}</option>
-                <ParentOptions want={want()} />
-              </select>
-            )}
-          </Show>
         </div>
         <div class="row-fields">
           <label class="check">
-            <input type="checkbox" checked={mine()} onChange={(e) => setMine(e.currentTarget.checked)} /> Assign to me
+            <input type="checkbox" checked={later()} onChange={(e) => setLater(e.currentTarget.checked)} /> Later, not now
           </label>
           <label class="check">
-            <input type="checkbox" checked={another()} onChange={(e) => setAnother(e.currentTarget.checked)} /> Create
-            another
+            <input type="checkbox" checked={another()} onChange={(e) => setAnother(e.currentTarget.checked)} /> Create another
           </label>
           <span class="spacer" />
           <button type="button" class="ghost" onClick={close}>
             Cancel
           </button>
-          <button type="submit" disabled={!summary().trim()}>
+          <button type="submit" disabled={!summary().trim() || !projectId()}>
             Create
           </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** A new project, or a captured idea (Spark). */
+export function NewProject(props: { stage?: Stage }) {
+  const [name, setName] = createSignal("");
+  const [brief, setBrief] = createSignal("");
+  const [stage, setStage] = createSignal<Stage>(() => props.stage ?? "spark");
+  const [busy, setBusy] = createSignal(false);
+  let input!: HTMLInputElement;
+  onSettled(() => input.focus());
+  const close = () => setOverlay(null);
+  const submit = async (e: Event) => {
+    e.preventDefault();
+    if (!name().trim() || busy()) return;
+    setBusy(true);
+    const p = await createProject({ name: name().trim(), brief: brief().trim(), stage: stage() });
+    setBusy(false);
+    if (!p) return;
+    close();
+    openProject(p.id, stage() === "spark" ? "about" : "work");
+  };
+  return (
+    <Modal onClose={close} label="New project" class="create">
+      <form onSubmit={submit}>
+        <h2>{stage() === "spark" ? "Capture an idea" : "New project"}</h2>
+        <input ref={input} placeholder="Name" value={name()} onInput={(e) => setName(e.currentTarget.value)} />
+        <textarea rows={4} placeholder="What is it, and why? (the brief every agent reads)" value={brief()} onInput={(e) => setBrief(e.currentTarget.value)} />
+        <div class="row-fields">
+          <select aria-label="Stage" value={stage()} onChange={(e) => setStage(e.currentTarget.value as Stage)}>
+            <For each={["spark", "exploring", "building"] as Stage[]}>{(s) => <option value={s}>{STAGE_LABEL[s]}</option>}</For>
+          </select>
+          <span class="muted small">{STAGE_HINT[stage()]}</span>
+          <span class="spacer" />
+          <button type="button" class="ghost" onClick={close}>
+            Cancel
+          </button>
+          <button type="submit" disabled={!name().trim() || busy()}>
+            Create
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Move a project to a stage, asking for what that stage needs. */
+export function StageDialog(props: { projectId: string; stage: Stage }) {
+  const p = () => db.projects[props.projectId] as Project | undefined;
+  const [stage, setStage] = createSignal<Stage>(() => props.stage);
+  const [note, setNote] = createSignal(() => p()?.stageNote ?? "");
+  const [wake, setWake] = createSignal(() => p()?.wakeOn ?? "");
+  const close = () => setOverlay(null);
+  const ask = () =>
+    stage() === "abandoned"
+      ? "Why let it go? Future you reads this before reviving it."
+      : stage() === "paused"
+        ? "What is it waiting for? Give a wake date, a condition, or both."
+        : stage() === "retired"
+          ? "What did it end as? (optional)"
+          : "Note (optional)";
+  const submit = (e: Event) => {
+    e.preventDefault();
+    const cur = p();
+    if (!cur) return;
+    const r = updateProject(
+      cur.id,
+      { stage: stage(), stageNote: note().trim(), wakeOn: stage() === "paused" ? wake() || null : null },
+      `${cur.name} → ${STAGE_LABEL[stage()]}`,
+    );
+    if (r) close();
+  };
+  return (
+    <Modal onClose={close} label="Change stage" class="create">
+      <form onSubmit={submit}>
+        <h2>{p()?.name}</h2>
+        <div class="stagepick" role="radiogroup" aria-label="Stage">
+          <For each={STAGES}>
+            {(s) => (
+              <button type="button" role="radio" aria-checked={stage() === s ? "true" : "false"} class={{ ghost: true, on: stage() === s }} onClick={() => setStage(s)}>
+                <span class={`stage sg-${s}`}>{STAGE_LABEL[s]}</span>
+              </button>
+            )}
+          </For>
+        </div>
+        <p class="muted small">{STAGE_HINT[stage()]}</p>
+        <label class="field block">
+          <span>{ask()}</span>
+          <textarea rows={3} value={note()} onInput={(e) => setNote(e.currentTarget.value)} />
+        </label>
+        <Show when={stage() === "paused"}>
+          <label class="field">
+            <span>Wake on</span>
+            <input type="date" value={wake()} onInput={(e) => setWake(e.currentTarget.value)} />
+          </label>
+        </Show>
+        <div class="row-fields">
+          <span class="spacer" />
+          <button type="button" class="ghost" onClick={close}>
+            Cancel
+          </button>
+          <button type="submit">Move to {STAGE_LABEL[stage()]}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Closing a task whose Done-when checks lack evidence: close anyway, mute, or go add evidence. */
+export function DoneWarning(props: { issueId: string; patch: IssuePatch; undo?: string | false }) {
+  const issue = () => db.issues[props.issueId];
+  const unmet = () => {
+    const i = issue();
+    return i ? unmetChecks({ doneWhen: props.patch.doneWhen ?? i.doneWhen }) : [];
+  };
+  const close = () => setOverlay(null);
+  const done = (mute: boolean) => {
+    const i = issue();
+    close();
+    if (!i) return;
+    if (mute) updateProject(i.projectId, { checkWarnings: false });
+    updateIssue(i.id, props.patch, { undo: props.undo, confirmed: true });
+  };
+  return (
+    <Modal onClose={close} label="Close with unmet checks" class="create">
+      <form onSubmit={(e) => (e.preventDefault(), done(false))}>
+        <h2>
+          Close {issue()?.key} without evidence for {unmet().length} check{unmet().length === 1 ? "" : "s"}?
+        </h2>
+        <ul class="unmet">
+          <For each={unmet()}>{(c) => <li>○ {c.text}</li>}</For>
+        </ul>
+        <div class="row-fields">
+          <button type="button" class="ghost" onClick={() => (close(), openIssue(props.issueId))}>
+            Add evidence
+          </button>
+          <span class="spacer" />
+          <button type="button" class="ghost" title={`Stop asking for ${db.projects[issue()?.projectId ?? ""]?.name}; turn back on in About`} onClick={() => done(true)}>
+            Close, and don't ask again for this project
+          </button>
+          <button type="submit">Close anyway</button>
         </div>
       </form>
     </Modal>

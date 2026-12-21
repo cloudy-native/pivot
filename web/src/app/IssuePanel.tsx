@@ -1,44 +1,45 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
-import { allowedTypes, ancestors, CHILD_TYPES, PARENT_TYPE } from "../data/hierarchy";
-import type { Issue, IssuePatch, IssueType } from "../data/types";
+import type { DoneCheck, Issue, IssuePatch } from "../data/types";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
-import { Avatar, Icon, Kbd, PriorityIcon, relTime, StatusPill, TypeIcon } from "./bits";
-import { ParentOptions } from "./ParentSelect";
+import { Avatar, Icon, relTime, StatusPill, TypeIcon } from "./bits";
 import {
   addComment,
-  childrenOf,
-  createIssue,
+  addRef,
   db,
   deleteIssue,
-  loadComments,
+  inToday,
+  loadDetail,
   openIssue,
-  openSprints,
+  openProject,
   panelFocus,
+  planToggle,
+  projects,
+  projectTracks,
+  setBlock,
   setOpenId,
   setPanelFocus,
+  toast,
   updateIssue,
 } from "./store";
 
+/** A task: status and where, Done-when checks, links, blocks, notes and work log. */
 export function IssuePanel(props: { id: string }) {
   const issue = () => db.issues[props.id];
+  const extra = () => db.details[props.id];
   let summaryEl!: HTMLTextAreaElement;
   let commentEl!: HTMLTextAreaElement;
-  let childEl: HTMLInputElement | undefined;
   const [comment, setComment] = createSignal("");
   const [menu, setMenu] = createSignal(false);
 
   createEffect(
-    () => (db.comments[props.id] ? null : props.id),
-    (id) => {
-      if (id) loadComments(id);
-    },
+    () => props.id,
+    (id) => void loadDetail(id),
   );
   createEffect(
     () => [panelFocus(), props.id] as const,
     ([f]) => {
       if (f === "summary") summaryEl?.focus();
       if (f === "comment") commentEl?.focus();
-      if (f === "child") childEl?.focus();
       if (f) setPanelFocus(null);
     },
   );
@@ -47,30 +48,20 @@ export function IssuePanel(props: { id: string }) {
     const i = issue();
     return i ? updateIssue(i.id, patch, { undo: label ?? `Updated ${i.key}` }) : undefined;
   };
-  /** Selects: put a rejected choice (wrong hierarchy level) back. */
+  /** Selects: put a refused choice back. */
   const choose = (el: HTMLSelectElement, old: string, patch: IssuePatch, label: string) => {
     if (!set(patch, label)) el.value = old;
   };
-
-  const sel = <K extends keyof Issue>(field: K, label: string, opts: [string, string][], parse = (v: string) => v as Issue[K]) => (
-    <label class="field">
-      <span>{label}</span>
-      <select
-        value={String(issue()?.[field] ?? "")}
-        onChange={(e) =>
-          choose(e.currentTarget, String(issue()?.[field] ?? ""), { [field]: parse(e.currentTarget.value) } as IssuePatch, `${issue()!.key} ${label.toLowerCase()} changed`)
-        }
-      >
-        <For each={opts}>{([v, t]) => <option value={v}>{t}</option>}</For>
-      </select>
-    </label>
-  );
-
   const submitComment = () => {
     const body = comment().trim();
     if (!body) return;
     addComment(props.id, body);
     setComment("");
+  };
+  const unmet = () => issue()?.doneWhen.filter((c) => !c.evidence?.trim()).length ?? 0;
+  const needsResolution = () => {
+    const i = issue();
+    return !!i && (i.status === "dropped" || i.resolution !== "" || unmet() > 0);
   };
 
   return (
@@ -78,46 +69,37 @@ export function IssuePanel(props: { id: string }) {
       {(i) => (
         <aside class="panel" aria-label={`${i().key} details`}>
           <header>
-            <nav class="crumbs" aria-label="Hierarchy">
-              <For each={ancestors(i(), db.issues)}>
-                {(a) => (
+            <nav class="crumbs" aria-label="Project">
+              <button class="crumb" onClick={() => openProject(i().projectId)}>
+                <span class="key">{db.projects[i().projectId]?.key}</span>
+                <span class="ellipsis">{db.projects[i().projectId]?.name}</span>
+              </button>
+              <Show when={i().trackId ? db.tracks[i().trackId!] : undefined}>
+                {(t) => (
                   <>
-                    <button class="crumb" title={`${a.summary} (u)`} onClick={() => openIssue(a.id)}>
-                      <TypeIcon type={a.type} /> <span class="key">{a.key}</span>
-                      <span class="ellipsis">{a.summary}</span>
-                    </button>
                     <span class="muted">›</span>
+                    <span class="ellipsis muted">{t().name}</span>
                   </>
                 )}
-              </For>
+              </Show>
+              <span class="muted">›</span>
               <TypeIcon type={i().type} />
               <span class="key">{i().key}</span>
             </nav>
+            <button class={{ "ghost iconbtn": true, starred: inToday(i().id) }} title={inToday(i().id) ? "On Today (t)" : "Add to Today (t)"} aria-pressed={inToday(i().id) ? "true" : "false"} onClick={() => planToggle(i().id)}>
+              <Icon name="star" size={18} />
+            </button>
             <span class="menu" onFocusOut={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setMenu(false)}>
               <button class="ghost iconbtn" aria-label="More actions" aria-haspopup="menu" aria-expanded={menu() ? "true" : "false"} onClick={() => setMenu(!menu())}>
                 <Icon name="more" size={18} />
               </button>
               <Show when={menu()}>
                 <div class="popover" role="menu" onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), setMenu(false))}>
-                  <button
-                    class="ghost menuitem"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenu(false);
-                      navigator.clipboard?.writeText(i().key);
-                    }}
-                  >
+                  <button class="ghost menuitem" role="menuitem" onClick={() => (setMenu(false), navigator.clipboard?.writeText(i().key))}>
                     Copy key <span class="muted">{i().key}</span>
                   </button>
-                  <button
-                    class="ghost menuitem danger"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenu(false);
-                      deleteIssue(i().id);
-                    }}
-                  >
-                    Delete issue
+                  <button class="ghost menuitem danger" role="menuitem" onClick={() => (setMenu(false), deleteIssue(i().id))}>
+                    Delete task
                   </button>
                 </div>
               </Show>
@@ -132,14 +114,8 @@ export function IssuePanel(props: { id: string }) {
             rows={1}
             value={i().summary}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                e.currentTarget.blur();
-              }
-              if (e.key === "Escape") {
-                e.currentTarget.value = i().summary;
-                e.currentTarget.blur();
-              }
+              if (e.key === "Enter") (e.preventDefault(), e.currentTarget.blur());
+              if (e.key === "Escape") ((e.currentTarget.value = i().summary), e.currentTarget.blur());
             }}
             onBlur={(e) => {
               const v = e.currentTarget.value.trim();
@@ -153,9 +129,6 @@ export function IssuePanel(props: { id: string }) {
                 <a href={x().url} target="_blank" rel="noopener noreferrer">
                   {x().key} ↗
                 </a>
-                <Show when={x().attachments > 0}>
-                  {" "}· {x().attachments} attachment{x().attachments === 1 ? "" : "s"} not imported (open in Jira)
-                </Show>
               </p>
             )}
           </Show>
@@ -168,82 +141,119 @@ export function IssuePanel(props: { id: string }) {
             >
               <For each={STATUSES}>{(s) => <option value={s}>{STATUS_LABEL[s]}</option>}</For>
             </select>
-            <Show when={i().assigneeId !== db.me}>
-              <button class="link" onClick={() => set({ assigneeId: db.me }, `Assigned ${i().key} to you`)}>
-                Assign to me
-              </button>
+            <Show when={i().status === "needs_you"}>
+              <input
+                class="where"
+                placeholder="Where? e.g. Windows laptop"
+                aria-label="Where the human step happens"
+                value={i().needsWhere ?? ""}
+                onChange={(e) => set({ needsWhere: e.currentTarget.value.trim() || null }, `${i().key} place changed`)}
+              />
             </Show>
           </div>
+
+          <DoneWhen issue={i()} set={set} />
+
+          <Show when={needsResolution()}>
+            <label class="field block">
+              <span>Resolution</span>
+              <textarea
+                rows={2}
+                placeholder={i().status === "dropped" ? "Why it was dropped" : "Why it closes without evidence (optional)"}
+                value={i().resolution}
+                onBlur={(e) => e.currentTarget.value !== i().resolution && set({ resolution: e.currentTarget.value }, `${i().key} resolution`)}
+              />
+            </label>
+          </Show>
+
           <div class="fields">
-            {sel("assigneeId", "Assignee", [["", "Unassigned"], ...Object.values(db.users).map((u) => [u.id, u.name] as [string, string])], (v) => v || null)}
-            {sel("priority", "Priority", PRIORITIES.map((p) => [p, p[0].toUpperCase() + p.slice(1)]))}
-            {sel("type", "Type", allowedTypes(i(), db.issues).map((t) => [t, t[0].toUpperCase() + t.slice(1)]))}
-            <Show when={PARENT_TYPE[i().type]}>
-              {(want) => (
-                <label class="field">
-                  <span>Parent {want()}</span>
-                  <select
-                    value={i().parentId ?? ""}
-                    onChange={(e) => choose(e.currentTarget, i().parentId ?? "", { parentId: e.currentTarget.value || null }, `${i().key} parent changed`)}
-                  >
-                    <option value="">None</option>
-                    <ParentOptions want={want()} />
-                  </select>
-                </label>
-              )}
-            </Show>
-            <Show when={i().type !== "epic"}>
-              {sel("sprintId", "Sprint", [["", "Backlog"], ...openSprints().map((s) => [s.id, s.name] as [string, string])], (v) => v || null)}
-              <label class="field">
-                <span>Story points</span>
-                <input
-                  type="number"
-                  min="0"
-                  value={i().points ?? ""}
-                  onChange={(e) => {
-                    const v = e.currentTarget.value;
-                    set({ points: v === "" ? null : Number(v) }, `${i().key} points changed`);
-                  }}
-                />
-              </label>
-            </Show>
+            <label class="field">
+              <span>Project</span>
+              <select
+                value={i().projectId}
+                onChange={(e) => choose(e.currentTarget, i().projectId, { projectId: e.currentTarget.value, trackId: null, milestoneId: null }, `${i().key} moved`)}
+              >
+                <For each={projects()}>{(p) => <option value={p.id}>{p.name}</option>}</For>
+              </select>
+            </label>
+            <label class="field">
+              <span>Track</span>
+              <select value={i().trackId ?? ""} onChange={(e) => choose(e.currentTarget, i().trackId ?? "", { trackId: e.currentTarget.value || null }, `${i().key} track changed`)}>
+                <option value="">None</option>
+                <For each={projectTracks(i().projectId)}>{(t) => <option value={t.id}>{t.name}</option>}</For>
+              </select>
+            </label>
+            <label class="field">
+              <span>Milestone</span>
+              <select value={i().milestoneId ?? ""} onChange={(e) => choose(e.currentTarget, i().milestoneId ?? "", { milestoneId: e.currentTarget.value || null }, `${i().key} milestone changed`)}>
+                <option value="">None</option>
+                <For each={Object.values(db.milestones).filter((m) => m.projectId === i().projectId)}>{(m) => <option value={m.id}>{m.name}</option>}</For>
+              </select>
+            </label>
+            <label class="field">
+              <span>Type</span>
+              <select value={i().type} onChange={(e) => choose(e.currentTarget, i().type, { type: e.currentTarget.value as Issue["type"] }, `${i().key} type changed`)}>
+                <option value="task">Task</option>
+                <option value="bug">Bug</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Priority</span>
+              <select value={i().priority} onChange={(e) => choose(e.currentTarget, i().priority, { priority: e.currentTarget.value as Issue["priority"] }, `${i().key} priority changed`)}>
+                <For each={PRIORITIES}>{(p) => <option value={p}>{p[0].toUpperCase() + p.slice(1)}</option>}</For>
+              </select>
+            </label>
             <label class="field">
               <span>Labels</span>
               <input
                 value={i().labels.join(", ")}
                 placeholder="comma, separated"
-                onChange={(e) =>
-                  set(
-                    { labels: e.currentTarget.value.split(",").map((s) => s.trim()).filter(Boolean) },
-                    `${i().key} labels changed`,
-                  )
-                }
+                onChange={(e) => set({ labels: e.currentTarget.value.split(",").map((s) => s.trim()).filter(Boolean) }, `${i().key} labels changed`)}
               />
             </label>
           </div>
+
           <label class="field block">
             <span>Description</span>
-            <textarea
-              rows={6}
-              value={i().description}
-              placeholder="Add a description…"
-              onBlur={(e) => {
-                const v = e.currentTarget.value;
-                if (v !== i().description) set({ description: v }, `${i().key} description edited`);
-              }}
-            />
+            <textarea rows={5} value={i().description} placeholder="Context for you and your agents…" onBlur={(e) => e.currentTarget.value !== i().description && set({ description: e.currentTarget.value }, `${i().key} description edited`)} />
           </label>
-          <Show when={CHILD_TYPES[i().type].length}>
-            <Children issue={i()} ref={(el) => (childEl = el)} />
+
+          <Show when={i().supersededBy ? db.issues[i().supersededBy!] : undefined}>
+            {(s) => (
+              <p class="small">
+                Superseded by{" "}
+                <button class="link" onClick={() => openIssue(s().id)}>
+                  {s().key} {s().summary}
+                </button>
+              </p>
+            )}
           </Show>
+
+          <Links issue={i()} />
+
+          <Show when={extra()?.artifacts.length}>
+            <h3>Artifacts</h3>
+            <ul class="plain">
+              <For each={extra()!.artifacts}>
+                {(a) => (
+                  <li>
+                    <span class="kind">{a.kind}</span>
+                    <span class="ellipsis">{a.name}</span>
+                    <span class="lozenge">{a.status}</span>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </Show>
+
           <h3>Activity</h3>
           <ul class="comments">
-            <For each={db.comments[props.id] ?? []}>
+            <For each={extra()?.comments ?? []}>
               {(c) => (
-                <li>
+                <li class={{ log: c.kind === "log" }}>
                   <Avatar user={db.users[c.authorId]} size={24} />
                   <div>
-                    <b>{db.users[c.authorId]?.name}</b> <span class="muted">{relTime(c.createdAt)}</span>
+                    <b>{c.kind === "log" ? "Agent work log" : db.users[c.authorId]?.name}</b> <span class="muted">{relTime(c.createdAt)}</span>
                     <p>{c.body}</p>
                   </div>
                 </li>
@@ -253,19 +263,16 @@ export function IssuePanel(props: { id: string }) {
           <textarea
             ref={commentEl}
             rows={2}
-            placeholder="Add a comment… (⏎ to save, ⇧⏎ newline)"
+            placeholder="Add a note… (⏎ to save, ⇧⏎ newline)"
             value={comment()}
             onInput={(e) => setComment(e.currentTarget.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                submitComment();
-              }
+              if (e.key === "Enter" && !e.shiftKey) (e.preventDefault(), submitComment());
               if (e.key === "Escape") e.currentTarget.blur();
             }}
           />
           <p class="muted small">
-            Created {relTime(i().createdAt)} by {db.users[i().reporterId]?.name} · Updated {relTime(i().updatedAt)}
+            Created {relTime(i().createdAt)} · Updated {relTime(i().updatedAt)}
           </p>
         </aside>
       )}
@@ -273,79 +280,132 @@ export function IssuePanel(props: { id: string }) {
   );
 }
 
-/**
- * Child list with an inline add row: stories in an epic, tasks and bugs in a
- * story. ⏎ adds and keeps focus, so a breakdown is type, ⏎, type, ⏎.
- * "bug: …" / "task: …" picks the type.
- */
-function Children(props: { issue: Issue; ref: (el: HTMLInputElement) => void }) {
-  const kids = () => childrenOf(props.issue.id);
-  const types = () => CHILD_TYPES[props.issue.type];
-  const [type, setType] = createSignal<IssueType>(() => types()[0]);
+/** Done-when checks: the task can close when each has evidence. */
+function DoneWhen(props: { issue: Issue; set: (p: IssuePatch, label?: string) => unknown }) {
   const [text, setText] = createSignal("");
-  const done = () => kids().filter((k) => k.status === "done").length;
-  const add = () => {
-    let summary = text().trim();
-    let t = type();
-    const m = summary.match(/^(story|task|bug):\s*/i);
-    if (m && types().includes(m[1].toLowerCase() as IssueType)) {
-      t = m[1].toLowerCase() as IssueType;
-      summary = summary.slice(m[0].length);
-    }
-    if (!summary) return;
-    const parent = props.issue;
-    const last = kids().at(-1);
-    const created = createIssue({
-      summary,
-      type: t,
-      parentId: parent.id,
-      // Children start where the parent is planned; ranks follow the last child.
-      sprintId: parent.type === "story" && parent.sprintId && db.sprints[parent.sprintId]?.state !== "closed" ? parent.sprintId : null,
-      priority: parent.priority,
-      status: "todo",
-      rank: last ? last.rank + 1 : parent.rank + 1,
-    });
-    if (created) setText("");
-  };
+  const checks = () => props.issue.doneWhen;
+  const save = (next: DoneCheck[], label: string) => props.set({ doneWhen: next }, `${props.issue.key} ${label}`);
   return (
-    <section class="children">
+    <section class="donewhen">
       <h3>
-        {props.issue.type === "epic" ? "Stories" : "Tasks and bugs"}{" "}
+        Done when{" "}
         <span class="muted small">
-          {done()}/{kids().length} done
+          {checks().filter((c) => c.evidence).length}/{checks().length} with evidence
         </span>
       </h3>
       <ul>
-        <For each={kids()}>
-          {(k) => (
-            <li class="child" onClick={() => openIssue(k.id)}>
-              <TypeIcon type={k.type} />
-              <span class="key">{k.key}</span>
-              <span class="ellipsis grow">{k.summary}</span>
-              <StatusPill status={k.status} />
-              <PriorityIcon priority={k.priority} />
-              <Avatar user={k.assigneeId ? db.users[k.assigneeId] : undefined} />
+        <For each={checks()}>
+          {(c, n) => (
+            <li class={{ met: !!c.evidence }}>
+              <span class="tick">{c.evidence ? "✓" : "○"}</span>
+              <span class="grow">{c.text}</span>
+              <input
+                class="evidence"
+                placeholder="Evidence: link, test run, note"
+                value={c.evidence ?? ""}
+                onChange={(e) =>
+                  save(
+                    checks().map((x, k) => (k === n() ? { ...x, evidence: e.currentTarget.value.trim() || null } : { ...x })),
+                    "evidence",
+                  )
+                }
+              />
+              <button class="link muted" aria-label="Remove check" onClick={() => save(checks().filter((_, k) => k !== n()).map((x) => ({ ...x })), "check removed")}>
+                ×
+              </button>
             </li>
           )}
         </For>
       </ul>
-      <div class="addchild">
-        <Show when={types().length > 1}>
-          <select value={type()} onChange={(e) => setType(e.currentTarget.value as IssueType)} aria-label="Child type">
-            <For each={types()}>{(t) => <option value={t}>{t[0].toUpperCase() + t.slice(1)}</option>}</For>
-          </select>
-        </Show>
+      <input
+        placeholder="+ Add a check, e.g. “loads in Reaper on Windows” ⏎"
+        value={text()}
+        onInput={(e) => setText(e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || !text().trim()) return;
+          e.preventDefault();
+          save([...checks().map((x) => ({ ...x })), { text: text().trim(), evidence: null }], "check added");
+          setText("");
+        }}
+      />
+    </section>
+  );
+}
+
+/** PRs, commits, docs; and which tasks block or are blocked by this one. */
+function Links(props: { issue: Issue }) {
+  const extra = () => db.details[props.issue.id];
+  const [url, setUrl] = createSignal("");
+  const [block, setBlockKey] = createSignal("");
+  const addBlock = (dir: "blocks" | "blockedBy") => {
+    const key = block().trim().toUpperCase();
+    const other = Object.values(db.issues).find((x) => x.key === key);
+    if (!other) return toast(`No task ${key}`, undefined, true);
+    void (dir === "blocks" ? setBlock(props.issue.id, other.id, true) : setBlock(other.id, props.issue.id, true));
+    setBlockKey("");
+  };
+  return (
+    <section class="links">
+      <h3>Links</h3>
+      <ul class="plain">
+        <For each={extra()?.refs ?? []}>
+          {(r) => (
+            <li>
+              <span class="kind">{r.kind}</span>
+              <a href={r.url} target="_blank" rel="noopener noreferrer" class="ellipsis">
+                {r.title || r.url}
+              </a>
+            </li>
+          )}
+        </For>
+        <For each={extra()?.blockedBy ?? []}>
+          {(b) => (
+            <li>
+              <span class="kind">blocked by</span>
+              <button class="link ellipsis" onClick={() => openIssue(b.id)}>
+                {b.key} {b.summary}
+              </button>
+              <StatusPill status={b.status} />
+              <button class="link muted" aria-label="Remove" onClick={() => setBlock(b.id, props.issue.id, false)}>
+                ×
+              </button>
+            </li>
+          )}
+        </For>
+        <For each={extra()?.blocks ?? []}>
+          {(b) => (
+            <li>
+              <span class="kind">blocks</span>
+              <button class="link ellipsis" onClick={() => openIssue(b.id)}>
+                {b.key} {b.summary}
+              </button>
+              <StatusPill status={b.status} />
+              <button class="link muted" aria-label="Remove" onClick={() => setBlock(props.issue.id, b.id, false)}>
+                ×
+              </button>
+            </li>
+          )}
+        </For>
+      </ul>
+      <div class="inlineform">
         <input
-          ref={props.ref}
-          value={text()}
-          placeholder={`Add a ${types().join(" or ")}… ⏎`}
-          onInput={(e) => setText(e.currentTarget.value)}
+          placeholder="Paste a PR, commit or doc URL ⏎"
+          value={url()}
+          onInput={(e) => setUrl(e.currentTarget.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") (e.preventDefault(), add());
-            if (e.key === "Escape") e.currentTarget.blur();
+            if (e.key !== "Enter" || !/^https?:\/\//.test(url().trim())) return;
+            e.preventDefault();
+            void addRef(props.issue.id, url().trim());
+            setUrl("");
           }}
         />
-        <Kbd>n</Kbd>
+        <input class="keyin" placeholder="KEY-12" aria-label="Task key" value={block()} onInput={(e) => setBlockKey(e.currentTarget.value)} />
+        <button class="ghost small" disabled={!block().trim()} onClick={() => addBlock("blockedBy")}>
+          Blocked by
+        </button>
+        <button class="ghost small" disabled={!block().trim()} onClick={() => addBlock("blocks")}>
+          Blocks
+        </button>
       </div>
     </section>
   );

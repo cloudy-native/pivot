@@ -119,6 +119,10 @@ pub async fn snapshot(db: &Db, ctx: Ctx) -> Result<Value> {
                    'projects', COALESCE((SELECT jsonb_agg(project_json(p) ORDER BY p.key) FROM projects p), '[]'),
                    'users', COALESCE((SELECT jsonb_agg(member_json(m) ORDER BY m.name) FROM members m), '[]'),
                    'sprints', COALESCE((SELECT jsonb_agg(sprint_json(s) ORDER BY s.ord) FROM sprints s), '[]'),
+                   'tracks', COALESCE((SELECT jsonb_agg(track_json(t) ORDER BY t.ord) FROM tracks t), '[]'),
+                   'milestones', COALESCE((SELECT jsonb_agg(milestone_json(m) ORDER BY m.due NULLS LAST, m.name) FROM milestones m), '[]'),
+                   'places', COALESCE((SELECT jsonb_agg(place_json(x) ORDER BY x.created_at) FROM places x), '[]'),
+                   'artifacts', COALESCE((SELECT jsonb_agg(artifact_json(a) ORDER BY a.created_at DESC) FROM artifacts a), '[]'),
                    'issues', COALESCE((SELECT jsonb_agg(issue_json(i) ORDER BY i.rank) FROM issues i), '[]')
                  ) AS text)",
                 &[("me", p(ctx.me))],
@@ -143,12 +147,15 @@ pub async fn create_issue(db: &Db, ctx: Ctx, body: &Value) -> Result<Value> {
                    RETURNING id, key, next_number - 1 AS num
                  ), j AS (SELECT CAST(:body AS jsonb) AS b)
                  INSERT INTO issues (id, project_id, key, type, summary, description, status, priority,
-                   assignee_id, reporter_id, parent_id, sprint_id, points, labels, rank)
+                   assignee_id, reporter_id, parent_id, sprint_id, points, track_id, milestone_id, needs_where,
+                   done_when, resolution, superseded_by, labels, rank)
                  SELECT COALESCE(CAST(b->>'id' AS uuid), gen_random_uuid()), n.id, n.key || '-' || n.num,
                    COALESCE(b->>'type', 'task'), b->>'summary', COALESCE(b->>'description', ''),
-                   COALESCE(b->>'status', 'todo'), COALESCE(b->>'priority', 'medium'),
+                   COALESCE(b->>'status', 'ready'), COALESCE(b->>'priority', 'medium'),
                    CAST(b->>'assigneeId' AS uuid), CAST(:me AS uuid), CAST(b->>'parentId' AS uuid),
                    CAST(b->>'sprintId' AS uuid), CAST(b->>'points' AS numeric),
+                   CAST(b->>'trackId' AS uuid), CAST(b->>'milestoneId' AS uuid), b->>'needsWhere',
+                   COALESCE(b->'doneWhen', '[]'), COALESCE(b->>'resolution', ''), CAST(b->>'supersededBy' AS uuid),
                    ARRAY(SELECT jsonb_array_elements_text(COALESCE(b->'labels', '[]'))),
                    COALESCE(CAST(b->>'rank' AS float8), extract(epoch FROM now()) * 1000)
                  FROM n, j
@@ -182,6 +189,13 @@ pub async fn update_issue(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Result<
                    labels = CASE WHEN b->'labels' IS NOT NULL
                      THEN ARRAY(SELECT jsonb_array_elements_text(b->'labels')) ELSE labels END,
                    rank = CASE WHEN b->'rank' IS NOT NULL THEN CAST(b->>'rank' AS float8) ELSE rank END,
+                   track_id = CASE WHEN b ? 'trackId' THEN CAST(b->>'trackId' AS uuid) ELSE track_id END,
+                   milestone_id = CASE WHEN b ? 'milestoneId' THEN CAST(b->>'milestoneId' AS uuid) ELSE milestone_id END,
+                   needs_where = CASE WHEN b ? 'needsWhere' THEN b->>'needsWhere' ELSE needs_where END,
+                   done_when = CASE WHEN b ? 'doneWhen' THEN COALESCE(b->'doneWhen', '[]') ELSE done_when END,
+                   resolution = CASE WHEN b ? 'resolution' THEN COALESCE(b->>'resolution', '') ELSE resolution END,
+                   superseded_by = CASE WHEN b ? 'supersededBy' THEN CAST(b->>'supersededBy' AS uuid) ELSE superseded_by END,
+                   project_id = CASE WHEN b ? 'projectId' THEN CAST(b->>'projectId' AS uuid) ELSE project_id END,
                    updated_at = now()
                  FROM j WHERE id = CAST(:id AS uuid)
                  RETURNING CAST(issue_json(issues) AS text)",
@@ -213,11 +227,14 @@ pub async fn restore_issue(db: &Db, ctx: Ctx, id: Uuid, issue: &Value) -> Result
             tx.query(
                 "WITH j AS (SELECT CAST(:issue AS jsonb) AS b)
                  INSERT INTO issues (id, project_id, key, type, summary, description, status, priority,
-                   assignee_id, reporter_id, parent_id, sprint_id, points, labels, rank, created_at, updated_at)
+                   assignee_id, reporter_id, parent_id, sprint_id, points, track_id, milestone_id, needs_where,
+                   done_when, resolution, superseded_by, labels, rank, created_at, updated_at)
                  SELECT CAST(b->>'id' AS uuid), CAST(b->>'projectId' AS uuid), b->>'key', b->>'type',
                    b->>'summary', COALESCE(b->>'description', ''), b->>'status', b->>'priority',
                    CAST(b->>'assigneeId' AS uuid), CAST(b->>'reporterId' AS uuid), CAST(b->>'parentId' AS uuid),
                    CAST(b->>'sprintId' AS uuid), CAST(b->>'points' AS numeric),
+                   CAST(b->>'trackId' AS uuid), CAST(b->>'milestoneId' AS uuid), b->>'needsWhere',
+                   COALESCE(b->'doneWhen', '[]'), COALESCE(b->>'resolution', ''), CAST(b->>'supersededBy' AS uuid),
                    ARRAY(SELECT jsonb_array_elements_text(COALESCE(b->'labels', '[]'))), CAST(b->>'rank' AS float8),
                    COALESCE(CAST(b->>'createdAt' AS timestamptz), now()), now()
                  FROM j
@@ -264,7 +281,7 @@ pub async fn update_profile(db: &Db, ctx: Ctx, patch: &Value) -> Result<Value> {
     };
     for (k, v) in obj {
         match (k.as_str(), v) {
-            ("priorities" | "workStyle", Value::String(_))
+            ("priorities" | "workStyle" | "timeZone", Value::String(_))
             | ("persona", Value::String(_) | Value::Null) => {}
             _ => return Err(bad(&format!("cannot set {k} here"))),
         }
@@ -276,7 +293,9 @@ pub async fn update_profile(db: &Db, ctx: Ctx, patch: &Value) -> Result<Value> {
                  UPDATE members SET
                    priorities = CASE WHEN b->'priorities' IS NOT NULL THEN b->>'priorities' ELSE priorities END,
                    work_style = CASE WHEN b->'workStyle' IS NOT NULL THEN b->>'workStyle' ELSE work_style END,
-                   persona = CASE WHEN b->'persona' IS NOT NULL THEN b->>'persona' ELSE persona END
+                   persona = CASE WHEN b->'persona' IS NOT NULL THEN b->>'persona' ELSE persona END,
+                   time_zone = CASE WHEN b ? 'timeZone' AND EXISTS (SELECT 1 FROM pg_timezone_names z WHERE z.name = b->>'timeZone')
+                     THEN b->>'timeZone' ELSE time_zone END
                  FROM j WHERE id = CAST(:me AS uuid)
                  RETURNING CAST(member_json(members) AS text)",
                 &[("patch", p(patch)), ("me", p(ctx.me))],

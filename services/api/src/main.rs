@@ -1,4 +1,4 @@
-//! Relay API: one Lambda, modular monolith. Routes mirror the SPA's
+//! Pivot API: one Lambda, modular monolith. Routes mirror the SPA's
 //! `Repository` interface (web/src/data/repo.ts). API Gateway validates the
 //! Cognito ID token; the handler reads its claims from the request context.
 use axum::{
@@ -19,6 +19,8 @@ use std::{
 use uuid::Uuid;
 
 mod import;
+mod mcp;
+mod routes;
 
 #[derive(Clone)]
 struct App {
@@ -45,6 +47,8 @@ fn router(app: App) -> Router {
         .route("/api/me", patch(update_me))
         .route("/api/admin/reset", post(reset))
         .merge(import::routes())
+        .merge(routes::routes())
+        .merge(mcp::routes())
         .fallback(not_found)
         .with_state(app)
 }
