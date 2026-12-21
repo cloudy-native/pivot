@@ -17,7 +17,9 @@
     "deploy:dev": "bun run build:lambdas && bun run build:web && cdk deploy Pivot-dev",
     "deploy:prod": "bun run build:lambdas && bun run build:web && cdk deploy Pivot-prod",
     "migrate:dev": "scripts/ops.sh dev migrate",
-    "reset:dev": "scripts/ops.sh dev reset"
+    "reset:dev": "scripts/ops.sh dev reset",
+    "export:dev": "scripts/ops.sh dev export",
+    "export:prod": "scripts/ops.sh prod export"
   },
   "dependencies": {
     "aws-cdk-lib": "2.278.0",

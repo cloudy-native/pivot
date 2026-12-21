@@ -3,6 +3,7 @@ import { Construct } from "constructs";
 import { StageConfig } from "./config";
 import { Api } from "./constructs/api";
 import { Auth } from "./constructs/auth";
+import { Backups } from "./constructs/backups";
 import { Database } from "./constructs/database";
 import { Events } from "./constructs/events";
 import { Importer } from "./constructs/importer";
@@ -31,6 +32,7 @@ export class RelayStack extends Stack {
   readonly web: Web;
   readonly auth: Auth;
   readonly db: Database;
+  readonly backups: Backups;
   readonly importer: Importer;
 
   /**
@@ -51,6 +53,7 @@ export class RelayStack extends Stack {
 
     this.events = new Events(this, "Events", cfg);
     this.db = new Database(this, "Db", { cfg, opsCodeDir: props.opsCodeDir });
+    this.backups = new Backups(this, "Backups", { cfg, db: this.db });
     this.api = new Api(this, "Api", { cfg, codeDir: props.apiCodeDir, bus: this.events.bus, db: this.db });
     this.importer = new Importer(this, "Importer", { cfg, codeDir: props.importerCodeDir, db: this.db });
     for (const [k, v] of Object.entries(this.importer.env())) this.api.handler.addEnvironment(k, v);
