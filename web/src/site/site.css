@@ -9,6 +9,8 @@
 .site table { border-collapse: collapse; width: 100%; font-size: 14px; }
 .site td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 .site td:first-child { white-space: nowrap; }
+.site table.wrap td:first-child { white-space: normal; width: 32%; }
+.site details pre { margin: 6px 0; }
 .site pre { font-size: 12px; background: var(--hover, var(--card)); padding: 10px; border-radius: 6px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
 .site .row { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0 12px; }
 .site .cards { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }

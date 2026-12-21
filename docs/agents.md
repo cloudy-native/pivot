@@ -1,0 +1,403 @@
+# Pivot for agents: MCP, skills and a typical day
+
+Pivot is an organiser. It does no AI itself: your coding agents connect to it over MCP, check in to a project, log
+what they did, hand you the steps only you can do, and close work with evidence. This page covers:
+
+1. [Access: tokens and the endpoint](#1-access-tokens-and-the-endpoint)
+2. [Install in your agent](#2-install-in-your-agent)
+3. [What the server offers](#3-what-the-server-offers)
+4. [Agent skills](#4-agent-skills)
+5. [A typical day](#5-a-typical-day)
+6. [Troubleshooting](#6-troubleshooting)
+
+The same content lives in the app under **Docs**.
+
+## 1. Access: tokens and the endpoint
+
+- **Endpoint**: `https://<your-pivot>/mcp` (for the hosted instance, the app's own address plus `/mcp`). It speaks
+  MCP Streamable HTTP: JSON-RPC over `POST`, one message per request, JSON replies, no server-sent stream (`GET`
+  returns 405). Protocol versions `2025-11-25`, `2025-06-18` and `2025-03-26`.
+- **Token**: open **Settings → Connect an agent (MCP)**, name the token after the agent ("Claude Code on MacBook"),
+  pick a scope, and **Create token**. It starts with `pvt_` and is shown once. Send it on every request as
+  `Authorization: Bearer pvt_...`. Revoke it from the same list; the list shows when each token was last used.
+- **Scopes**:
+  - **Read and write**: every tool. Use this for agents that do work.
+  - **Read only**: `whats_next`, `get`, `search`, `where`, `standup`, `projects`, plus all resources and prompts.
+    Any other tool (including `checkin`, which records a session) returns "this access token is read-only". Use it
+    for dashboards, reporting agents or anything you don't fully trust.
+- **One token per agent and machine**, so a leaked or retired one can be revoked alone.
+- **Sessions**: with a write token, `initialize` opens a Pivot session and returns its id in the
+  `Mcp-Session-Id` response header. Clients that follow the spec (all the ones below) send it back on every later
+  request, which ties work-log entries, links and artifacts to that session. `wrap_up` (or `DELETE /mcp` with the
+  header) ends it. If you script the server by hand, you must copy that header yourself (see the
+  [curl example](#generic-curl)).
+- **Not supported yet**: claude.ai custom connectors (web, mobile, and Claude Desktop's *Add custom connector*)
+  need OAuth, which Pivot doesn't offer yet. Pivot is token-only for now, so use Claude Code, or Claude Desktop through
+  `mcp-remote`, as shown below. The REST API (`/api`) does not accept `pvt_` tokens; it is for the web app only.
+
+Below, replace `https://<your-pivot>/mcp` with your address and `pvt_...` with your token. Where a client can read
+an environment variable, prefer that to pasting the token into a file:
+
+```sh
+export PIVOT_TOKEN=pvt_...   # in ~/.zshrc or ~/.bashrc
+```
+
+## 2. Install in your agent
+
+Name the server `pivot`: the skills and the server's own instructions refer to it by that name.
+
+### Claude Code
+
+```sh
+claude mcp add --transport http --scope user pivot https://<your-pivot>/mcp \
+  --header "Authorization: Bearer pvt_..."
+```
+
+`--scope user` makes it available in every repo on this machine (it is saved in `~/.claude.json`). Leave it out to
+add it to the current project only, or use `--scope project` to write a shared `.mcp.json` (don't commit a token;
+use `"Authorization": "Bearer ${PIVOT_TOKEN}"` in that file instead). Check with `claude mcp list` or `/mcp` inside a
+session. Then install the [skills](#4-agent-skills).
+
+### Claude Desktop
+
+Claude Desktop's built-in custom connectors need OAuth, so bridge with
+[`mcp-remote`](https://github.com/geelen/mcp-remote) (needs Node.js). Edit
+`~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) or
+`%APPDATA%\Claude\claude_desktop_config.json` (Windows), or open it from **Settings → Developer → Edit Config**:
+
+```json
+{
+  "mcpServers": {
+    "pivot": {
+      "command": "npx",
+      "args": [
+        "-y", "mcp-remote", "https://<your-pivot>/mcp",
+        "--transport", "http-only",
+        "--header", "Authorization:${PIVOT_AUTH}"
+      ],
+      "env": { "PIVOT_AUTH": "Bearer pvt_..." }
+    }
+  }
+}
+```
+
+There is no space after `Authorization:` on purpose (Windows mangles spaces in `args`); the space in the `env` value
+is fine. Quit and reopen Claude Desktop.
+
+### Cursor
+
+`~/.cursor/mcp.json` (every project) or `.cursor/mcp.json` (one project):
+
+```json
+{
+  "mcpServers": {
+    "pivot": {
+      "url": "https://<your-pivot>/mcp",
+      "headers": { "Authorization": "Bearer ${env:PIVOT_TOKEN}" }
+    }
+  }
+}
+```
+
+Enable it under **Cursor Settings → MCP**. Cursor's cloud agents don't read `~/.cursor/mcp.json`.
+
+### VS Code (GitHub Copilot agent mode)
+
+`.vscode/mcp.json` in the workspace, or the user file from **MCP: Open User Configuration**. VS Code asks for the
+token once and stores it securely:
+
+```json
+{
+  "inputs": [
+    { "type": "promptString", "id": "pivot-token", "description": "Pivot access token (pvt_...)", "password": true }
+  ],
+  "servers": {
+    "pivot": {
+      "type": "http",
+      "url": "https://<your-pivot>/mcp",
+      "headers": { "Authorization": "Bearer ${input:pivot-token}" }
+    }
+  }
+}
+```
+
+For the Copilot CLI and Copilot coding agent, which don't support `${input:...}`, use `~/.copilot/mcp-config.json`
+or a workspace `.mcp.json` with an environment variable:
+
+```json
+{
+  "mcpServers": {
+    "pivot": {
+      "type": "http",
+      "url": "https://<your-pivot>/mcp",
+      "headers": { "Authorization": "Bearer ${PIVOT_TOKEN}" }
+    }
+  }
+}
+```
+
+### Windsurf
+
+Open **Cascade → MCP servers → Open MCP config file** (`mcp_config.json`; on older installs
+`~/.codeium/windsurf/mcp_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "pivot": {
+      "serverUrl": "https://<your-pivot>/mcp",
+      "headers": { "Authorization": "Bearer ${env:PIVOT_TOKEN}" }
+    }
+  }
+}
+```
+
+Then press **Refresh** in the MCP panel.
+
+### Codex CLI
+
+`~/.codex/config.toml`; Codex reads the token from the environment variable you name:
+
+```toml
+[mcp_servers.pivot]
+url = "https://<your-pivot>/mcp"
+bearer_token_env_var = "PIVOT_TOKEN"
+```
+
+Check with `codex mcp list`, or `/mcp` in a session.
+
+### Gemini CLI
+
+```sh
+gemini mcp add --scope user --transport http \
+  --header "Authorization: Bearer pvt_..." pivot https://<your-pivot>/mcp
+```
+
+Or by hand in `~/.gemini/settings.json` (all projects) or `.gemini/settings.json` (one). Use `httpUrl`, not `url`
+(`url` means the older SSE transport):
+
+```json
+{
+  "mcpServers": {
+    "pivot": {
+      "httpUrl": "https://<your-pivot>/mcp",
+      "headers": { "Authorization": "Bearer pvt_..." }
+    }
+  }
+}
+```
+
+Check with `/mcp` in a session.
+
+### Cline
+
+**MCP Servers → Configure → Configure MCP Servers** opens `cline_mcp_settings.json`. Set `type` to
+`streamableHttp`; without it Cline falls back to the legacy SSE transport and fails:
+
+```json
+{
+  "mcpServers": {
+    "pivot": {
+      "type": "streamableHttp",
+      "url": "https://<your-pivot>/mcp",
+      "headers": { "Authorization": "Bearer pvt_..." },
+      "disabled": false,
+      "autoApprove": ["whats_next", "get", "search", "standup", "projects", "where"]
+    }
+  }
+}
+```
+
+`autoApprove` lists the read-only tools, so Cline only asks before writes.
+
+### Any other client
+
+Most clients accept this shape (some call the transport `http`, `streamable-http` or `streamableHttp`):
+
+```json
+{
+  "mcpServers": {
+    "pivot": {
+      "type": "http",
+      "url": "https://<your-pivot>/mcp",
+      "headers": { "Authorization": "Bearer pvt_..." }
+    }
+  }
+}
+```
+
+A client that only runs local (stdio) servers can use the `mcp-remote` bridge shown for Claude Desktop.
+
+### Generic: curl
+
+Useful for checking a token or scripting. Keep the session id from `initialize` and send it back:
+
+```sh
+P=https://<your-pivot>/mcp
+AUTH="Authorization: Bearer $PIVOT_TOKEN"
+J="Content-Type: application/json"
+
+# 1. initialize: note the mcp-session-id response header
+SID=$(curl -si "$P" -H "$AUTH" -H "$J" -d '{"jsonrpc":"2.0","id":1,"method":"initialize",
+  "params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}' \
+  | awk -F': ' 'tolower($1)=="mcp-session-id"{print $2}' | tr -d '\r')
+
+# 2. list tools
+curl -s "$P" -H "$AUTH" -H "$J" -H "Mcp-Session-Id: $SID" \
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
+
+# 3. call one
+curl -s "$P" -H "$AUTH" -H "$J" -H "Mcp-Session-Id: $SID" \
+  -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"standup","arguments":{}}}'
+
+# 4. end the session
+curl -s -X DELETE "$P" -H "$AUTH" -H "Mcp-Session-Id: $SID"
+```
+
+A read-only token gets no session id; that's expected.
+
+## 3. What the server offers
+
+### Tools
+
+Tools are verbs, so an agent never needs field names or status ids. Tasks are named by key (`PIVO-12`), projects by
+key or name. ✎ marks tools that need a write token.
+
+| Tool | What it does |
+| --- | --- |
+| `checkin` ✎ | Start of every session. Finds the project by git remote, then path (or `project`), and returns its brief, rules, places, what needs you, Doing tasks, the next ready ones and today's plan. Pass `ephemeral: true` in a cloud sandbox or CI so the throwaway path isn't saved. |
+| `whats_next` | Ready tasks, ranked: today's plan first, then priority and your order. |
+| `get` | One task with description, Done-when checks, work log, links, blocks and artifacts. |
+| `search` | Find tasks by text, project, status. |
+| `projects` | Projects, filtered by stage. |
+| `standup` | Needs-you steps by place, tasks to verify, active projects with idle days, waking projects, and a recommendation for each stale one. |
+| `where` | Where a project's work lives, and whether this device can reach it. |
+| `capture` ✎ | A task or bug from one sentence (with optional Done-when checks, track, milestone), or a new idea (`kind: "spark"`). |
+| `start` ✎ | Move a task to Doing and tie it to this session. |
+| `log` ✎ | Work-log entry: `did`, `found`, `next`. |
+| `link` ✎ / `unlink` ✎ | Attach or remove a PR, commit, branch, doc, deploy or URL. |
+| `needs_you` ✎ | Hand a step to the human, with `where` it happens (a device, an account, or "Decide"). |
+| `verify` ✎ | Record evidence for Done-when checks; moves the task to Verify, or closes it with `close: true` once every check has evidence. |
+| `done` ✎ / `drop` ✎ | Close a task (warns if checks lack evidence), or let it go with a reason or the task that supersedes it. |
+| `update` ✎ / `block` ✎ | Edit a task (title, priority, track, milestone, checks, status, rank); record that one task blocks another. |
+| `plan_day` ✎ | Read today's Must and Stretch with carry-over counts, or replace them. |
+| `project_stage` ✎ | Spark, exploring, building, shipped, paused (wake date or note), abandoned (note), retired. |
+| `project_update` ✎ | Name, badge, colour, brief, rules, idle window. |
+| `track_add` ✎ / `milestone_add` ✎ | Add a track or a dated milestone. |
+| `place_add` ✎ / `place_remove` ✎ | Record or remove where the work lives (local folder per device, git remote, synced folder, cloud, site, app). |
+| `artifact` ✎ / `artifact_remove` ✎ | Record or remove an output worth finding again (build, release, doc, video, site, dataset, model). |
+| `merge_projects` ✎ | Fold one project into another. |
+| `delete_task` ✎ / `delete_project` ✎ | Remove mistakes for good. The key must be typed back, and only a spark, abandoned or retired project can go. Marked destructive, so good clients ask first. |
+| `wrap_up` ✎ | End the session with a summary and cost, and optionally propose tomorrow's plan. |
+
+### Resources
+
+`pivot://today`, `pivot://needs-you`, and per project `pivot://project/{key}/brief`, `/rules` and `/places`. Clients
+that support resources (Claude Code's `@` mentions, for example) can attach them to a prompt.
+
+### Prompts
+
+`standup`, `plan-my-day`, `wrap-up`, `triage-ideas` and `revive-project` (takes a project). In Claude Code they show
+up as `/mcp__pivot__standup` and so on. The skills below are fuller versions of the same routines.
+
+## 4. Agent skills
+
+The repo's [`skills/`](../skills) folder holds 12 skills in the open
+[Agent Skills](https://agentskills.io) format (`SKILL.md` per folder). Each teaches an agent one Pivot routine. The
+agent loads a skill when your words match its description, or you can call it by name.
+
+| Skill | Say | What it does |
+| --- | --- | --- |
+| `pivot-standup` | "run my standup" | Gathers needs-you, verify, stale and waking projects, then asks about each judgment call before changing anything. |
+| `pivot-checkin` | "check in", or just start a session | Checks in with remote, path, branch, device and model; reads the rules; picks a task with you; `start`s it. |
+| `pivot-wrap-up` | "wrap up", "end of session" | Logs, links PRs and commits, records artifacts and needs-you steps, proposes tomorrow, calls `wrap_up`. |
+| `pivot-capture` | "add a task", "log a bug", "idea: ..." | Files a sentence as a task, bug or spark in the right project and track, with Done-when checks. |
+| `pivot-triage-ideas` | "triage ideas" | One spark at a time: explore, fold into a project, keep, or let go. |
+| `pivot-plan-day` | "plan my day" | Proposes at most 3 Must and 3 Stretch from carry-overs, needs-you and ready work; saves what you agree to. |
+| `pivot-weekly-review` | "weekly review" | Every project once: shipped, stalled, milestones, and next week's focus. |
+| `pivot-needs-you` | "what do you need from me" | Walks the needs-you queue one place at a time and records what you did. |
+| `pivot-verify-task` | "verify PIVO-12", "is it done" | Checks each Done-when against evidence it actually saw, then closes or reports what's missing. |
+| `pivot-shelve-project` | "pause X", "kill X", "X is done" | Pause, abandon, retire or ship with a reason and a handoff note. |
+| `pivot-revive-project` | "pick X back up" | Catches you up on a shelved project and brings it back. |
+| `pivot-new-project` | "new project", "start tracking X" | Interviews you for a brief, rules, places, tracks and first tasks. |
+
+House rules every skill follows: read first, ask, then write (stage changes, drops and plan replacements wait for
+your answer); one question at a time; evidence is something the agent actually saw; never delete unless you ask;
+never write secrets into Pivot.
+
+### Install the skills
+
+Get the folder first (the repo is private, so clone it with your GitHub access):
+
+```sh
+git clone https://github.com/cloudy-native/relay-the-work-organizer ~/src/pivot
+cd ~/src/pivot
+```
+
+| Agent | Every project on this machine | One repo |
+| --- | --- | --- |
+| Claude Code | `~/.claude/skills/` | `<repo>/.claude/skills/` |
+| Codex CLI, Windsurf, Cursor, VS Code Copilot, Gemini CLI, Cline and other [Agent Skills](https://agentskills.io) readers | `~/.agents/skills/` (Codex and Windsurf read it; for the others check the agent's docs) | `<repo>/.agents/skills/` |
+
+Copy (swap `~/.claude/skills` for `~/.agents/skills` for the other agents):
+
+```sh
+mkdir -p ~/.claude/skills && cp -R skills/pivot-* ~/.claude/skills/
+```
+
+Or link, so `git pull` keeps them current:
+
+```sh
+for d in "$PWD"/skills/pivot-*; do ln -sfn "$d" ~/.claude/skills/"$(basename "$d")"; done
+```
+
+Start a new session afterwards, then say "run my standup", or call the skill by name: `/pivot-standup` in Claude
+Code, `$pivot-standup` in Codex.
+
+Agents without skill support can still use Pivot: the server's own instructions (sent at `initialize`) describe
+the checkin → start → log → verify → wrap_up loop, and the MCP prompts cover the routines. You can also paste a
+`SKILL.md` body into the agent's rules file (`AGENTS.md`, `GEMINI.md`, `.cursor/rules`, `.windsurfrules`,
+`.clinerules`).
+
+## 5. A typical day
+
+**Morning, in any agent.** "Run my standup." The agent calls `standup`, then asks you, one item at a time:
+the two steps waiting on you on the Mac, a task stuck in Verify, a project idle 16 days ("revive, pause or
+abandon?"), a paused project whose wake date came. Nothing changes until you answer. Then "plan my day": it proposes
+Must and Stretch (yesterday's unfinished items first, with how many days they've slipped) and saves what you agree
+to with `plan_day`.
+
+**Start a session in a repo.** The agent runs `checkin` with the git remote, path, branch and device. Pivot answers
+with the project's brief and rules (which the agent follows), what needs you there, and ready work. You agree on a
+task; the agent calls `start`.
+
+**While it works.** The agent calls `log` at milestones (did, found, next), `link` for each PR or commit,
+`artifact` for builds and deployed sites, and `capture` for anything out of scope it notices, rather than doing it.
+A step only you can do ("sign the build in Xcode on the Mac", "approve in the App Store console", "decide: SQLite or
+Postgres?") goes to `needs_you` with where it happens, and the agent moves on to something else.
+
+**Clearing your queue.** On the Mac later, "what do you need from me here?" walks only the Mac steps. Say done,
+skip or not needed for each; the agent records it so the next session can continue.
+
+**Closing work.** The agent calls `verify` with evidence for each Done-when check: the passing test run, the merged
+PR, the page it opened. If every check has evidence it closes the task; otherwise it stays in Verify for you to look
+at. "Done" without evidence comes back with a warning that the agent passes on.
+
+**End of session.** "Wrap up." The agent logs what's left, links everything, lists needs-you steps, proposes
+tomorrow's Must and Stretch, and calls `wrap_up` with a summary and cost. The session shows on the project page with
+everything it touched.
+
+**Weekly.** "Weekly review" goes project by project. "Triage ideas" clears the Spark inbox. Projects you stop
+caring about get shelved with a reason, so future you knows why.
+
+## 6. Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| `401 unknown or revoked access token` | Check for a stray space or newline in the token; create a new one if it was revoked. |
+| `this access token is read-only` | The tool needs a Read and write token. |
+| Agent can't find the project | Add the repo's git remote or local path as a place on the project, or pass `project` to `checkin`. |
+| Work isn't attached to a session | Your client isn't sending `Mcp-Session-Id`, or you used a read-only token. |
+| Client says SSE / 405 on GET | Set the transport to Streamable HTTP (`type: "http"`, `httpUrl` in Gemini, `streamableHttp` in Cline). |
+| Client tries to sign in with OAuth | It doesn't support static headers; use the `mcp-remote` bridge. |
+| Skills don't appear | Start a new session; check the folder holds `pivot-*/SKILL.md` directly, not a nested `skills/` folder. |
