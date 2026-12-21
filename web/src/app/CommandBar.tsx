@@ -102,7 +102,9 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
       let found = 0;
       for (const i of Object.values(db.issues)) {
         if (found >= 10) break;
-        const exact = keyish && i.key.toLowerCase() === lq;
+        // An earlier key (a re-keyed import's DIN-12) finds the task too.
+        const was = keyish ? i.aliases?.find((a) => a.toLowerCase() === lq) : undefined;
+        const exact = keyish && (i.key.toLowerCase() === lq || !!was);
         const hay = `${i.key} ${i.summary}`.toLowerCase();
         if (exact || words.every((w) => hay.includes(w))) {
           found++;
@@ -110,7 +112,7 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
             id: `i-${i.id}`,
             group: "Tasks",
             label: i.summary,
-            hint: `${i.key} · ${STATUS_LABEL[i.status]}`,
+            hint: `${i.key}${was ? ` (was ${was})` : ""} · ${STATUS_LABEL[i.status]}`,
             icon: () => <TypeIcon type={i.type} />,
             run: () => openIssue(i.id),
             score: exact ? 100 : 8,

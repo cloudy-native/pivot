@@ -900,14 +900,14 @@ pub async fn resolve_project(db: &Db, ctx: Ctx, r: &str) -> Result<Uuid> {
     })
 }
 
-/// An issue by id or key.
+/// An issue by id, key or an earlier key (a re-keyed import's Jira key).
 pub async fn resolve_issue(db: &Db, ctx: Ctx, r: &str) -> Result<Uuid> {
     in_ws!(db, ctx, |tx| async {
         let id = tx
             .query(
                 "SELECT CAST(id AS text) FROM issues
-                 WHERE CAST(id AS text) = :r OR upper(key) = upper(:r)
-                 ORDER BY updated_at DESC LIMIT 1",
+                 WHERE CAST(id AS text) = :r OR upper(key) = upper(:r) OR aliases @> ARRAY[upper(:r)]
+                 ORDER BY (upper(key) = upper(:r)) DESC, updated_at DESC LIMIT 1",
                 &[("r", p(r.trim()))],
             )
             .await?;
@@ -986,7 +986,8 @@ pub async fn whats_next(db: &Db, ctx: Ctx, project: Option<Uuid>, limit: i64) ->
     })
 }
 
-/// Words in key, summary or description; optional project and statuses.
+/// Words in key, summary or description, or an exact earlier key; optional
+/// project and statuses.
 pub async fn search(
     db: &Db,
     ctx: Ctx,
@@ -1000,15 +1001,16 @@ pub async fn search(
             tx.query(
                 "SELECT CAST(COALESCE(jsonb_agg(x), '[]') AS text) FROM (
                    SELECT jsonb_build_object('key', i.key, 'type', i.type, 'summary', i.summary,
-                     'status', i.status, 'project', p.name) AS x
+                     'status', i.status, 'project', p.name)
+                     || CASE WHEN i.aliases = '{}' THEN '{}' ELSE jsonb_build_object('aliases', to_jsonb(i.aliases)) END AS x
                    FROM issues i JOIN projects p ON p.id = i.project_id
                    WHERE (CAST(:project AS uuid) IS NULL OR i.project_id = CAST(:project AS uuid))
                      AND (jsonb_array_length(CAST(:statuses AS jsonb)) = 0
                        OR i.status IN (SELECT jsonb_array_elements_text(CAST(:statuses AS jsonb))))
-                     AND (:text = '' OR upper(i.key) = upper(:text)
+                     AND (:text = '' OR upper(i.key) = upper(:text) OR i.aliases @> ARRAY[upper(:text)]
                        OR NOT EXISTS (SELECT 1 FROM regexp_split_to_table(lower(:text), '\\s+') w
                          WHERE w <> '' AND position(w IN lower(i.summary || ' ' || i.description)) = 0))
-                   ORDER BY (upper(i.key) = upper(:text)) DESC, i.updated_at DESC
+                   ORDER BY (upper(i.key) = upper(:text)) DESC, (i.aliases @> ARRAY[upper(:text)]) DESC, i.updated_at DESC
                    LIMIT CAST(:limit AS integer)) n",
                 &[
                     ("text", p(text.trim())),

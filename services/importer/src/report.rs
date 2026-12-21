@@ -48,6 +48,31 @@ pub struct Removed {
     pub made_here: u64,
 }
 
+/// One task's new key, as an example: `from` becomes `<key>-<number>`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RekeySample {
+    pub from: String,
+    pub number: i64,
+}
+
+/// Re-keying, per project: its key, and how many tasks take it.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RekeyProject {
+    pub id: Uuid,
+    pub name: String,
+    pub key: String,
+    /// The key before a rename on demand.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub was: Option<String>,
+    /// The import creates this project (an epic, or a first import).
+    pub new: bool,
+    pub tasks: u64,
+    pub renamed: u64,
+    pub samples: Vec<RekeySample>,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
@@ -78,6 +103,9 @@ pub struct Report {
     /// Start fresh: what is (or, in a preview, would be) deleted first.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub removed: Option<Removed>,
+    /// Re-keying: what is (or, in a preview, would be) renamed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rekey: Option<Vec<RekeyProject>>,
     pub warnings: Vec<String>,
     pub warning_count: u64,
     pub pages: u64,

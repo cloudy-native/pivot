@@ -11,6 +11,7 @@
 pub mod aws;
 #[cfg(feature = "fixtures")]
 pub mod fixtures;
+pub mod rekey;
 pub mod report;
 pub mod run;
 pub mod store;

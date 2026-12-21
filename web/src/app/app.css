@@ -392,3 +392,8 @@ ins { color: light-dark(#006644, #8fe0b6); text-decoration: none; font-weight: 6
 .import .confirm { padding: 10px 12px; border-radius: 6px; display: grid; gap: 8px; margin-top: 8px; }
 .import .confirm p { margin: 0; }
 .bcard.dragging { opacity: .45; }
+.import .rekey { align-items: flex-start; margin: 8px 0; }
+.import .rekeyplan { margin: 12px 0; }
+.import .rekeyplan h4 { margin: 0 0 6px; font-size: 13px; }
+.import .keyinput { font: inherit; font-weight: 600; text-transform: uppercase; width: 9ch; padding: 1px 4px; }
+.import .keyinput.bad { border-color: var(--danger); }

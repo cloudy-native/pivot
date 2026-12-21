@@ -27,6 +27,7 @@ pub const MIGRATIONS: &[(&str, &str)] = &[
         "0008_project_badge",
         include_str!("../migrations/0008_project_badge.sql"),
     ),
+    ("0009_rekey", include_str!("../migrations/0009_rekey.sql")),
 ];
 
 /// Apply pending migrations; returns the versions applied.

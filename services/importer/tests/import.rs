@@ -5,6 +5,7 @@ use db::{Db, json, p, pg::Pg, repo};
 use importer::{
     JobMsg, Queue, Services, StaticKeys,
     fixtures::{Fixtures, SITE},
+    rekey::Options,
     run::{self, Budget, Outcome},
     store,
 };
@@ -89,6 +90,10 @@ impl Env {
     }
 
     async fn start_mode(&self, dry: bool, mode: store::Mode) -> JobMsg {
+        self.start_with(dry, mode, &Options::default()).await
+    }
+
+    async fn start_with(&self, dry: bool, mode: store::Mode, options: &Options) -> JobMsg {
         let job = store::create_job(
             &self.db,
             self.ctx.ws,
@@ -97,6 +102,7 @@ impl Env {
             &["DIN".into()],
             dry,
             mode,
+            options,
         )
         .await
         .unwrap();
@@ -454,4 +460,138 @@ async fn start_fresh_replaces_earlier_import() {
         before,
         "same rows and keys as a first import"
     );
+}
+
+/// Re-keying: the preview shows each project's key and the tasks that take
+/// it; the import gives exactly those keys, keeps the old ones as aliases,
+/// and a second run changes nothing.
+#[tokio::test]
+async fn rekeys_tasks_to_their_project() {
+    let Some(e) = env().await else { return };
+    let opts = Options {
+        rekey: true,
+        ..Default::default()
+    };
+    let m = e.start_with(true, store::Mode::Update, &opts).await;
+    assert_eq!(
+        run::step(&e.db, &e.svc, m, budget()).await.unwrap(),
+        Outcome::Done
+    );
+    let preview = e.job(m).await["report"]["rekey"].clone();
+    println!("preview {preview:#}");
+    assert_eq!(e.issues().await, json!({}), "the preview writes nothing");
+
+    let m = e.start_with(false, store::Mode::Update, &opts).await;
+    assert_eq!(
+        run::step(&e.db, &e.svc, m, budget()).await.unwrap(),
+        Outcome::Done
+    );
+    let job = e.job(m).await;
+    assert_eq!(job["status"], "done", "{job}");
+    let done = job["report"]["rekey"].clone();
+    let shape = |v: &Value| {
+        v.as_array()
+            .unwrap()
+            .iter()
+            .map(|p| json!([p["key"], p["tasks"], p["renamed"], p["samples"]]))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        shape(&preview),
+        shape(&done),
+        "the import does what the preview showed"
+    );
+    let keys = e
+        .q("SELECT CAST(jsonb_object_agg(external->>'key', jsonb_build_array(key, aliases)) AS text) FROM issues WHERE external IS NOT NULL")
+        .await;
+    println!("keys {keys:#}");
+    assert_eq!(keys["DIN-3"], json!(["GC-1", ["DIN-3"]]));
+    assert_eq!(
+        keys["DIN-4"],
+        json!(["DIN-4", []]),
+        "stays in the Jira project"
+    );
+    assert_eq!(
+        e.q("SELECT CAST(next_number AS text) FROM projects WHERE key = 'GC'")
+            .await,
+        json!(1 + done[1]["renamed"].as_u64().unwrap())
+    );
+
+    // Old keys still find the task.
+    let found = db::pivot::resolve_issue(&e.db, e.ctx, "din-3")
+        .await
+        .unwrap();
+    let by_key = db::pivot::resolve_issue(&e.db, e.ctx, "GC-1")
+        .await
+        .unwrap();
+    assert_eq!(found, by_key);
+    let hits = db::pivot::search(&e.db, e.ctx, "DIN-3", None, &[], 5)
+        .await
+        .unwrap();
+    assert_eq!(hits[0]["key"], "GC-1");
+
+    // Again: nothing more to rename.
+    let before = keys.clone();
+    let m = e.start_with(false, store::Mode::Update, &opts).await;
+    assert_eq!(
+        run::step(&e.db, &e.svc, m, budget()).await.unwrap(),
+        Outcome::Done
+    );
+    let again = e.job(m).await["report"]["rekey"].clone();
+    assert!(
+        again.as_array().unwrap().iter().all(|p| p["renamed"] == 0),
+        "{again}"
+    );
+    let after = e
+        .q("SELECT CAST(jsonb_object_agg(external->>'key', jsonb_build_array(key, aliases)) AS text) FROM issues WHERE external IS NOT NULL")
+        .await;
+    assert_eq!(after, before);
+
+    // Rename a project on demand: its tasks follow, old keys pile up as aliases.
+    let gc = e
+        .q("SELECT CAST(to_json(id) AS text) FROM projects WHERE key = 'GC'")
+        .await;
+    let opts = Options {
+        rekey: true,
+        keys: [(gc.as_str().unwrap().parse().unwrap(), "PAY".to_string())].into(),
+    };
+    let m = e.start_with(true, store::Mode::Update, &opts).await;
+    assert_eq!(
+        run::step(&e.db, &e.svc, m, budget()).await.unwrap(),
+        Outcome::Done
+    );
+    let preview = e.job(m).await["report"]["rekey"].clone();
+    let m = e.start_with(false, store::Mode::Update, &opts).await;
+    assert_eq!(
+        run::step(&e.db, &e.svc, m, budget()).await.unwrap(),
+        Outcome::Done
+    );
+    let done = e.job(m).await["report"]["rekey"].clone();
+    assert_eq!(shape(&preview), shape(&done));
+    let keys = e
+        .q("SELECT CAST(jsonb_object_agg(external->>'key', jsonb_build_array(key, aliases)) AS text) FROM issues WHERE external IS NOT NULL")
+        .await;
+    assert_eq!(keys["DIN-3"], json!(["PAY-1", ["DIN-3", "GC-1"]]));
+    assert_eq!(
+        db::pivot::resolve_issue(&e.db, e.ctx, "GC-1")
+            .await
+            .unwrap(),
+        found
+    );
+
+    // Start fresh with re-keying lands on the same keys.
+    let m = e.start_with(true, store::Mode::Fresh, &opts).await;
+    assert_eq!(
+        run::step(&e.db, &e.svc, m, budget()).await.unwrap(),
+        Outcome::Done
+    );
+    let preview = e.job(m).await["report"]["rekey"].clone();
+    println!("fresh preview {preview:#}");
+    let m = e.start_with(false, store::Mode::Fresh, &opts).await;
+    assert_eq!(
+        run::step(&e.db, &e.svc, m, budget()).await.unwrap(),
+        Outcome::Done
+    );
+    let done = e.job(m).await["report"]["rekey"].clone();
+    assert_eq!(shape(&preview), shape(&done));
 }
