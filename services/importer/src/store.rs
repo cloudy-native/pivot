@@ -3,7 +3,7 @@
 
 use crate::{Error, Result};
 use db::{Db, Tx, finish, json, p};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
@@ -82,9 +82,30 @@ pub async fn delete_connection(db: &Db, ws: Uuid) -> Result<()> {
     Ok(())
 }
 
+/// What an import does with what earlier imports brought in.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Mode {
+    /// Add new issues, refresh earlier imported ones; keep everything else.
+    #[default]
+    Update,
+    /// Delete what earlier imports brought in from these Jira projects
+    /// (and anything inside those projects), then import again.
+    Fresh,
+}
+
+impl Mode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Mode::Update => "update",
+            Mode::Fresh => "fresh",
+        }
+    }
+}
+
 const JOB_JSON: &str =
     "json_build_object('id', j.id, 'site', j.site, 'projects', to_json(j.projects),
-  'dryRun', j.dry_run, 'status', j.status, 'phase', COALESCE(j.cursor->>'phase', 'setup'),
+  'dryRun', j.dry_run, 'mode', j.mode, 'status', j.status, 'phase', COALESCE(j.cursor->>'phase', 'setup'),
   'report', j.report, 'error', j.error, 'createdAt', iso(j.created_at),
   'updatedAt', iso(j.updated_at), 'finishedAt', iso(j.finished_at))";
 
@@ -95,12 +116,13 @@ pub async fn create_job(
     site: &str,
     projects: &[String],
     dry_run: bool,
+    mode: Mode,
 ) -> Result<Value> {
     let sql = format!(
         "WITH j AS (
-           INSERT INTO import_jobs (site, projects, dry_run, created_by)
+           INSERT INTO import_jobs (site, projects, dry_run, mode, created_by)
            VALUES (:site, ARRAY(SELECT jsonb_array_elements_text(CAST(:projects AS jsonb))),
-             CAST(:dry AS boolean), CAST(:me AS uuid))
+             CAST(:dry AS boolean), :mode, CAST(:me AS uuid))
            RETURNING *)
          SELECT CAST({JOB_JSON} AS text) FROM j"
     );
@@ -112,6 +134,7 @@ pub async fn create_job(
                 ("site", p(site)),
                 ("projects", p(serde_json::to_string(projects).unwrap())),
                 ("dry", p(dry_run)),
+                ("mode", p(mode.as_str())),
                 ("me", p(me)),
             ],
         )
@@ -147,6 +170,8 @@ pub struct Claimed {
     pub site: String,
     pub projects: Vec<String>,
     pub dry_run: bool,
+    #[serde(default)]
+    pub mode: Mode,
     pub cursor: Value,
     pub report: Value,
     pub created_by: Uuid,
@@ -163,7 +188,7 @@ pub async fn claim(db: &Db, ws: Uuid, id: Uuid) -> Result<Option<Claimed>> {
              WHERE id = CAST(:id AS uuid) AND status IN ('queued', 'running')
                AND (lease_until IS NULL OR lease_until < now())
              RETURNING CAST(json_build_object('site', site, 'projects', to_json(projects), 'dryRun', dry_run,
-               'cursor', cursor, 'report', report, 'createdBy', created_by) AS text)",
+               'mode', mode, 'cursor', cursor, 'report', report, 'createdBy', created_by) AS text)",
             &[("id", p(id))],
         )
         .await;

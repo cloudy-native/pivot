@@ -1,6 +1,6 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
 import { importApi } from "../data/backend";
-import type { ImportJob, ImportReport, JiraConnection, JiraProject, Mapping } from "../data/importApi";
+import type { ImportJob, ImportMode, ImportReport, JiraConnection, JiraProject, Mapping } from "../data/importApi";
 import { STATUS_LABEL, type Status } from "../data/types";
 import { load, openProject, toast } from "./store";
 
@@ -18,6 +18,9 @@ export function Import() {
   const [jobs, setJobs] = createSignal<ImportJob[]>([]);
   const [job, setJob] = createSignal<ImportJob | null>(null);
   const [preview, setPreview] = createSignal<ImportJob | null>(null);
+  const [mode, setMode] = createSignal<ImportMode>("update");
+  const [confirming, setConfirming] = createSignal(false);
+  const [typed, setTyped] = createSignal("");
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -79,14 +82,27 @@ export function Import() {
   const start = (dryRun: boolean) =>
     guard(async () => {
       if (dryRun) setPreview(null);
-      const j = await api!.start(picked(), dryRun);
+      const j = await api!.start(picked(), dryRun, mode(), mode() === "fresh" ? typed() : "");
+      setConfirming(false);
+      setTyped("");
       setJob(j);
       watch(j.id);
     });
 
+  /** The keys to type back before starting fresh, as the server expects them. */
+  const keysText = () => [...picked()].join(", ");
+  /** A preview of exactly these projects in this mode, so Import does what it showed. */
   const samePicks = () => {
     const p = preview();
-    return !!p && [...p.projects].sort().join() === [...picked()].sort().join();
+    return !!p && (p.mode ?? "update") === mode() && [...p.projects].sort().join() === [...picked()].sort().join();
+  };
+  /** Something was imported before, so the mode choice matters. */
+  const earlier = () =>
+    jobs().some((j) => !j.dryRun && j.status === "done") || !!preview()?.report?.projects?.some((p) => p.existing);
+  const pickMode = (m: ImportMode) => {
+    setMode(m);
+    setConfirming(false);
+    setTyped("");
   };
   const running = () => job()?.status === "queued" || job()?.status === "running";
 
@@ -172,22 +188,87 @@ export function Import() {
           <section>
             <h2>3. Preview, then import</h2>
             <p class="muted">
-              The preview reads everything and shows what would change, without writing anything. Running the import
-              again later updates what it brought in; it never duplicates.
+              The preview reads everything and shows what would change, without writing anything.
             </p>
+            <Show when={earlier()}>
+              <fieldset class="modes">
+                <legend>These projects were imported before. This time:</legend>
+                <label class="check">
+                  <input type="radio" name="mode" checked={mode() === "update"} onChange={() => pickMode("update")} />
+                  <span>
+                    <b>Update</b> <span class="muted">· adds new Jira issues and refreshes what earlier imports brought
+                    in. Everything else stays. Never duplicates.</span>
+                  </span>
+                </label>
+                <label class="check">
+                  <input type="radio" name="mode" checked={mode() === "fresh"} onChange={() => pickMode("fresh")} />
+                  <span>
+                    <b>Start fresh</b> <span class="muted">· deletes what earlier imports brought in from these
+                    projects, including anything you added inside them here, then imports again.</span>
+                  </span>
+                </label>
+              </fieldset>
+            </Show>
             <div class="row-actions">
               <button disabled={busy() || running() || !picked().length} onClick={() => start(true)}>
                 Preview (dry run)
               </button>
-              <button
-                class="ghost"
-                disabled={busy() || running() || !samePicks()}
-                title={samePicks() ? "" : "Preview these projects first"}
-                onClick={() => start(false)}
+              <Show
+                when={mode() === "fresh"}
+                fallback={
+                  <button
+                    class="ghost"
+                    disabled={busy() || running() || !samePicks()}
+                    title={samePicks() ? "" : "Preview these projects first"}
+                    onClick={() => start(false)}
+                  >
+                    Import {preview()?.report?.issues ?? ""} issues
+                  </button>
+                }
               >
-                Import {preview()?.report?.issues ?? ""} issues
-              </button>
+                <button
+                  class="ghost dangerbtn"
+                  disabled={busy() || running() || !samePicks() || confirming()}
+                  title={samePicks() ? "" : "Preview starting fresh first"}
+                  onClick={() => setConfirming(true)}
+                >
+                  Delete and re-import…
+                </button>
+              </Show>
             </div>
+            <Show when={confirming() && preview()?.report}>
+              {(r) => (
+                <div class="box danger confirm" role="alertdialog" aria-label="Confirm starting fresh">
+                  <p>
+                    <b>This can't be undone.</b> It deletes <Removed r={r() as ImportReport} />, then imports{" "}
+                    {r().issues} issues from Jira again.
+                  </p>
+                  <label class="field">
+                    <span>
+                      Type <b>{keysText()}</b> to confirm
+                    </span>
+                    <input
+                      value={typed()}
+                      onInput={(e) => setTyped(e.currentTarget.value)}
+                      autocomplete="off"
+                      spellcheck={false}
+                    />
+                  </label>
+                  <div class="row-actions">
+                    <button
+                      class="dangerbtn"
+                      disabled={busy() || typed().trim().toUpperCase() !== keysText().toUpperCase()}
+                      onClick={() => start(false)}
+                    >
+                      Delete and re-import
+                    </button>
+                    <button class="ghost" onClick={() => (setConfirming(false), setTyped(""))}>
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+            </Show>
             <Show when={job()}>{(j) => <Progress job={j()} />}</Show>
             <Show when={job()?.status === "failed" && job()}>
               {(j) => (
@@ -224,7 +305,10 @@ export function Import() {
                     <tr>
                       <td>{new Date(j.createdAt).toLocaleString()}</td>
                       <td>{j.projects.join(", ")}</td>
-                      <td>{j.dryRun ? "Preview" : "Import"}</td>
+                      <td>
+                        {j.dryRun ? "Preview" : "Import"}
+                        {j.mode === "fresh" ? " (start fresh)" : ""}
+                      </td>
                       <td>
                         {j.status}
                         <Show when={j.error}> · {j.error}</Show>
@@ -311,6 +395,11 @@ function ReportView(props: { report: ImportReport; dry: boolean }) {
   return (
     <div class="report">
       <h3>{props.dry ? "Preview: nothing has been written yet" : "Imported"}</h3>
+      <Show when={r().removed}>
+        <p class="err">
+          Starting fresh {props.dry ? "deletes" : "deleted"} <Removed r={r()} /> first.
+        </p>
+      </Show>
       <ul class="counts">
         <li>
           <b>{r().issues}</b> issues ({Object.entries(r().kinds ?? {}).map(([k, n]) => `${n} ${k}`).join(", ")})
@@ -364,6 +453,22 @@ function ReportView(props: { report: ImportReport; dry: boolean }) {
         </details>
       </Show>
     </div>
+  );
+}
+
+/** What starting fresh deletes, in words. */
+function Removed(props: { r: ImportReport }) {
+  const n = () => props.r.removed!;
+  const s = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  return (
+    <>
+      {s(n().projects, "project", "projects")}, {s(n().tracks, "track", "tracks")}, {s(n().tasks, "task", "tasks")} and{" "}
+      {s(n().comments, "comment", "comments")}
+      <Show when={n().madeHere}>
+        {" "}
+        (<b>{s(n().madeHere, "task", "tasks")} you added in Pivot</b>)
+      </Show>
+    </>
   );
 }
 

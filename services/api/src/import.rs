@@ -126,6 +126,13 @@ struct Start {
     /// Defaults to a dry run: preview first.
     #[serde(default = "yes")]
     dry_run: bool,
+    /// update (default) or fresh.
+    #[serde(default)]
+    mode: store::Mode,
+    /// Start fresh deletes data, so a real fresh run must repeat the project
+    /// keys, as typed in the confirm dialog ("DIN", or "DIN, OPS").
+    #[serde(default)]
+    confirm: String,
 }
 
 fn yes() -> bool {
@@ -152,10 +159,27 @@ async fn start(
             "Pick 1 to 20 Jira projects".into(),
         )));
     }
+    if s.mode == store::Mode::Fresh && !s.dry_run {
+        let typed: Vec<String> = s
+            .confirm
+            .split(',')
+            .map(|k| k.trim().to_ascii_uppercase())
+            .filter(|k| !k.is_empty())
+            .collect();
+        if typed != keys {
+            return Err(ApiError(Error::BadRequest(format!(
+                "Type {} to confirm starting fresh",
+                keys.join(", ")
+            ))));
+        }
+    }
     let conn = store::connection(&app.db, ctx.ws)
         .await?
         .ok_or_else(|| ApiError(Error::BadRequest("Connect Jira first".into())))?;
-    let job = store::create_job(&app.db, ctx.ws, ctx.me, &conn.site, &keys, s.dry_run).await?;
+    let job = store::create_job(
+        &app.db, ctx.ws, ctx.me, &conn.site, &keys, s.dry_run, s.mode,
+    )
+    .await?;
     let id: Uuid = job["id"]
         .as_str()
         .and_then(|s| s.parse().ok())

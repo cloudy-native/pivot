@@ -900,6 +900,28 @@ async fn jira_connect_and_start_a_dry_run() {
         .await;
     assert_eq!((s, b["status"].clone()), (StatusCode::OK, json!("queued")));
 
+    // Starting fresh deletes data: a real run needs the keys typed back.
+    let (s, b) = c
+        .call(
+            "POST",
+            "/api/import/jira/jobs",
+            Some(json!({"projects": ["DIN"], "dryRun": false, "mode": "fresh", "confirm": "yes"})),
+        )
+        .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{b}");
+    let (s, job) = c
+        .call(
+            "POST",
+            "/api/import/jira/jobs",
+            Some(
+                json!({"projects": ["DIN"], "dryRun": false, "mode": "fresh", "confirm": " din "}),
+            ),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{job}");
+    assert_eq!(job["mode"], "fresh");
+    assert_eq!(queue.0.lock().unwrap().len(), 2);
+
     // Only reads went to Jira.
     for r in fake.requests() {
         assert!(jira::guard::is_allowed(r.split('?').next().unwrap()), "{r}");

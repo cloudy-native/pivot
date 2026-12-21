@@ -106,6 +106,8 @@ struct Run {
     job: Uuid,
     site: String,
     dry: bool,
+    /// Start fresh: delete what earlier imports brought in first.
+    fresh: bool,
     /// Who started the job: reporter/author when Jira has none.
     me: Uuid,
     jira: Jira,
@@ -134,6 +136,7 @@ async fn run_claimed(
         job: msg.job,
         site: job.site,
         dry: job.dry_run,
+        fresh: job.mode == store::Mode::Fresh,
         me: job.created_by,
         jira,
         emails: member_emails(db, msg.ws).await?,
@@ -223,6 +226,13 @@ async fn setup(
         rep.warn("No sprint field on this Jira site; sprints are skipped");
     }
     let mut tx = db.begin_ws(run.ws).await?;
+    if run.fresh {
+        // Before the keys are read, so a deleted project's key is free again.
+        if let Err(e) = remove_imported(&mut *tx, run, keys, rep).await {
+            let _ = tx.rollback().await;
+            return Err(e);
+        }
+    }
     let taken: Vec<String> = match tx
         .query(
             "SELECT CAST(COALESCE(json_agg(key), '[]') AS text) FROM projects",
@@ -238,6 +248,57 @@ async fn setup(
     };
     let r = setup_projects(&mut *tx, run, keys, taken, cur, rep).await;
     commit(tx, r).await
+}
+
+/// Rows an earlier import brought in from these Jira projects on this site:
+/// the Jira project itself (external key "DIN"), and the epics, stories and
+/// issues (external key "DIN-12") turned into projects, tracks and tasks.
+const FROM_KEYS: &str = "x.external IS NOT NULL AND x.external->>'site' = :site
+  AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(CAST(:keys AS jsonb)) k
+    WHERE x.external->>'key' = k OR left(x.external->>'key', length(k) + 1) = k || '-')";
+
+/// Start fresh: count what goes, and unless this is a preview delete it. The
+/// imported projects go with everything in them, even things made in Pivot
+/// (the preview counts those); imported tasks and tracks that were moved
+/// into other projects go on their own.
+async fn remove_imported(
+    tx: &mut dyn Tx,
+    run: &Run,
+    keys: &[String],
+    rep: &mut Report,
+) -> Result<()> {
+    let params = [("site", p(&run.site)), ("keys", p(json!(keys)))];
+    let projects = format!("SELECT x.id FROM projects x WHERE {FROM_KEYS}");
+    let removed: crate::report::Removed = json(
+        tx.query(
+            &format!(
+                "WITH pr AS ({projects}),
+                   t AS (SELECT x.id FROM tracks x WHERE x.project_id IN (SELECT id FROM pr) OR ({FROM_KEYS})),
+                   i AS (SELECT x.id, x.external FROM issues x WHERE x.project_id IN (SELECT id FROM pr) OR ({FROM_KEYS}))
+                 SELECT CAST(json_build_object(
+                   'projects', (SELECT count(*) FROM pr),
+                   'tracks', (SELECT count(*) FROM t),
+                   'tasks', (SELECT count(*) FROM i),
+                   'comments', (SELECT count(*) FROM comments c WHERE c.issue_id IN (SELECT id FROM i)),
+                   'madeHere', (SELECT count(*) FROM i WHERE i.external IS NULL)) AS text)"
+            ),
+            &params,
+        )
+        .await?,
+    )?;
+    rep.removed = Some(removed);
+    if !run.dry {
+        tx.exec(&format!("DELETE FROM issues x WHERE {FROM_KEYS}"), &params)
+            .await?;
+        tx.exec(&format!("DELETE FROM tracks x WHERE {FROM_KEYS}"), &params)
+            .await?;
+        tx.exec(
+            &format!("DELETE FROM projects x WHERE {FROM_KEYS}"),
+            &params,
+        )
+        .await?;
+    }
+    Ok(())
 }
 
 async fn setup_projects(
