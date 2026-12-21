@@ -128,3 +128,18 @@ ul.sessions p { font-size: 13px; }
 .swatch.custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; padding: 0; border: 0; }
 .box .badgeedit { margin-bottom: 8px; }
 .sitewrap { flex: 1; min-height: 0; overflow: auto; }
+
+/* Board grouped by track: one swimlane per track. */
+.board.grouped { gap: 4px; }
+.board.grouped .col { min-height: 56px; }
+.board.grouped .colbody { background: var(--col); border-radius: 8px; padding: 6px; min-height: 44px; }
+.board.grouped .lane { border-radius: 8px; }
+.board.grouped .droplane > .lanehead { color: var(--accent); }
+.board.grouped .lanehead b { max-width: 320px; }
+
+/* Task list: drag rows between tracks. */
+.rows .row[draggable="true"] { cursor: grab; }
+.rows .row.dragging { opacity: .45; }
+.rows .row.dropbefore { box-shadow: inset 0 3px 0 var(--accent); }
+.trackgroup.dropzone > header { border-bottom-color: var(--accent); }
+.trackgroup.dropzone { background: var(--hover); border-radius: 6px; }
