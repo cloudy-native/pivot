@@ -74,15 +74,16 @@ describe("RelayStack", () => {
   });
 
   it("runs Aurora Serverless v2 at 0 ACU with auto-pause and the Data API", () => {
-    for (const [t, pause, del] of [
-      [dev, 300, false],
-      [prod, 1800, true],
+    for (const [t, pause] of [
+      [dev, 300],
+      [prod, 1800],
     ] as const) {
       t.hasResourceProperties("AWS::RDS::DBCluster", {
         Engine: "aurora-postgresql",
         EnableHttpEndpoint: true,
         StorageEncrypted: true,
-        DeletionProtection: del,
+        DeletionProtection: true,
+        BackupRetentionPeriod: 35,
         ServerlessV2ScalingConfiguration: Match.objectLike({ MinCapacity: 0, SecondsUntilAutoPause: pause }),
       });
       t.hasResourceProperties("AWS::RDS::DBInstance", { DBInstanceClass: "db.serverless" });
@@ -96,7 +97,42 @@ describe("RelayStack", () => {
       FunctionName: "pivot-prod-ops",
       Environment: { Variables: Match.objectLike({ ALLOW_DEMO_RESET: "false" }) },
     });
-    prod.hasResource("AWS::RDS::DBCluster", { DeletionPolicy: "Snapshot" });
+    for (const t of [dev, prod]) {
+      t.hasResource("AWS::RDS::DBCluster", { DeletionPolicy: "Snapshot", UpdateReplacePolicy: "Snapshot" });
+    }
+  });
+
+  it("exports all data nightly to a versioned bucket that outlives the stack", () => {
+    for (const [t, keep] of [
+      [dev, 90],
+      [prod, 365],
+    ] as const) {
+      t.hasResource("AWS::S3::Bucket", {
+        DeletionPolicy: "Retain",
+        UpdateReplacePolicy: "Retain",
+        Properties: Match.objectLike({
+          VersioningConfiguration: { Status: "Enabled" },
+          LifecycleConfiguration: {
+            Rules: [
+              Match.objectLike({
+                ExpirationInDays: keep,
+                NoncurrentVersionExpiration: { NoncurrentDays: 30 },
+                Status: "Enabled",
+              }),
+            ],
+          },
+        }),
+      });
+      t.hasResourceProperties("AWS::Events::Rule", {
+        ScheduleExpression: "cron(0 19 * * ? *)",
+        Targets: [Match.objectLike({ Input: JSON.stringify({ action: "export" }) })],
+      });
+      t.hasResourceProperties("AWS::Lambda::Function", {
+        FunctionName: Match.stringLikeRegexp("^pivot-(dev|prod)-ops$"),
+        Timeout: 600,
+        Environment: { Variables: Match.objectLike({ BACKUP_BUCKET: Match.anyValue() }) },
+      });
+    }
   });
 
   it("fronts the API with a throttled HTTP API: public health, JWT everywhere else", () => {
@@ -191,9 +227,13 @@ describe("RelayStack", () => {
     });
   });
 
-  it("retains data in prod only", () => {
-    prod.hasResource("AWS::S3::Bucket", { DeletionPolicy: "Retain" });
-    dev.hasResource("AWS::S3::Bucket", { DeletionPolicy: "Delete" });
+  it("retains the site bucket in prod only, and backups everywhere", () => {
+    const policies = (t: Template) =>
+      Object.values(t.findResources("AWS::S3::Bucket"))
+        .map((b) => b.DeletionPolicy)
+        .sort();
+    assert.deepEqual(policies(prod), ["Retain", "Retain"]);
+    assert.deepEqual(policies(dev), ["Delete", "Retain"]);
   });
   it("leaves subnet AZs to CloudFormation (no hardcoded AZ names)", () => {
     const subnets = Object.values(dev.findResources("AWS::EC2::Subnet"));
