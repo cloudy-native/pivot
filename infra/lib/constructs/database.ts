@@ -15,7 +15,7 @@ import { RustFunction } from "./rust-function";
 
 export interface DatabaseProps {
   cfg: StageConfig;
-  /** `bootstrap` for the ops Lambda (migrate, reset). */
+  /** `bootstrap` for the ops Lambda (migrate, export, restore, reset). */
   opsCodeDir: string;
 }
 
@@ -61,16 +61,20 @@ export class Database extends Construct {
       vpcSubnets: { subnetType: SubnetType.PRIVATE_ISOLATED },
       storageEncrypted: true,
       backup: { retention: Duration.days(cfg.db.backupDays) },
-      deletionProtection: cfg.retainData,
-      removalPolicy: cfg.retainData ? RemovalPolicy.SNAPSHOT : RemovalPolicy.DESTROY,
+      // Pivot data is real in every stage: a stack delete or replacement
+      // cannot drop the cluster (turn protection off first) and leaves a
+      // final snapshot if it does.
+      deletionProtection: true,
+      removalPolicy: RemovalPolicy.SNAPSHOT,
+      copyTagsToSnapshot: true,
     });
 
     this.ops = new RustFunction(this, "Ops", {
       codeDir: props.opsCodeDir,
       functionName: `pivot-${cfg.stage}-ops`,
-      description: `Pivot DB ops: migrate, reset demo data (${cfg.stage})`,
-      memorySize: 256,
-      timeout: Duration.minutes(5),
+      description: `Pivot DB ops: migrate, export, restore, reset demo data (${cfg.stage})`,
+      memorySize: 512,
+      timeout: Duration.minutes(10),
       logRetention: cfg.logRetention,
       retainLogs: cfg.retainData,
       environment: { RELAY_STAGE: cfg.stage, ...this.env(cfg) },
@@ -80,7 +84,7 @@ export class Database extends Construct {
     new Trigger(this, "Migrate", {
       handler: this.ops,
       invocationType: InvocationType.REQUEST_RESPONSE,
-      timeout: Duration.minutes(6),
+      timeout: Duration.minutes(11),
       executeAfter: [this.cluster],
     });
 

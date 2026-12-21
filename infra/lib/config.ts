@@ -5,15 +5,24 @@ export type Stage = "dev" | "prod";
 
 export interface StageConfig {
   stage: Stage;
-  /** Bucket and log data survive stack deletion in prod only. */
+  /**
+   * Site buckets, logs, Cognito and secrets survive stack deletion in prod
+   * only. Pivot data itself (Aurora, backup bucket) is protected in every
+   * stage: see Database and Backups.
+   */
   retainData: boolean;
   logRetention: RetentionDays;
   /** HTTP API default-route throttle: caps runaway cost and abuse. */
   apiThrottle: { rateLimit: number; burstLimit: number };
   apiMemoryMb: number;
   apiTimeout: Duration;
-  /** Aurora Serverless v2: 0 ACU min pauses compute when idle (~15 s resume). */
+  /**
+   * Aurora Serverless v2: 0 ACU min pauses compute when idle (~15 s resume).
+   * backupDays: automated snapshots and point-in-time restore (35 is the max).
+   */
   db: { maxAcu: number; autoPause: Duration; backupDays: number };
+  /** Nightly JSON exports: days kept, and days a replaced or deleted version is kept. */
+  exports: { keepDays: number; noncurrentDays: number };
   /** Wipe-and-reseed endpoints exist only where this is true. */
   allowDemoReset: boolean;
 }
@@ -26,7 +35,8 @@ export const STAGES: Record<Stage, StageConfig> = {
     apiThrottle: { rateLimit: 20, burstLimit: 40 },
     apiMemoryMb: 256,
     apiTimeout: Duration.seconds(10),
-    db: { maxAcu: 2, autoPause: Duration.minutes(5), backupDays: 1 },
+    db: { maxAcu: 2, autoPause: Duration.minutes(5), backupDays: 35 },
+    exports: { keepDays: 90, noncurrentDays: 30 },
     allowDemoReset: true,
   },
   prod: {
@@ -36,7 +46,8 @@ export const STAGES: Record<Stage, StageConfig> = {
     apiThrottle: { rateLimit: 100, burstLimit: 200 },
     apiMemoryMb: 512,
     apiTimeout: Duration.seconds(10),
-    db: { maxAcu: 4, autoPause: Duration.minutes(30), backupDays: 7 },
+    db: { maxAcu: 4, autoPause: Duration.minutes(30), backupDays: 35 },
+    exports: { keepDays: 365, noncurrentDays: 30 },
     allowDemoReset: false,
   },
 };

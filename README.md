@@ -29,7 +29,7 @@ Tools: `checkin` (find the project by repo, start a session, get brief, rules, p
 |---|---|
 | `services/api` | Rust API Lambda (axum on `lambda_http`), modular monolith: REST for the app (`/api/*`: projects, tracks, milestones, places, artifacts, tasks, Today, home, tokens) and the MCP server (`/mcp`) |
 | `services/db` | Data layer: Aurora via the RDS Data API, SQL migrations, demo seed, row-level security by workspace |
-| `services/ops` | Rust ops Lambda: runs migrations (each stack update, via a CDK Trigger) and resets demo data |
+| `services/ops` | Rust ops Lambda: runs migrations (each stack update, via a CDK Trigger), nightly JSON export and restore, and resets demo data |
 | `services/worker` | Rust SQS worker for domain events (partial batch failures, DLQ) |
 | `services/jira` | Read-only Jira Cloud client: GET-only transport, endpoint allowlist, ADF to Markdown, mapping rules, token sealing |
 | `services/importer` | Jira import jobs (shared with the API) and the importer Lambda (SQS, resumable steps) |
@@ -46,7 +46,8 @@ Tools: `checkin` (find the project by repo, start a session, get brief, rules, p
 - Cognito user pool (Essentials plan, free to 10k MAU): email sign-up, password or passkey sign-in, optional TOTP MFA. Passkey relying party is the CloudFront domain. The SPA reads pool ids from `/config.json`, written by CDK
 - Jira importer: its own SQS queue (+ DLQ) feeding the importer Lambda (5 min, 2 at a time); a Secrets Manager secret holds the key that seals Jira API tokens
 - Logs with fixed retention; no NAT, RDS Proxy, KMS keys, or provisioned concurrency. Idle cost: Aurora storage plus two Secrets Manager secrets (~$0.80/month)
-- prod: termination protection, bucket and logs retained, DB deletion protection and final snapshot, demo reset disabled
+- Pivot data, every stage: Aurora keeps 35 days of automated backups (point-in-time restore), has deletion protection, and leaves a final snapshot if the cluster is ever deleted or replaced. A nightly export (19:00 UTC) writes every table as JSON to a versioned backup bucket that is retained when the stack is deleted (exports kept 90 days on dev, 365 on prod)
+- prod: termination protection, site bucket and logs retained, Cognito deletion protection, demo reset disabled
 
 ## Commands
 
@@ -80,6 +81,17 @@ bun run reset:dev                         # every workspace on dev
 ```
 
 Signed in, the app's "Reset demo data" does the same for your own workspace (`POST /api/admin/reset`, dev only).
+
+Backups (from `infra`). Restore replaces all data on the stage in one transaction, after saving the current data under `pre-restore/`; it asks you to type `pivot-<stage>` first. The export must come from the same or an older schema (later migrations that only add tables or defaulted columns are fine).
+
+```bash
+bun run export:dev                                                        # export now (also runs nightly)
+aws s3 ls s3://<BackupBucketName>/exports/ --recursive                     # bucket name is a Pivot-<stage> output
+scripts/ops.sh dev restore exports/2026/12/21/pivot-dev-20261221T190000Z.json
+scripts/ops.sh dev restore ./pivot-dev-20261221T190000Z.json               # a local file is uploaded first
+```
+
+For a lost cluster, restore Aurora from its automated backups or final snapshot instead (console or `aws rds restore-db-cluster-to-point-in-time`), or deploy a fresh stack and restore the latest export into it.
 
 ## Import from Jira (read-only)
 
