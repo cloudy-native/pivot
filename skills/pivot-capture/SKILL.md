@@ -1,0 +1,36 @@
+---
+name: pivot-capture
+description: Capture a task, bug or idea into Pivot from one sentence, filing it in the right project and track with Done-when checks. Use when the human says "add a task", "log a bug", "remember to", "idea:", or mentions work that should not be lost.
+---
+
+# Pivot capture
+
+Fast in, low friction. Ask at most one question.
+
+## 1. Classify
+
+- **Bug**: something broken ("crashes", "wrong", "doesn't work").
+- **Task**: work on an existing project.
+- **Spark**: a new idea that isn't part of any project yet.
+
+## 2. Place it
+
+- In a repo that checked in, the project is the checked-in one unless the human names another.
+- Otherwise match the words against `projects` (names and keys). If two fit or none does, ask: "Which project:
+  A, B, or a new idea?" This is the one question.
+- Track and milestone: use one only if the human named it or it obviously matches an existing one in the brief.
+
+## 3. Write it
+
+Call `capture`:
+
+- `text`: a short imperative title ("Fix Safari export button"), not the human's whole sentence.
+- `kind`: `task`, `bug` or `spark`.
+- `description`: the rest of what they said, plus repro steps for bugs.
+- `doneWhen`: 1 to 3 checks that can be shown with evidence ("Export works in Safari 18, screenshot attached").
+  Propose them from what was said; don't invent scope.
+- `later: true` if they said "someday", "eventually" or "not now".
+
+## 4. Confirm
+
+Reply with one line: the key, the title, where it landed. Offer to change it only if you guessed the project.

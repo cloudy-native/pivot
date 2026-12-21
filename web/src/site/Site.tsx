@@ -87,6 +87,23 @@ function Overview(props: { go: (p: SitePage) => void }) {
   );
 }
 
+const SKILLS_URL = "https://github.com/cloudy-native/relay-the-work-organizer/tree/main/skills";
+
+const AGENT_SKILLS: [string, string][] = [
+  ["pivot-standup", "The daily standup. Asks about blockers, stalled tasks, carried items and idle projects before it changes anything."],
+  ["pivot-checkin", "Start of a coding session: check in, follow the project's rules, pick a task with you."],
+  ["pivot-wrap-up", "End of a session: log, link, record artifacts and needs-you steps, propose tomorrow."],
+  ["pivot-capture", "A sentence becomes a task, bug or idea in the right project, with Done-when checks."],
+  ["pivot-triage-ideas", "Go through the ideas inbox: explore, fold into a project, keep or let go."],
+  ["pivot-plan-day", "Propose today's Must and Stretch, then save what you agree to."],
+  ["pivot-weekly-review", "Every project once a week: what shipped, what stalled, milestones, next week's focus."],
+  ["pivot-needs-you", "Clear the steps waiting on you, one place at a time."],
+  ["pivot-verify-task", "Close a task against its Done-when checks with evidence the agent actually saw."],
+  ["pivot-shelve-project", "Pause, abandon, retire or ship a project with a reason and a trail for later."],
+  ["pivot-revive-project", "Catch up on a shelved project and bring it back."],
+  ["pivot-new-project", "Interview you for a brief, rules, places, tracks and first tasks."],
+];
+
 const MCP_TOOLS: [string, string][] = [
   ["checkin", "Start of every session: finds the project for this repo and returns its brief, rules, places, what needs you and what's ready."],
   ["whats_next", "Ready tasks, ranked: today's plan first, then priority and your order. New tasks start at the top."],
@@ -114,6 +131,7 @@ function Docs() {
         <a href="#d-tasks">Tasks</a>
         <a href="#d-agents">Connect an agent</a>
         <a href="#d-tools">MCP tools</a>
+        <a href="#d-skills">Agent skills</a>
         <a href="#d-keys">Keyboard</a>
         <a href="#d-import">Import from Jira</a>
       </nav>
@@ -200,6 +218,29 @@ function Docs() {
       <table>
         <tbody>
           <For each={MCP_TOOLS}>
+            {([t, d]) => (
+              <tr>
+                <td>
+                  <code>{t}</code>
+                </td>
+                <td>{d}</td>
+              </tr>
+            )}
+          </For>
+        </tbody>
+      </table>
+
+      <h2 id="d-skills">Agent skills</h2>
+      <p>
+        Skills teach an agent Pivot's routines, such as a standup that asks you before it changes anything. They live
+        in the repo's <a href={SKILLS_URL}>skills folder</a>. For Claude Code, copy them into{" "}
+        <code>~/.claude/skills</code>, start a new session, and say “run my standup” or type{" "}
+        <code>/pivot-standup</code>.
+      </p>
+      <CopyBlock text="cp -R skills/pivot-* ~/.claude/skills/" label="Copy command" />
+      <table>
+        <tbody>
+          <For each={AGENT_SKILLS}>
             {([t, d]) => (
               <tr>
                 <td>
