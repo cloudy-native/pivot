@@ -31,7 +31,7 @@ export class Auth extends Construct {
     const { cfg } = props;
 
     this.userPool = new UserPool(this, "Users", {
-      userPoolName: `relay-${cfg.stage}`,
+      userPoolName: `pivot-${cfg.stage}`,
       featurePlan: FeaturePlan.ESSENTIALS,
       selfSignUpEnabled: true,
       signInAliases: { email: true },
@@ -57,7 +57,7 @@ export class Auth extends Construct {
 
     // Public browser client: no secret. USER_AUTH for passkeys; SRP for passwords.
     this.client = this.userPool.addClient("Spa", {
-      userPoolClientName: `relay-spa-${cfg.stage}`,
+      userPoolClientName: `pivot-spa-${cfg.stage}`,
       generateSecret: false,
       // Custom UI calls the Cognito API directly: no hosted UI, no OAuth redirects.
       disableOAuth: true,

@@ -113,3 +113,4 @@ ul.sessions p { font-size: 13px; }
   .rows .row .meta, .rows .row .pri { display: none; }
   .about { grid-template-columns: 1fr; }
 }
+.unmet { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; color: var(--muted); }

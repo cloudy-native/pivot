@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run a DB op on a stage via the relay-<stage>-ops Lambda.
+# Run a DB op on a stage via the pivot-<stage>-ops Lambda.
 #   scripts/ops.sh dev migrate
 #   scripts/ops.sh dev reset you@example.com   # wipe + reseed that user's workspace
 #   scripts/ops.sh dev reset                   # every workspace on the stage
@@ -17,7 +17,7 @@ out=$(mktemp)
 trap 'rm -f "$out"' EXIT
 aws lambda invoke \
   --region "${RELAY_REGION:-us-east-1}" \
-  --function-name "relay-$stage-ops" \
+  --function-name "pivot-$stage-ops" \
   --cli-binary-format raw-in-base64-out \
   --cli-read-timeout 360 \
   --payload "$payload" \

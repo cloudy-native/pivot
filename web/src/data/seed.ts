@@ -231,6 +231,7 @@ export function seed(): Seed {
     rules: p.rules ?? "",
     createdAt: iso(t0 - p.ageDays * day),
     activeAt: iso(t0 - p.idle * day + 9 * hour),
+    checkWarnings: true,
   }));
   const byId = Object.fromEntries(projects.map((p) => [p.id, p]));
 

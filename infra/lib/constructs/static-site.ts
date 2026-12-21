@@ -66,7 +66,7 @@ export class StaticSite extends Construct {
 
     // OACs and response headers policies are account-global and CDK's default
     // names ignore the region: name them per stage + region (same rule as Web).
-    const prefix = `relay-website-${cfg.stage}-${Stack.of(this).region}`;
+    const prefix = `pivot-website-${cfg.stage}-${Stack.of(this).region}`;
     const oac = new S3OriginAccessControl(this, "Oac", { originAccessControlName: prefix });
 
     const headers = new ResponseHeadersPolicy(this, "Headers", {
@@ -94,7 +94,7 @@ export class StaticSite extends Construct {
     });
 
     this.distribution = new Distribution(this, "Cdn", {
-      comment: `Relay website (${cfg.stage})`,
+      comment: `Pivot website (${cfg.stage})`,
       defaultRootObject: "index.html",
       priceClass: PriceClass.PRICE_CLASS_100,
       httpVersion: HttpVersion.HTTP2_AND_3,

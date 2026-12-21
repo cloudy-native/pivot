@@ -259,6 +259,7 @@ export function createIdbRepository(): Repository {
           rules: input.rules ?? "",
           createdAt: t,
           activeAt: t,
+          checkWarnings: true,
         };
         s.projects.put(p);
         return p;

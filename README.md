@@ -2,13 +2,13 @@
 
 A tracker for one person's AI-agent projects, with MCP front and center. Serverless AWS; idle cost is ~$0: everything bills per request.
 
-(The repo, crates and CDK stacks still carry the old name, Relay. Renaming them is a separate step.)
+(The repo and crates keep the old name, Relay. The CDK stacks are `Pivot-<stage>` and `PivotSite-<stage>`; the old `Relay-*` stacks can be destroyed once Pivot is up.)
 
 ## The model
 
 - **Project**, with a lifecycle stage: Spark (idea) → Exploring → Building → Shipped, plus Paused (wake date or condition), Abandoned (with the reason, so it's revivable) and Retired. Each has a **brief** and **rules** that every agent session reads first, and its own **idle window** (default 14 days): Home and the agent's daily standup flag a live project idle past it and recommend pause, abandon or retire.
 - **Track**: an optional line of work inside a project (Plugin, Website, Launch media). **Milestone**: a named target with a date.
-- **Task** or **bug**: Later → Ready → Doing → Needs you (with *where*: "Windows laptop") → Verify → Done, or Dropped (with a reason or the task that supersedes it). **Done when** checks need evidence before Done, unless a resolution says why not.
+- **Task** or **bug**: Later → Ready → Doing → Needs you (with *where*: "Windows laptop") → Verify → Done, or Dropped (with a reason or the task that supersedes it). **Done when** checks take evidence; closing without it asks first (the app) or returns a warning (MCP), unless the project mutes check warnings.
 - **Places**: where a project's work lives (local folder per device, git remote, iCloud/OneDrive folder, S3, live site), each with a description. Agents check in by git remote, then by path.
 - **Artifacts**: outputs worth finding again (builds, docs, videos, sites), tied to a task, milestone and session, with status and expiry.
 - **Sessions** and the **work log**: each agent session, what it did, on which device and branch, and what it cost. **Today**: a must/stretch plan; unfinished items carry over.
@@ -33,16 +33,16 @@ Tools: `checkin` (find the project by repo, start a session, get brief, rules, p
 | `services/worker` | Rust SQS worker for domain events (partial batch failures, DLQ) |
 | `services/jira` | Read-only Jira Cloud client: GET-only transport, endpoint allowlist, ADF to Markdown, mapping rules, token sealing |
 | `services/importer` | Jira import jobs (shared with the API) and the importer Lambda (SQS, resumable steps) |
-| `infra` | AWS CDK (TypeScript): one `Relay-<stage>` stack per stage, `dev` and `prod` |
+| `infra` | AWS CDK (TypeScript): one `Pivot-<stage>` stack per stage, `dev` and `prod` |
 | `web` | SolidJS 2 SPA (Vite, Amplify Auth): sign-in, MFA, passkeys, and Pivot (Home, projects, board, Ideas, Shelf, task panel, command bar, agent tokens) on the API, or offline on IndexedDB |
 
-## Per stage (`Relay-dev`, `Relay-prod`)
+## Per stage (`Pivot-dev`, `Pivot-prod`)
 
 - CloudFront + private S3 (OAC) for the SPA; `/api/*` proxied to the HTTP API (same origin, no CORS)
 - API Gateway HTTP API, throttled, to the API Lambda (arm64, `provided.al2023`). `GET /api/health` is public; the rest of `/api` needs a Cognito ID token (JWT authorizer)
 - Aurora Serverless v2 PostgreSQL 17 (pgvector), 0 ACU minimum with auto-pause (dev 5 min, prod 30 min), Data API only: Lambdas stay out of the VPC (isolated subnets, no NAT). First request after a pause gets a 503 for ~15 s; the SPA shows "Waking the database" and retries
 - Row-level security: request traffic runs as role `relay_app` with `app.ws` set per transaction. A user's first API call creates their personal workspace and seeds the demo project
-- EventBridge bus `relay-<stage>`; rule `source: relay.*` to an SQS work queue + DLQ, drained by the worker
+- EventBridge bus `pivot-<stage>`; rule `source: relay.*` to an SQS work queue + DLQ, drained by the worker
 - Cognito user pool (Essentials plan, free to 10k MAU): email sign-up, password or passkey sign-in, optional TOTP MFA. Passkey relying party is the CloudFront domain. The SPA reads pool ids from `/config.json`, written by CDK
 - Jira importer: its own SQS queue (+ DLQ) feeding the importer Lambda (5 min, 2 at a time); a Secrets Manager secret holds the key that seals Jira API tokens
 - Logs with fixed retention; no NAT, RDS Proxy, KMS keys, or provisioned concurrency. Idle cost: Aurora storage plus two Secrets Manager secrets (~$0.80/month)
@@ -65,7 +65,7 @@ cd infra && bun install && bun run test
 cd infra && bun run build:lambdas && bun run build:web && bun run synth
 cd web && bun run dev                                 # prototype, no sign-in, data in IndexedDB
 cd web && bun run seed:export                         # after editing src/data/seed.ts (the server seed is generated from it)
-cd web && cp .env.example .env.local && bun run dev   # with sign-in: fill in pool ids from Relay-dev outputs
+cd web && cp .env.example .env.local && bun run dev   # with sign-in: fill in pool ids from Pivot-dev outputs
 cd infra && bun run diff:dev
 ```
 

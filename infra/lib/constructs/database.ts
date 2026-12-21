@@ -67,8 +67,8 @@ export class Database extends Construct {
 
     this.ops = new RustFunction(this, "Ops", {
       codeDir: props.opsCodeDir,
-      functionName: `relay-${cfg.stage}-ops`,
-      description: `Relay DB ops: migrate, reset demo data (${cfg.stage})`,
+      functionName: `pivot-${cfg.stage}-ops`,
+      description: `Pivot DB ops: migrate, reset demo data (${cfg.stage})`,
       memorySize: 256,
       timeout: Duration.minutes(5),
       logRetention: cfg.logRetention,

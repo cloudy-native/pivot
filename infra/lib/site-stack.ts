@@ -21,7 +21,7 @@ export class SiteStack extends Stack {
   constructor(scope: Construct, id: string, props: SiteStackProps) {
     super(scope, id, props);
     this.site = new StaticSite(this, "Site", { cfg: props.cfg, siteDir: props.siteDir, domain: props.domain });
-    Tags.of(this).add("app", "relay");
+    Tags.of(this).add("app", "pivot");
     Tags.of(this).add("stage", props.cfg.stage);
     Tags.of(this).add("component", "website");
   }

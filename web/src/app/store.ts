@@ -1,7 +1,7 @@
 import { createMemo, createSignal, createStore, snapshot } from "solid-js";
 import { createRepository, onWaking } from "../data/backend";
 import { withLatency, type Repository } from "../data/repo";
-import { applyIssue, applyStage, pulse, todayIn } from "../data/rules";
+import { applyIssue, applyStage, pulse, todayIn, unmetChecks } from "../data/rules";
 import type {
   Artifact,
   Comment,
@@ -133,6 +133,7 @@ export type Overlay =
   | { kind: "newProject"; stage?: Project["stage"] }
   | { kind: "stage"; projectId: string; stage: Project["stage"] }
   | { kind: "help" }
+  | { kind: "doneWarn"; issueId: string; patch: IssuePatch; undo?: string | false }
   | { kind: "pick"; field: "status" | "priority"; issueId: string };
 export const [overlay, setOverlay] = createSignal<Overlay | null>(null);
 export type PanelFocus = "summary" | "comment";
@@ -217,12 +218,27 @@ const touch = (projectId: string) =>
 
 // ---------- Issues ----------
 
-export function updateIssue(id: string, patch: IssuePatch, opts: { undo?: string | false; silent?: boolean } = {}) {
+export function updateIssue(
+  id: string,
+  patch: IssuePatch,
+  opts: { undo?: string | false; silent?: boolean; confirmed?: boolean } = {},
+) {
   const cur = db.issues[id];
   if (!cur) return;
   const plain = snapshot(cur) as Issue;
   const r = applyIssue(plain, patch);
   if ("error" in r) return void toast(r.error, undefined, true);
+  // Closing with unmet Done-when checks: ask first, unless muted for the project.
+  const next = r.next as Issue;
+  if (
+    !opts.confirmed &&
+    next.status === "done" &&
+    plain.status !== "done" &&
+    !next.resolution &&
+    unmetChecks(next).length &&
+    db.projects[next.projectId]?.checkWarnings !== false
+  )
+    return void setOverlay({ kind: "doneWarn", issueId: id, patch, undo: opts.undo });
   const keys = Object.keys(r.next).filter((k) => JSON.stringify(r.next[k as keyof Issue]) !== JSON.stringify(plain[k as keyof Issue]));
   if (!keys.length) return Promise.resolve(plain);
   const prev = Object.fromEntries(keys.map((k) => [k, plain[k as keyof Issue]])) as IssuePatch;

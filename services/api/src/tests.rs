@@ -233,16 +233,25 @@ async fn issue_lifecycle() {
         (StatusCode::OK, Some("Mac"))
     );
 
-    // Done needs evidence or a resolution.
-    let (s, e) = c
+    // Closing with unmet Done-when checks is allowed (the clients warn).
+    let (s, d) = c
         .call(
             "PATCH",
             &format!("/api/issues/{id}"),
             Some(json!({ "status": "done" })),
         )
         .await;
-    assert_eq!(s, StatusCode::BAD_REQUEST);
-    assert!(e["message"].as_str().unwrap().contains("Done-when"), "{e}");
+    assert_eq!(
+        (s, d["status"].as_str()),
+        (StatusCode::OK, Some("done")),
+        "{d}"
+    );
+    c.call(
+        "PATCH",
+        &format!("/api/issues/{id}"),
+        Some(json!({ "status": "doing" })),
+    )
+    .await;
     let (s, done) = c
         .call(
             "PATCH",
@@ -1112,13 +1121,27 @@ async fn mcp_session_end_to_end() {
         (Some("needs_you"), Some("Apple developer account"))
     );
 
-    // Done is refused without evidence; verify with evidence closes it.
-    let (err, msg) = tool(&c.app, &token, &sid, "done", json!({ "task": key })).await;
-    assert!(err, "{msg}");
+    // Done without evidence closes with a warning naming the unmet checks.
+    let (err, r) = tool(&c.app, &token, &sid, "done", json!({ "task": key })).await;
+    assert!(!err, "{r}");
+    assert!(
+        r["warning"].as_str().unwrap_or("").contains("2 Done-when"),
+        "{r}"
+    );
+    tool(
+        &c.app,
+        &token,
+        &sid,
+        "update",
+        json!({ "task": key, "status": "doing" }),
+    )
+    .await;
+    // Verify with evidence closes it, no warning.
     let (err, r) = tool(&c.app, &token, &sid, "verify", json!({ "task": key, "close": true, "evidence": [
         { "check": 1, "evidence": "opened on a clean Mac" }, { "check": "stapled", "evidence": "stapler validate ok" }] })).await;
     assert!(!err, "{r}");
     assert_eq!(r["status"], "done");
+    assert!(r.get("warning").is_none(), "{r}");
 
     let (_, d) = tool(&c.app, &token, &sid, "get", json!({ "task": key })).await;
     let logs: Vec<_> = d["comments"]

@@ -1,8 +1,9 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
-import type { IssueType, Project, Stage, Status } from "../data/types";
+import { unmetChecks } from "../data/rules";
+import type { IssuePatch, IssueType, Project, Stage, Status } from "../data/types";
 import { ACTIVE_STAGES, STAGE_HINT, STAGE_LABEL, STAGES } from "../data/types";
 import { Modal } from "./bits";
-import { createIssue, createProject, db, openProject, projects, projectTracks, setCursor, setOverlay, updateProject } from "./store";
+import { createIssue, createProject, db, openIssue, openProject, projects, projectTracks, setCursor, setOverlay, updateIssue, updateProject } from "./store";
 
 /** C opens, ⏎ creates, "create another" keeps it open. */
 export function QuickCreate(props: { projectId?: string; trackId?: string | null; status?: Status }) {
@@ -174,6 +175,45 @@ export function StageDialog(props: { projectId: string; stage: Stage }) {
             Cancel
           </button>
           <button type="submit">Move to {STAGE_LABEL[stage()]}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Closing a task whose Done-when checks lack evidence: close anyway, mute, or go add evidence. */
+export function DoneWarning(props: { issueId: string; patch: IssuePatch; undo?: string | false }) {
+  const issue = () => db.issues[props.issueId];
+  const unmet = () => {
+    const i = issue();
+    return i ? unmetChecks({ doneWhen: props.patch.doneWhen ?? i.doneWhen }) : [];
+  };
+  const close = () => setOverlay(null);
+  const done = (mute: boolean) => {
+    const i = issue();
+    close();
+    if (!i) return;
+    if (mute) updateProject(i.projectId, { checkWarnings: false });
+    updateIssue(i.id, props.patch, { undo: props.undo, confirmed: true });
+  };
+  return (
+    <Modal onClose={close} label="Close with unmet checks" class="create">
+      <form onSubmit={(e) => (e.preventDefault(), done(false))}>
+        <h2>
+          Close {issue()?.key} without evidence for {unmet().length} check{unmet().length === 1 ? "" : "s"}?
+        </h2>
+        <ul class="unmet">
+          <For each={unmet()}>{(c) => <li>○ {c.text}</li>}</For>
+        </ul>
+        <div class="row-fields">
+          <button type="button" class="ghost" onClick={() => (close(), openIssue(props.issueId))}>
+            Add evidence
+          </button>
+          <span class="spacer" />
+          <button type="button" class="ghost" title={`Stop asking for ${db.projects[issue()?.projectId ?? ""]?.name}; turn back on in About`} onClick={() => done(true)}>
+            Close, and don't ask again for this project
+          </button>
+          <button type="submit">Close anyway</button>
         </div>
       </form>
     </Modal>

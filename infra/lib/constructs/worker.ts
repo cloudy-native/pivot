@@ -20,7 +20,7 @@ export class Worker extends Construct {
     const { cfg } = props;
     this.handler = new RustFunction(this, "Handler", {
       codeDir: props.codeDir,
-      description: `Relay event worker (${cfg.stage})`,
+      description: `Pivot event worker (${cfg.stage})`,
       memorySize: 256,
       timeout: Duration.seconds(30),
       logRetention: cfg.logRetention,

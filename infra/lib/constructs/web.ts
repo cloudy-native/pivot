@@ -64,12 +64,12 @@ export class Web extends Construct {
     // OACs are global (account-wide) and CDK's default name ignores the region,
     // so the same stack in a second region collides. Name it per stage+region.
     const oac = new S3OriginAccessControl(this, "Oac", {
-      originAccessControlName: `relay-${cfg.stage}-${Stack.of(this).region}-site`,
+      originAccessControlName: `pivot-${cfg.stage}-${Stack.of(this).region}-site`,
     });
 
     const apiOrigin = new HttpOrigin(apiDomain);
     this.distribution = new Distribution(this, "Cdn", {
-      comment: `Relay web (${cfg.stage})`,
+      comment: `Pivot web (${cfg.stage})`,
       defaultRootObject: "index.html",
       priceClass: PriceClass.PRICE_CLASS_100,
       httpVersion: HttpVersion.HTTP2_AND_3,

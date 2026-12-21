@@ -9,7 +9,7 @@ import { Home, ProjectShelf } from "./Home";
 import { Import } from "./Import";
 import { IssuePanel } from "./IssuePanel";
 import { ProjectView } from "./ProjectView";
-import { NewProject, QuickCreate, StageDialog } from "./QuickCreate";
+import { DoneWarning, NewProject, QuickCreate, StageDialog } from "./QuickCreate";
 import { Settings } from "./Settings";
 import {
   current,
@@ -230,6 +230,9 @@ function Overlays(props: { o: Overlay; hasAuth: boolean }) {
       </Match>
       <Match when={props.o.kind === "help"}>
         <Help />
+      </Match>
+      <Match when={props.o.kind === "doneWarn" && (props.o as Extract<Overlay, { kind: "doneWarn" }>)}>
+        {(o) => <DoneWarning issueId={o().issueId} patch={o().patch} undo={o().undo} />}
       </Match>
       <Match when={props.o.kind === "pick" && (props.o as Extract<Overlay, { kind: "pick" }>)}>
         {(o) => <Picker field={o().field} issueId={o().issueId} />}

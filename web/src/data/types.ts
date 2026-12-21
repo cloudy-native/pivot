@@ -103,10 +103,12 @@ export interface Project {
   createdAt: string;
   /** Last write to anything in the project. */
   activeAt: string;
+  /** Warn when a task closes with Done-when checks that lack evidence. */
+  checkWarnings: boolean;
 }
 
 export type ProjectPatch = Partial<
-  Pick<Project, "name" | "stage" | "stageNote" | "wakeOn" | "idleDays" | "brief" | "rules">
+  Pick<Project, "name" | "stage" | "stageNote" | "wakeOn" | "idleDays" | "brief" | "rules" | "checkWarnings">
 >;
 export type NewProject = Partial<Pick<Project, "key" | "stage" | "stageNote" | "brief" | "rules" | "idleDays">> & {
   id?: string;

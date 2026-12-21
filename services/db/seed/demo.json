@@ -26,7 +26,8 @@
    "brief": "A wavetable synth plugin (VST3, AU, CLAP) with an AI patch generator. 1.0 is out; 2.0 adds the generator and a resizable editor.",
    "rules": "Do not trigger hosted CI to test fixes: batch them and run on my say-so.\nRelease builds are signed on the Mac only.\nNever push tags without asking.",
    "createdAt": -5184000000,
-   "activeAt": 32400000
+   "activeAt": 32400000,
+   "checkWarnings": true
   },
   {
    "id": "p2",
@@ -41,7 +42,8 @@
    "brief": "An agent that plans a week of dinners from what is in the fridge photo. Prototype in a notebook first.",
    "rules": "",
    "createdAt": -777600000,
-   "activeAt": -54000000
+   "activeAt": -54000000,
+   "checkWarnings": true
   },
   {
    "id": "p3",
@@ -56,7 +58,8 @@
    "brief": "A printed book of 2026: agents sort and caption photos, I pick and lay out.",
    "rules": "",
    "createdAt": -3888000000,
-   "activeAt": -1609200000
+   "activeAt": -1609200000,
+   "checkWarnings": true
   },
   {
    "id": "p4",
@@ -71,7 +74,8 @@
    "brief": "A small NNUE chess engine, trained on self-play.",
    "rules": "",
    "createdAt": -6912000000,
-   "activeAt": -2559600000
+   "activeAt": -2559600000,
+   "checkWarnings": true
   },
   {
    "id": "p5",
@@ -86,7 +90,8 @@
    "brief": "",
    "rules": "",
    "createdAt": -10368000000,
-   "activeAt": -4287600000
+   "activeAt": -4287600000,
+   "checkWarnings": true
   },
   {
    "id": "p6",
@@ -101,7 +106,8 @@
    "brief": "Summaries of the five podcasts I never finish, with timestamps to jump in.",
    "rules": "",
    "createdAt": -172800000,
-   "activeAt": -140400000
+   "activeAt": -140400000,
+   "checkWarnings": true
   },
   {
    "id": "p7",
@@ -116,7 +122,8 @@
    "brief": "Astro site, replaced by the studio site.",
    "rules": "",
    "createdAt": -17280000000,
-   "activeAt": -7743600000
+   "activeAt": -7743600000,
+   "checkWarnings": true
   }
  ],
  "tracks": [

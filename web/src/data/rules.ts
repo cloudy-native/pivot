@@ -16,17 +16,13 @@ export function applyIssue(cur: Issue | null, patch: IssuePatch): { next: Partia
   next.status = LEGACY[next.status] ?? next.status;
   if (next.status !== "needs_you") next.needsWhere = null;
   const entering = (s: Issue["status"]) => next.status === s && cur?.status !== s;
-  if (entering("done") && !next.resolution) {
-    const unmet = (next.doneWhen ?? []).filter((c) => !c.evidence?.trim()).length;
-    if (unmet)
-      return {
-        error: `${unmet} Done-when check(s) on ${next.key} have no evidence: add evidence, or close with a resolution saying why`,
-      };
-  }
   if (entering("dropped") && !next.resolution && !next.supersededBy && !next.external)
     return { error: `Say why ${next.key} is dropped, or name the task that supersedes it` };
   return { next };
 }
+
+/** Done-when checks without evidence. Closing with these is allowed, with a warning. */
+export const unmetChecks = (i: Pick<Issue, "doneWhen">) => i.doneWhen.filter((c) => !c.evidence?.trim());
 
 /** Check a stage change as the server's check_stage trigger does. */
 export function applyStage(cur: Project, patch: ProjectPatch): { next: Project } | { error: string } {

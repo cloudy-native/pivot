@@ -29,7 +29,9 @@ ALTER TABLE projects
   -- Standing instructions every agent session reads first.
   ADD COLUMN rules text NOT NULL DEFAULT '' CHECK (length(rules) <= 10000),
   ADD COLUMN created_at timestamptz NOT NULL DEFAULT now(),
-  ADD COLUMN active_at timestamptz NOT NULL DEFAULT now();
+  ADD COLUMN active_at timestamptz NOT NULL DEFAULT now(),
+  -- Warn when a task closes with Done-when checks that lack evidence (mutable per project).
+  ADD COLUMN check_warnings boolean NOT NULL DEFAULT true;
 
 -- ---------- Tracks and milestones ----------
 
@@ -87,11 +89,10 @@ ALTER TABLE issues ADD CONSTRAINT issues_status_check
 CREATE INDEX issues_track ON issues (workspace_id, track_id);
 CREATE INDEX issues_status ON issues (workspace_id, status);
 
--- Old status names (importer, older clients) map to the new flow. Done needs
--- evidence on every Done-when check, or a resolution saying why not.
+-- Old status names (importer, older clients) map to the new flow. Closing
+-- with unmet Done-when checks is allowed; clients warn (unless the project
+-- mutes check warnings). Dropping needs a reason or a successor.
 CREATE FUNCTION normalize_issue() RETURNS trigger LANGUAGE plpgsql AS $$
-DECLARE
-  unmet integer;
 BEGIN
   NEW.status := CASE NEW.status
     WHEN 'todo' THEN 'ready'
@@ -100,14 +101,6 @@ BEGIN
     ELSE NEW.status END;
   IF NEW.status <> 'needs_you' THEN
     NEW.needs_where := NULL;
-  END IF;
-  IF NEW.status = 'done' AND (TG_OP = 'INSERT' OR OLD.status <> 'done') AND NEW.resolution = '' THEN
-    SELECT count(*) INTO unmet FROM jsonb_array_elements(NEW.done_when) c
-      WHERE COALESCE(trim(c->>'evidence'), '') = '';
-    IF unmet > 0 THEN
-      RAISE EXCEPTION '% Done-when check(s) on % have no evidence: add evidence, or close with a resolution saying why', unmet, NEW.key
-        USING ERRCODE = 'check_violation';
-    END IF;
   END IF;
   IF NEW.status = 'dropped' AND (TG_OP = 'INSERT' OR OLD.status <> 'dropped')
      AND NEW.resolution = '' AND NEW.superseded_by IS NULL AND NEW.external IS NULL THEN
@@ -289,7 +282,7 @@ CREATE OR REPLACE FUNCTION project_json(p projects) RETURNS jsonb LANGUAGE sql S
   SELECT jsonb_build_object('id', p.id, 'key', p.key, 'name', p.name, 'nextNumber', p.next_number,
     'stage', p.stage, 'stageNote', p.stage_note, 'stageAt', iso(p.stage_at),
     'wakeOn', p.wake_on, 'idleDays', p.idle_days, 'brief', p.brief, 'rules', p.rules,
-    'createdAt', iso(p.created_at), 'activeAt', iso(p.active_at))
+    'checkWarnings', p.check_warnings, 'createdAt', iso(p.created_at), 'activeAt', iso(p.active_at))
 $$;
 
 CREATE FUNCTION track_json(t tracks) RETURNS jsonb LANGUAGE sql STABLE AS $$

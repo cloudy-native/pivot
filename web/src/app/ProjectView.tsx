@@ -331,6 +331,10 @@ function About(props: { project: Project }) {
           />
           <span class="muted small">days without activity before the standup asks what to do with it</span>
         </label>
+        <label class="check">
+          <input type="checkbox" checked={p().checkWarnings} onChange={(e) => updateProject(p().id, { checkWarnings: e.currentTarget.checked })} />
+          Ask before closing a task whose Done-when checks lack evidence
+        </label>
       </section>
 
       <section class="box">

@@ -330,7 +330,7 @@ fn tools() -> Vec<Value> {
         tool(
             "done",
             "Done",
-            "Close a task. Every Done-when check needs evidence, or give a resolution saying why not.",
+            "Close a task. Each Done-when check should have evidence (see verify); closing without it returns a warning to pass on, unless you give a resolution saying why.",
             json!({ "task": task.clone(), "resolution": s("Why it is closed with unmet checks") }),
             &["task"],
             false,
@@ -593,9 +593,35 @@ fn short(i: &Value) -> Value {
 }
 
 async fn patch(app: &App, call: &Call, id: Uuid, patch: Value) -> db::Result<Value> {
-    Ok(short(
-        &repo::update_issue(&app.db, call.ctx, id, &patch).await?,
-    ))
+    let saved = repo::update_issue(&app.db, call.ctx, id, &patch).await?;
+    let mut out = short(&saved);
+    // Closing with unmet checks is allowed, but the agent hears about it
+    // (unless the project mutes check warnings).
+    let unmet = unmet_checks(&saved);
+    if patch["status"] == "done"
+        && !unmet.is_empty()
+        && saved["resolution"].as_str().unwrap_or("").is_empty()
+        && let Some(project) = saved["projectId"].as_str().and_then(|s| s.parse().ok())
+        && pivot::check_warnings(&app.db, call.ctx, project).await?
+    {
+        out["warning"] = json!(format!(
+            "Closed with {} Done-when check(s) lacking evidence: {}. Add evidence with verify, or tell the person why.",
+            unmet.len(),
+            unmet.join("; ")
+        ));
+    }
+    Ok(out)
+}
+
+/// Texts of the Done-when checks that have no evidence.
+fn unmet_checks(issue: &Value) -> Vec<String> {
+    issue["doneWhen"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|c| c["evidence"].as_str().is_none_or(|e| e.trim().is_empty()))
+        .filter_map(|c| c["text"].as_str().map(str::to_owned))
+        .collect()
 }
 
 async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<Value> {

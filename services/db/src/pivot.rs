@@ -107,7 +107,8 @@ pub async fn create_project(db: &Db, ctx: Ctx, body: &Value) -> Result<Value> {
     })
 }
 
-/// Name, stage (with `stageNote`, `wakeOn`), idle window, brief, rules.
+/// Name, stage (with `stageNote`, `wakeOn`), idle window, brief, rules,
+/// whether closing with unmet Done-when checks warns.
 pub async fn update_project(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Result<Value> {
     only(
         patch,
@@ -119,6 +120,7 @@ pub async fn update_project(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Resul
             "idleDays",
             "brief",
             "rules",
+            "checkWarnings",
         ],
     )?;
     in_ws!(db, ctx, |tx| async {
@@ -132,13 +134,28 @@ pub async fn update_project(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Resul
                    wake_on = CASE WHEN b ? 'wakeOn' THEN CAST(b->>'wakeOn' AS date) ELSE wake_on END,
                    idle_days = CASE WHEN b ? 'idleDays' THEN CAST(b->>'idleDays' AS integer) ELSE idle_days END,
                    brief = CASE WHEN b ? 'brief' THEN COALESCE(b->>'brief', '') ELSE brief END,
-                   rules = CASE WHEN b ? 'rules' THEN COALESCE(b->>'rules', '') ELSE rules END
+                   rules = CASE WHEN b ? 'rules' THEN COALESCE(b->>'rules', '') ELSE rules END,
+                   check_warnings = CASE WHEN b ? 'checkWarnings' THEN CAST(b->>'checkWarnings' AS boolean) ELSE check_warnings END
                  FROM j WHERE id = CAST(:id AS uuid)
                  RETURNING CAST(project_json(projects) AS text)",
                 &[("patch", p(patch)), ("id", p(id))],
             )
             .await?,
         )
+    })
+}
+
+/// Does this project warn when a task closes with unmet Done-when checks?
+pub async fn check_warnings(db: &Db, ctx: Ctx, project: Uuid) -> Result<bool> {
+    in_ws!(db, ctx, |tx| async {
+        let v: Value = json(
+            tx.query(
+                "SELECT CAST(to_jsonb(check_warnings) AS text) FROM projects WHERE id = CAST(:id AS uuid)",
+                &[("id", p(project))],
+            )
+            .await?,
+        )?;
+        Ok(v != Value::Bool(false))
     })
 }
 

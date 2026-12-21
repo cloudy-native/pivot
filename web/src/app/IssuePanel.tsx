@@ -159,7 +159,7 @@ export function IssuePanel(props: { id: string }) {
               <span>Resolution</span>
               <textarea
                 rows={2}
-                placeholder={i().status === "dropped" ? "Why it was dropped" : "Why it can close with unmet checks"}
+                placeholder={i().status === "dropped" ? "Why it was dropped" : "Why it closes without evidence (optional)"}
                 value={i().resolution}
                 onBlur={(e) => e.currentTarget.value !== i().resolution && set({ resolution: e.currentTarget.value }, `${i().key} resolution`)}
               />

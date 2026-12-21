@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { applyIssue, applyStage, needsYouByPlace, projectKey, pulse, refKind, todayIn } from "../src/data/rules";
+import { applyIssue, applyStage, needsYouByPlace, projectKey, pulse, refKind, todayIn, unmetChecks } from "../src/data/rules";
 import { seed } from "../src/data/seed";
 import type { Issue, Project } from "../src/data/types";
 
@@ -7,16 +7,11 @@ const s = seed();
 const task = (over: Partial<Issue> = {}): Issue => ({ ...s.issues.find((i) => i.status === "ready")!, ...over });
 const project = (over: Partial<Project> = {}): Project => ({ ...s.projects[0], ...over });
 
-describe("Done-when gate", () => {
-  test("done needs evidence on every check", () => {
-    const t = task({ doneWhen: [{ text: "loads in Reaper", evidence: null }] });
-    const r = applyIssue(t, { status: "done" });
-    expect("error" in r && r.error).toContain("1 Done-when check(s)");
-  });
-  test("evidence or a resolution lets it close", () => {
-    const t = task({ doneWhen: [{ text: "loads in Reaper", evidence: null }] });
-    expect("next" in applyIssue(t, { status: "done", doneWhen: [{ text: "loads in Reaper", evidence: "screenshot" }] })).toBe(true);
-    expect("next" in applyIssue(t, { status: "done", resolution: "Reaper dropped Windows support" })).toBe(true);
+describe("Done-when checks", () => {
+  test("closing with unmet checks is allowed; unmetChecks lists them for the warning", () => {
+    const t = task({ doneWhen: [{ text: "loads in Reaper", evidence: null }, { text: "signed", evidence: "notarized" }] });
+    expect("next" in applyIssue(t, { status: "done" })).toBe(true);
+    expect(unmetChecks(t).map((c) => c.text)).toEqual(["loads in Reaper"]);
   });
   test("dropping needs a reason or a successor", () => {
     expect("error" in applyIssue(task(), { status: "dropped" })).toBe(true);
