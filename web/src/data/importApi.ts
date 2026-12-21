@@ -43,9 +43,31 @@ export interface ImportReport {
   parentsMissing: number;
   /** Start fresh: what is (or, in a preview, would be) deleted first. */
   removed?: { projects: number; tracks: number; tasks: number; comments: number; madeHere: number };
+  /** Re-keying: per project, its key and the tasks that (would) take it. */
+  rekey?: RekeyProject[];
   warnings: string[];
   warningCount: number;
   pages: number;
+}
+
+export interface RekeyProject {
+  id: string;
+  name: string;
+  key: string;
+  /** The key before a rename on demand. */
+  was?: string;
+  /** The import creates this project. */
+  new: boolean;
+  tasks: number;
+  renamed: number;
+  /** Examples: `from` becomes `${key}-${number}`. */
+  samples: { from: string; number: number }[];
+}
+
+/** rekey: give imported tasks their project's key (old keys stay as aliases). keys: project id -> new project key. */
+export interface ImportOptions {
+  rekey?: boolean;
+  keys?: Record<string, string>;
 }
 
 /** update: add new, refresh earlier imports. fresh: delete earlier imports first. */
@@ -59,6 +81,7 @@ export interface ImportJob {
   projects: string[];
   dryRun: boolean;
   mode: ImportMode;
+  options?: ImportOptions;
   status: JobStatus;
   phase: "setup" | "issues" | "links" | "done";
   report?: Partial<ImportReport>;
@@ -75,7 +98,13 @@ export interface ImportApi {
   disconnect(): Promise<void>;
   projects(): Promise<JiraProject[]>;
   /** confirm: for a real fresh run, the project keys typed back ("DIN, OPS"). */
-  start(projects: string[], dryRun: boolean, mode?: ImportMode, confirm?: string): Promise<ImportJob>;
+  start(
+    projects: string[],
+    dryRun: boolean,
+    mode?: ImportMode,
+    confirm?: string,
+    options?: ImportOptions,
+  ): Promise<ImportJob>;
   job(id: string): Promise<ImportJob>;
   resume(id: string): Promise<ImportJob>;
 }
@@ -87,8 +116,8 @@ export function createImportApi(call: ApiCall): ImportApi {
     connect: (site, email, token) => call("PUT", `${base}/connection`, { site, email, token }),
     disconnect: () => call("DELETE", `${base}/connection`),
     projects: () => call("GET", `${base}/projects`),
-    start: (projects, dryRun, mode = "update", confirm = "") =>
-      call("POST", `${base}/jobs`, { projects, dryRun, mode, confirm }),
+    start: (projects, dryRun, mode = "update", confirm = "", options = {}) =>
+      call("POST", `${base}/jobs`, { projects, dryRun, mode, confirm, ...options }),
     job: (id) => call("GET", `${base}/jobs/${id}`),
     resume: (id) => call("POST", `${base}/jobs/${id}/resume`),
   };

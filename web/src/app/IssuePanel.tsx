@@ -129,8 +129,15 @@ export function IssuePanel(props: { id: string }) {
                 <a href={x().url} target="_blank" rel="noopener noreferrer">
                   {x().key} ↗
                 </a>
+                <Show when={i().aliases?.filter((a) => a !== x().key.toUpperCase()).length}>
+                  {" "}
+                  · was {i().aliases!.filter((a) => a !== x().key.toUpperCase()).join(", ")}
+                </Show>
               </p>
             )}
+          </Show>
+          <Show when={!i().external && i().aliases?.length}>
+            <p class="muted small external">Was {i().aliases!.join(", ")}</p>
           </Show>
           <div class="statusrow">
             <select

@@ -9,9 +9,10 @@ use axum::{
     routing::{get, post, put},
 };
 use db::Error;
-use importer::{JobMsg, Services, store};
+use importer::{JobMsg, Services, rekey, store};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::collections::HashMap;
 use uuid::Uuid;
 
 pub fn routes() -> Router<App> {
@@ -133,6 +134,12 @@ struct Start {
     /// keys, as typed in the confirm dialog ("DIN", or "DIN, OPS").
     #[serde(default)]
     confirm: String,
+    /// Give imported tasks their project's key; old keys become aliases.
+    #[serde(default)]
+    rekey: bool,
+    /// With rekey: project id -> key to rename that project to first.
+    #[serde(default)]
+    keys: HashMap<Uuid, String>,
 }
 
 fn yes() -> bool {
@@ -173,11 +180,31 @@ async fn start(
             ))));
         }
     }
+    let renames: HashMap<Uuid, String> = s
+        .keys
+        .iter()
+        .map(|(id, k)| (*id, k.trim().to_ascii_uppercase()))
+        .collect();
+    if let Some(bad) = renames.values().find(|k| !rekey::valid_key(k)) {
+        return Err(ApiError(Error::BadRequest(format!(
+            "{bad} isn't a valid project key: 2 to 10 capital letters and digits, starting with a letter"
+        ))));
+    }
+    let mut seen = std::collections::HashSet::new();
+    if let Some(dup) = renames.values().find(|k| !seen.insert(*k)) {
+        return Err(ApiError(Error::BadRequest(format!(
+            "Two projects can't both be {dup}"
+        ))));
+    }
+    let options = rekey::Options {
+        rekey: s.rekey,
+        keys: if s.rekey { renames } else { HashMap::new() },
+    };
     let conn = store::connection(&app.db, ctx.ws)
         .await?
         .ok_or_else(|| ApiError(Error::BadRequest("Connect Jira first".into())))?;
     let job = store::create_job(
-        &app.db, ctx.ws, ctx.me, &conn.site, &keys, s.dry_run, s.mode,
+        &app.db, ctx.ws, ctx.me, &conn.site, &keys, s.dry_run, s.mode, &options,
     )
     .await?;
     let id: Uuid = job["id"]

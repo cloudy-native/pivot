@@ -1,6 +1,14 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
 import { importApi } from "../data/backend";
-import type { ImportJob, ImportMode, ImportReport, JiraConnection, JiraProject, Mapping } from "../data/importApi";
+import type {
+  ImportJob,
+  ImportMode,
+  ImportReport,
+  JiraConnection,
+  JiraProject,
+  Mapping,
+  RekeyProject,
+} from "../data/importApi";
 import { STATUS_LABEL, type Status } from "../data/types";
 import { load, openProject, toast } from "./store";
 
@@ -19,6 +27,10 @@ export function Import() {
   const [job, setJob] = createSignal<ImportJob | null>(null);
   const [preview, setPreview] = createSignal<ImportJob | null>(null);
   const [mode, setMode] = createSignal<ImportMode>("update");
+  /** Give imported tasks their project's key; old keys stay as aliases. */
+  const [rekey, setRekey] = createSignal(false);
+  /** Project id -> key typed in the preview (rename on demand). */
+  const [keyEdits, setKeyEdits] = createSignal<Record<string, string>>({});
   const [confirming, setConfirming] = createSignal(false);
   const [typed, setTyped] = createSignal("");
   const [busy, setBusy] = createSignal(false);
@@ -82,7 +94,10 @@ export function Import() {
   const start = (dryRun: boolean) =>
     guard(async () => {
       if (dryRun) setPreview(null);
-      const j = await api!.start(picked(), dryRun, mode(), mode() === "fresh" ? typed() : "");
+      const j = await api!.start(picked(), dryRun, mode(), mode() === "fresh" ? typed() : "", {
+        rekey: rekey(),
+        keys: rekey() ? renames() : {},
+      });
       setConfirming(false);
       setTyped("");
       setJob(j);
@@ -94,7 +109,38 @@ export function Import() {
   /** A preview of exactly these projects in this mode, so Import does what it showed. */
   const samePicks = () => {
     const p = preview();
-    return !!p && (p.mode ?? "update") === mode() && [...p.projects].sort().join() === [...picked()].sort().join();
+    return (
+      !!p &&
+      (p.mode ?? "update") === mode() &&
+      !!p.options?.rekey === rekey() &&
+      [...p.projects].sort().join() === [...picked()].sort().join()
+    );
+  };
+  const sameKeys = (a: Record<string, string> = {}, b: Record<string, string> = {}) =>
+    JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+  /** The preview was run with the keys now in the table, so its numbers hold. */
+  const keysPreviewed = () => !rekey() || sameKeys(preview()?.options?.keys, renames());
+  /** Keys changed in the preview table, upper case. */
+  const renames = () => {
+    const plan = preview()?.report?.rekey ?? [];
+    const out: Record<string, string> = {};
+    for (const [id, k] of Object.entries(keyEdits())) {
+      const key = k.trim().toUpperCase();
+      const p = plan.find((x) => x.id === id);
+      if (key && (!p || key !== (p.was ?? p.key))) out[id] = key;
+    }
+    return out;
+  };
+  /** Why the typed keys can't be used, if they can't. */
+  const keyProblem = () => {
+    if (!rekey()) return undefined;
+    const plan = preview()?.report?.rekey ?? [];
+    const finals = plan.map((p) => renames()[p.id] ?? p.key);
+    const bad = finals.find((k) => !KEY_RE.test(k));
+    if (bad !== undefined) return `${bad || "An empty key"} isn't a valid key: 2 to 10 capital letters and digits, starting with a letter.`;
+    const dup = finals.find((k, i) => finals.indexOf(k) !== i);
+    if (dup) return `Two projects can't both be ${dup}.`;
+    return undefined;
   };
   /** Something was imported before, so the mode choice matters. */
   const earlier = () =>
@@ -210,21 +256,42 @@ export function Import() {
                 </label>
               </fieldset>
             </Show>
+            <label class="check rekey">
+              <input
+                type="checkbox"
+                checked={rekey()}
+                onChange={(e) => (setRekey(e.currentTarget.checked), setKeyEdits({}), setConfirming(false))}
+              />
+              <span>
+                <b>Give tasks their project's key</b>{" "}
+                <span class="muted">
+                  · Jira keys follow the Jira project (DIN-12), even for tasks whose epic became its own project. This
+                  renames them in Jira order (PAY-1, PAY-2…). The old key stays on each task, so DIN-12 in a commit, PR or
+                  search still finds it. The preview lists each project's key; change any of them there.
+                </span>
+              </span>
+            </label>
             <div class="row-actions">
               <button
-                class={{ ghost: samePicks() }}
+                class={{ ghost: samePicks() && keysPreviewed() }}
                 disabled={busy() || running() || !picked().length}
                 onClick={() => start(true)}
               >
-                {running() && job()?.dryRun ? "Previewing…" : samePicks() ? "Preview again" : "1 · Preview (dry run)"}
+                {running() && job()?.dryRun
+                  ? "Previewing…"
+                  : samePicks() && keysPreviewed()
+                    ? "Preview again"
+                    : samePicks()
+                      ? "Preview with these keys"
+                      : "1 · Preview (dry run)"}
               </button>
               <Show
                 when={mode() === "fresh"}
                 fallback={
                   <button
                     class={{ ghost: !samePicks() }}
-                    disabled={busy() || running() || !samePicks()}
-                    title={samePicks() ? "" : "Preview these projects first"}
+                    disabled={busy() || running() || !samePicks() || !!keyProblem() || !keysPreviewed()}
+                    title={samePicks() ? (keyProblem() ?? "") : "Preview these projects first"}
                     onClick={() => start(false)}
                   >
                     {samePicks() ? `2 · Import ${preview()?.report?.issues ?? ""} issues` : "2 · Import"}
@@ -233,7 +300,7 @@ export function Import() {
               >
                 <button
                   class="ghost dangerbtn"
-                  disabled={busy() || running() || !samePicks() || confirming()}
+                  disabled={busy() || running() || !samePicks() || confirming() || !!keyProblem() || !keysPreviewed()}
                   title={samePicks() ? "" : "Preview starting fresh first"}
                   onClick={() => setConfirming(true)}
                 >
@@ -246,7 +313,10 @@ export function Import() {
                   : running() && job()?.dryRun
                     ? "Previewing. Import unlocks when it finishes."
                     : samePicks()
-                      ? "Preview done. Check it below, then import."
+                      ? (keyProblem() ??
+                        (keysPreviewed()
+                          ? "Preview done. Check it below, then import."
+                          : "Keys changed. Preview again to check the new numbers."))
                       : preview()
                         ? "The choice changed since the preview. Preview again to unlock import."
                         : "Import unlocks after the preview."}
@@ -306,7 +376,13 @@ export function Import() {
               )}
             </Show>
             <Show when={(job()?.status === "done" ? job() : preview())?.report}>
-              {(r) => <ReportView report={r() as ImportReport} dry={(job()?.status === "done" ? job() : preview())!.dryRun} />}
+              {(r) => (
+                <ReportView
+                  report={r() as ImportReport}
+                  dry={(job()?.status === "done" ? job() : preview())!.dryRun}
+                  keys={samePicks() && rekey() ? { edits: keyEdits(), set: (id, k) => setKeyEdits({ ...keyEdits(), [id]: k }) } : undefined}
+                />
+              )}
             </Show>
           </section>
         </Show>
@@ -324,6 +400,7 @@ export function Import() {
                       <td>
                         {j.dryRun ? "Preview" : "Import"}
                         {j.mode === "fresh" ? " (start fresh)" : ""}
+                        {j.options?.rekey ? ", re-keyed" : ""}
                       </td>
                       <td>
                         {j.status}
@@ -404,7 +481,15 @@ function Progress(props: { job: ImportJob }) {
   );
 }
 
-function ReportView(props: { report: ImportReport; dry: boolean }) {
+/** Mirrors projects.key's check. */
+const KEY_RE = /^[A-Z][A-Z0-9]{1,9}$/;
+
+interface KeyEditor {
+  edits: Record<string, string>;
+  set: (id: string, key: string) => void;
+}
+
+function ReportView(props: { report: ImportReport; dry: boolean; keys?: KeyEditor }) {
   const r = () => props.report;
   const users = () => Object.values(r().users ?? {});
   const verb = () => (props.dry ? "would" : "did");
@@ -450,6 +535,9 @@ function ReportView(props: { report: ImportReport; dry: boolean }) {
           </p>
         )}
       </For>
+      <Show when={r().rekey?.length}>
+        <RekeyTable plan={r().rekey!} dry={props.dry} keys={props.dry ? props.keys : undefined} />
+      </Show>
       <div class="maps">
         <MapTable title="Issue types" map={r().types} label={(v) => v} />
         <MapTable title="Statuses" map={r().statuses} label={(v) => STATUS_LABEL[v as Status] ?? v} />
@@ -468,6 +556,81 @@ function ReportView(props: { report: ImportReport; dry: boolean }) {
           </ul>
         </details>
       </Show>
+    </div>
+  );
+}
+
+/** Re-keying: each project's key, editable in a preview, with examples. */
+function RekeyTable(props: { plan: RekeyProject[]; dry: boolean; keys?: KeyEditor }) {
+  const key = (p: RekeyProject) => (props.keys?.edits[p.id] ?? p.key).trim().toUpperCase();
+  const total = () => props.plan.reduce((n, p) => n + p.renamed, 0);
+  return (
+    <div class="rekeyplan">
+      <h4>
+        Task keys: {total()} {total() === 1 ? "task" : "tasks"} {props.dry ? "would take" : "took"} their project's key
+      </h4>
+      <table class="maptable">
+        <thead>
+          <tr>
+            <th>Project</th>
+            <th>Key</th>
+            <th>Tasks</th>
+            <th>Renamed</th>
+            <th>For example</th>
+          </tr>
+        </thead>
+        <tbody>
+          <For each={props.plan}>
+            {(p) => (
+              <tr>
+                <td>
+                  {p.name}
+                  <Show when={p.new}>
+                    <span class="muted small"> · new</span>
+                  </Show>
+                </td>
+                <td>
+                  <Show when={props.keys} fallback={<b>{p.key}</b>}>
+                    {(k) => (
+                      <input
+                        class={{ keyinput: true, bad: !KEY_RE.test(key(p)) }}
+                        value={k().edits[p.id] ?? p.key}
+                        title={p.was ? `Was ${p.was}` : "Type a new key to rename this project"}
+                        maxlength={10}
+                        size={8}
+                        spellcheck={false}
+                        autocomplete="off"
+                        aria-label={`Key for ${p.name}`}
+                        onInput={(e) => k().set(p.id, e.currentTarget.value.toUpperCase())}
+                      />
+                    )}
+                  </Show>
+                  <Show when={p.was}>
+                    <span class="muted small"> was {p.was}</span>
+                  </Show>
+                </td>
+                <td>{p.tasks}</td>
+                <td>{p.renamed}</td>
+                <td class="small">
+                  <For each={p.samples}>
+                    {(x, i) => (
+                      <>
+                        {i() ? ", " : ""}
+                        {x.from} → {key(p)}-{x.number}
+                      </>
+                    )}
+                  </For>
+                  <Show when={p.renamed > p.samples.length}>, …</Show>
+                </td>
+              </tr>
+            )}
+          </For>
+        </tbody>
+      </table>
+      <p class="muted small">
+        Old keys stay on each task as aliases. A changed key renames the project too; its tasks are numbered from 1 after
+        any that already carry the new key.
+      </p>
     </div>
   );
 }

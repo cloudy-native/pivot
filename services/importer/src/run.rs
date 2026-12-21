@@ -5,6 +5,7 @@
 //! issue links, next issue numbers), `done`. A dry run reads everything the
 //! same way and writes nothing but its own job row.
 
+use crate::rekey::{self, Existing, Node, Options};
 use crate::report::{ProjectPlan, Report, UserPlan};
 use crate::{Error, JobMsg, Result, Services, open_jira, stable_id, store};
 use db::{Db, Tx, json, p};
@@ -42,6 +43,9 @@ pub struct Cursor {
     pub rank: u64,
     /// Rank ordering failed for this project (non-software project).
     pub order_by_key: bool,
+    /// A re-keying preview: what it read, to simulate the conversion.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub nodes: Vec<Node>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -108,6 +112,9 @@ struct Run {
     dry: bool,
     /// Start fresh: delete what earlier imports brought in first.
     fresh: bool,
+    options: Options,
+    /// The Jira project keys being imported.
+    keys: Vec<String>,
     /// Who started the job: reporter/author when Jira has none.
     me: Uuid,
     jira: Jira,
@@ -137,6 +144,8 @@ async fn run_claimed(
         site: job.site,
         dry: job.dry_run,
         fresh: job.mode == store::Mode::Fresh,
+        options: job.options.clone(),
+        keys: job.projects.clone(),
         me: job.created_by,
         jira,
         emails: member_emails(db, msg.ws).await?,
@@ -168,6 +177,9 @@ async fn run_claimed(
                     let r = db::pivot::convert(&mut *tx, run.ws).await;
                     let n = db::finish(tx, r).await?;
                     tracing::info!(job = %run.job, converted = n, "converted to Pivot's model");
+                }
+                if run.options.rekey {
+                    rekey(db, &run, &cur, &mut rep).await?;
                 }
                 cur.phase = Phase::Done;
                 save_only(db, &run, &cur, &rep).await?;
@@ -485,6 +497,21 @@ async fn page(db: &Db, run: &mut Run, cur: &mut Cursor, rep: &mut Report) -> Res
     for (i, issue) in page.issues.iter().enumerate() {
         let m = map::map_issue(issue, &cur.fields, &run.site);
         rep.issue(&m, cur.project);
+        if run.dry && run.options.rekey {
+            cur.nodes.push(Node {
+                id: stable_id(run.ws, &run.site, "issue", &m.jira_id),
+                jira: m.jira_id.clone(),
+                key: m.key.clone(),
+                parent: m.parent.clone(),
+                kind: m.kind.as_str().into(),
+                name: if m.kind.as_str() == "epic" {
+                    m.summary.clone()
+                } else {
+                    String::new()
+                },
+                project: cur.project,
+            });
+        }
         let assignee = m
             .assignee
             .as_ref()
@@ -730,6 +757,87 @@ async fn upsert(tx: &mut dyn Tx, sql: &str, rows: Vec<Value>) -> Result<()> {
         tx.exec(sql, &[("rows", p(Value::Array(chunk)))]).await?;
     }
     Ok(())
+}
+
+// ---------- re-keying ----------
+
+/// Give tasks in the imported projects their project's key (see `rekey`).
+/// A preview simulates the conversion from what it read; the real run plans
+/// from the database after converting, and applies the plan.
+async fn rekey(db: &Db, run: &Run, cur: &Cursor, rep: &mut Report) -> Result<()> {
+    let mut tx = db.begin_ws(run.ws).await?;
+    let r = async {
+        let mut now = existing(&mut *tx, run).await?;
+        let (projects, tasks) = if run.dry {
+            if run.fresh {
+                // Starting fresh deletes these first.
+                now = Existing {
+                    others: now.others,
+                    ..Default::default()
+                };
+            }
+            rekey::simulate(&cur.nodes, &now, rep)
+        } else {
+            (now.projects, now.tasks)
+        };
+        let plan = rekey::plan(&projects, &tasks, &run.options.keys, &now.others, rep);
+        if !run.dry {
+            upsert(
+                &mut *tx,
+                "UPDATE projects x SET key = r.key
+                 FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS r(id uuid, key text) WHERE x.id = r.id",
+                plan.project_keys.iter().map(|(id, key)| json!({"id": id, "key": key})).collect(),
+            )
+            .await?;
+            // The old key, and Jira's, become aliases.
+            upsert(
+                &mut *tx,
+                "UPDATE issues i SET key = r.key,
+                   aliases = i.aliases || ARRAY(SELECT DISTINCT k FROM unnest(ARRAY[upper(i.external->>'key'), upper(i.key)]) AS k
+                     WHERE k IS NOT NULL AND k <> upper(r.key) AND NOT (k = ANY (i.aliases)))
+                 FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS r(id uuid, key text) WHERE i.id = r.id",
+                plan.renames.iter().map(|(id, key)| json!({"id": id, "key": key})).collect(),
+            )
+            .await?;
+            upsert(
+                &mut *tx,
+                "UPDATE projects x SET next_number = r.next
+                 FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS r(id uuid, next integer) WHERE x.id = r.id",
+                plan.next.iter().map(|(id, next)| json!({"id": id, "next": next})).collect(),
+            )
+            .await?;
+        }
+        rep.rekey = Some(plan.summary);
+        Ok::<_, Error>(())
+    }
+    .await;
+    commit(tx, r).await
+}
+
+/// The projects an import touches (the Jira projects, epics turned into
+/// projects, and any project an imported task was moved to), their tasks
+/// and tracks, and every other project's key.
+async fn existing(tx: &mut dyn Tx, run: &Run) -> Result<Existing> {
+    let params = [("site", p(&run.site)), ("keys", p(json!(run.keys)))];
+    Ok(json(
+        tx.query(
+            &format!(
+                "WITH pr AS (
+                   SELECT x.id FROM projects x WHERE {FROM_KEYS}
+                   UNION SELECT x.project_id FROM issues x WHERE {FROM_KEYS})
+                 SELECT CAST(json_build_object(
+                   'projects', COALESCE((SELECT json_agg(json_build_object('id', p.id, 'name', p.name, 'key', p.key,
+                     'next', p.next_number) ORDER BY p.created_at, p.key) FROM projects p WHERE p.id IN (SELECT id FROM pr)), '[]'),
+                   'tasks', COALESCE((SELECT json_agg(json_build_object('id', i.id, 'project', i.project_id, 'key', i.key,
+                     'jira', i.external->>'key', 'created', iso(i.created_at))) FROM issues i
+                     WHERE i.project_id IN (SELECT id FROM pr)), '[]'),
+                   'tracks', COALESCE((SELECT json_agg(t.id) FROM tracks t WHERE t.project_id IN (SELECT id FROM pr)), '[]'),
+                   'others', COALESCE((SELECT json_agg(p.key) FROM projects p WHERE p.id NOT IN (SELECT id FROM pr)), '[]')) AS text)"
+            ),
+            &params,
+        )
+        .await?,
+    )?)
 }
 
 // ---------- links ----------
