@@ -15,6 +15,10 @@ pub const MIGRATIONS: &[(&str, &str)] = &[
     ),
     ("0004_import", include_str!("../migrations/0004_import.sql")),
     ("0005_pivot", include_str!("../migrations/0005_pivot.sql")),
+    (
+        "0006_project_external_kind",
+        include_str!("../migrations/0006_project_external_kind.sql"),
+    ),
 ];
 
 /// Apply pending migrations; returns the versions applied.
