@@ -1,202 +1,424 @@
-import type { Comment, Issue, IssueType, Priority, Snapshot, Sprint, Status, User } from "./types";
+import type {
+  Artifact,
+  Comment,
+  DoneCheck,
+  Issue,
+  IssueType,
+  Milestone,
+  Place,
+  Priority,
+  Project,
+  Session,
+  Snapshot,
+  Stage,
+  Status,
+  Track,
+  User,
+} from "./types";
 
 /**
- * Deterministic demo project: 5 epics, 3 sprints + backlog, 62 issues, 2 users.
- * Every row follows epic → story → task/bug (see hierarchy.ts).
+ * Deterministic demo workspace: one person running AI-agent projects at every
+ * stage of the lifecycle. Shows tracks, a milestone, "needs you" steps by
+ * place, Done-when checks, a carried-over Today plan, places and artifacts.
  */
 
-const P = "p1";
-// Alex is "me": preferences start empty so Settings is yours to fill in.
-// Sam's are filled in so the AI has a teammate's work style to cite.
 const users: User[] = [
-  { id: "u1", name: "Alex Rivera", initials: "AR", color: "#3b5bdb", priorities: "", workStyle: "", persona: null },
-  {
-    id: "u2",
-    name: "Sam Chen",
-    initials: "SC",
-    color: "#c2255c",
-    priorities: "Payments v2 cut-over before Black Friday. Keep duplicate and failed charges at zero.",
-    workStyle:
-      "I take backend, payments and performance work. Mornings are for deep work, so I prefer a few large tasks over many small ones. Pair with me on anything touching the payment service.",
-    persona: "engineer",
-  },
-];
-
-const EPICS: [string, string][] = [
-  ["Guest checkout", "Let shoppers buy without creating an account. Target: +8% conversion on mobile."],
-  ["Payments v2", "Wallet payments, saved cards and 3-D Secure 2 on the new payment service."],
-  ["Search and discovery", "Typo-tolerant search, filters and better zero-result pages."],
-  ["Order notifications", "Email and push for order lifecycle events with per-user preferences."],
-  ["Performance budget", "Hold LCP under 1.8s at p75 and JS under 150 KB on product pages."],
-];
-
-// [epic, type, summary, points, priority, labels]
-type Row = [number, IssueType, string, number | null, Priority, string[]?];
-const ROWS: Row[] = [
-  [0, "story", "Guest can enter shipping address without an account", 5, "high", ["checkout"]],
-  [0, "story", "Offer account creation after guest order completes", 3, "medium"],
-  [0, "task", "Add guest session token to cart service", 3, "high", ["backend"]],
-  [0, "bug", "Cart empties when guest refreshes on payment step", 2, "highest", ["checkout"]],
-  [0, "story", "Email lookup suggests sign-in for returning customers", 3, "medium"],
-  [0, "task", "Rate-limit guest order creation per IP", 2, "high", ["backend", "security"]],
-  [0, "story", "Guest order status page via emailed magic link", 5, "medium"],
-  [0, "task", "Analytics events for guest checkout funnel", 2, "low", ["analytics"]],
-  [0, "bug", "Postcode validation rejects valid Irish Eircodes", 1, "medium"],
-  [0, "task", "Copy review for guest checkout screens", 1, "low", ["design"]],
-  [0, "story", "Merge guest cart into account on sign-in", 3, "medium"],
-  [1, "story", "Pay with Apple Pay on product and cart pages", 8, "high", ["payments"]],
-  [1, "story", "Pay with Google Pay on Android Chrome", 5, "high", ["payments"]],
-  [1, "task", "Migrate card tokenization to payment service v2", 8, "highest", ["backend", "payments"]],
-  [1, "story", "Save card for next purchase with explicit consent", 5, "medium", ["payments"]],
-  [1, "task", "3-D Secure 2 challenge flow in an iframe", 5, "high", ["payments"]],
-  [1, "bug", "Declined card shows generic 500 page", 2, "highest", ["payments"]],
-  [1, "task", "Webhook handler for asynchronous payment capture", 3, "high", ["backend"]],
-  [1, "task", "Reconciliation report for finance (daily CSV)", 3, "low", ["backend"]],
-  [1, "bug", "Duplicate charge when user double-clicks Pay", 3, "highest", ["payments"]],
-  [1, "story", "Show card brand icon while typing card number", 1, "lowest", ["design"]],
-  [1, "task", "Load test payment service at 3x Black Friday peak", 5, "high", ["perf"]],
-  [2, "story", "Typo-tolerant product search", 8, "high", ["search"]],
-  [2, "story", "Filter results by size, colour and price", 5, "medium", ["search"]],
-  [2, "story", "Zero-result page suggests popular categories", 3, "medium", ["search"]],
-  [2, "task", "Index product availability per store nightly", 3, "medium", ["backend"]],
-  [2, "bug", "Search box loses focus after first keystroke on iOS", 2, "high", ["search", "ios"]],
-  [2, "story", "Recently viewed items on the home page", 3, "low"],
-  [2, "task", "Instrument search latency p50/p95", 1, "medium", ["analytics"]],
-  [2, "story", "Autocomplete with product thumbnails", 5, "medium", ["search"]],
-  [2, "bug", "Sorting by price ignores sale prices", 2, "high", ["search"]],
-  [2, "task", "Synonym list for top 200 queries", 2, "low", ["search"]],
-  [3, "story", "Order confirmation email with itemised receipt", 3, "high", ["email"]],
-  [3, "story", "Shipped notification with tracking link", 3, "medium", ["email"]],
-  [3, "story", "Push notification opt-in on order complete", 5, "medium", ["mobile"]],
-  [3, "task", "Notification preferences page", 3, "medium"],
-  [3, "task", "Move email sending to queue with retries", 3, "high", ["backend"]],
-  [3, "bug", "Confirmation email shows UTC instead of local time", 1, "medium", ["email"]],
-  [3, "story", "Delivery-delayed notice when carrier reports exception", 5, "low"],
-  [3, "task", "Unsubscribe link compliance check (CAN-SPAM, GDPR)", 2, "high", ["legal"]],
-  [3, "bug", "Push token not refreshed after app reinstall", 2, "medium", ["mobile"]],
-  [3, "task", "Template previews in admin", 2, "lowest"],
-  [4, "task", "Set LCP and JS budgets in CI with Lighthouse", 3, "high", ["perf"]],
-  [4, "task", "Lazy-load below-the-fold product images", 2, "medium", ["perf"]],
-  [4, "bug", "Hero image is 2.4 MB on product pages", 1, "highest", ["perf"]],
-  [4, "task", "Split vendor bundle; drop moment.js", 3, "high", ["perf"]],
-  [4, "task", "Preconnect to CDN and payment origins", 1, "low", ["perf"]],
-  [4, "story", "Skeleton states for product grid", 2, "medium", ["design"]],
-  [4, "task", "Cache product API responses at the edge for 60s", 5, "medium", ["backend", "perf"]],
-  [4, "bug", "Layout shift when promo banner loads", 2, "high", ["perf"]],
-  [4, "task", "RUM dashboard for Core Web Vitals", 3, "medium", ["analytics"]],
-  [0, "task", "Accessibility pass on address form", 2, "medium", ["a11y"]],
-  [1, "task", "PCI scope review with security team", 2, "high", ["security"]],
-  [2, "task", "Remove legacy search endpoint", 1, "low", ["backend"]],
-  [3, "task", "SMS provider evaluation", 2, "lowest"],
-  // Added with the hierarchy (keys SF-61, SF-62) so tasks have a story to sit under.
-  [1, "story", "Card payments run on payment service v2", null, "highest", ["payments"]],
-  [4, "story", "Product pages meet the performance budget", null, "high", ["perf"]],
-];
-
-/** Task/bug row → its story row. Stories hang off their row's epic. */
-const PARENT: Record<number, number> = {
-  2: 0, 3: 0, 5: 0, 7: 0, 8: 0, 9: 0, 51: 0,
-  13: 55, 15: 55, 16: 55, 17: 55, 18: 55, 19: 55, 21: 55, 52: 55,
-  25: 23, 26: 22, 28: 22, 30: 23, 31: 22, 53: 22,
-  35: 34, 36: 32, 37: 32, 39: 32, 40: 34, 41: 32, 54: 38,
-  42: 56, 43: 56, 44: 56, 45: 56, 46: 56, 48: 56, 49: 56, 50: 56,
-};
-
-const DESCRIPTIONS: Partial<Record<number, string>> = {
-  0: "As a first-time shopper I want to enter my address without signing up so I can finish quickly.\n\nAcceptance criteria\n- Address form works without a session\n- Autocomplete on postcode\n- Errors inline, not on submit",
-  3: "Steps\n1. Add items as guest\n2. Go to payment\n3. Refresh\n\nExpected: cart kept. Actual: empty cart. Seen on Safari and Chrome.",
-  13: "Card tokenization still calls the legacy gateway. Move to payment service v2 behind a flag, dual-write for one week, then cut over.",
-  16: "When the issuer declines, we surface a 500. Should show the decline reason and let the user retry with another card.",
-  19: "Double-click on Pay sends two capture requests. Need an idempotency key per checkout attempt and a disabled button state.",
-};
-
-// Sprint assignment by row index: closed (done), active (mixed), future, else backlog.
-const CLOSED = [0, 2, 9, 13, 20, 32, 42, 46];
-const ACTIVE = [3, 4, 5, 11, 15, 16, 17, 19, 22, 26, 33, 36, 37, 44, 45, 49];
-const FUTURE = [6, 10, 12, 14, 23, 24, 34, 35, 43, 48];
-const ACTIVE_STATUS: Status[] = [
-  "in_progress", "todo", "done", "in_progress", "in_review", "in_progress", "todo", "in_review",
-  "todo", "done", "done", "todo", "in_progress", "todo", "done", "todo",
+  { id: "u1", name: "Alex Rivera", initials: "AR", color: "#3b5bdb", priorities: "", workStyle: "", persona: null, timeZone: "UTC" },
 ];
 
 const day = 86_400_000;
-const iso = (t: number) => new Date(t).toISOString();
+const hour = 3_600_000;
 
-export function seed(): Snapshot & { comments: Comment[] } {
+interface ProjectRow {
+  id: string;
+  key: string;
+  name: string;
+  stage: Stage;
+  stageNote?: string;
+  /** Days from today; for paused projects. */
+  wakeIn?: number;
+  idleDays?: number;
+  brief: string;
+  rules?: string;
+  ageDays: number;
+  /** Days since anything happened. */
+  idle: number;
+}
+
+const PROJECTS: ProjectRow[] = [
+  {
+    id: "p1",
+    key: "TIDE",
+    name: "Tidepool synth",
+    stage: "shipped",
+    brief:
+      "A wavetable synth plugin (VST3, AU, CLAP) with an AI patch generator. 1.0 is out; 2.0 adds the generator and a resizable editor.",
+    rules:
+      "Do not trigger hosted CI to test fixes: batch them and run on my say-so.\nRelease builds are signed on the Mac only.\nNever push tags without asking.",
+    ageDays: 60,
+    idle: 0,
+  },
+  {
+    id: "p2",
+    key: "RECIPE",
+    name: "Recipe agent",
+    stage: "exploring",
+    brief: "An agent that plans a week of dinners from what is in the fridge photo. Prototype in a notebook first.",
+    ageDays: 9,
+    idle: 1,
+  },
+  {
+    id: "p3",
+    key: "BOOK",
+    name: "Family photo book",
+    stage: "building",
+    idleDays: 14,
+    brief: "A printed book of 2026: agents sort and caption photos, I pick and lay out.",
+    ageDays: 45,
+    idle: 19,
+  },
+  {
+    id: "p4",
+    key: "CHESS",
+    name: "Chess engine",
+    stage: "paused",
+    stageNote: "After Tidepool 2.0 ships.",
+    wakeIn: 12,
+    brief: "A small NNUE chess engine, trained on self-play.",
+    ageDays: 80,
+    idle: 30,
+  },
+  {
+    id: "p5",
+    key: "BOT",
+    name: "Crypto trading bot",
+    stage: "abandoned",
+    stageNote: "Backtests never beat buy-and-hold after fees. Learned: start from the fee model, not the signal.",
+    brief: "",
+    ageDays: 120,
+    idle: 50,
+  },
+  {
+    id: "p6",
+    key: "POD",
+    name: "Podcast summariser",
+    stage: "spark",
+    brief: "Summaries of the five podcasts I never finish, with timestamps to jump in.",
+    ageDays: 2,
+    idle: 2,
+  },
+  {
+    id: "p7",
+    key: "SITE",
+    name: "Personal site",
+    stage: "retired",
+    brief: "Astro site, replaced by the studio site.",
+    ageDays: 200,
+    idle: 90,
+  },
+];
+
+const TRACKS: [string, string, string][] = [
+  ["t1", "p1", "Plugin"],
+  ["t2", "p1", "Patch generator"],
+  ["t3", "p1", "Website"],
+  ["t4", "p1", "Launch media"],
+  ["t5", "p3", "Sorting"],
+  ["t6", "p3", "Layout"],
+];
+
+interface TaskRow {
+  project: string;
+  track?: string;
+  type?: IssueType;
+  summary: string;
+  status: Status;
+  priority?: Priority;
+  milestone?: boolean;
+  needsWhere?: string;
+  doneWhen?: DoneCheck[];
+  resolution?: string;
+  description?: string;
+  labels?: string[];
+  ageDays: number;
+  touched: number;
+}
+
+const TASKS: TaskRow[] = [
+  // Tidepool: plugin
+  {
+    project: "p1",
+    track: "t1",
+    type: "bug",
+    summary: "Windows: plugin fails to load in Reaper (DLL not found)",
+    status: "needs_you",
+    priority: "highest",
+    milestone: true,
+    needsWhere: "Windows laptop",
+    description:
+      "**Symptom**\n\nReaper fails to load the VST3 on Windows.\n\n**Cause**\n\nHosts that use plain LoadLibrary don't search the plugin's folder, so the Rust DLL wasn't found.\n\n**Fix**\n\nDelay-load the DLL and load it from beside the plugin (PR 93).",
+    doneWhen: [
+      { text: "VST3 and CLAP load in Reaper from the release build", evidence: null },
+      { text: "macOS regression check passes", evidence: null },
+    ],
+    ageDays: 12,
+    touched: 0,
+  },
+  { project: "p1", track: "t1", summary: "Editor scales to fit low-resolution screens", status: "done", milestone: true, doneWhen: [{ text: "Checked at 1366x768 on Windows and macOS", evidence: "Screenshots attached to the PR" }], ageDays: 12, touched: 3 },
+  { project: "p1", track: "t1", summary: "Build signed release artifacts from the 2.0.0 tag", status: "doing", priority: "high", milestone: true, ageDays: 20, touched: 0 },
+  { project: "p1", track: "t1", type: "bug", summary: "Windows build copies the VST3 to Program Files (x86)", status: "ready", priority: "medium", ageDays: 12, touched: 4 },
+  { project: "p1", track: "t1", summary: "macOS regression check for the DLL fix", status: "needs_you", needsWhere: "Mac", milestone: true, ageDays: 10, touched: 1 },
+  { project: "p1", track: "t1", summary: "Run the manual release test plan on the 2.0 builds", status: "ready", priority: "high", milestone: true, ageDays: 20, touched: 2 },
+  { project: "p1", track: "t1", summary: "Add AUv3 format", status: "dropped", resolution: "Too few hosts use it; revisit after 2.0.", ageDays: 25, touched: 15 },
+  // Tidepool: patch generator
+  { project: "p1", track: "t2", type: "bug", summary: "Generator gives identical patches at the default randomness", status: "verify", priority: "high", milestone: true, doneWhen: [{ text: "Ten generations at default settings are all different", evidence: "test run 2026-12-19, 10/10 distinct" }, { text: "Unit test added", evidence: null }], ageDays: 8, touched: 1 },
+  { project: "p1", track: "t2", summary: "Raise test coverage from 63% to 75%", status: "later", ageDays: 40, touched: 30 },
+  { project: "p1", track: "t2", summary: "Train on phrase and cadence tokens", status: "later", ageDays: 40, touched: 30 },
+  // Tidepool: website
+  { project: "p1", track: "t3", summary: "Website docs for the resizable editor", status: "done", milestone: true, ageDays: 10, touched: 6 },
+  { project: "p1", track: "t3", summary: "Take new screenshots for the docs", status: "ready", milestone: true, ageDays: 6, touched: 1 },
+  { project: "p1", track: "t3", summary: "Approve the store listing copy", status: "needs_you", needsWhere: "Decide", milestone: true, ageDays: 15, touched: 2 },
+  // Tidepool: launch media
+  { project: "p1", track: "t4", summary: "Hero loop: refresh the 10 s teaser", status: "ready", ageDays: 15, touched: 5 },
+  { project: "p1", track: "t4", summary: "Long form walkthrough, about 5 minutes", status: "doing", ageDays: 15, touched: 1 },
+  { project: "p1", track: "t4", summary: "Overview video, 2-3 minutes", status: "dropped", resolution: "Superseded by the long form walkthrough.", ageDays: 15, touched: 4 },
+  { project: "p1", track: "t4", summary: "Orchestral demo: audio plus multi-track footage", status: "later", ageDays: 15, touched: 15 },
+  // Recipe agent
+  { project: "p2", summary: "Spike: fridge photo to ingredient list with a vision model", status: "done", doneWhen: [{ text: "20 test photos, ingredients listed", evidence: "notebook run: 17/20 correct" }], ageDays: 9, touched: 3 },
+  { project: "p2", summary: "Spike: plan 7 dinners from an ingredient list", status: "doing", ageDays: 5, touched: 1 },
+  { project: "p2", summary: "Decide: keep exploring or shelve", status: "ready", ageDays: 2, touched: 2 },
+  // Photo book
+  { project: "p3", track: "t5", summary: "Sort 2026 photos by month and drop near-duplicates", status: "done", ageDays: 40, touched: 20 },
+  { project: "p3", track: "t5", summary: "Caption the best 200 photos", status: "doing", ageDays: 30, touched: 19 },
+  { project: "p3", track: "t6", summary: "Pick a print service and page size", status: "ready", ageDays: 30, touched: 19 },
+  { project: "p3", track: "t6", summary: "Choose the cover photo", status: "needs_you", needsWhere: "Decide", ageDays: 25, touched: 19 },
+  // Chess
+  { project: "p4", summary: "Self-play data generator", status: "done", ageDays: 70, touched: 35 },
+  { project: "p4", summary: "Train the first NNUE net", status: "ready", ageDays: 60, touched: 30 },
+  // Bot
+  { project: "p5", summary: "Backtest the momentum signal with fees", status: "done", ageDays: 100, touched: 55 },
+  { project: "p5", summary: "Paper-trade for a month", status: "dropped", resolution: "Project abandoned.", ageDays: 90, touched: 50 },
+  // Podcast
+  { project: "p6", summary: "Check which podcasts publish transcripts", status: "ready", ageDays: 2, touched: 2 },
+  // Site
+  { project: "p7", summary: "Redirect the old domain", status: "done", ageDays: 100, touched: 90 },
+];
+
+export interface Seed extends Snapshot {
+  comments: Comment[];
+  sessions: Session[];
+  dayPlan: { day: number; issueId: string; slot: "must" | "stretch"; carried: number; ord: number }[];
+}
+
+export function seed(): Seed {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const t0 = today.getTime();
-  // Active sprint started 6 days ago, 2-week cadence.
-  const activeStart = t0 - 6 * day;
-  const sprints: Sprint[] = [
-    { id: "s23", projectId: P, name: "SF Sprint 23", goal: "Guest checkout MVP behind a flag", state: "closed", start: iso(activeStart - 14 * day), end: iso(activeStart), order: 0 },
-    { id: "s24", projectId: P, name: "SF Sprint 24", goal: "Fix checkout blockers; start wallet payments", state: "active", start: iso(activeStart), end: iso(activeStart + 14 * day), order: 1 },
-    { id: "s25", projectId: P, name: "SF Sprint 25", goal: "Ship Apple Pay and search filters", state: "future", start: iso(activeStart + 14 * day), end: iso(activeStart + 28 * day), order: 2 },
+  const iso = (t: number) => new Date(t).toISOString();
+  const date = (t: number) => iso(t).slice(0, 10);
+
+  const projects: Project[] = PROJECTS.map((p) => ({
+    id: p.id,
+    key: p.key,
+    name: p.name,
+    nextNumber: 1,
+    stage: p.stage,
+    stageNote: p.stageNote ?? "",
+    stageAt: iso(t0 - Math.min(p.ageDays, p.idle + 1) * day),
+    wakeOn: p.wakeIn === undefined ? null : date(t0 + p.wakeIn * day),
+    idleDays: p.idleDays ?? 14,
+    brief: p.brief,
+    rules: p.rules ?? "",
+    createdAt: iso(t0 - p.ageDays * day),
+    activeAt: iso(t0 - p.idle * day + 9 * hour),
+  }));
+  const byId = Object.fromEntries(projects.map((p) => [p.id, p]));
+
+  const tracks: Track[] = TRACKS.map(([id, projectId, name], i) => ({
+    id,
+    projectId,
+    name,
+    description: "",
+    state: "active",
+    supersededBy: null,
+    order: i,
+  }));
+
+  const milestones: Milestone[] = [{ id: "m1", projectId: "p1", name: "2.0.0", due: date(t0 + 20 * day), state: "open" }];
+
+  const issues: Issue[] = TASKS.map((t, n) => {
+    const p = byId[t.project];
+    const num = p.nextNumber++;
+    return {
+      id: `i${n + 1}`,
+      projectId: t.project,
+      key: `${p.key}-${num}`,
+      type: t.type ?? "task",
+      summary: t.summary,
+      description: t.description ?? "",
+      status: t.status,
+      priority: t.priority ?? "medium",
+      assigneeId: null,
+      reporterId: "u1",
+      trackId: t.track ?? null,
+      milestoneId: t.milestone ? "m1" : null,
+      needsWhere: t.status === "needs_you" ? (t.needsWhere ?? null) : null,
+      doneWhen: t.doneWhen ?? [],
+      resolution: t.resolution ?? "",
+      supersededBy: null,
+      labels: t.labels ?? [],
+      rank: (n + 1) * 1000,
+      createdAt: iso(t0 - t.ageDays * day),
+      updatedAt: iso(t0 - t.touched * day + 9 * hour),
+    };
+  });
+  // The dropped overview video points at the walkthrough that replaced it.
+  issues[15].supersededBy = issues[14].id;
+
+  const places: Place[] = [
+    { id: "pl1", projectId: "p1", kind: "git", location: "github.com/example/tidepool", description: "Source of truth; PRs land here", paths: {} },
+    {
+      id: "pl2",
+      projectId: "p1",
+      kind: "local",
+      location: "~/source/tidepool",
+      description: "Plugin code; release builds run here",
+      paths: { MacBook: "~/source/tidepool", "Windows laptop": "C:\\src\\tidepool" },
+    },
+    { id: "pl3", projectId: "p1", kind: "cloud", location: "s3://tidepool-releases", description: "Signed installers for each release", paths: {} },
+    { id: "pl4", projectId: "p1", kind: "synced", location: "iCloud Drive/Tidepool/Media", description: "Raw video footage, Mac only", paths: { MacBook: "~/Library/Mobile Documents/com~apple~CloudDocs/Tidepool/Media" } },
+    { id: "pl5", projectId: "p1", kind: "site", location: "https://tidepool.example.com", description: "Public product page and docs", paths: {} },
+    { id: "pl6", projectId: "p2", kind: "local", location: "~/notebooks/recipe-agent", description: "Prototype notebooks", paths: {} },
+    { id: "pl7", projectId: "p3", kind: "synced", location: "OneDrive/Photos/2026", description: "All 2026 photos, sorted by month", paths: {} },
   ];
 
-  const issues: Issue[] = [];
-  let n = 1;
-  const mk = (i: Omit<Issue, "id" | "projectId" | "key" | "reporterId" | "createdAt" | "updatedAt">, ageDays: number, touchedDays: number) => {
-    const id = `i${n}`;
-    issues.push({
-      ...i,
-      id,
-      projectId: P,
-      key: `SF-${n}`,
-      reporterId: n % 3 ? "u1" : "u2",
-      createdAt: iso(t0 - ageDays * day),
-      updatedAt: iso(t0 - touchedDays * day + 9 * 3_600_000),
-    });
-    n++;
-    return id;
-  };
+  const artifacts: Artifact[] = [
+    {
+      id: "a1",
+      projectId: "p1",
+      issueId: issues[2].id,
+      sessionId: "se1",
+      placeId: "pl3",
+      milestoneId: "m1",
+      name: "Tidepool 2.0.0-rc1 Windows installer",
+      kind: "build",
+      location: "s3://tidepool-releases/2.0.0-rc1/Tidepool-win.zip",
+      description: "Signed VST3 and CLAP, combined build",
+      status: "draft",
+      expiresAt: iso(t0 + 3 * day),
+      createdAt: iso(t0 - 1 * day + 14 * hour),
+    },
+    {
+      id: "a2",
+      projectId: "p1",
+      issueId: issues[1].id,
+      sessionId: null,
+      placeId: "pl5",
+      milestoneId: "m1",
+      name: "Resizable editor docs",
+      kind: "doc",
+      location: "https://tidepool.example.com/docs/window-size",
+      description: "Published with the 2.0 docs",
+      status: "published",
+      expiresAt: null,
+      createdAt: iso(t0 - 6 * day),
+    },
+    {
+      id: "a3",
+      projectId: "p1",
+      issueId: issues[14].id,
+      sessionId: null,
+      placeId: "pl4",
+      milestoneId: null,
+      name: "Walkthrough rough cut",
+      kind: "video",
+      location: "iCloud Drive/Tidepool/Media/walkthrough-v3.mov",
+      description: "4:50, needs callouts",
+      status: "draft",
+      expiresAt: null,
+      createdAt: iso(t0 - 2 * day),
+    },
+  ];
 
-  const epicIds = EPICS.map(([summary, description], e) =>
-    mk(
-      { type: "epic", summary, description, status: e === 4 ? "todo" : "in_progress", priority: "high", assigneeId: e % 2 ? "u2" : "u1", parentId: null, sprintId: null, points: null, labels: [], rank: e },
-      40 - e,
-      3 + e,
-    ),
-  );
-
-  const rowId = (r: number) => `i${EPICS.length + 1 + r}`;
-  ROWS.forEach(([epic, type, summary, points, priority, labels = []], r) => {
-    const a = ACTIVE.indexOf(r);
-    const sprintId = CLOSED.includes(r) ? "s23" : a >= 0 ? "s24" : FUTURE.includes(r) ? "s25" : null;
-    const status: Status = sprintId === "s23" ? "done" : a >= 0 ? ACTIVE_STATUS[a] : "todo";
-    const assigneeId = sprintId ? (r % 2 ? "u2" : "u1") : r % 5 === 0 ? "u1" : null;
-    mk(
-      {
-        type,
-        summary,
-        description: DESCRIPTIONS[r] ?? "",
-        status,
-        priority,
-        assigneeId,
-        parentId: type === "story" ? epicIds[epic] : PARENT[r] !== undefined ? rowId(PARENT[r]) : null,
-        sprintId,
-        points,
-        labels,
-        rank: r * 1000,
-      },
-      35 - (r % 30),
-      status === "done" ? 8 : r % 17,
-    );
-  });
+  const sessions: Session[] = [
+    {
+      id: "se1",
+      projectId: "p1",
+      memberId: "u1",
+      agent: "Claude Code",
+      model: "claude-opus-5-5",
+      repo: "github.com/example/tidepool",
+      branch: "fix/dll-delay-load",
+      device: "MacBook",
+      summary: "Delay-loaded the Rust DLL, added loader tests, built rc1. Handed the Reaper check to you.",
+      costUsd: 1.84,
+      startedAt: iso(t0 - 1 * day + 10 * hour),
+      endedAt: iso(t0 - 1 * day + 12 * hour),
+    },
+    {
+      id: "se2",
+      projectId: "p2",
+      memberId: "u1",
+      agent: "Claude Code",
+      model: "claude-sonnet-5-5",
+      repo: "",
+      branch: "",
+      device: "MacBook",
+      summary: "Dinner planner prompt v2; 5 of 7 plans used only fridge items.",
+      costUsd: 0.42,
+      startedAt: iso(t0 - 1 * day + 15 * hour),
+      endedAt: iso(t0 - 1 * day + 16 * hour),
+    },
+  ];
 
   const comments: Comment[] = [
-    { id: "c1", issueId: "i9", authorId: "u2", body: "Repro'd on Safari 18 and Chrome 131. Cart cookie is set with the wrong path on the payment step.", createdAt: iso(t0 - 2 * day) },
-    { id: "c2", issueId: "i9", authorId: "u1", body: "Thanks. I'll pair with backend on the session token change (SF-8) since it touches the same middleware.", createdAt: iso(t0 - 1 * day) },
-    { id: "c3", issueId: "i25", authorId: "u1", body: "Idempotency key goes in the checkout attempt row. Button disable alone is not enough; we saw retries from the network layer.", createdAt: iso(t0 - 3 * day) },
-    { id: "c4", issueId: "i21", authorId: "u2", body: "Blocked until security signs off PCI scope (SF-58).", createdAt: iso(t0 - 1 * day) },
+    {
+      id: "c1",
+      issueId: issues[0].id,
+      authorId: "u1",
+      kind: "log",
+      sessionId: "se1",
+      body: "**Did** delay-load the DLL and load it from beside the plugin; loader tests pass.\n**Found** the build copied to Program Files (x86), so Reaper loaded a stale copy (TIDE-4).\n**Next** load rc1 in Reaper on the Windows laptop.",
+      createdAt: iso(t0 - 1 * day + 12 * hour),
+    },
+    {
+      id: "c2",
+      issueId: issues[0].id,
+      authorId: "u1",
+      kind: "note",
+      sessionId: null,
+      body: "Will test on the Windows laptop tonight.",
+      createdAt: iso(t0 - 1 * day + 18 * hour),
+    },
+    {
+      id: "c3",
+      issueId: issues[7].id,
+      authorId: "u1",
+      kind: "log",
+      sessionId: "se1",
+      body: "**Did** seed the sampler per generation instead of per session.\n**Next** add the unit test, then close.",
+      createdAt: iso(t0 - 1 * day + 11 * hour),
+    },
+  ];
+
+  // Today: two musts (one carried) and a stretch.
+  const dayPlan = [
+    { day: 0, issueId: issues[0].id, slot: "must" as const, carried: 2, ord: 1 },
+    { day: 0, issueId: issues[2].id, slot: "must" as const, carried: 0, ord: 2 },
+    { day: 0, issueId: issues[21].id, slot: "stretch" as const, carried: 0, ord: 3 },
   ];
 
   return {
     me: "u1",
-    projects: [{ id: P, key: "SF", name: "Storefront", nextNumber: n }],
+    projects,
     users,
-    sprints,
+    tracks,
+    milestones,
+    places,
+    artifacts,
     issues,
     comments,
+    sessions,
+    dayPlan,
   };
 }

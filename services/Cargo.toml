@@ -17,7 +17,7 @@ aws_lambda_events = { version = "1.2", default-features = false, features = ["sq
 aws-config = { version = "1.13", features = ["behavior-version-latest"] }
 aws-sdk-rdsdata = "1.126"
 async-trait = "0.1"
-axum = { version = "0.8", default-features = false, features = ["json", "tokio"] }
+axum = { version = "0.8", default-features = false, features = ["json", "query", "tokio"] }
 tokio = { version = "1", features = ["macros"] }
 tokio-postgres = "0.7"
 serde = { version = "1", features = ["derive"] }

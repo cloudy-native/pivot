@@ -118,6 +118,8 @@ impl Env {
             "SELECT CAST(COALESCE(jsonb_object_agg(i.external->>'key', jsonb_build_object(
                'key', i.key, 'type', i.type, 'status', i.status, 'priority', i.priority, 'points', i.points,
                'parent', (SELECT p.external->>'key' FROM issues p WHERE p.id = i.parent_id),
+               'project', (SELECT p.name FROM projects p WHERE p.id = i.project_id),
+               'track', (SELECT t.name FROM tracks t WHERE t.id = i.track_id),
                'sprint', (SELECT s.name FROM sprints s WHERE s.id = i.sprint_id),
                'assignee', (SELECT m.name FROM members m WHERE m.id = i.assignee_id),
                'assigneeIsMe', i.assignee_id = CAST(:me AS uuid),
@@ -150,7 +152,7 @@ async fn dry_run_previews_and_writes_nothing() {
     assert_eq!(r["types"]["Sub-task"], json!({"to": "task", "count": 2}));
     assert_eq!(
         r["statuses"]["Code Review"],
-        json!({"to": "in_review", "count": 1})
+        json!({"to": "verify", "count": 1})
     );
     assert_eq!(
         r["priorities"]["Blocker"],
@@ -210,44 +212,60 @@ async fn imports_idempotently_and_resumes() {
     let job = e.job(m).await;
     assert_eq!(job["status"], "done", "{job}");
 
+    // After the import, Pivot's model: the epic DIN-1 is a project, the story
+    // DIN-2 (it has a sub-task) a track in it, other stories plain tasks.
     let issues = e.issues().await;
     let i = |k: &str| issues[k].clone();
-    assert_eq!(i("DIN-1")["type"], "epic");
-    assert_eq!(i("DIN-2")["parent"], "DIN-1");
-    assert_eq!(i("DIN-2")["status"], "in_progress");
-    assert_eq!(i("DIN-2")["sprint"], "DIN Sprint 2");
-    assert_eq!(i("DIN-2")["points"], 5);
-    assert_eq!(i("DIN-2")["comments"], 3, "inline page plus the rest");
-    assert_eq!(i("DIN-2")["assigneeIsMe"], true, "matched by email");
     assert!(
-        i("DIN-2")["description"]
-            .as_str()
-            .unwrap()
-            .starts_with("As a guest I can pay **without an account**.\n\n- Card\n- Apple Pay")
+        issues.get("DIN-1").is_none() && issues.get("DIN-2").is_none(),
+        "{issues}"
     );
-    assert_eq!(i("DIN-3")["type"], "story", "a Jira Task is a Relay story");
-    assert_eq!(i("DIN-3")["parent"], "DIN-1");
-    assert_eq!(i("DIN-3")["status"], "in_review");
+    let epic = e
+        .q("SELECT CAST(jsonb_build_object('name', name, 'stage', stage, 'key', key) AS text) FROM projects WHERE external->>'key' = 'DIN-1'")
+        .await;
+    assert_eq!(
+        epic,
+        json!({"name": "Guest checkout", "stage": "building", "key": "GC"})
+    );
+    let track = e
+        .q("SELECT CAST(jsonb_build_object('name', t.name, 'project', p.name, 'notes', position('## Notes' IN t.description) > 0) AS text)
+            FROM tracks t JOIN projects p ON p.id = t.project_id WHERE t.external->>'key' = 'DIN-2'")
+        .await;
+    assert_eq!(
+        track,
+        json!({"name": "Pay as guest", "project": "Guest checkout", "notes": true}),
+        "story comments kept as notes"
+    );
+    assert_eq!(
+        i("DIN-3")["type"],
+        "task",
+        "a Jira Task with no sub-tasks is a task"
+    );
+    assert_eq!(i("DIN-3")["project"], "Guest checkout");
+    assert_eq!(i("DIN-3")["track"], Value::Null);
+    assert_eq!(i("DIN-3")["status"], "verify");
     assert_eq!(i("DIN-3")["priority"], "highest");
     assert_eq!(i("DIN-3")["assignee"], "Carol Diaz", "placeholder member");
+    assert_eq!(
+        i("DIN-3")["labels"],
+        json!([]),
+        "the epic's label named the project"
+    );
     assert_eq!(i("DIN-4")["type"], "bug");
     assert_eq!(
-        i("DIN-4")["parent"],
-        Value::Null,
+        i("DIN-4")["project"],
+        "Dinsor",
         "a bug can't sit under an epic"
     );
     assert_eq!(i("DIN-5")["type"], "task");
-    assert_eq!(i("DIN-5")["parent"], "DIN-2");
+    assert_eq!(i("DIN-5")["track"], "Pay as guest");
+    assert_eq!(i("DIN-5")["project"], "Guest checkout");
     assert_eq!(i("DIN-5")["assignee"], "Bob Ruiz");
     assert_eq!(i("DIN-5")["attachments"], 2);
-    assert_eq!(
-        i("DIN-6")["parent"],
-        Value::Null,
-        "a task can't sit under a bug"
-    );
-    assert_eq!(i("DIN-7")["sprint"], "DIN Sprint 3");
-    assert_eq!(i("DIN-7")["priority"], "medium");
-    assert_eq!(i("DIN-7")["labels"], json!(["payments", "later"]));
+    assert_eq!(i("DIN-6")["parent"], Value::Null);
+    assert_eq!(i("DIN-7")["status"], "later", "labelled later");
+    assert_eq!(i("DIN-7")["labels"], json!(["payments"]));
+    assert_eq!(i("DIN-7")["type"], "task");
     assert_eq!(i("DIN-8")["parent"], Value::Null);
     let r = &job["report"];
     assert_eq!(r["parentsMissing"], 1, "DIN-8's epic is in another project");
@@ -268,7 +286,10 @@ async fn imports_idempotently_and_resumes() {
             .await
     };
     let before = counts().await;
-    assert_eq!(before["issues"], 8);
+    assert_eq!(
+        before["issues"], 6,
+        "8 imported, an epic and a story converted"
+    );
     assert_eq!(before["next"], 9);
 
     // Run it again: same rows, nothing duplicated.

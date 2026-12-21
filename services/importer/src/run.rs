@@ -160,6 +160,11 @@ async fn run_claimed(
             Phase::Links => {
                 if !run.dry {
                     links(db, &run, &mut rep).await?;
+                    // Epics become projects, stories tracks or tasks.
+                    let mut tx = db.begin_ws(run.ws).await?;
+                    let r = db::pivot::convert(&mut *tx, run.ws).await;
+                    let n = db::finish(tx, r).await?;
+                    tracing::info!(job = %run.job, converted = n, "converted to Pivot's model");
                 }
                 cur.phase = Phase::Done;
                 save_only(db, &run, &cur, &rep).await?;
@@ -615,6 +620,9 @@ const ISSUES_SQL: &str = "INSERT INTO issues (id, project_id, key, type, summary
     AS x(id uuid, project_id uuid, key text, type text, summary text, description text, status text,
       priority text, assignee_id uuid, reporter_id uuid, sprint_id uuid, points numeric, labels jsonb,
       rank float8, created_at timestamptz, updated_at timestamptz, external jsonb)
+  -- Epics and stories already converted to projects and tracks stay converted.
+  WHERE NOT EXISTS (SELECT 1 FROM projects pr WHERE pr.id = x.id)
+    AND NOT EXISTS (SELECT 1 FROM tracks t WHERE t.id = x.id)
   ON CONFLICT (id) DO UPDATE SET
     type = EXCLUDED.type,
     parent_id = CASE WHEN EXCLUDED.type = issues.type THEN issues.parent_id END,
@@ -627,6 +635,8 @@ const COMMENTS_SQL: &str = "INSERT INTO comments (id, issue_id, author_id, body,
   SELECT x.id, x.issue_id, x.author_id, x.body, COALESCE(x.created_at, now())
   FROM jsonb_to_recordset(CAST(:rows AS jsonb))
     AS x(id uuid, issue_id uuid, author_id uuid, body text, created_at timestamptz)
+  -- Comments on converted epics and stories already live in their notes.
+  WHERE EXISTS (SELECT 1 FROM issues i WHERE i.id = x.issue_id)
   ON CONFLICT (id) DO UPDATE SET body = EXCLUDED.body, author_id = EXCLUDED.author_id";
 
 /// Run `sql` over `rows` (deduplicated by id) in chunks of bounded size.
@@ -676,6 +686,26 @@ async fn links(db: &Db, run: &Run, rep: &mut Report) -> Result<()> {
                AND par.external->>'site' = :site AND par.external->>'id' = c.external->>'parentId'
                AND par.project_id = c.project_id AND par.type = parent_type(c.type)
                AND c.parent_id IS DISTINCT FROM par.id",
+            &params,
+        )
+        .await?;
+        // New children of an epic or story converted on an earlier run.
+        tx.exec(
+            "UPDATE issues c SET project_id = pr.id
+             FROM projects pr
+             WHERE c.project_id IN (SELECT CAST(x AS uuid) FROM jsonb_array_elements_text(CAST(:projects AS jsonb)) x)
+               AND c.external->>'site' = :site AND c.parent_id IS NULL
+               AND pr.external->>'site' = :site AND pr.external->>'url' IS NOT NULL
+               AND pr.external->>'id' = c.external->>'parentId'",
+            &params,
+        )
+        .await?;
+        tx.exec(
+            "UPDATE issues c SET track_id = t.id, project_id = t.project_id
+             FROM tracks t
+             WHERE c.project_id IN (SELECT CAST(x AS uuid) FROM jsonb_array_elements_text(CAST(:projects AS jsonb)) x)
+               AND c.external->>'site' = :site AND c.parent_id IS NULL
+               AND t.external->>'site' = :site AND t.external->>'id' = c.external->>'parentId'",
             &params,
         )
         .await?;

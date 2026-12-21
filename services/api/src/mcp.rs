@@ -1,0 +1,1263 @@
+//! Pivot's MCP server: Streamable HTTP at `POST /mcp`, JSON responses, no
+//! server-held state (each request is authenticated by a personal access
+//! token, so it fits one Lambda).
+//!
+//! An agent session maps to a Pivot session: `initialize` opens one and
+//! returns its id as `Mcp-Session-Id`; tools attribute work-log entries,
+//! references and artifacts to it; `wrap_up` closes it with a summary and
+//! cost. Tools are task-shaped verbs (checkin, start, log, needs_you, verify,
+//! done...), so an agent never needs field names or status ids.
+use crate::App;
+use axum::{
+    Json, Router,
+    extract::State,
+    http::{HeaderMap, HeaderValue, StatusCode, header},
+    response::{IntoResponse, Response},
+    routing::post,
+};
+use db::{Error, pivot, repo};
+use serde_json::{Map, Value, json};
+use uuid::Uuid;
+
+/// Protocol revisions this server speaks, newest first.
+const VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26"];
+const SESSION_HEADER: &str = "mcp-session-id";
+
+pub fn routes() -> Router<App> {
+    Router::new().route("/mcp", post(handle).get(no_stream).delete(end_session))
+}
+
+/// No server-initiated stream: every reply rides its POST.
+async fn no_stream() -> StatusCode {
+    StatusCode::METHOD_NOT_ALLOWED
+}
+
+struct Call {
+    ctx: repo::Ctx,
+    write: bool,
+    session: Option<Uuid>,
+}
+
+fn unauthorized(message: &str) -> Response {
+    let mut r = (
+        StatusCode::UNAUTHORIZED,
+        Json(json!({ "error": "unauthorized", "message": message })),
+    )
+        .into_response();
+    r.headers_mut().insert(
+        header::WWW_AUTHENTICATE,
+        HeaderValue::from_static("Bearer realm=\"pivot\""),
+    );
+    r
+}
+
+async fn authenticate(app: &App, headers: &HeaderMap) -> Result<Call, Response> {
+    let token = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .map(str::trim)
+        .ok_or_else(|| {
+            unauthorized("send a Pivot access token as Authorization: Bearer pvt_...")
+        })?;
+    let (ctx, write) = match pivot::token_ctx(&app.db, token).await {
+        Ok(Some(found)) => found,
+        Ok(None) => return Err(unauthorized("unknown or revoked access token")),
+        Err(e) => return Err(crate::ApiError(e).into_response()),
+    };
+    let session = headers
+        .get(SESSION_HEADER)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse().ok());
+    Ok(Call {
+        ctx,
+        write,
+        session,
+    })
+}
+
+async fn end_session(State(app): State<App>, headers: HeaderMap) -> Response {
+    let call = match authenticate(&app, &headers).await {
+        Ok(c) => c,
+        Err(r) => return r,
+    };
+    if let Some(id) = call.session {
+        let _ = pivot::end_session(&app.db, call.ctx, id, "", None).await;
+    }
+    StatusCode::NO_CONTENT.into_response()
+}
+
+async fn handle(State(app): State<App>, headers: HeaderMap, body: String) -> Response {
+    let call = match authenticate(&app, &headers).await {
+        Ok(c) => c,
+        Err(r) => return r,
+    };
+    let msg: Value = match serde_json::from_str(&body) {
+        Ok(v) => v,
+        Err(e) => {
+            return Json(rpc_error(Value::Null, -32700, &format!("parse error: {e}")))
+                .into_response();
+        }
+    };
+    if msg.is_array() {
+        return Json(rpc_error(
+            Value::Null,
+            -32600,
+            "batches are not supported; send one message per request",
+        ))
+        .into_response();
+    }
+    let id = msg.get("id").cloned();
+    let method = msg["method"].as_str().unwrap_or("");
+    let params = msg.get("params").cloned().unwrap_or(json!({}));
+    // Notifications and responses from the client get 202 and no body.
+    let Some(id) = id else {
+        return StatusCode::ACCEPTED.into_response();
+    };
+    if method.is_empty() {
+        return StatusCode::ACCEPTED.into_response();
+    }
+
+    let mut session_out = None;
+    let result = match method {
+        "initialize" => {
+            let r = initialize(&app, &call, &params).await;
+            if let Ok((_, sid)) = &r {
+                session_out = *sid;
+            }
+            r.map(|(v, _)| v)
+        }
+        "ping" => Ok(json!({})),
+        "tools/list" => Ok(json!({ "tools": tools() })),
+        "tools/call" => Ok(call_tool(&app, &call, &params).await),
+        "resources/list" => resources_list(&app, &call).await,
+        "resources/templates/list" => Ok(json!({ "resourceTemplates": templates() })),
+        "resources/read" => resources_read(&app, &call, &params).await,
+        "prompts/list" => Ok(json!({ "prompts": prompts() })),
+        "prompts/get" => prompt_get(&params),
+        _ => {
+            return Json(rpc_error(
+                id,
+                -32601,
+                &format!("method not found: {method}"),
+            ))
+            .into_response();
+        }
+    };
+    let mut res = match result {
+        Ok(r) => Json(json!({ "jsonrpc": "2.0", "id": id, "result": r })).into_response(),
+        Err(e) => Json(rpc_error(id, -32603, &e.to_string())).into_response(),
+    };
+    if let Some(sid) = session_out
+        && let Ok(v) = HeaderValue::from_str(&sid.to_string())
+    {
+        res.headers_mut().insert(SESSION_HEADER, v);
+    }
+    res
+}
+
+fn rpc_error(id: Value, code: i64, message: &str) -> Value {
+    json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
+}
+
+const INSTRUCTIONS: &str = "Pivot tracks your human's AI-agent projects. Start every session with \
+`checkin` (pass the git remote and path of the repo you are in): it returns the project's brief, its \
+rules (follow them), what needs the human, and the next ready tasks. Then: `start` a task before \
+working on it, `log` what you did and found, `link` PRs and commits, `artifact` for outputs worth \
+finding again. When a step needs the human (a device, an account, a decision), call `needs_you` with \
+where it happens. Close with `verify` (evidence for each Done-when check) or `done`. Capture stray \
+ideas with `capture` (kind spark). End with `wrap_up`.";
+
+async fn initialize(app: &App, call: &Call, params: &Value) -> db::Result<(Value, Option<Uuid>)> {
+    let asked = params["protocolVersion"].as_str().unwrap_or(VERSIONS[0]);
+    let version = VERSIONS
+        .iter()
+        .find(|v| **v == asked)
+        .copied()
+        .unwrap_or(VERSIONS[0]);
+    let client = &params["clientInfo"];
+    let agent = match (client["name"].as_str(), client["version"].as_str()) {
+        (Some(n), Some(v)) => format!("{n} {v}"),
+        (Some(n), None) => n.to_owned(),
+        _ => String::new(),
+    };
+    let session = if call.write {
+        let s = pivot::start_session(&app.db, call.ctx, &json!({ "agent": agent })).await?;
+        s["id"].as_str().and_then(|s| s.parse().ok())
+    } else {
+        None
+    };
+    Ok((
+        json!({
+            "protocolVersion": version,
+            "capabilities": {
+                "tools": { "listChanged": false },
+                "resources": { "listChanged": false, "subscribe": false },
+                "prompts": { "listChanged": false },
+            },
+            "serverInfo": { "name": "pivot", "title": "Pivot", "version": env!("CARGO_PKG_VERSION") },
+            "instructions": INSTRUCTIONS,
+        }),
+        session,
+    ))
+}
+
+// ---------- Tools ----------
+
+fn s(desc: &str) -> Value {
+    json!({ "type": "string", "description": desc })
+}
+
+fn tool(
+    name: &str,
+    title: &str,
+    description: &str,
+    props: Value,
+    required: &[&str],
+    read_only: bool,
+) -> Value {
+    json!({
+        "name": name,
+        "title": title,
+        "description": description,
+        "inputSchema": { "type": "object", "properties": props, "required": required },
+        "annotations": { "readOnlyHint": read_only, "destructiveHint": false, "idempotentHint": read_only },
+    })
+}
+
+fn tools() -> Vec<Value> {
+    let task = s("Task key (e.g. TIDE-12) or id");
+    let project = s("Project key, name or id");
+    vec![
+        tool(
+            "checkin",
+            "Check in",
+            "Start of every session. Finds the project for this repo (by git remote, then path) and returns its brief, rules, places, what needs the human, and the next ready tasks.",
+            json!({
+                "remote": s("git remote URL of the repo you are in"),
+                "path": s("absolute path of the working directory"),
+                "branch": s("current branch"),
+                "device": s("this machine's name, e.g. MacBook"),
+                "project": s("project key or name, when the repo is not registered yet"),
+                "model": s("model you are running as"),
+            }),
+            &[],
+            false,
+        ),
+        tool(
+            "whats_next",
+            "What's next",
+            "Ready tasks, ranked: today's plan first, then priority and rank. One project or all active ones.",
+            json!({ "project": project.clone(), "limit": { "type": "integer", "minimum": 1, "maximum": 50 } }),
+            &[],
+            true,
+        ),
+        tool(
+            "capture",
+            "Capture",
+            "Create a task or bug from one sentence, or capture an idea as a new Spark project (kind spark).",
+            json!({
+                "text": s("One line: the task title, or the idea"),
+                "kind": { "type": "string", "enum": ["task", "bug", "spark"] },
+                "project": project.clone(),
+                "track": s("Track name (created if new)"),
+                "milestone": s("Milestone name (created if new)"),
+                "description": s("Markdown details"),
+                "doneWhen": { "type": "array", "items": { "type": "string" }, "description": "Checks that must have evidence before Done" },
+                "later": { "type": "boolean", "description": "Park it in Later instead of Ready" },
+            }),
+            &["text"],
+            false,
+        ),
+        tool(
+            "get",
+            "Get task",
+            "A task with its description, Done-when checks, notes and work log, references, blocks and artifacts.",
+            json!({ "task": task.clone() }),
+            &["task"],
+            true,
+        ),
+        tool(
+            "start",
+            "Start task",
+            "Move a task to Doing and tie it to this session.",
+            json!({ "task": task.clone() }),
+            &["task"],
+            false,
+        ),
+        tool(
+            "log",
+            "Log work",
+            "Add a work-log entry: what you did, what you found, what is next.",
+            json!({ "task": task.clone(), "did": s("What you did"), "found": s("What you found"), "next": s("What comes next") }),
+            &["task"],
+            false,
+        ),
+        tool(
+            "link",
+            "Link",
+            "Attach a pull request, commit, branch, doc or deploy to a task.",
+            json!({
+                "task": task.clone(),
+                "kind": { "type": "string", "enum": ["pr", "commit", "branch", "doc", "deploy", "url"] },
+                "url": s("URL (or commit hash)"),
+                "title": s("Short title"),
+            }),
+            &["task", "url"],
+            false,
+        ),
+        tool(
+            "needs_you",
+            "Needs you",
+            "Hand a step to the human: name the step and where it happens (a device, an account, or Decide).",
+            json!({ "task": task.clone(), "step": s("What the human must do"), "where": s("Where: Windows laptop, Mac, App Store console, Decide...") }),
+            &["task", "step", "where"],
+            false,
+        ),
+        tool(
+            "verify",
+            "Verify",
+            "Work is done: record evidence for Done-when checks (by number from 1, or by text) and move the task to Verify. Closes it as Done when every check has evidence and close is true.",
+            json!({
+                "task": task.clone(),
+                "evidence": { "type": "array", "items": { "type": "object", "properties": {
+                    "check": s("Check number (1-based) or its text"), "evidence": s("Link, test run or note") }, "required": ["check", "evidence"] } },
+                "close": { "type": "boolean" },
+            }),
+            &["task"],
+            false,
+        ),
+        tool(
+            "done",
+            "Done",
+            "Close a task. Every Done-when check needs evidence, or give a resolution saying why not.",
+            json!({ "task": task.clone(), "resolution": s("Why it is closed with unmet checks") }),
+            &["task"],
+            false,
+        ),
+        tool(
+            "drop",
+            "Drop",
+            "Won't do: give a reason, or the task that supersedes it.",
+            json!({ "task": task.clone(), "reason": s("Why"), "supersededBy": s("Task key that replaces it") }),
+            &["task"],
+            false,
+        ),
+        tool(
+            "update",
+            "Update task",
+            "Change a task's title, description, priority, track, milestone, Done-when checks or status (later, ready, doing).",
+            json!({
+                "task": task.clone(),
+                "summary": s("Title"),
+                "description": s("Markdown"),
+                "priority": { "type": "string", "enum": ["highest", "high", "medium", "low", "lowest"] },
+                "track": s("Track name (created if new); empty to clear"),
+                "milestone": s("Milestone name (created if new); empty to clear"),
+                "doneWhen": { "type": "array", "items": { "type": "string" }, "description": "Replaces the checks (evidence kept for unchanged text)" },
+                "status": { "type": "string", "enum": ["later", "ready", "doing"] },
+                "type": { "type": "string", "enum": ["task", "bug"] },
+            }),
+            &["task"],
+            false,
+        ),
+        tool(
+            "block",
+            "Block",
+            "Record that one task blocks another (or clear it with on: false).",
+            json!({ "task": task.clone(), "blocks": s("Task it blocks"), "on": { "type": "boolean" } }),
+            &["task", "blocks"],
+            false,
+        ),
+        tool(
+            "plan_day",
+            "Plan the day",
+            "Read today's plan (Must and Stretch, with carry-over counts), or replace it with items in order.",
+            json!({
+                "day": s("YYYY-MM-DD; default today in the human's time zone"),
+                "items": { "type": "array", "items": { "type": "object", "properties": {
+                    "task": s("Task key"), "slot": { "type": "string", "enum": ["must", "stretch"] } }, "required": ["task"] } },
+            }),
+            &[],
+            false,
+        ),
+        tool(
+            "project_stage",
+            "Change project stage",
+            "Move a project through its lifecycle: spark, exploring, building, shipped, paused (needs wakeOn or a note), abandoned (needs a note), retired.",
+            json!({
+                "project": project.clone(),
+                "stage": { "type": "string", "enum": pivot::STAGES },
+                "note": s("Why, or what it waits for"),
+                "wakeOn": s("YYYY-MM-DD, for paused"),
+            }),
+            &["project", "stage"],
+            false,
+        ),
+        tool(
+            "project_update",
+            "Update project",
+            "Edit a project's name, brief, rules or idle window (days before the standup flags it).",
+            json!({
+                "project": project.clone(),
+                "name": s("Name"),
+                "brief": s("Markdown brief"),
+                "rules": s("Standing instructions for agents"),
+                "idleDays": { "type": "integer", "minimum": 1, "maximum": 365 },
+            }),
+            &["project"],
+            false,
+        ),
+        tool(
+            "track_add",
+            "Add track",
+            "Add a track (a line of attack) to a project.",
+            json!({ "project": project.clone(), "name": s("Name"), "description": s("Markdown") }),
+            &["project", "name"],
+            false,
+        ),
+        tool(
+            "milestone_add",
+            "Add milestone",
+            "Add a dated target to a project.",
+            json!({ "project": project.clone(), "name": s("e.g. 1.4.0"), "due": s("YYYY-MM-DD") }),
+            &["project", "name"],
+            false,
+        ),
+        tool(
+            "search",
+            "Search",
+            "Find tasks by key or words, optionally in one project and some statuses.",
+            json!({
+                "text": s("Words or a key"),
+                "project": project.clone(),
+                "status": { "type": "array", "items": { "type": "string", "enum": pivot::STATUSES } },
+            }),
+            &[],
+            true,
+        ),
+        tool(
+            "place_add",
+            "Add place",
+            "Record where a project's work lives: a local folder (with this device's path), a git remote, a synced folder (iCloud, OneDrive), cloud storage, a live site or a web app.",
+            json!({
+                "project": project.clone(),
+                "kind": { "type": "string", "enum": ["local", "git", "synced", "cloud", "site", "app", "other"] },
+                "location": s("Path, URL or remote"),
+                "description": s("One line: what lives there"),
+                "device": s("Device name, for local and synced places"),
+                "path": s("Path on that device"),
+            }),
+            &["project", "kind", "location"],
+            false,
+        ),
+        tool(
+            "where",
+            "Where",
+            "A project's places, with this device's path where known.",
+            json!({ "project": project.clone(), "device": s("This machine's name") }),
+            &["project"],
+            true,
+        ),
+        tool(
+            "artifact",
+            "Record artifact",
+            "Record an output worth finding again: a build, release, doc, video, image, site, dataset or model.",
+            json!({
+                "task": task.clone(),
+                "project": project.clone(),
+                "name": s("Name"),
+                "kind": { "type": "string", "enum": ["build", "release", "doc", "video", "image", "site", "dataset", "model", "other"] },
+                "location": s("Path or URL"),
+                "description": s("One line"),
+                "status": { "type": "string", "enum": ["draft", "final", "published", "superseded"] },
+                "milestone": s("Milestone name"),
+                "expiresAt": s("ISO time, e.g. when CI artifacts are deleted"),
+            }),
+            &["name", "location"],
+            false,
+        ),
+        tool(
+            "projects",
+            "Projects",
+            "List projects, newest activity first, optionally only some stages.",
+            json!({ "stage": { "type": "array", "items": { "type": "string", "enum": pivot::STAGES } } }),
+            &[],
+            true,
+        ),
+        tool(
+            "standup",
+            "Standup",
+            "The daily standup: what needs the human, today's plan, active projects, and a recommendation for each project idle past its own window or due to wake.",
+            json!({ "day": s("YYYY-MM-DD") }),
+            &[],
+            true,
+        ),
+        tool(
+            "merge_projects",
+            "Merge projects",
+            "Fold one project into another; its loose tasks become a track named after it.",
+            json!({ "from": project.clone(), "into": project.clone() }),
+            &["from", "into"],
+            false,
+        ),
+        tool(
+            "wrap_up",
+            "Wrap up",
+            "End the session with a summary and its cost, and optionally propose tomorrow's plan.",
+            json!({
+                "summary": s("What happened this session"),
+                "costUsd": { "type": "number", "minimum": 0 },
+                "planTomorrow": { "type": "array", "items": { "type": "object", "properties": {
+                    "task": s("Task key"), "slot": { "type": "string", "enum": ["must", "stretch"] } }, "required": ["task"] } },
+            }),
+            &["summary"],
+            false,
+        ),
+    ]
+}
+
+const READ_ONLY: &[&str] = &[
+    "whats_next",
+    "get",
+    "search",
+    "where",
+    "standup",
+    "projects",
+];
+
+fn text_result(v: &Value) -> Value {
+    json!({
+        "content": [{ "type": "text", "text": v.to_string() }],
+        "structuredContent": if v.is_object() { v.clone() } else { json!({ "items": v }) },
+    })
+}
+
+fn tool_error(message: &str) -> Value {
+    json!({ "content": [{ "type": "text", "text": message }], "isError": true })
+}
+
+async fn call_tool(app: &App, call: &Call, params: &Value) -> Value {
+    let name = params["name"].as_str().unwrap_or("");
+    let args = params.get("arguments").cloned().unwrap_or(json!({}));
+    if !call.write && !READ_ONLY.contains(&name) {
+        return tool_error("this access token is read-only");
+    }
+    match run_tool(app, call, name, &args).await {
+        Ok(v) => text_result(&v),
+        Err(Error::BadRequest(m) | Error::Conflict(m) | Error::Forbidden(m)) => tool_error(&m),
+        Err(Error::NotFound) => tool_error("not found"),
+        Err(Error::Resuming) => tool_error("the database is waking up; try again in a few seconds"),
+        Err(Error::Other(m)) => {
+            tracing::error!(error = %m, tool = name, "tool failed");
+            tool_error("internal error")
+        }
+    }
+}
+
+fn arg<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
+    pivot::str_arg(args, key)
+}
+
+fn need<'a>(args: &'a Value, key: &str) -> db::Result<&'a str> {
+    arg(args, key).ok_or_else(|| Error::BadRequest(format!("{key} is required")))
+}
+
+async fn project_of(app: &App, call: &Call, args: &Value) -> db::Result<Uuid> {
+    pivot::resolve_project(&app.db, call.ctx, need(args, "project")?).await
+}
+
+async fn task_of(app: &App, call: &Call, args: &Value) -> db::Result<Uuid> {
+    pivot::resolve_issue(&app.db, call.ctx, need(args, "task")?).await
+}
+
+/// The compact view of a task that tools return after a change.
+fn short(i: &Value) -> Value {
+    let mut m = Map::new();
+    for k in [
+        "key",
+        "type",
+        "summary",
+        "status",
+        "needsWhere",
+        "doneWhen",
+        "resolution",
+    ] {
+        if let Some(v) = i.get(k)
+            && !v.is_null()
+        {
+            m.insert(k.into(), v.clone());
+        }
+    }
+    Value::Object(m)
+}
+
+async fn patch(app: &App, call: &Call, id: Uuid, patch: Value) -> db::Result<Value> {
+    Ok(short(
+        &repo::update_issue(&app.db, call.ctx, id, &patch).await?,
+    ))
+}
+
+async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<Value> {
+    let db = &app.db;
+    let ctx = call.ctx;
+    match name {
+        "checkin" => {
+            let found = match arg(a, "project") {
+                Some(p) => Some(pivot::resolve_project(db, ctx, p).await?),
+                None => {
+                    pivot::find_project(db, ctx, arg(a, "remote"), arg(a, "path"), arg(a, "device"))
+                        .await?
+                }
+            };
+            let Some(project) = found else {
+                return Ok(json!({
+                    "project": null,
+                    "message": "No project is registered for this repo. Call checkin again with project set, then place_add (kind git with the remote, and kind local with this device and path) so the next session finds it.",
+                    "projects": pivot::project_list(db, ctx, &["spark", "exploring", "building", "shipped"]).await?,
+                }));
+            };
+            // Remember this repo for next time, and tie the session to the project.
+            if let Some(remote) = arg(a, "remote") {
+                pivot::create_place(
+                    db,
+                    ctx,
+                    &json!({ "projectId": project, "kind": "git",
+                    "location": pivot::normalize_remote(remote) }),
+                )
+                .await?;
+            }
+            if let (Some(path), Some(device)) = (arg(a, "path"), arg(a, "device")) {
+                pivot::create_place(
+                    db,
+                    ctx,
+                    &json!({ "projectId": project, "kind": "local",
+                    "location": path, "paths": { device: path } }),
+                )
+                .await?;
+            }
+            let mut session = call.session;
+            let info = json!({ "projectId": project, "repo": arg(a, "remote").map(pivot::normalize_remote),
+                "branch": arg(a, "branch"), "device": arg(a, "device"), "model": arg(a, "model") });
+            let info: Value = info
+                .as_object()
+                .map(|m| {
+                    Value::Object(
+                        m.iter()
+                            .filter(|(_, v)| !v.is_null())
+                            .map(|(k, v)| (k.clone(), v.clone()))
+                            .collect(),
+                    )
+                })
+                .unwrap_or_default();
+            if let Some(id) = session
+                && pivot::update_session(db, ctx, id, &info).await.is_err()
+            {
+                session = None;
+            }
+            if session.is_none() {
+                let s = pivot::start_session(db, ctx, &info).await?;
+                session = s["id"].as_str().and_then(|s| s.parse().ok());
+            }
+            let mut brief = pivot::brief(db, ctx, project).await?;
+            brief["today"] = pivot::day_plan(db, ctx, None).await?["items"].clone();
+            brief["sessionId"] = json!(session);
+            Ok(brief)
+        }
+        "whats_next" => {
+            let project = match arg(a, "project") {
+                Some(p) => Some(pivot::resolve_project(db, ctx, p).await?),
+                None => None,
+            };
+            let limit = a["limit"].as_i64().unwrap_or(10);
+            pivot::whats_next(db, ctx, project, limit).await
+        }
+        "capture" => {
+            let text = need(a, "text")?;
+            let kind = arg(a, "kind").unwrap_or("task");
+            if kind == "spark" {
+                let p = pivot::create_project(
+                    db,
+                    ctx,
+                    &json!({ "name": text, "stage": "spark", "brief": arg(a, "description").unwrap_or("") }),
+                )
+                .await?;
+                return Ok(json!({ "spark": { "key": p["key"], "name": p["name"] } }));
+            }
+            let project = project_of(app, call, a)
+                .await
+                .map_err(|_| Error::BadRequest("project is required for a task or bug".into()))?;
+            let mut body = json!({
+                "projectId": project, "summary": text, "type": if kind == "bug" { "bug" } else { "task" },
+                "status": if a["later"] == true { "later" } else { "ready" },
+                "description": arg(a, "description").unwrap_or(""),
+                "doneWhen": checks(a.get("doneWhen"), &json!([])),
+            });
+            if let Some(t) = arg(a, "track") {
+                body["trackId"] = json!(pivot::resolve_track(db, ctx, project, t, true).await?);
+            }
+            if let Some(m) = arg(a, "milestone") {
+                body["milestoneId"] = json!(pivot::resolve_milestone(db, ctx, project, m).await?);
+            }
+            Ok(short(&repo::create_issue(db, ctx, &body).await?))
+        }
+        "get" => {
+            let id = task_of(app, call, a).await?;
+            pivot::issue_detail(db, ctx, id).await
+        }
+        "start" => {
+            let id = task_of(app, call, a).await?;
+            let r = patch(app, call, id, json!({ "status": "doing" })).await?;
+            if let Some(sid) = call.session {
+                let _ = pivot::add_log(db, ctx, id, "Started.", Some(sid)).await;
+            }
+            Ok(r)
+        }
+        "log" => {
+            let id = task_of(app, call, a).await?;
+            let mut lines = Vec::new();
+            for (k, label) in [("did", "Did"), ("found", "Found"), ("next", "Next")] {
+                if let Some(v) = arg(a, k) {
+                    lines.push(format!("**{label}** {v}"));
+                }
+            }
+            if lines.is_empty() {
+                return Err(Error::BadRequest(
+                    "say what you did, found or what is next".into(),
+                ));
+            }
+            let c = pivot::add_log(db, ctx, id, &lines.join("\n"), call.session).await?;
+            Ok(json!({ "logged": c["id"] }))
+        }
+        "link" => {
+            let id = task_of(app, call, a).await?;
+            let url = need(a, "url")?;
+            let kind = arg(a, "kind").unwrap_or_else(|| guess_kind(url));
+            pivot::add_ref(
+                db,
+                ctx,
+                id,
+                &json!({ "kind": kind, "url": url, "title": arg(a, "title").unwrap_or(""), "sessionId": call.session }),
+            )
+            .await
+        }
+        "needs_you" => {
+            let id = task_of(app, call, a).await?;
+            let step = need(a, "step")?;
+            let r = patch(
+                app,
+                call,
+                id,
+                json!({ "status": "needs_you", "needsWhere": need(a, "where")? }),
+            )
+            .await?;
+            pivot::add_log(db, ctx, id, &format!("**Needs you** {step}"), call.session).await?;
+            Ok(r)
+        }
+        "verify" => {
+            let id = task_of(app, call, a).await?;
+            let cur = pivot::issue_detail(db, ctx, id).await?;
+            let mut list = cur["doneWhen"].as_array().cloned().unwrap_or_default();
+            for e in a["evidence"].as_array().into_iter().flatten() {
+                let ev = e["evidence"].as_str().unwrap_or("").trim();
+                let which = match &e["check"] {
+                    Value::Number(n) => n
+                        .as_u64()
+                        .map(|n| n as usize)
+                        .filter(|n| *n >= 1)
+                        .map(|n| n - 1),
+                    Value::String(t) => t
+                        .trim()
+                        .parse::<usize>()
+                        .ok()
+                        .filter(|n| *n >= 1)
+                        .map(|n| n - 1)
+                        .or_else(|| {
+                            list.iter().position(|c| {
+                                c["text"]
+                                    .as_str()
+                                    .is_some_and(|x| x.eq_ignore_ascii_case(t.trim()))
+                            })
+                        }),
+                    _ => None,
+                };
+                match which.and_then(|i| list.get_mut(i)) {
+                    Some(c) => c["evidence"] = json!(ev),
+                    None => {
+                        return Err(Error::BadRequest(format!(
+                            "no Done-when check {}",
+                            e["check"]
+                        )));
+                    }
+                }
+            }
+            let met = list
+                .iter()
+                .all(|c| c["evidence"].as_str().is_some_and(|s| !s.trim().is_empty()));
+            let status = if a["close"] == true && met {
+                "done"
+            } else {
+                "verify"
+            };
+            patch(app, call, id, json!({ "doneWhen": list, "status": status })).await
+        }
+        "done" => {
+            let id = task_of(app, call, a).await?;
+            let mut p = json!({ "status": "done" });
+            if let Some(r) = arg(a, "resolution") {
+                p["resolution"] = json!(r);
+            }
+            patch(app, call, id, p).await
+        }
+        "drop" => {
+            let id = task_of(app, call, a).await?;
+            let mut p =
+                json!({ "status": "dropped", "resolution": arg(a, "reason").unwrap_or("") });
+            if let Some(s) = arg(a, "supersededBy") {
+                p["supersededBy"] = json!(pivot::resolve_issue(db, ctx, s).await?);
+            }
+            patch(app, call, id, p).await
+        }
+        "update" => {
+            let id = task_of(app, call, a).await?;
+            let cur = pivot::issue_detail(db, ctx, id).await?;
+            let project: Uuid = cur["projectId"]
+                .as_str()
+                .and_then(|s| s.parse().ok())
+                .ok_or(Error::NotFound)?;
+            let mut p = Map::new();
+            for k in ["summary", "description", "priority", "type"] {
+                if let Some(v) = arg(a, k) {
+                    p.insert(k.into(), json!(v));
+                }
+            }
+            if let Some(st) = arg(a, "status") {
+                if !["later", "ready", "doing"].contains(&st) {
+                    return Err(Error::BadRequest(
+                        "use needs_you, verify, done or drop for that".into(),
+                    ));
+                }
+                p.insert("status".into(), json!(st));
+            }
+            if let Some(t) = a.get("track").and_then(Value::as_str) {
+                let v = if t.trim().is_empty() {
+                    Value::Null
+                } else {
+                    json!(pivot::resolve_track(db, ctx, project, t, true).await?)
+                };
+                p.insert("trackId".into(), v);
+            }
+            if let Some(m) = a.get("milestone").and_then(Value::as_str) {
+                let v = if m.trim().is_empty() {
+                    Value::Null
+                } else {
+                    json!(pivot::resolve_milestone(db, ctx, project, m).await?)
+                };
+                p.insert("milestoneId".into(), v);
+            }
+            if a.get("doneWhen").is_some() {
+                p.insert(
+                    "doneWhen".into(),
+                    checks(a.get("doneWhen"), &cur["doneWhen"]),
+                );
+            }
+            patch(app, call, id, Value::Object(p)).await
+        }
+        "block" => {
+            let id = task_of(app, call, a).await?;
+            let to = pivot::resolve_issue(db, ctx, need(a, "blocks")?).await?;
+            pivot::set_block(db, ctx, id, to, a["on"] != false).await?;
+            Ok(json!({ "ok": true }))
+        }
+        "plan_day" => {
+            let day = arg(a, "day");
+            match a.get("items").and_then(Value::as_array) {
+                None => pivot::day_plan(db, ctx, day).await,
+                Some(items) => {
+                    let items = resolve_plan(app, call, items).await?;
+                    pivot::set_day_plan(db, ctx, day, &items).await
+                }
+            }
+        }
+        "project_stage" => {
+            let id = project_of(app, call, a).await?;
+            let mut p = json!({ "stage": need(a, "stage")? });
+            if let Some(n) = arg(a, "note") {
+                p["stageNote"] = json!(n);
+            }
+            if let Some(w) = arg(a, "wakeOn") {
+                p["wakeOn"] = json!(w);
+            }
+            let r = pivot::update_project(db, ctx, id, &p).await?;
+            Ok(
+                json!({ "key": r["key"], "name": r["name"], "stage": r["stage"], "stageNote": r["stageNote"], "wakeOn": r["wakeOn"] }),
+            )
+        }
+        "project_update" => {
+            let id = project_of(app, call, a).await?;
+            let mut p = Map::new();
+            for k in ["name", "brief", "rules"] {
+                if let Some(v) = a.get(k).and_then(Value::as_str) {
+                    p.insert(k.into(), json!(v));
+                }
+            }
+            if let Some(n) = a["idleDays"].as_i64() {
+                p.insert("idleDays".into(), json!(n));
+            }
+            let r = pivot::update_project(db, ctx, id, &Value::Object(p)).await?;
+            Ok(json!({ "key": r["key"], "name": r["name"], "idleDays": r["idleDays"] }))
+        }
+        "track_add" => {
+            let id = project_of(app, call, a).await?;
+            pivot::create_track(
+                db,
+                ctx,
+                &json!({ "projectId": id, "name": need(a, "name")?,
+                "description": arg(a, "description").unwrap_or("") }),
+            )
+            .await
+        }
+        "milestone_add" => {
+            let id = project_of(app, call, a).await?;
+            let mut b = json!({ "projectId": id, "name": need(a, "name")? });
+            if let Some(d) = arg(a, "due") {
+                b["due"] = json!(d);
+            }
+            pivot::create_milestone(db, ctx, &b).await
+        }
+        "search" => {
+            let project = match arg(a, "project") {
+                Some(p) => Some(pivot::resolve_project(db, ctx, p).await?),
+                None => None,
+            };
+            let statuses: Vec<String> = a["status"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|s| s.as_str().map(str::to_owned))
+                .collect();
+            pivot::search(
+                db,
+                ctx,
+                arg(a, "text").unwrap_or(""),
+                project,
+                &statuses,
+                20,
+            )
+            .await
+        }
+        "place_add" => {
+            let id = project_of(app, call, a).await?;
+            let kind = need(a, "kind")?;
+            let mut location = need(a, "location")?.to_owned();
+            if kind == "git" {
+                location = pivot::normalize_remote(&location);
+            }
+            let mut b = json!({ "projectId": id, "kind": kind, "location": location,
+                "description": arg(a, "description").unwrap_or("") });
+            if let (Some(d), Some(p)) = (arg(a, "device"), arg(a, "path")) {
+                b["paths"] = json!({ d: p });
+            }
+            pivot::create_place(db, ctx, &b).await
+        }
+        "where" => {
+            let id = project_of(app, call, a).await?;
+            let brief = pivot::brief(db, ctx, id).await?;
+            let device = arg(a, "device");
+            let places: Vec<Value> = brief["places"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|p| {
+                    let here = device.and_then(|d| p["paths"].get(d)).cloned();
+                    json!({ "kind": p["kind"], "location": p["location"], "description": p["description"],
+                        "here": here, "paths": p["paths"] })
+                })
+                .collect();
+            Ok(json!({ "project": brief["project"]["name"], "places": places }))
+        }
+        "artifact" => {
+            let mut b = json!({ "name": need(a, "name")?, "location": need(a, "location")?,
+                "kind": arg(a, "kind").unwrap_or("other"), "description": arg(a, "description").unwrap_or(""),
+                "status": arg(a, "status").unwrap_or("draft"), "sessionId": call.session });
+            let project = if let Some(t) = arg(a, "task") {
+                let id = pivot::resolve_issue(db, ctx, t).await?;
+                b["issueId"] = json!(id);
+                pivot::issue_detail(db, ctx, id).await?["projectId"]
+                    .as_str()
+                    .and_then(|s| s.parse::<Uuid>().ok())
+                    .ok_or(Error::NotFound)?
+            } else {
+                project_of(app, call, a).await.map_err(|_| {
+                    Error::BadRequest("give the task or project it belongs to".into())
+                })?
+            };
+            b["projectId"] = json!(project);
+            if let Some(m) = arg(a, "milestone") {
+                b["milestoneId"] = json!(pivot::resolve_milestone(db, ctx, project, m).await?);
+            }
+            if let Some(e) = arg(a, "expiresAt") {
+                b["expiresAt"] = json!(e);
+            }
+            pivot::create_artifact(db, ctx, &b).await
+        }
+        "standup" => pivot::standup(db, ctx, arg(a, "day")).await,
+        "projects" => {
+            let stages: Vec<&str> = a["stage"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .collect();
+            pivot::project_list(db, ctx, &stages).await
+        }
+        "merge_projects" => {
+            let from = pivot::resolve_project(db, ctx, need(a, "from")?).await?;
+            let into = pivot::resolve_project(db, ctx, need(a, "into")?).await?;
+            pivot::merge_projects(db, ctx, from, into).await
+        }
+        "wrap_up" => {
+            let summary = need(a, "summary")?;
+            let ended = match call.session {
+                Some(id) => {
+                    Some(pivot::end_session(db, ctx, id, summary, a["costUsd"].as_f64()).await?)
+                }
+                None => None,
+            };
+            let plan = match a.get("planTomorrow").and_then(Value::as_array) {
+                Some(items) => {
+                    let items = resolve_plan(app, call, items).await?;
+                    let tomorrow = tomorrow(app, call).await?;
+                    Some(pivot::set_day_plan(db, ctx, Some(&tomorrow), &items).await?)
+                }
+                None => None,
+            };
+            Ok(json!({ "session": ended, "tomorrow": plan }))
+        }
+        _ => Err(Error::BadRequest(format!("unknown tool {name}"))),
+    }
+}
+
+/// `["text", ...]` to Done-when checks, keeping evidence where the text is unchanged.
+fn checks(new: Option<&Value>, old: &Value) -> Value {
+    let old = old.as_array().cloned().unwrap_or_default();
+    let list: Vec<Value> = new
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|t| t.as_str().map(str::trim).filter(|t| !t.is_empty()))
+        .map(|t| {
+            let ev = old
+                .iter()
+                .find(|c| c["text"].as_str() == Some(t))
+                .map(|c| c["evidence"].clone())
+                .unwrap_or(Value::Null);
+            json!({ "text": t, "evidence": ev })
+        })
+        .collect();
+    Value::Array(list)
+}
+
+fn guess_kind(url: &str) -> &'static str {
+    if url.contains("/pull/") || url.contains("/merge_requests/") {
+        "pr"
+    } else if url.contains("/commit/")
+        || (url.len() >= 7 && url.len() <= 40 && url.chars().all(|c| c.is_ascii_hexdigit()))
+    {
+        "commit"
+    } else if url.contains("/tree/") {
+        "branch"
+    } else {
+        "url"
+    }
+}
+
+async fn resolve_plan(app: &App, call: &Call, items: &[Value]) -> db::Result<Value> {
+    let mut out = Vec::new();
+    for it in items {
+        let key = it["task"]
+            .as_str()
+            .ok_or_else(|| Error::BadRequest("each item needs a task".into()))?;
+        let id = pivot::resolve_issue(&app.db, call.ctx, key).await?;
+        out.push(json!({ "issueId": id, "slot": it["slot"].as_str().unwrap_or("must") }));
+    }
+    Ok(Value::Array(out))
+}
+
+async fn tomorrow(app: &App, call: &Call) -> db::Result<String> {
+    let today = pivot::day_plan(&app.db, call.ctx, None).await?;
+    let day = today["day"].as_str().unwrap_or("");
+    let d = day
+        .split('-')
+        .map(|x| x.parse::<i64>().unwrap_or(0))
+        .collect::<Vec<_>>();
+    if d.len() != 3 {
+        return Err(Error::Other("bad day".into()));
+    }
+    Ok(next_day(d[0], d[1], d[2]))
+}
+
+/// The calendar day after y-m-d (proleptic Gregorian).
+fn next_day(y: i64, m: i64, d: i64) -> String {
+    let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    let days = [
+        31,
+        if leap { 29 } else { 28 },
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
+    ];
+    let (mut y, mut m, mut d) = (y, m, d + 1);
+    if d > days[(m - 1) as usize] {
+        d = 1;
+        m += 1;
+        if m > 12 {
+            m = 1;
+            y += 1;
+        }
+    }
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+// ---------- Resources ----------
+
+fn templates() -> Vec<Value> {
+    vec![
+        json!({ "uriTemplate": "pivot://project/{key}/brief", "name": "project-brief", "title": "Project brief",
+            "description": "What the project is, its stage, rules, places, milestones, tracks and next work", "mimeType": "application/json" }),
+        json!({ "uriTemplate": "pivot://project/{key}/rules", "name": "project-rules", "title": "Project rules",
+            "description": "Standing instructions every agent follows", "mimeType": "text/markdown" }),
+        json!({ "uriTemplate": "pivot://project/{key}/places", "name": "project-places", "title": "Project places",
+            "description": "Where the project's work lives", "mimeType": "application/json" }),
+    ]
+}
+
+async fn resources_list(app: &App, call: &Call) -> db::Result<Value> {
+    let mut list = vec![
+        json!({ "uri": "pivot://today", "name": "today", "title": "Today", "mimeType": "application/json",
+            "description": "Today's plan: Must and Stretch, with carry-over counts" }),
+        json!({ "uri": "pivot://needs-you", "name": "needs-you", "title": "Needs you", "mimeType": "application/json",
+            "description": "Steps waiting on the human, grouped by where they happen" }),
+    ];
+    let projects =
+        pivot::project_list(&app.db, call.ctx, &["exploring", "building", "shipped"]).await?;
+    for p in projects.as_array().into_iter().flatten() {
+        let key = p["key"].as_str().unwrap_or("");
+        list.push(json!({ "uri": format!("pivot://project/{key}/brief"), "name": format!("{key}-brief"),
+            "title": format!("{} brief", p["name"].as_str().unwrap_or(key)), "mimeType": "application/json" }));
+    }
+    Ok(json!({ "resources": list }))
+}
+
+async fn resources_read(app: &App, call: &Call, params: &Value) -> db::Result<Value> {
+    let uri = params["uri"].as_str().unwrap_or("");
+    let (mime, text) = match uri {
+        "pivot://today" => (
+            "application/json",
+            pivot::day_plan(&app.db, call.ctx, None).await?.to_string(),
+        ),
+        "pivot://needs-you" => {
+            let h = pivot::home(&app.db, call.ctx, None).await?;
+            ("application/json", h["needsYou"].to_string())
+        }
+        _ => {
+            let rest = uri
+                .strip_prefix("pivot://project/")
+                .ok_or_else(|| Error::BadRequest(format!("unknown resource {uri}")))?;
+            let (key, what) = rest
+                .split_once('/')
+                .ok_or_else(|| Error::BadRequest(format!("unknown resource {uri}")))?;
+            let id = pivot::resolve_project(&app.db, call.ctx, key).await?;
+            let b = pivot::brief(&app.db, call.ctx, id).await?;
+            match what {
+                "brief" => ("application/json", b.to_string()),
+                "rules" => (
+                    "text/markdown",
+                    b["project"]["rules"].as_str().unwrap_or("").to_owned(),
+                ),
+                "places" => ("application/json", b["places"].to_string()),
+                _ => return Err(Error::BadRequest(format!("unknown resource {uri}"))),
+            }
+        }
+    };
+    Ok(json!({ "contents": [{ "uri": uri, "mimeType": mime, "text": text }] }))
+}
+
+// ---------- Prompts ----------
+
+fn prompts() -> Vec<Value> {
+    vec![
+        json!({ "name": "standup", "title": "Daily standup",
+            "description": "Review what needs me, today's plan, and recommend keep, pause or abandon for idle projects" }),
+        json!({ "name": "plan-my-day", "title": "Plan my day",
+            "description": "Propose Must and Stretch items for today from ready work and carry-overs" }),
+        json!({ "name": "wrap-up", "title": "Wrap up",
+            "description": "Log the session, record artifacts, and propose tomorrow's plan" }),
+        json!({ "name": "triage-ideas", "title": "Triage ideas",
+            "description": "Go through Spark projects: explore, fold into a project, or bin" }),
+        json!({ "name": "revive-project", "title": "Revive a project",
+            "description": "Catch up on a paused or abandoned project before reviving it",
+            "arguments": [{ "name": "project", "description": "Project key or name", "required": true }] }),
+    ]
+}
+
+fn prompt_get(params: &Value) -> db::Result<Value> {
+    let name = params["name"].as_str().unwrap_or("");
+    let text = match name {
+        "standup" => "Run my daily standup. Call `standup`, then tell me in a few lines: what needs me (grouped by where), today's Must items (say which were carried and for how long), and for each recommendation, the project, how long it has been idle against its window, and whether you recommend keep going, pause or abandon and why. Ask me to confirm before changing any project's stage.".to_owned(),
+        "plan-my-day" => "Plan my day. Call `plan_day` to see today's plan and carry-overs, and `whats_next` for ready work. Propose at most 3 Must and 3 Stretch items, carried items first unless they should be dropped, then save it with `plan_day` once I agree.".to_owned(),
+        "wrap-up" => "Wrap up this session. For each task you touched: `log` what you did, found and what is next; `link` PRs and commits; record outputs with `artifact`; hand anything only I can do to `needs_you` with where it happens. Then call `wrap_up` with a two-line summary, the session cost if you know it, and a proposed plan for tomorrow.".to_owned(),
+        "triage-ideas" => "Triage my ideas. Call `projects` with stage spark and ask me about each one: start exploring (`project_stage` exploring), fold into another project (`merge_projects`), or let it go (`project_stage` abandoned with a one-line reason).".to_owned(),
+        "revive-project" => {
+            let p = params["arguments"]["project"].as_str().unwrap_or("the project");
+            format!("I want to revive {p}. Read its brief (`checkin` with project set), its open tasks (`search`) and recent artifacts, then give me a catch-up: what it is, where it stopped and why, what is still open, and the first three tasks to pick up. Ask before moving it back to Building with `project_stage`.")
+        }
+        _ => return Err(Error::BadRequest(format!("unknown prompt {name}"))),
+    };
+    Ok(json!({ "messages": [{ "role": "user", "content": { "type": "text", "text": text } }] }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn next_days() {
+        assert_eq!(next_day(2026, 12, 31), "2027-01-01");
+        assert_eq!(next_day(2028, 2, 28), "2028-02-29");
+        assert_eq!(next_day(2026, 2, 28), "2026-03-01");
+    }
+
+    #[test]
+    fn checks_keep_evidence() {
+        let old = json!([{ "text": "a", "evidence": "x" }, { "text": "b", "evidence": null }]);
+        let new = checks(Some(&json!(["a", "c"])), &old);
+        assert_eq!(
+            new,
+            json!([{ "text": "a", "evidence": "x" }, { "text": "c", "evidence": null }])
+        );
+    }
+
+    #[test]
+    fn every_tool_has_a_schema() {
+        for t in tools() {
+            assert_eq!(t["inputSchema"]["type"], "object", "{}", t["name"]);
+            for r in t["inputSchema"]["required"].as_array().unwrap() {
+                assert!(
+                    t["inputSchema"]["properties"]
+                        .get(r.as_str().unwrap())
+                        .is_some(),
+                    "{} {r}",
+                    t["name"]
+                );
+            }
+        }
+    }
+}

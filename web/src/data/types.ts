@@ -1,21 +1,71 @@
 import type { PersonaId } from "./personas";
 
-/** Domain types shared by the UI and every Repository implementation. */
+/**
+ * Domain types shared by the UI and every Repository implementation.
+ *
+ * Pivot's model: Project (with a lifecycle stage) > Track (optional grouping)
+ * > Task or Bug, plus Milestones. Places say where a project's work lives;
+ * Artifacts are outputs worth finding again.
+ */
 
-export type IssueType = "epic" | "story" | "task" | "bug";
-export type Status = "todo" | "in_progress" | "in_review" | "done";
+export type IssueType = "task" | "bug";
+export type Status = "later" | "ready" | "doing" | "needs_you" | "verify" | "done" | "dropped";
 export type Priority = "highest" | "high" | "medium" | "low" | "lowest";
-export type SprintState = "closed" | "active" | "future";
+export type Stage = "spark" | "exploring" | "building" | "shipped" | "paused" | "abandoned" | "retired";
+export type TrackState = "active" | "done" | "dropped" | "superseded";
+export type PlaceKind = "local" | "git" | "synced" | "cloud" | "site" | "app" | "other";
+export type ArtifactKind = "build" | "release" | "doc" | "video" | "image" | "site" | "dataset" | "model" | "other";
+export type ArtifactStatus = "draft" | "final" | "published" | "superseded";
 
-export const STATUSES: Status[] = ["todo", "in_progress", "in_review", "done"];
+export const STATUSES: Status[] = ["later", "ready", "doing", "needs_you", "verify", "done", "dropped"];
+/** The flow shown as board columns (Later and Dropped sit apart). */
+export const FLOW: Status[] = ["ready", "doing", "needs_you", "verify", "done"];
 export const STATUS_LABEL: Record<Status, string> = {
-  todo: "To Do",
-  in_progress: "In Progress",
-  in_review: "In Review",
+  later: "Later",
+  ready: "Ready",
+  doing: "Doing",
+  needs_you: "Needs you",
+  verify: "Verify",
   done: "Done",
+  dropped: "Dropped",
 };
+export const OPEN: Status[] = ["later", "ready", "doing", "needs_you", "verify"];
+export const isOpen = (s: Status) => s !== "done" && s !== "dropped";
+
+export const STAGES: Stage[] = ["spark", "exploring", "building", "shipped", "paused", "abandoned", "retired"];
+export const ACTIVE_STAGES: Stage[] = ["exploring", "building", "shipped"];
+export const STAGE_LABEL: Record<Stage, string> = {
+  spark: "Spark",
+  exploring: "Exploring",
+  building: "Building",
+  shipped: "Shipped",
+  paused: "Paused",
+  abandoned: "Abandoned",
+  retired: "Retired",
+};
+export const STAGE_HINT: Record<Stage, string> = {
+  spark: "Just an idea. Lives on the Ideas shelf.",
+  exploring: "Spikes and prototypes.",
+  building: "Real work: tracks, milestones, Today.",
+  shipped: "Out in the world and iterating.",
+  paused: "Hidden until its wake date or condition.",
+  abandoned: "Let go, with a reason. Revivable.",
+  retired: "Finished on purpose. Read-only.",
+};
+
 export const PRIORITIES: Priority[] = ["highest", "high", "medium", "low", "lowest"];
-export const TYPES: IssueType[] = ["story", "task", "bug", "epic"];
+export const TYPES: IssueType[] = ["task", "bug"];
+export const PLACE_KINDS: PlaceKind[] = ["local", "git", "synced", "cloud", "site", "app", "other"];
+export const PLACE_LABEL: Record<PlaceKind, string> = {
+  local: "Local folder",
+  git: "Git remote",
+  synced: "Synced folder",
+  cloud: "Cloud storage",
+  site: "Live site",
+  app: "Web app",
+  other: "Other",
+};
+export const ARTIFACT_KINDS: ArtifactKind[] = ["build", "release", "doc", "video", "image", "site", "dataset", "model", "other"];
 
 export interface User {
   id: string;
@@ -26,28 +76,92 @@ export interface User {
   priorities: string;
   workStyle: string;
   persona: PersonaId | null;
+  /** IANA zone: decides what "today" is. */
+  timeZone: string;
 }
 
 /** Preferences a member may change on their own profile. */
-export type ProfilePatch = Partial<Pick<User, "priorities" | "workStyle" | "persona">>;
+export type ProfilePatch = Partial<Pick<User, "priorities" | "workStyle" | "persona" | "timeZone">>;
 
 export interface Project {
   id: string;
   key: string;
   name: string;
-  /** Next issue number to allocate (server-owned). */
+  /** Next task number to allocate (server-owned). */
   nextNumber: number;
+  stage: Stage;
+  /** Why it is paused or abandoned, or what it waits for. */
+  stageNote: string;
+  stageAt: string;
+  /** A paused project comes back on this day (YYYY-MM-DD). */
+  wakeOn: string | null;
+  /** Idle window in days: the standup flags the project after this. */
+  idleDays: number;
+  brief: string;
+  /** Standing instructions every agent session reads first. */
+  rules: string;
+  createdAt: string;
+  /** Last write to anything in the project. */
+  activeAt: string;
 }
 
-export interface Sprint {
+export type ProjectPatch = Partial<
+  Pick<Project, "name" | "stage" | "stageNote" | "wakeOn" | "idleDays" | "brief" | "rules">
+>;
+export type NewProject = Partial<Pick<Project, "key" | "stage" | "stageNote" | "brief" | "rules" | "idleDays">> & {
+  id?: string;
+  name: string;
+};
+
+export interface Track {
   id: string;
   projectId: string;
   name: string;
-  goal: string;
-  state: SprintState;
-  start: string | null;
-  end: string | null;
+  description: string;
+  state: TrackState;
+  supersededBy: string | null;
   order: number;
+}
+
+export interface Milestone {
+  id: string;
+  projectId: string;
+  name: string;
+  /** YYYY-MM-DD */
+  due: string | null;
+  state: "open" | "done" | "dropped";
+}
+
+export interface Place {
+  id: string;
+  projectId: string;
+  kind: PlaceKind;
+  location: string;
+  description: string;
+  /** Device name -> path there. */
+  paths: Record<string, string>;
+}
+
+export interface Artifact {
+  id: string;
+  projectId: string;
+  issueId: string | null;
+  sessionId: string | null;
+  placeId: string | null;
+  milestoneId: string | null;
+  name: string;
+  kind: ArtifactKind;
+  location: string;
+  description: string;
+  status: ArtifactStatus;
+  expiresAt: string | null;
+  createdAt: string;
+}
+
+export interface DoneCheck {
+  text: string;
+  /** A link, test run or note. The check is met when this is set. */
+  evidence: string | null;
 }
 
 export interface Issue {
@@ -61,12 +175,16 @@ export interface Issue {
   priority: Priority;
   assigneeId: string | null;
   reporterId: string;
-  /** Epic for a story, story for a task or bug (see hierarchy.ts). */
-  parentId: string | null;
-  sprintId: string | null;
-  points: number | null;
+  trackId: string | null;
+  milestoneId: string | null;
+  /** For needs_you: where the human step happens ("Windows laptop"). */
+  needsWhere: string | null;
+  doneWhen: DoneCheck[];
+  /** Why it was dropped, or why it closed with unmet checks. */
+  resolution: string;
+  supersededBy: string | null;
   labels: string[];
-  /** Ordering within its sprint or the backlog. Lower is higher. */
+  /** Ordering within its track. Lower is higher. */
   rank: number;
   createdAt: string;
   updatedAt: string;
@@ -79,7 +197,51 @@ export interface Comment {
   issueId: string;
   authorId: string;
   body: string;
+  /** note: written by a person. log: an agent's work-log entry. */
+  kind: "note" | "log";
+  sessionId: string | null;
   createdAt: string;
+}
+
+export interface Ref {
+  id: string;
+  issueId: string;
+  kind: "pr" | "commit" | "branch" | "doc" | "deploy" | "url";
+  url: string;
+  title: string;
+  sessionId: string | null;
+  createdAt: string;
+}
+
+export interface Session {
+  id: string;
+  projectId: string | null;
+  memberId: string;
+  agent: string;
+  model: string;
+  repo: string;
+  branch: string;
+  device: string;
+  summary: string;
+  costUsd: number | null;
+  startedAt: string;
+  endedAt: string | null;
+}
+
+export interface IssueLinkRef {
+  id: string;
+  key: string;
+  summary: string;
+  status: Status;
+}
+
+/** An issue with everything around it (the task panel). */
+export interface IssueDetail extends Issue {
+  comments: Comment[];
+  refs: Ref[];
+  artifacts: Artifact[];
+  blocks: IssueLinkRef[];
+  blockedBy: IssueLinkRef[];
 }
 
 /** Fields a client may change on an issue. */
@@ -92,9 +254,13 @@ export type IssuePatch = Partial<
     | "status"
     | "priority"
     | "assigneeId"
-    | "parentId"
-    | "sprintId"
-    | "points"
+    | "projectId"
+    | "trackId"
+    | "milestoneId"
+    | "needsWhere"
+    | "doneWhen"
+    | "resolution"
+    | "supersededBy"
     | "labels"
     | "rank"
   >
@@ -102,10 +268,38 @@ export type IssuePatch = Partial<
 
 export type NewIssue = IssuePatch & Pick<Issue, "summary"> & { id?: string; projectId: string };
 
+export interface PlanItem {
+  issueId: string;
+  slot: "must" | "stretch";
+  carried: number;
+  key: string;
+  summary: string;
+  status: Status;
+  projectId: string;
+}
+
+export interface DayPlan {
+  day: string;
+  items: PlanItem[];
+}
+
 export interface Snapshot {
   me: string;
   projects: Project[];
   users: User[];
-  sprints: Sprint[];
+  tracks: Track[];
+  milestones: Milestone[];
+  places: Place[];
+  artifacts: Artifact[];
   issues: Issue[];
+}
+
+export interface Token {
+  id: string;
+  name: string;
+  scope: "read" | "write";
+  createdAt: string;
+  lastUsedAt?: string | null;
+  /** Only in the response that created it. */
+  token?: string;
 }

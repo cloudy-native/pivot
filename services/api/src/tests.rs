@@ -62,6 +62,7 @@ impl Client {
 /// A signed-in client on the test database, or None to skip.
 async fn signed_in() -> Option<Client> {
     let url = std::env::var("RELAY_TEST_PG").ok()?;
+    let _ = tracing_subscriber::fmt().with_test_writer().try_init();
     let db = Db(Arc::new(Pg::new(&url)));
     db::migrate::run(&db).await.expect("migrations apply");
     let sub = Uuid::new_v4().to_string();
@@ -97,46 +98,85 @@ async fn data_routes_need_claims() {
     );
 }
 
+fn by_key<'a>(list: &'a Value, key: &str) -> &'a Value {
+    list.as_array()
+        .unwrap()
+        .iter()
+        .find(|x| x["key"] == key)
+        .unwrap_or_else(|| panic!("no {key}"))
+}
+
+/// Seeded demo: projects at every stage, tracks, a milestone, places, artifacts.
+const SEED_ISSUES: usize = 30;
+
 #[tokio::test]
 async fn first_call_provisions_a_seeded_workspace() {
     let Some(c) = signed_in().await else { return };
     let (s, snap) = c.call("GET", "/api/snapshot", None).await;
     assert_eq!(s, StatusCode::OK, "{snap}");
-    assert_eq!(snap["projects"][0]["key"], "SF");
-    assert_eq!(snap["projects"][0]["nextNumber"], 63);
-    assert_eq!(snap["issues"].as_array().unwrap().len(), 62);
-    assert_eq!(snap["sprints"].as_array().unwrap().len(), 3);
+    assert_eq!(snap["issues"].as_array().unwrap().len(), SEED_ISSUES);
+    let tide = by_key(&snap["projects"], "TIDE");
+    assert_eq!(tide["stage"], "shipped");
+    assert_eq!(tide["nextNumber"], 18);
+    assert!(tide["rules"].as_str().unwrap().contains("hosted CI"));
+    let stages: std::collections::HashSet<_> = snap["projects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["stage"].as_str().unwrap())
+        .collect();
+    assert_eq!(stages.len(), 7, "every stage is shown");
+    assert_eq!(snap["tracks"].as_array().unwrap().len(), 6);
+    assert_eq!(snap["milestones"][0]["name"], "2.0.0");
+    assert!(snap["milestones"][0]["due"].as_str().unwrap().len() == 10);
+    assert_eq!(snap["places"].as_array().unwrap().len(), 7);
+    assert_eq!(snap["artifacts"].as_array().unwrap().len(), 3);
+    assert!(by_key(&snap["projects"], "CHESS")["wakeOn"].is_string());
     let users = snap["users"].as_array().unwrap();
-    assert_eq!(users.len(), 2);
-    assert!(
-        users.iter().any(|u| u["id"] == snap["me"]),
-        "me is a member"
-    );
-    let active = snap["sprints"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|s| s["state"] == "active")
-        .unwrap();
-    assert!(active["start"].as_str().unwrap().ends_with('Z'));
+    assert_eq!(users.len(), 1);
+    assert_eq!(users[0]["id"], snap["me"]);
 
-    // Seeded comments come back on SF-9.
-    let sf9 = snap["issues"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|i| i["key"] == "SF-9")
-        .unwrap();
-    let (s, comments) = c
+    // Seeded work log and note on TIDE-1.
+    let t1 = by_key(&snap["issues"], "TIDE-1");
+    assert_eq!(t1["status"], "needs_you");
+    assert_eq!(t1["needsWhere"], "Windows laptop");
+    let (s, d) = c
         .call(
             "GET",
-            &format!("/api/issues/{}/comments", sf9["id"].as_str().unwrap()),
+            &format!("/api/issues/{}/detail", t1["id"].as_str().unwrap()),
             None,
         )
         .await;
-    assert_eq!(s, StatusCode::OK);
-    assert_eq!(comments.as_array().unwrap().len(), 2);
-    assert_eq!(comments[1]["authorId"], snap["me"]);
+    assert_eq!(s, StatusCode::OK, "{d}");
+    assert_eq!(d["comments"][0]["kind"], "log");
+    assert_eq!(d["comments"][1]["kind"], "note");
+    assert_eq!(d["doneWhen"].as_array().unwrap().len(), 2);
+
+    // Home: needs-you by place, today's plan with a carried item, a stale project.
+    let (s, home) = c.call("GET", "/api/home", None).await;
+    assert_eq!(s, StatusCode::OK, "{home}");
+    assert_eq!(home["needsYou"].as_array().unwrap().len(), 4);
+    assert_eq!(home["today"]["items"].as_array().unwrap().len(), 3);
+    assert_eq!(home["today"]["items"][0]["carried"], 2);
+    let book = home["projects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["key"] == "BOOK")
+        .unwrap();
+    assert_eq!(book["stale"], true, "{book}");
+    assert_eq!(home["ideas"], 1);
+    assert_eq!(home["shelf"]["paused"], 1);
+
+    let (_, up) = c.call("GET", "/api/standup", None).await;
+    assert!(
+        up["recommendations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["project"] == "Family photo book" && r["recommend"] == "pause"),
+        "{up}"
+    );
 
     // Same workspace on the next call.
     let (_, again) = c.call("GET", "/api/snapshot", None).await;
@@ -147,51 +187,105 @@ async fn first_call_provisions_a_seeded_workspace() {
 async fn issue_lifecycle() {
     let Some(c) = signed_in().await else { return };
     let (_, snap) = c.call("GET", "/api/snapshot", None).await;
-    let project = snap["projects"][0]["id"].clone();
-    let other = snap["users"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|u| u["id"] != snap["me"])
-        .unwrap()["id"]
-        .clone();
+    let project = by_key(&snap["projects"], "TIDE")["id"].clone();
+    let track = snap["tracks"][0]["id"].clone();
     let id = Uuid::new_v4().to_string();
 
     let (s, created) = c
         .call(
             "POST",
             "/api/issues",
-            Some(json!({ "id": id, "projectId": project, "summary": "Try it", "labels": ["x"] })),
+            Some(
+                json!({ "id": id, "projectId": project, "summary": "Try it", "labels": ["x"],
+                "trackId": track, "doneWhen": [{ "text": "it works", "evidence": null }] }),
+            ),
         )
         .await;
     assert_eq!(s, StatusCode::CREATED, "{created}");
-    assert_eq!(created["key"], "SF-63");
+    assert_eq!(created["key"], "TIDE-18");
     assert_eq!(created["type"], "task");
-    assert_eq!(created["status"], "todo");
+    assert_eq!(created["status"], "ready");
+    assert_eq!(created["trackId"], track);
     assert_eq!(created["reporterId"], snap["me"]);
-    assert_eq!(created["labels"], json!(["x"]));
 
+    // Legacy status names still work and map to the new flow.
     let (s, patched) = c
         .call(
             "PATCH",
             &format!("/api/issues/{id}"),
-            Some(json!({ "status": "in_review", "assigneeId": other, "points": 3, "labels": [] })),
+            Some(json!({ "status": "in_progress" })),
         )
         .await;
-    assert_eq!(s, StatusCode::OK, "{patched}");
-    assert_eq!(patched["status"], "in_review");
-    assert_eq!(patched["assigneeId"], other);
-    assert_eq!(patched["points"], 3);
-    assert_eq!(patched["summary"], "Try it", "absent keys keep their value");
+    assert_eq!(
+        (s, patched["status"].as_str()),
+        (StatusCode::OK, Some("doing"))
+    );
 
-    let (_, cleared) = c
+    let (s, nw) = c
         .call(
             "PATCH",
             &format!("/api/issues/{id}"),
-            Some(json!({ "assigneeId": null })),
+            Some(json!({ "status": "needs_you", "needsWhere": "Mac" })),
         )
         .await;
-    assert_eq!(cleared["assigneeId"], Value::Null);
+    assert_eq!(
+        (s, nw["needsWhere"].as_str()),
+        (StatusCode::OK, Some("Mac"))
+    );
+
+    // Done needs evidence or a resolution.
+    let (s, e) = c
+        .call(
+            "PATCH",
+            &format!("/api/issues/{id}"),
+            Some(json!({ "status": "done" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    assert!(e["message"].as_str().unwrap().contains("Done-when"), "{e}");
+    let (s, done) = c
+        .call(
+            "PATCH",
+            &format!("/api/issues/{id}"),
+            Some(json!({ "status": "done", "doneWhen": [{ "text": "it works", "evidence": "ran it" }] })),
+        )
+        .await;
+    assert_eq!(
+        (s, done["status"].as_str()),
+        (StatusCode::OK, Some("done")),
+        "{done}"
+    );
+    assert_eq!(
+        done["needsWhere"],
+        Value::Null,
+        "leaving needs_you clears where"
+    );
+
+    // Dropping needs a reason.
+    let (_, other) = c
+        .call(
+            "POST",
+            "/api/issues",
+            Some(json!({ "projectId": project, "summary": "Maybe" })),
+        )
+        .await;
+    let oid = other["id"].as_str().unwrap();
+    let (s, _) = c
+        .call(
+            "PATCH",
+            &format!("/api/issues/{oid}"),
+            Some(json!({ "status": "dropped" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, _) = c
+        .call(
+            "PATCH",
+            &format!("/api/issues/{oid}"),
+            Some(json!({ "status": "dropped", "supersededBy": id })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK);
 
     let (s, bad) = c
         .call(
@@ -202,135 +296,375 @@ async fn issue_lifecycle() {
         .await;
     assert_eq!(s, StatusCode::BAD_REQUEST, "{bad}");
 
-    let (s, comment) = c
+    // Refs and blocks.
+    let (s, r) = c
         .call(
             "POST",
-            &format!("/api/issues/{id}/comments"),
-            Some(json!({ "body": "hi" })),
+            &format!("/api/issues/{id}/refs"),
+            Some(json!({ "kind": "pr", "url": "https://github.com/o/r/pull/1", "title": "Fix" })),
         )
         .await;
-    assert_eq!(s, StatusCode::CREATED);
-    assert_eq!(comment["authorId"], snap["me"]);
+    assert_eq!((s, r["kind"].as_str()), (StatusCode::CREATED, Some("pr")));
+    assert_eq!(
+        c.call("PUT", &format!("/api/issues/{oid}/blocks/{id}"), None)
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    let (_, d) = c
+        .call("GET", &format!("/api/issues/{id}/detail"), None)
+        .await;
+    assert_eq!(d["refs"].as_array().unwrap().len(), 1);
+    assert_eq!(d["blockedBy"][0]["id"], oid);
 
+    // Delete and restore (undo).
+    let (_, before) = c
+        .call("GET", &format!("/api/issues/{id}/detail"), None)
+        .await;
+    let mut plain = before.clone();
+    for k in ["comments", "refs", "artifacts", "blocks", "blockedBy"] {
+        plain.as_object_mut().unwrap().remove(k);
+    }
     assert_eq!(
         c.call("DELETE", &format!("/api/issues/{id}"), None).await.0,
         StatusCode::NO_CONTENT
     );
     let (s, restored) = c
-        .call("PUT", &format!("/api/issues/{id}"), Some(cleared.clone()))
+        .call("PUT", &format!("/api/issues/{id}"), Some(plain.clone()))
         .await;
     assert_eq!(s, StatusCode::OK, "{restored}");
-    assert_eq!(restored["key"], "SF-63");
-    assert_eq!(restored["createdAt"], cleared["createdAt"]);
+    assert_eq!(restored["key"], "TIDE-18");
+    assert_eq!(restored["doneWhen"], plain["doneWhen"]);
     assert_eq!(
-        c.call("PUT", &format!("/api/issues/{id}"), Some(cleared))
+        c.call("PUT", &format!("/api/issues/{id}"), Some(plain))
             .await
             .0,
         StatusCode::CONFLICT
     );
-
-    // Next create keeps counting.
-    let (_, next) = c
-        .call(
-            "POST",
-            "/api/issues",
-            Some(json!({ "projectId": project, "summary": "Again" })),
-        )
-        .await;
-    assert_eq!(next["key"], "SF-64");
 }
 
 #[tokio::test]
-async fn hierarchy_is_enforced() {
+async fn project_lifecycle_and_places() {
     let Some(c) = signed_in().await else { return };
+    let (s, p) = c
+        .call(
+            "POST",
+            "/api/projects",
+            Some(json!({ "name": "Garden robot" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{p}");
+    assert_eq!(
+        (p["stage"].as_str(), p["key"].as_str()),
+        (Some("spark"), Some("GR"))
+    );
+    let id = p["id"].as_str().unwrap();
+
+    let path = format!("/api/projects/{id}");
+    let stage = |body: Value| c.call("PATCH", &path, Some(body));
+    let (s, e) = stage(json!({ "stage": "abandoned" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    assert!(e["message"].as_str().unwrap().contains("abandoned"), "{e}");
+    let (s, e) = stage(json!({ "stage": "paused" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{e}");
+    let (s, paused) = stage(json!({ "stage": "paused", "wakeOn": "2030-01-01" })).await;
+    assert_eq!(
+        (s, paused["wakeOn"].as_str()),
+        (StatusCode::OK, Some("2030-01-01"))
+    );
+    let (_, revived) = stage(json!({ "stage": "building" })).await;
+    assert_eq!(
+        revived["wakeOn"],
+        Value::Null,
+        "reviving clears the wake date"
+    );
+    let (_, idle) = stage(json!({ "idleDays": 30, "rules": "Be nice" })).await;
+    assert_eq!(
+        (idle["idleDays"].as_i64(), idle["rules"].as_str()),
+        (Some(30), Some("Be nice"))
+    );
+
+    let (s, t) = c
+        .call(
+            "POST",
+            "/api/tracks",
+            Some(json!({ "projectId": id, "name": "Hardware" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{t}");
+    let (_, t2) = c
+        .call(
+            "PATCH",
+            &format!("/api/tracks/{}", t["id"].as_str().unwrap()),
+            Some(json!({ "state": "done" })),
+        )
+        .await;
+    assert_eq!(t2["state"], "done");
+    let (s, m) = c
+        .call(
+            "POST",
+            "/api/milestones",
+            Some(json!({ "projectId": id, "name": "v1", "due": "2030-02-01" })),
+        )
+        .await;
+    assert_eq!(
+        (s, m["due"].as_str()),
+        (StatusCode::CREATED, Some("2030-02-01"))
+    );
+
+    let (s, pl) = c
+        .call(
+            "POST",
+            "/api/places",
+            Some(
+                json!({ "projectId": id, "kind": "local", "location": "~/src/robot",
+                "description": "Firmware", "paths": { "MacBook": "~/src/robot" } }),
+            ),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{pl}");
+    // Same place again merges paths.
+    let (_, pl2) = c
+        .call(
+            "POST",
+            "/api/places",
+            Some(
+                json!({ "projectId": id, "kind": "local", "location": "~/src/robot",
+                "paths": { "Windows laptop": "C:\\src\\robot" } }),
+            ),
+        )
+        .await;
+    assert_eq!(pl2["id"], pl["id"]);
+    assert_eq!(pl2["paths"].as_object().unwrap().len(), 2);
+    assert_eq!(pl2["description"], "Firmware");
+
+    let (s, a) = c
+        .call(
+            "POST",
+            "/api/artifacts",
+            Some(json!({ "projectId": id, "name": "Firmware 0.1", "kind": "build", "location": "s3://b/fw.bin",
+                "placeId": pl["id"], "milestoneId": m["id"], "expiresAt": "2030-01-15T00:00:00Z" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{a}");
+    let (_, a2) = c
+        .call(
+            "PATCH",
+            &format!("/api/artifacts/{}", a["id"].as_str().unwrap()),
+            Some(json!({ "status": "final" })),
+        )
+        .await;
+    assert_eq!(a2["status"], "final");
+
+    let (_, brief) = c
+        .call("GET", &format!("/api/projects/{id}/brief"), None)
+        .await;
+    assert_eq!(brief["project"]["rules"], "Be nice");
+    assert_eq!(brief["places"].as_array().unwrap().len(), 1);
+
+    // Merge into another project: loose tasks become a track named after it.
+    let (_, task) = c
+        .call(
+            "POST",
+            "/api/issues",
+            Some(json!({ "projectId": id, "summary": "Solder" })),
+        )
+        .await;
+    let (_, host) = c
+        .call(
+            "POST",
+            "/api/projects",
+            Some(json!({ "name": "Home lab", "stage": "building" })),
+        )
+        .await;
+    let host_id = host["id"].as_str().unwrap();
+    let (s, merged) = c
+        .call(
+            "POST",
+            &format!("/api/projects/{id}/merge"),
+            Some(json!({ "into": host_id })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{merged}");
     let (_, snap) = c.call("GET", "/api/snapshot", None).await;
-    let project = snap["projects"][0]["id"].clone();
-    let issues = snap["issues"].as_array().unwrap();
-    let first = |t: &str| issues.iter().find(|i| i["type"] == t).unwrap()["id"].clone();
-    let (epic, story) = (first("epic"), first("story"));
-    // Seed conforms: every story under an epic, every task/bug under a story.
-    for i in issues {
-        let want = match i["type"].as_str().unwrap() {
-            "story" => Some("epic"),
-            "task" | "bug" => Some("story"),
-            _ => None,
-        };
-        let parent = issues.iter().find(|p| p["id"] == i["parentId"]);
-        assert_eq!(
-            parent.map(|p| p["type"].as_str().unwrap()),
-            want,
-            "{}",
-            i["key"]
-        );
-    }
-
-    let new = |body: Value| c.call("POST", "/api/issues", Some(body));
-    let (s, e) =
-        new(json!({ "projectId": project, "summary": "x", "type": "task", "parentId": epic }))
-            .await;
-    assert_eq!(s, StatusCode::BAD_REQUEST);
-    assert_eq!(e["message"], "A task's parent must be a story");
-    let (s, e) =
-        new(json!({ "projectId": project, "summary": "x", "type": "epic", "parentId": epic }))
-            .await;
-    assert_eq!(
-        (s, e["message"].as_str()),
-        (StatusCode::BAD_REQUEST, Some("An epic can't have a parent"))
-    );
-    let (s, task) =
-        new(json!({ "projectId": project, "summary": "ok", "type": "bug", "parentId": story }))
-            .await;
-    assert_eq!(s, StatusCode::CREATED, "{task}");
-    assert_eq!(task["parentId"], story);
-    let (s, orphan) =
-        new(json!({ "projectId": project, "summary": "loose", "type": "task" })).await;
-    assert_eq!(
-        (s, &orphan["parentId"]),
-        (StatusCode::CREATED, &Value::Null),
-        "orphans are allowed"
-    );
-
-    // Re-parenting and type changes are checked too.
-    let (s, _) = c
-        .call(
-            "PATCH",
-            &format!("/api/issues/{}", task["id"].as_str().unwrap()),
-            Some(json!({ "parentId": epic })),
-        )
-        .await;
-    assert_eq!(s, StatusCode::BAD_REQUEST);
-    let (s, e) = c
-        .call(
-            "PATCH",
-            &format!("/api/issues/{}", story.as_str().unwrap()),
-            Some(json!({ "type": "epic", "parentId": null })),
-        )
-        .await;
-    assert_eq!(s, StatusCode::BAD_REQUEST);
     assert!(
-        e["message"]
-            .as_str()
+        snap["projects"]
+            .as_array()
             .unwrap()
-            .ends_with("has child issues, so it must stay a story"),
-        "{e}"
+            .iter()
+            .all(|p| p["id"] != id)
     );
-
-    // Deleting a story orphans its children.
-    c.call(
-        "DELETE",
-        &format!("/api/issues/{}", story.as_str().unwrap()),
-        None,
-    )
-    .await;
-    let (_, snap) = c.call("GET", "/api/snapshot", None).await;
-    let t = snap["issues"]
+    let moved = snap["issues"]
         .as_array()
         .unwrap()
         .iter()
         .find(|i| i["id"] == task["id"])
+        .unwrap();
+    assert_eq!(moved["projectId"], host_id);
+    assert_eq!(moved["key"], "GR-1", "keys keep their numbers");
+    let tr = snap["tracks"]
+        .as_array()
         .unwrap()
-        .clone();
-    assert_eq!(t["parentId"], Value::Null);
+        .iter()
+        .find(|t| t["id"] == moved["trackId"])
+        .unwrap();
+    assert_eq!(tr["name"], "Garden robot");
+    assert_eq!(
+        c.call("DELETE", &format!("/api/projects/{host_id}"), None)
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+}
+
+#[tokio::test]
+async fn today_carries_over() {
+    let Some(c) = signed_in().await else { return };
+    let (_, snap) = c.call("GET", "/api/snapshot", None).await;
+    let ready: Vec<_> = snap["issues"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|i| i["status"] == "ready")
+        .take(2)
+        .map(|i| i["id"].clone())
+        .collect();
+    let (s, plan) = c
+        .call(
+            "PUT",
+            "/api/today",
+            Some(json!({ "day": "2031-03-01", "items": [
+                { "issueId": ready[0], "slot": "must" }, { "issueId": ready[1], "slot": "stretch" }] })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{plan}");
+    assert_eq!(plan["items"].as_array().unwrap().len(), 2);
+    // The next day starts with both, carried once.
+    let (_, next) = c.call("GET", "/api/today?day=2031-03-02", None).await;
+    assert_eq!(next["items"].as_array().unwrap().len(), 2, "{next}");
+    assert_eq!(next["items"][0]["carried"], 1);
+    // A day already planned is left alone.
+    let (_, again) = c.call("GET", "/api/today?day=2031-03-02", None).await;
+    assert_eq!(again["items"][0]["carried"], 1);
+
+    let (s, _) = c
+        .call(
+            "PATCH",
+            "/api/me",
+            Some(json!({ "timeZone": "Asia/Bangkok" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK);
+    let (_, snap) = c.call("GET", "/api/snapshot", None).await;
+    assert_eq!(snap["users"][0]["timeZone"], "Asia/Bangkok");
+}
+
+/// Convert legacy epics and stories (as the Jira importer writes them).
+#[tokio::test]
+async fn legacy_hierarchy_converts() {
+    let Some(c) = signed_in().await else { return };
+    let (_, snap) = c.call("GET", "/api/snapshot", None).await;
+    let project = by_key(&snap["projects"], "TIDE")["id"].clone();
+    let new = |body: Value| c.call("POST", "/api/issues", Some(body));
+    let (_, epic) = new(
+        json!({ "projectId": project, "summary": "Wedding video", "type": "epic",
+        "description": "Our film", "labels": ["wedding"] }),
+    )
+    .await;
+    let (_, story) = new(
+        json!({ "projectId": project, "summary": "Chapter 1", "type": "story",
+        "parentId": epic["id"], "labels": ["wedding"] }),
+    )
+    .await;
+    let (_, lone) = new(
+        json!({ "projectId": project, "summary": "(Later) Credits", "type": "story",
+        "parentId": epic["id"], "labels": ["wedding", "later"] }),
+    )
+    .await;
+    let (_, sub) = new(
+        json!({ "projectId": project, "summary": "1.4: Rough cut", "type": "task",
+        "parentId": story["id"], "labels": ["wedding", "edit"] }),
+    )
+    .await;
+    // Imported rows carry `external`; mark them as the importer would.
+    let ws_sql = format!(
+        "UPDATE issues SET external = jsonb_build_object('source', 'jira') WHERE id IN ('{}', '{}', '{}', '{}')",
+        epic["id"].as_str().unwrap(),
+        story["id"].as_str().unwrap(),
+        lone["id"].as_str().unwrap(),
+        sub["id"].as_str().unwrap()
+    );
+    let url = std::env::var("RELAY_TEST_PG").unwrap();
+    let pg = Pg::new(&url);
+    let mut tx = db::Backend::begin(&pg).await.unwrap();
+    tx.exec(&ws_sql, &[]).await.unwrap();
+    let ws: Option<String> = tx
+        .query(
+            &format!(
+                "SELECT CAST(workspace_id AS text) FROM issues WHERE id = '{}'",
+                epic["id"].as_str().unwrap()
+            ),
+            &[],
+        )
+        .await
+        .unwrap();
+    let n = db::pivot::convert(&mut *tx, ws.unwrap().parse().unwrap())
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    assert_eq!(n, 3);
+
+    let (_, snap) = c.call("GET", "/api/snapshot", None).await;
+    let p = snap["projects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == epic["id"])
+        .expect("epic became a project");
+    assert_eq!(
+        (p["name"].as_str(), p["key"].as_str(), p["brief"].as_str()),
+        (Some("Wedding video"), Some("WV"), Some("Our film"))
+    );
+    let t = snap["tracks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["id"] == story["id"])
+        .expect("story became a track");
+    assert_eq!(t["projectId"], epic["id"]);
+    let issue = |id: &Value| {
+        snap["issues"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["id"] == *id)
+            .unwrap()
+            .clone()
+    };
+    let sub = issue(&sub["id"]);
+    assert_eq!(
+        (sub["trackId"].clone(), sub["projectId"].clone()),
+        (story["id"].clone(), epic["id"].clone())
+    );
+    assert_eq!(sub["summary"], "Rough cut");
+    assert_eq!(sub["labels"], json!(["edit"]), "the epic's label goes");
+    let m = snap["milestones"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["id"] == sub["milestoneId"])
+        .unwrap();
+    assert_eq!(m["name"], "1.4");
+    let lone = issue(&lone["id"]);
+    assert_eq!(
+        (
+            lone["type"].as_str(),
+            lone["status"].as_str(),
+            lone["summary"].as_str()
+        ),
+        (Some("task"), Some("later"), Some("Credits"))
+    );
+    assert_eq!(lone["labels"], json!([]));
 }
 
 #[tokio::test]
@@ -342,11 +676,6 @@ async fn preferences_round_trip() {
     assert_eq!(
         (me["priorities"].as_str(), me["persona"].clone()),
         (Some(""), Value::Null)
-    );
-    let sam = users.iter().find(|u| u["id"] != snap["me"]).unwrap();
-    assert!(
-        sam["workStyle"].as_str().unwrap().contains("payments"),
-        "seeded teammate prefs"
     );
 
     let (s, m) = c
@@ -438,7 +767,7 @@ async fn workspaces_are_isolated() {
     b.call("DELETE", &format!("/api/issues/{a_issue}"), None)
         .await;
     let (_, sa2) = a.call("GET", "/api/snapshot", None).await;
-    assert_eq!(sa2["issues"].as_array().unwrap().len(), 62);
+    assert_eq!(sa2["issues"].as_array().unwrap().len(), SEED_ISSUES);
 }
 
 #[tokio::test]
@@ -464,10 +793,10 @@ async fn reset_reseeds_only_when_allowed() {
         StatusCode::NO_CONTENT
     );
     let (_, after) = c.call("GET", "/api/snapshot", None).await;
-    assert_eq!(after["issues"].as_array().unwrap().len(), 62);
+    assert_eq!(after["issues"].as_array().unwrap().len(), SEED_ISSUES);
     assert_eq!(after["me"], snap["me"], "the signed-in member survives");
-    assert_eq!(after["projects"][0]["nextNumber"], 63);
-    assert_eq!(after["users"].as_array().unwrap().len(), 2);
+    assert_eq!(by_key(&after["projects"], "TIDE")["nextNumber"], 18);
+    assert_eq!(after["users"].as_array().unwrap().len(), 1);
 }
 
 #[derive(Default)]
@@ -571,4 +900,383 @@ async fn jira_connect_and_start_a_dry_run() {
     assert_eq!(s, StatusCode::NO_CONTENT);
     let (_, b) = c.call("GET", "/api/import/jira", None).await;
     assert_eq!(b["connection"], Value::Null);
+}
+
+/// One MCP request with a bearer token; returns status, session header, body.
+async fn mcp(
+    app: &Router,
+    token: &str,
+    session: Option<&str>,
+    body: Value,
+) -> (StatusCode, Option<String>, Value) {
+    let mut req = Request::builder()
+        .method("POST")
+        .uri("/mcp")
+        .header("content-type", "application/json")
+        .header("accept", "application/json, text/event-stream")
+        .header("authorization", format!("Bearer {token}"));
+    if let Some(s) = session {
+        req = req.header("mcp-session-id", s);
+    }
+    let res = app
+        .clone()
+        .oneshot(req.body(Body::from(body.to_string())).unwrap())
+        .await
+        .unwrap();
+    let status = res.status();
+    let sid = res
+        .headers()
+        .get("mcp-session-id")
+        .map(|v| v.to_str().unwrap().to_owned());
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    let v = if bytes.is_empty() {
+        Value::Null
+    } else {
+        serde_json::from_slice(&bytes).unwrap()
+    };
+    (status, sid, v)
+}
+
+/// tools/call; returns (isError, parsed JSON or text).
+async fn tool(app: &Router, token: &str, session: &str, name: &str, args: Value) -> (bool, Value) {
+    let (s, _, v) = mcp(
+        app,
+        token,
+        Some(session),
+        json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": name, "arguments": args } }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let r = &v["result"];
+    let text = r["content"][0]["text"].as_str().unwrap_or("");
+    (
+        r["isError"] == true,
+        serde_json::from_str(text).unwrap_or_else(|_| json!(text)),
+    )
+}
+
+#[tokio::test]
+async fn mcp_session_end_to_end() {
+    let Some(c) = signed_in().await else { return };
+    // No token, or a bad one: 401 with a Bearer challenge.
+    let (s, _, _) = mcp(
+        &c.app,
+        "nope",
+        None,
+        json!({ "jsonrpc": "2.0", "id": 1, "method": "ping" }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+
+    let (s, t) = c
+        .call(
+            "POST",
+            "/api/tokens",
+            Some(json!({ "name": "Claude Code on MacBook" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{t}");
+    let token = t["token"].as_str().unwrap().to_owned();
+    assert!(token.starts_with("pvt_"));
+    let (_, list) = c.call("GET", "/api/tokens", None).await;
+    assert_eq!(list.as_array().unwrap().len(), 1);
+    assert!(list[0].get("token").is_none(), "the secret is shown once");
+
+    let (s, sid, init) = mcp(
+        &c.app,
+        &token,
+        None,
+        json!({ "jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {
+            "protocolVersion": "2025-06-18", "capabilities": {},
+            "clientInfo": { "name": "claude-code", "version": "2.1" } } }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{init}");
+    assert_eq!(init["result"]["protocolVersion"], "2025-06-18");
+    assert_eq!(init["result"]["serverInfo"]["name"], "pivot");
+    let sid = sid.expect("a session id");
+    let (s, _, _) = mcp(
+        &c.app,
+        &token,
+        Some(&sid),
+        json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::ACCEPTED);
+
+    let (_, _, tl) = mcp(
+        &c.app,
+        &token,
+        Some(&sid),
+        json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" }),
+    )
+    .await;
+    let names: Vec<_> = tl["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap().to_owned())
+        .collect();
+    for n in [
+        "checkin",
+        "capture",
+        "needs_you",
+        "verify",
+        "wrap_up",
+        "place_add",
+        "artifact",
+        "standup",
+    ] {
+        assert!(names.iter().any(|x| x == n), "{n}");
+    }
+
+    // Unknown repo: told how to register it.
+    let remote = "git@github.com:someone/new-thing.git";
+    let (err, r) = tool(&c.app, &token, &sid, "checkin", json!({ "remote": remote })).await;
+    assert!(!err);
+    assert_eq!(r["project"], Value::Null, "{r}");
+    // Naming the project registers the remote; the next check-in finds it alone.
+    let (_, r) = tool(
+        &c.app,
+        &token,
+        &sid,
+        "checkin",
+        json!({ "remote": remote, "project": "TIDE",
+        "path": "/Users/a/src/tidepool", "device": "MacBook", "branch": "main" }),
+    )
+    .await;
+    assert_eq!(r["project"]["key"], "TIDE", "{r}");
+    assert!(
+        r["project"]["rules"]
+            .as_str()
+            .unwrap()
+            .contains("hosted CI")
+    );
+    assert_eq!(r["sessionId"], sid.as_str());
+    let (_, r) = tool(
+        &c.app,
+        &token,
+        &sid,
+        "checkin",
+        json!({ "remote": "https://github.com/someone/new-thing" }),
+    )
+    .await;
+    assert_eq!(r["project"]["key"], "TIDE", "{r}");
+    let (_, r) = tool(
+        &c.app,
+        &token,
+        &sid,
+        "checkin",
+        json!({ "path": "/Users/a/src/tidepool", "device": "MacBook" }),
+    )
+    .await;
+    assert_eq!(r["project"]["key"], "TIDE", "by path on this device");
+
+    let (err, made) = tool(
+        &c.app,
+        &token,
+        &sid,
+        "capture",
+        json!({ "text": "Notarize the macOS build",
+        "project": "TIDE", "track": "Plugin", "milestone": "2.0.0",
+        "doneWhen": ["Gatekeeper opens it", "Stapled"] }),
+    )
+    .await;
+    assert!(!err, "{made}");
+    let key = made["key"].as_str().unwrap().to_owned();
+    assert_eq!(made["status"], "ready");
+
+    let (_, r) = tool(&c.app, &token, &sid, "start", json!({ "task": key })).await;
+    assert_eq!(r["status"], "doing");
+    let (err, _) = tool(
+        &c.app,
+        &token,
+        &sid,
+        "log",
+        json!({ "task": key, "did": "Ran notarytool", "next": "staple" }),
+    )
+    .await;
+    assert!(!err);
+    let (_, r) = tool(
+        &c.app,
+        &token,
+        &sid,
+        "link",
+        json!({ "task": key, "url": "https://github.com/o/r/pull/7" }),
+    )
+    .await;
+    assert_eq!(r["kind"], "pr");
+    let (_, r) = tool(&c.app, &token, &sid, "needs_you", json!({ "task": key, "step": "Approve the Apple agreement", "where": "Apple developer account" })).await;
+    assert_eq!(
+        (r["status"].as_str(), r["needsWhere"].as_str()),
+        (Some("needs_you"), Some("Apple developer account"))
+    );
+
+    // Done is refused without evidence; verify with evidence closes it.
+    let (err, msg) = tool(&c.app, &token, &sid, "done", json!({ "task": key })).await;
+    assert!(err, "{msg}");
+    let (err, r) = tool(&c.app, &token, &sid, "verify", json!({ "task": key, "close": true, "evidence": [
+        { "check": 1, "evidence": "opened on a clean Mac" }, { "check": "stapled", "evidence": "stapler validate ok" }] })).await;
+    assert!(!err, "{r}");
+    assert_eq!(r["status"], "done");
+
+    let (_, d) = tool(&c.app, &token, &sid, "get", json!({ "task": key })).await;
+    let logs: Vec<_> = d["comments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["kind"] == "log")
+        .collect();
+    assert_eq!(logs.len(), 3, "start, log, needs you");
+    assert!(logs.iter().all(|l| l["sessionId"] == sid.as_str()));
+    assert_eq!(d["refs"][0]["sessionId"], sid.as_str());
+
+    let (_, a) = tool(
+        &c.app,
+        &token,
+        &sid,
+        "artifact",
+        json!({ "task": key, "name": "Tidepool.dmg", "kind": "build",
+        "location": "s3://tidepool-releases/2.0.0/Tidepool.dmg", "milestone": "2.0.0" }),
+    )
+    .await;
+    assert_eq!(a["sessionId"], sid.as_str(), "{a}");
+
+    let (_, next) = tool(
+        &c.app,
+        &token,
+        &sid,
+        "whats_next",
+        json!({ "project": "TIDE" }),
+    )
+    .await;
+    assert!(!next.as_array().unwrap().is_empty());
+    let first = next[0]["key"].as_str().unwrap().to_owned();
+    let (_, plan) = tool(
+        &c.app,
+        &token,
+        &sid,
+        "plan_day",
+        json!({ "day": "2032-01-05", "items": [{ "task": first }] }),
+    )
+    .await;
+    assert_eq!(plan["items"][0]["key"], first.as_str());
+
+    let (_, st) = tool(
+        &c.app,
+        &token,
+        &sid,
+        "project_stage",
+        json!({ "project": "Family photo book", "stage": "paused", "wakeOn": "2032-02-01" }),
+    )
+    .await;
+    assert_eq!(st["stage"], "paused");
+    let (_, sp) = tool(
+        &c.app,
+        &token,
+        &sid,
+        "capture",
+        json!({ "text": "Bird feeder camera", "kind": "spark" }),
+    )
+    .await;
+    assert_eq!(sp["spark"]["name"], "Bird feeder camera");
+    let (_, w) = tool(
+        &c.app,
+        &token,
+        &sid,
+        "where",
+        json!({ "project": "TIDE", "device": "MacBook" }),
+    )
+    .await;
+    assert!(
+        w["places"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p["here"] == "/Users/a/src/tidepool"),
+        "{w}"
+    );
+
+    let (_, done) = tool(
+        &c.app,
+        &token,
+        &sid,
+        "wrap_up",
+        json!({ "summary": "Notarized the build", "costUsd": 0.75,
+        "planTomorrow": [{ "task": first, "slot": "must" }] }),
+    )
+    .await;
+    assert!(done["session"]["endedAt"].is_string(), "{done}");
+    assert_eq!(done["tomorrow"]["items"][0]["key"], first.as_str());
+
+    // Resources and prompts.
+    let (_, _, rs) = mcp(
+        &c.app,
+        &token,
+        Some(&sid),
+        json!({ "jsonrpc": "2.0", "id": 3, "method": "resources/read",
+        "params": { "uri": "pivot://project/TIDE/rules" } }),
+    )
+    .await;
+    assert!(
+        rs["result"]["contents"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("hosted CI"),
+        "{rs}"
+    );
+    let (_, _, pr) = mcp(
+        &c.app,
+        &token,
+        Some(&sid),
+        json!({ "jsonrpc": "2.0", "id": 4, "method": "prompts/get",
+        "params": { "name": "revive-project", "arguments": { "project": "CHESS" } } }),
+    )
+    .await;
+    assert!(
+        pr["result"]["messages"][0]["content"]["text"]
+            .as_str()
+            .unwrap()
+            .contains("CHESS")
+    );
+
+    // A read-only token can look but not change.
+    let (_, ro) = c
+        .call(
+            "POST",
+            "/api/tokens",
+            Some(json!({ "name": "viewer", "scope": "read" })),
+        )
+        .await;
+    let ro = ro["token"].as_str().unwrap();
+    let (err, _) = tool(&c.app, ro, &sid, "standup", json!({})).await;
+    assert!(!err);
+    let (err, msg) = tool(
+        &c.app,
+        ro,
+        &sid,
+        "capture",
+        json!({ "text": "x", "project": "TIDE" }),
+    )
+    .await;
+    assert!(err && msg.as_str().unwrap().contains("read-only"));
+
+    // Revoked tokens stop working.
+    let (_, list) = c.call("GET", "/api/tokens", None).await;
+    for t in list.as_array().unwrap() {
+        c.call(
+            "DELETE",
+            &format!("/api/tokens/{}", t["id"].as_str().unwrap()),
+            None,
+        )
+        .await;
+    }
+    let (s, _, _) = mcp(
+        &c.app,
+        &token,
+        None,
+        json!({ "jsonrpc": "2.0", "id": 1, "method": "ping" }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
 }

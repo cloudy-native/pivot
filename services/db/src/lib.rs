@@ -16,6 +16,7 @@ mod data_api;
 pub mod migrate;
 #[cfg(feature = "pg")]
 pub mod pg;
+pub mod pivot;
 pub mod repo;
 pub mod seed;
 pub mod sqlsplit;

@@ -1,8 +1,6 @@
 //! Relay worker: drains the domain-event SQS queue. Failed records are
 //! reported individually so only they are retried (then dead-lettered).
-use aws_lambda_events::event::sqs::{
-    BatchItemFailure, SqsBatchResponse, SqsEvent, SqsMessage,
-};
+use aws_lambda_events::event::sqs::{BatchItemFailure, SqsBatchResponse, SqsEvent, SqsMessage};
 use lambda_runtime::{Error, LambdaEvent, service_fn};
 
 async fn process(msg: &SqsMessage) -> Result<(), Error> {
@@ -56,9 +54,18 @@ mod tests {
     #[tokio::test]
     async fn reports_only_bad_records() {
         let mut ev = SqsEvent::default();
-        ev.records = vec![msg("good", r#"{"detail-type":"x"}"#), msg("bad", "not json")];
-        let res = handler(LambdaEvent::new(ev, Default::default())).await.unwrap();
-        let ids: Vec<_> = res.batch_item_failures.iter().map(|f| f.item_identifier.as_str()).collect();
+        ev.records = vec![
+            msg("good", r#"{"detail-type":"x"}"#),
+            msg("bad", "not json"),
+        ];
+        let res = handler(LambdaEvent::new(ev, Default::default()))
+            .await
+            .unwrap();
+        let ids: Vec<_> = res
+            .batch_item_failures
+            .iter()
+            .map(|f| f.item_identifier.as_str())
+            .collect();
         assert_eq!(ids, ["bad"]);
     }
 }
