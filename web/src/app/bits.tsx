@@ -88,6 +88,40 @@ export function BadgeEditor(props: {
   );
 }
 
+/** Small icon button that copies `text` and shows a tick for a moment. */
+export function CopyButton(props: { text: string; label?: string }) {
+  const [done, setDone] = createSignal(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(props.text);
+    } catch {
+      const t = document.createElement("textarea");
+      t.value = props.text;
+      document.body.append(t);
+      t.select();
+      document.execCommand("copy");
+      t.remove();
+    }
+    setDone(true);
+    setTimeout(() => setDone(false), 1500);
+  };
+  return (
+    <button type="button" class="copybtn" title={done() ? "Copied" : (props.label ?? "Copy")} aria-label={props.label ?? "Copy"} onClick={copy}>
+      <Icon name={done() ? "check" : "copy"} size={14} />
+    </button>
+  );
+}
+
+/** Code with a copy button in its corner. */
+export function CopyBlock(props: { text: string; label?: string; class?: string }) {
+  return (
+    <div class="copyblock">
+      <pre class={props.class}>{props.text}</pre>
+      <CopyButton text={props.text} label={props.label} />
+    </div>
+  );
+}
+
 const TYPE_GLYPH: Record<IssueType, string> = { task: "✓", bug: "●" };
 export function TypeIcon(props: { type: IssueType }) {
   return (
@@ -247,6 +281,8 @@ const ICONS = {
   lifebuoy: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6",
   panel: "M4 4h16v16H4zM9 4v16",
   archive: "M3 4h18v4H3zM5 8v12h14V8M10 12h4",
+  copy: "M9 9h11v11H9zM5 15H4V4h11v1",
+  check: "M5 12l5 5L20 7",
   link: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
 } as const;
 export type IconName = keyof typeof ICONS;

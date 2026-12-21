@@ -391,3 +391,4 @@ ins { color: light-dark(#006644, #8fe0b6); text-decoration: none; font-weight: 6
 .import .modes .check { align-items: flex-start; }
 .import .confirm { padding: 10px 12px; border-radius: 6px; display: grid; gap: 8px; margin-top: 8px; }
 .import .confirm p { margin: 0; }
+.bcard.dragging { opacity: .45; }
