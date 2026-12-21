@@ -60,7 +60,49 @@ impl Error {
 fn plain(m: &str) -> String {
     let m = m.strip_prefix("ERROR:").unwrap_or(m).trim_start();
     let m = m.split("; SQLState:").next().unwrap_or(m);
-    m.lines().next().unwrap_or(m).trim().to_owned()
+    friendly(m.lines().next().unwrap_or(m).trim())
+}
+
+/// Constraint violations name tables and constraints, which mean nothing to
+/// a caller: say which field was wrong instead.
+fn friendly(m: &str) -> String {
+    let quoted = |after: &str| -> Option<&str> {
+        let rest = &m[m.find(after)? + after.len()..];
+        Some(&rest[..rest.find('"')?])
+    };
+    if m.contains("violates check constraint") {
+        let table = quoted("relation \"").unwrap_or("");
+        let field = quoted("check constraint \"").map(|c| {
+            let c = c.strip_suffix("_check").unwrap_or(c);
+            c.strip_prefix(table)
+                .and_then(|c| c.strip_prefix('_'))
+                .unwrap_or(c)
+                .replace('_', " ")
+        });
+        return match field {
+            Some(f) if !f.is_empty() => format!("invalid {f}"),
+            _ => "invalid value".to_owned(),
+        };
+    }
+    if m.starts_with("duplicate key value violates unique constraint") {
+        let field = quoted("unique constraint \"").map(|c| {
+            let c = c
+                .strip_suffix("_key")
+                .or(c.strip_suffix("_unique"))
+                .unwrap_or(c);
+            // "<table>_[workspace_id_|project_id_]<field>"
+            let c = c.split_once('_').map_or(c, |(_, f)| f);
+            let c = ["workspace_id_", "project_id_"]
+                .iter()
+                .fold(c, |c, p| c.strip_prefix(p).unwrap_or(c));
+            c.replace('_', " ")
+        });
+        return match field {
+            Some(f) if !f.is_empty() && !f.contains("pkey") => format!("{f} is already taken"),
+            _ => "that already exists".to_owned(),
+        };
+    }
+    m.to_owned()
 }
 
 /// Named text parameters; `None` binds SQL NULL.
@@ -153,6 +195,34 @@ mod tests {
         );
         assert!(
             matches!(e, Error::BadRequest(ref m) if m == "A task's parent must be a story"),
+            "{e:?}"
+        );
+    }
+
+    #[test]
+    fn constraint_names_become_fields() {
+        let e = Error::from_sqlstate(
+            "23514",
+            "ERROR: new row for relation \"projects\" violates check constraint \"projects_stage_check\"; SQLState: 23514".into(),
+        );
+        assert!(
+            matches!(e, Error::BadRequest(ref m) if m == "invalid stage"),
+            "{e:?}"
+        );
+        let e = Error::from_sqlstate(
+            "23505",
+            "ERROR: duplicate key value violates unique constraint \"projects_short_unique\"\n  Detail: Key (workspace_id, short)=(x, AB) already exists.".into(),
+        );
+        assert!(
+            matches!(e, Error::Conflict(ref m) if m == "short is already taken"),
+            "{e:?}"
+        );
+        let e = Error::from_sqlstate(
+            "23505",
+            "ERROR: duplicate key value violates unique constraint \"milestones_project_id_name_key\"".into(),
+        );
+        assert!(
+            matches!(e, Error::Conflict(ref m) if m == "name is already taken"),
             "{e:?}"
         );
     }
