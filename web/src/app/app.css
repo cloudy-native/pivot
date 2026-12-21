@@ -223,7 +223,9 @@ input, select { padding: 6px 8px; border-radius: 6px; }
   border: 1px solid var(--card-edge); box-shadow: var(--shadow-card);
 }
 .bcard .epic { justify-self: start; }
-.bcard p { margin: 0; color: var(--fg); font-size: 14px; font-weight: 500; line-height: 1.4; }
+.col, .colbody > *, .bcard, .bcard footer { min-width: 0; }
+.bcard footer .key { white-space: nowrap; flex: none; }
+.bcard p { overflow-wrap: anywhere; margin: 0; color: var(--fg); font-size: 14px; font-weight: 500; line-height: 1.4; }
 .bcard .pts { color: var(--fg); background: light-dark(#eef0f3, #262b33); font-weight: 600; font-size: 11px; padding: 1px 7px; }
 .bcard .muted, .bcard .key { color: var(--card-muted); }
 .bcard footer { display: flex; align-items: center; gap: 6px; }

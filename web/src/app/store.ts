@@ -118,7 +118,13 @@ export function go(r: Route) {
   localStorage.setItem(ROUTE_KEY, JSON.stringify(r));
   setCursor(null);
 }
-export const openProject = (id: string, tab: "work" | "board" | "about" = "work") => go({ view: "project", id, tab });
+export type ProjectTab = "work" | "board" | "about";
+/** The project tab last shown; switching projects keeps it. */
+let lastTab: ProjectTab = savedRoute?.view === "project" ? savedRoute.tab : "work";
+export const openProject = (id: string, tab?: ProjectTab) => {
+  lastTab = tab ?? lastTab;
+  go({ view: "project", id, tab: lastTab });
+};
 /** The project on screen, if any. */
 export const current = () => {
   const r = route();
