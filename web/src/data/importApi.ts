@@ -41,10 +41,15 @@ export interface ImportReport {
   parentsKept: number;
   parentsDropped: number;
   parentsMissing: number;
+  /** Start fresh: what is (or, in a preview, would be) deleted first. */
+  removed?: { projects: number; tracks: number; tasks: number; comments: number; madeHere: number };
   warnings: string[];
   warningCount: number;
   pages: number;
 }
+
+/** update: add new, refresh earlier imports. fresh: delete earlier imports first. */
+export type ImportMode = "update" | "fresh";
 
 export type JobStatus = "queued" | "running" | "done" | "failed";
 
@@ -53,6 +58,7 @@ export interface ImportJob {
   site: string;
   projects: string[];
   dryRun: boolean;
+  mode: ImportMode;
   status: JobStatus;
   phase: "setup" | "issues" | "links" | "done";
   report?: Partial<ImportReport>;
@@ -68,7 +74,8 @@ export interface ImportApi {
   /** Forget the stored token (nothing is sent to Jira). */
   disconnect(): Promise<void>;
   projects(): Promise<JiraProject[]>;
-  start(projects: string[], dryRun: boolean): Promise<ImportJob>;
+  /** confirm: for a real fresh run, the project keys typed back ("DIN, OPS"). */
+  start(projects: string[], dryRun: boolean, mode?: ImportMode, confirm?: string): Promise<ImportJob>;
   job(id: string): Promise<ImportJob>;
   resume(id: string): Promise<ImportJob>;
 }
@@ -80,7 +87,8 @@ export function createImportApi(call: ApiCall): ImportApi {
     connect: (site, email, token) => call("PUT", `${base}/connection`, { site, email, token }),
     disconnect: () => call("DELETE", `${base}/connection`),
     projects: () => call("GET", `${base}/projects`),
-    start: (projects, dryRun) => call("POST", `${base}/jobs`, { projects, dryRun }),
+    start: (projects, dryRun, mode = "update", confirm = "") =>
+      call("POST", `${base}/jobs`, { projects, dryRun, mode, confirm }),
     job: (id) => call("GET", `${base}/jobs/${id}`),
     resume: (id) => call("POST", `${base}/jobs/${id}/resume`),
   };

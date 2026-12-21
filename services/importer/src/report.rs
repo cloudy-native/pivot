@@ -38,6 +38,17 @@ pub struct UserPlan {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Removed {
+    pub projects: u64,
+    pub tracks: u64,
+    pub tasks: u64,
+    pub comments: u64,
+    /// Tasks made in Pivot inside the imported projects: they go too.
+    pub made_here: u64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
     pub projects: Vec<ProjectPlan>,
@@ -64,6 +75,9 @@ pub struct Report {
     pub parents_dropped: u64,
     /// Parents not found among the imported issues (other projects).
     pub parents_missing: u64,
+    /// Start fresh: what is (or, in a preview, would be) deleted first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub removed: Option<Removed>,
     pub warnings: Vec<String>,
     pub warning_count: u64,
     pub pages: u64,

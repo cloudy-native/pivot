@@ -85,6 +85,10 @@ fn budget() -> Budget {
 
 impl Env {
     async fn start(&self, dry: bool) -> JobMsg {
+        self.start_mode(dry, store::Mode::Update).await
+    }
+
+    async fn start_mode(&self, dry: bool, mode: store::Mode) -> JobMsg {
         let job = store::create_job(
             &self.db,
             self.ctx.ws,
@@ -92,6 +96,7 @@ impl Env {
             SITE,
             &["DIN".into()],
             dry,
+            mode,
         )
         .await
         .unwrap();
@@ -387,4 +392,66 @@ async fn project_id_equal_to_an_epic_id_imports() {
         .q("SELECT CAST(jsonb_agg(name ORDER BY name) AS text) FROM projects WHERE external->>'id' = '10001'")
         .await;
     assert_eq!(projects, json!(["Dinsor", "Guest checkout"]));
+}
+
+/// Start fresh: the preview counts what would go and deletes nothing; the
+/// real run deletes what earlier imports brought in, then imports again, so
+/// Pivot-side edits are gone and projects keep their keys.
+#[tokio::test]
+async fn start_fresh_replaces_earlier_import() {
+    let Some(e) = env().await else { return };
+    let m = e.start(false).await;
+    assert_eq!(
+        run::step(&e.db, &e.svc, m, budget()).await.unwrap(),
+        Outcome::Done
+    );
+    let state = || async {
+        e.q("SELECT CAST(json_build_object(
+               'issues', (SELECT count(*) FROM issues WHERE external IS NOT NULL),
+               'tracks', (SELECT count(*) FROM tracks WHERE external IS NOT NULL),
+               'comments', (SELECT count(*) FROM comments c JOIN issues i ON i.id = c.issue_id
+                 WHERE i.external IS NOT NULL),
+               'keys', (SELECT json_agg(key ORDER BY key) FROM projects),
+               'din3', (SELECT summary FROM issues WHERE external->>'key' = 'DIN-3')) AS text)")
+            .await
+    };
+    let before = state().await;
+    let mut tx = e.db.begin_ws(e.ctx.ws).await.unwrap();
+    tx.exec(
+        "UPDATE issues SET summary = 'edited in Pivot' WHERE external->>'key' = 'DIN-3'",
+        &[],
+    )
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+
+    let preview = e.start_mode(true, store::Mode::Fresh).await;
+    assert_eq!(
+        run::step(&e.db, &e.svc, preview, budget()).await.unwrap(),
+        Outcome::Done
+    );
+    let removed = &e.job(preview).await["report"]["removed"];
+    assert_eq!(removed["projects"], 2, "{removed}");
+    assert_eq!(removed["tasks"], before["issues"], "{removed}");
+    assert_eq!(removed["tracks"], before["tracks"], "{removed}");
+    assert_eq!(removed["comments"], before["comments"], "{removed}");
+    assert_eq!(removed["madeHere"], 0, "{removed}");
+    assert_eq!(
+        state().await["din3"],
+        "edited in Pivot",
+        "a preview deletes nothing"
+    );
+
+    let fresh = e.start_mode(false, store::Mode::Fresh).await;
+    assert_eq!(
+        run::step(&e.db, &e.svc, fresh, budget()).await.unwrap(),
+        Outcome::Done
+    );
+    let job = e.job(fresh).await;
+    assert_eq!(job["mode"], "fresh");
+    assert_eq!(
+        state().await,
+        before,
+        "same rows and keys as a first import"
+    );
 }
