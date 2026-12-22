@@ -95,11 +95,11 @@ export function Landing(props: { go: (p: SitePage) => void }) {
       </section>
 
       <section class="price">
-        <span class="dollar">$1</span>
-        <div>
-          <h2>a month, or about that.</h2>
-          <p>Industrial-strength, deployed to your own AWS account. That's the typical bill for one person.</p>
-        </div>
+        <h2>Less than a Starbucks.</h2>
+        <p>
+          That's a month of Pivot on your own AWS account, working about an hour a day. Industrial-strength, and about $1
+          if you take the month off.
+        </p>
       </section>
     </>
   );
