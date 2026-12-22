@@ -14,7 +14,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 action=${1:?action (migrate|release|export|restore)}
 arg=${2:-}
-region=${RELAY_REGION:-us-east-1}
+region=${PIVOT_REGION:-us-east-1}
 name=$(tr '[:upper:]' '[:lower:]' <<<"${PIVOT_STACK:-Pivot}")
 fn="$name-ops"
 case "$action" in

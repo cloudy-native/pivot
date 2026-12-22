@@ -346,7 +346,7 @@ async fn setup_projects(
         taken.push(relay_key.clone());
         if existing.is_none() && relay_key != jp.key {
             rep.warn(format!(
-                "Jira project {} becomes Relay project {relay_key} ({} is taken or not a valid Relay key)",
+                "Jira project {} becomes Pivot project {relay_key} ({} is taken or not a valid Pivot key)",
                 jp.key, jp.key
             ));
         }
@@ -418,7 +418,7 @@ async fn setup_projects(
     store::save(tx, run.job, &to_value(cur), &to_value(rep)).await
 }
 
-/// A valid, free Relay project key for a Jira key.
+/// A valid, free Pivot project key for a Jira key.
 pub fn pick_key(jira_key: &str, taken: &[String]) -> String {
     let mut base: String = jira_key
         .to_ascii_uppercase()
@@ -930,7 +930,7 @@ async fn links(db: &Db, run: &Run, rep: &mut Report) -> Result<()> {
     rep.links_created = created;
     if missing > 0 {
         rep.warn(format!(
-            "{missing} issues have a Jira parent outside the imported projects; they are orphans in Relay"
+            "{missing} issues have a Jira parent outside the imported projects; they are orphans in Pivot"
         ));
     }
     Ok(())

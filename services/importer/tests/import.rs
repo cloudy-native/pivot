@@ -316,7 +316,7 @@ async fn imports_idempotently_and_resumes() {
         true
     );
 
-    // Everything Relay sent Jira was an allowlisted GET.
+    // Everything Pivot sent Jira was an allowlisted GET.
     for r in e.jira.requests() {
         assert!(jira::guard::is_allowed(r.split('?').next().unwrap()), "{r}");
     }

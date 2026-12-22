@@ -13,7 +13,7 @@ import { Importer } from "./constructs/importer";
 import { Web } from "./constructs/web";
 import { Worker } from "./constructs/worker";
 
-export interface RelayStackProps extends StackProps {
+export interface PivotStackProps extends StackProps {
   cfg: AppConfig;
   apiCodeDir: string;
   workerCodeDir: string;
@@ -33,7 +33,7 @@ export interface RelayStackProps extends StackProps {
  * Cognito (Essentials plan) is free up to 10k MAU. Aurora Serverless v2
  * pauses at 0 ACU: idle cost is storage plus one secret.
  */
-export class RelayStack extends Stack {
+export class PivotStack extends Stack {
   readonly events: Events;
   readonly api: Api;
   readonly worker: Worker;
@@ -53,7 +53,7 @@ export class RelayStack extends Stack {
     return [Fn.select(0, Fn.getAzs()), Fn.select(1, Fn.getAzs())];
   }
 
-  constructor(scope: Construct, id: string, props: RelayStackProps) {
+  constructor(scope: Construct, id: string, props: PivotStackProps) {
     super(scope, id, props);
     const { cfg, domainName } = props;
     Tags.of(this).add("app", "pivot");
