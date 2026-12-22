@@ -50,6 +50,16 @@ export interface ImportReport {
   pages: number;
 }
 
+/**
+ * The one project everything went into, if there is one. Epics become projects
+ * of their own, so with any epic the Jira project only holds what's left over.
+ */
+export function soleProject(r: Partial<ImportReport>): { id: string; key: string } | undefined {
+  const [p, ...rest] = r.projects ?? [];
+  if (!p || rest.length || r.kinds?.epic) return undefined;
+  return { id: p.relayId, key: r.rekey?.find((x) => x.id === p.relayId)?.key ?? p.relayKey };
+}
+
 export interface RekeyProject {
   id: string;
   name: string;
