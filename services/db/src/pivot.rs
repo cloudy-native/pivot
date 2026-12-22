@@ -535,23 +535,25 @@ async fn detail(tx: &mut dyn Tx, id: Uuid) -> Result<Value> {
 
 /// `{kind, url, title?, sessionId?}`; a repeat of the same kind and URL is a no-op.
 pub async fn add_ref(db: &Db, ctx: Ctx, issue: Uuid, body: &Value) -> Result<Value> {
+    in_ws!(db, ctx, |tx| insert_ref(tx, issue, body))
+}
+
+pub(crate) async fn insert_ref(tx: &mut dyn Tx, issue: Uuid, body: &Value) -> Result<Value> {
     only(body, &["kind", "url", "title", "sessionId"])?;
-    in_ws!(db, ctx, |tx| async {
-        json(
-            tx.query(
-                "WITH j AS (SELECT CAST(:body AS jsonb) AS b)
-                 INSERT INTO issue_refs (issue_id, kind, url, title, session_id)
-                 SELECT CAST(:issue AS uuid), COALESCE(b->>'kind', 'url'), b->>'url', COALESCE(b->>'title', ''),
-                   CAST(b->>'sessionId' AS uuid)
-                 FROM j
-                 ON CONFLICT (issue_id, kind, url) DO UPDATE SET
-                   title = CASE WHEN EXCLUDED.title = '' THEN issue_refs.title ELSE EXCLUDED.title END
-                 RETURNING CAST(ref_json(issue_refs) AS text)",
-                &[("body", p(body)), ("issue", p(issue))],
-            )
-            .await?,
+    json(
+        tx.query(
+            "WITH j AS (SELECT CAST(:body AS jsonb) AS b)
+             INSERT INTO issue_refs (issue_id, kind, url, title, session_id)
+             SELECT CAST(:issue AS uuid), COALESCE(b->>'kind', 'url'), b->>'url', COALESCE(b->>'title', ''),
+               CAST(b->>'sessionId' AS uuid)
+             FROM j
+             ON CONFLICT (issue_id, kind, url) DO UPDATE SET
+               title = CASE WHEN EXCLUDED.title = '' THEN issue_refs.title ELSE EXCLUDED.title END
+             RETURNING CAST(ref_json(issue_refs) AS text)",
+            &[("body", p(body)), ("issue", p(issue))],
         )
-    })
+        .await?,
+    )
 }
 
 /// `from` blocks `to` (or clears it).
@@ -560,15 +562,26 @@ pub async fn set_block(db: &Db, ctx: Ctx, from: Uuid, to: Uuid, on: bool) -> Res
         return Err(bad("an issue can't block itself"));
     }
     in_ws!(db, ctx, |tx| async {
-        let sql = if on {
-            "INSERT INTO issue_links (from_id, to_id, kind) VALUES (CAST(:a AS uuid), CAST(:b AS uuid), 'blocks')
-             ON CONFLICT DO NOTHING"
-        } else {
-            "DELETE FROM issue_links WHERE from_id = CAST(:a AS uuid) AND to_id = CAST(:b AS uuid) AND kind = 'blocks'"
-        };
-        tx.exec(sql, &[("a", p(from)), ("b", p(to))]).await?;
+        if on {
+            return insert_block(tx, from, to).await;
+        }
+        tx.exec(
+            "DELETE FROM issue_links WHERE from_id = CAST(:a AS uuid) AND to_id = CAST(:b AS uuid) AND kind = 'blocks'",
+            &[("a", p(from)), ("b", p(to))],
+        )
+        .await?;
         Ok(())
     })
+}
+
+pub(crate) async fn insert_block(tx: &mut dyn Tx, from: Uuid, to: Uuid) -> Result<()> {
+    tx.exec(
+        "INSERT INTO issue_links (from_id, to_id, kind) VALUES (CAST(:a AS uuid), CAST(:b AS uuid), 'blocks')
+         ON CONFLICT DO NOTHING",
+        &[("a", p(from)), ("b", p(to))],
+    )
+    .await?;
+    Ok(())
 }
 
 /// An agent's work-log entry on an issue.

@@ -29,6 +29,9 @@ Call `capture`:
 - `description`: the rest of what they said, plus repro steps for bugs.
 - `doneWhen`: 1 to 3 checks that can be shown with evidence ("Export works in Safari 18, screenshot attached").
   Propose them from what was said; don't invent scope.
+- `priority`: only if they said how urgent it is ("urgent" is `highest`). Left out, it is `medium`.
+- `links`: PRs, commits or pages they pointed at.
+- `blockedBy`: keys of tasks that must finish first, if they said so ("after PIVO-12").
 - `later: true` if they said "someday", "eventually" or "not now".
 
 ## 4. Confirm

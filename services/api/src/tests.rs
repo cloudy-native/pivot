@@ -1640,6 +1640,40 @@ async fn mcp_errors_are_plain() {
         err && m.as_str().unwrap().contains("project is required"),
         "{m}"
     );
+
+    // Capture takes priority, links and blockers, and files nothing if one is wrong.
+    let count = async || {
+        let (_, s) = c.call("GET", "/api/snapshot", None).await;
+        s["issues"].as_array().unwrap().len()
+    };
+    let before = count().await;
+    for bad in [
+        json!({ "text": "x", "project": "TIDE", "blockedBy": ["TIDE-999"] }),
+        json!({ "text": "x", "project": "TIDE", "blockedBy": "TIDE-1" }),
+        json!({ "text": "x", "project": "TIDE", "links": [{ "url": "https://example.com" }] }),
+        json!({ "text": "x", "project": "TIDE", "links": ["https://example.com/ok", "x".repeat(2001)] }),
+        json!({ "text": "x", "project": "TIDE", "priority": "urgent" }),
+        json!({ "text": "x", "kind": "spark", "priority": "high" }),
+    ] {
+        let (err, m) = call("capture", bad.clone()).await;
+        assert!(err, "{bad}: {m}");
+    }
+    assert_eq!(count().await, before);
+    let pr = "https://github.com/acme/app/pull/7";
+    let (err, t) = call(
+        "capture",
+        json!({ "text": "Ship it", "project": "TIDE", "priority": "high",
+            "links": [pr, "https://example.com/spec"], "blockedBy": ["TIDE-1", "TIDE-3"] }),
+    )
+    .await;
+    assert!(!err, "{t}");
+    let (_, d) = call("get", json!({ "task": t["key"] })).await;
+    assert_eq!(d["priority"], "high");
+    let refs = d["refs"].as_array().unwrap();
+    assert_eq!(refs.len(), 2, "{d}");
+    assert!(refs.iter().any(|r| r["kind"] == "pr" && r["url"] == pr));
+    assert_eq!(d["blockedBy"].as_array().unwrap().len(), 2, "{d}");
+
     let (err, m) = call(
         "artifact",
         json!({ "name": "x", "location": "y", "project": "ZZZZ" }),

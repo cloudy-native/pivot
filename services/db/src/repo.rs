@@ -1,7 +1,7 @@
 //! Server side of the SPA's `Repository` interface (web/src/data/repo.ts).
 //! Queries return JSON already in the SPA's shape.
 
-use crate::{Db, Error, Result, Tx, finish, json, p, seed};
+use crate::{Db, Error, Result, Tx, finish, json, p, pivot, seed};
 use serde::Deserialize;
 use serde_json::Value;
 use uuid::Uuid;
@@ -223,12 +223,23 @@ pub async fn snapshot(db: &Db, ctx: Ctx) -> Result<Value> {
 
 /// `NewIssue`: summary and projectId required; id optional (client-generated).
 pub async fn create_issue(db: &Db, ctx: Ctx, body: &Value) -> Result<Value> {
+    create_issue_with(db, ctx, body, &[], &[]).await
+}
+
+/// Create an issue with its links (`add_ref` bodies) and the issues that block it: all of it or nothing.
+pub async fn create_issue_with(
+    db: &Db,
+    ctx: Ctx,
+    body: &Value,
+    refs: &[Value],
+    blocked_by: &[Uuid],
+) -> Result<Value> {
     let project = body["projectId"]
         .as_str()
         .ok_or_else(|| bad("projectId is required"))?
         .to_owned();
     in_ws!(db, ctx, |tx| async {
-        json(
+        let issue: Value = json(
             tx.query(
                 "WITH n AS (
                    UPDATE projects SET next_number = next_number + 1
@@ -252,7 +263,18 @@ pub async fn create_issue(db: &Db, ctx: Ctx, body: &Value) -> Result<Value> {
                 &[("project", p(project)), ("body", p(body)), ("me", p(ctx.me))],
             )
             .await?,
-        )
+        )?;
+        let id: Uuid = issue["id"]
+            .as_str()
+            .and_then(|s| s.parse().ok())
+            .ok_or(Error::NotFound)?;
+        for r in refs {
+            pivot::insert_ref(tx, id, r).await?;
+        }
+        for from in blocked_by {
+            pivot::insert_block(tx, *from, id).await?;
+        }
+        Ok(issue)
     })
 }
 
