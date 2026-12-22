@@ -11,6 +11,28 @@
 .site.landing section { margin-top: 88px; }
 
 .hero { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 40px; align-items: end; }
+/* The app, with callouts. Pointing at one, on either side, lights its part of the picture and draws the arrow. */
+.site.landing .shot { --mark: var(--due); position: relative; margin: 44px 0 0; display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 52px; align-items: center; }
+.shot .view { border-radius: 14px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); box-shadow: 0 24px 60px -24px rgb(10 14 40 / .4); }
+.shot .pan { position: relative; aspect-ratio: var(--ratio); overflow: hidden; }
+.site.landing .shot img { width: 100%; height: 100%; margin: 0; border: 0; border-radius: 0; }
+.shot .spot { position: absolute; border-radius: 10px; }
+/* The lit part's huge shadow dims everything else. */
+.shot .spot.on { box-shadow: 0 0 0 3px var(--mark), 0 0 0 2000px light-dark(rgb(20 24 40 / .2), rgb(0 0 0 / .5)); }
+.shot .spot i { position: absolute; top: -11px; left: -15px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 700 13px/1 system-ui, sans-serif; color: var(--due-ink); background: var(--mark); box-shadow: 0 0 0 2px var(--card); }
+.shot .spot.on { z-index: 1; }
+.site.landing .callouts { list-style: none; counter-reset: callout; margin: 0; padding: 0; display: grid; gap: 4px; }
+.site.landing .callouts li { margin: 0; counter-increment: callout; }
+.callouts button { width: 100%; display: grid; grid-template-columns: 24px 1fr; gap: 2px 10px; padding: 11px 12px; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: 12px; cursor: pointer; }
+.callouts button::before { content: counter(callout); grid-row: span 2; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--fg) 35%, transparent); }
+.callouts b { font-size: 17px; line-height: 24px; }
+.callouts span { font-size: 14px; line-height: 1.4; color: var(--muted); }
+.callouts [aria-current] { background: var(--card); box-shadow: 0 0 0 1px var(--line); }
+.callouts [aria-current]::before { color: var(--due-ink); background: var(--mark); box-shadow: none; }
+.shot .arrow { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 2; }
+.arrow .line { fill: none; stroke: var(--mark); stroke-width: 3; stroke-linecap: round; }
+.arrow marker path { fill: var(--mark); }
+
 /* What it costs, before anything else: nothing. */
 .free { display: flex; align-items: center; justify-content: space-between; gap: 24px 48px; margin-top: 40px; padding: 22px 0; border-block: 2px solid var(--fg); }
 .site.landing .free p { font-size: 19px; max-width: 58ch; }
@@ -69,6 +91,19 @@
 .price { display: grid; gap: 20px; border-radius: 18px; padding: 44px 40px; color: var(--due-ink); background: var(--due); }
 .site.landing .price h2 { font-size: clamp(46px, 9.4vw, 124px); line-height: .92; letter-spacing: -0.055em; font-weight: 800; margin: 0; }
 .site.landing .price p { color: inherit; font-size: 19px; }
+
+/* No room beside the picture: it zooms to the chosen part instead, and only that callout explains itself. */
+@media (max-width: 900px) {
+  .site.landing .shot { grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 28px; }
+  .shot .arrow { display: none; }
+  .shot.live .view { aspect-ratio: 4 / 3; }
+  .shot.live .pan { width: var(--zoom, 100%); translate: var(--tx, 0) var(--ty, 0); }
+  .shot.live .callouts button:not([aria-current]) span { display: none; }
+  .callouts button { padding-block: 10px; }
+}
+@media (max-width: 900px) and (prefers-reduced-motion: no-preference) {
+  .shot.live .pan { transition: translate .35s ease; }
+}
 
 @media (max-width: 760px) {
   .site.landing { padding-top: 28px; }
