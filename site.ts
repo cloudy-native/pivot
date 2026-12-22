@@ -3,4 +3,4 @@
  * here only. At the root so the app builds without the website's packages.
  */
 export const SITE_URL = "https://pivot.dinsor.org";
-export const REPO_URL = "https://github.com/cloudy-native/relay-the-work-organizer";
+export const REPO_URL = "https://github.com/cloudy-native/pivot";

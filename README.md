@@ -6,7 +6,7 @@ A tracker for one person's AI-agent projects, with MCP front and center. New her
 
 Serverless AWS; idle cost is ~$0: everything bills per request.
 
-(The repo and crates keep the old name, Relay. The app's CDK stacks are `Pivot-<stage>`; the old `Relay-*` stacks can be destroyed once Pivot is up.)
+(The Rust crates keep the old name, Relay. The app's CDK stacks are `Pivot-<stage>`; the old `Relay-*` stacks can be destroyed once Pivot is up.)
 
 ## The model
 

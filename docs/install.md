@@ -20,7 +20,7 @@ rustup target add aarch64-unknown-linux-gnu
 Get the code:
 
 ```sh
-git clone https://github.com/cloudy-native/relay-the-work-organizer.git pivot
+git clone https://github.com/cloudy-native/pivot.git
 cd pivot/infra && bun install
 ```
 
