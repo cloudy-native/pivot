@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "relay-website",
+      "name": "pivot-website",
       "dependencies": {
         "@solidjs/web": "2.0.5",
         "astro": "7.4.14",

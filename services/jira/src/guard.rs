@@ -5,7 +5,7 @@
 
 use crate::Error;
 
-/// Every Jira endpoint Relay may call. All are documented GET (read) endpoints.
+/// Every Jira endpoint Pivot may call. All are documented GET (read) endpoints.
 /// `*` matches one path segment of letters, digits, `-` or `_`.
 pub const ALLOWED: &[&str] = &[
     // Who the token belongs to (connection check).

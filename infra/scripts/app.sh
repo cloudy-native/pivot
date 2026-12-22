@@ -4,7 +4,7 @@
 #   bun run diff
 #   bun run deploy:test    a separate copy, Pivot-test, on its CloudFront address
 # Settings (environment or infra/.env; the environment wins):
-#   RELAY_REGION   region of the stack (default us-east-1)
+#   PIVOT_REGION   region of the stack (default us-east-1)
 #   PIVOT_DOMAIN   the app's own address (optional); "none" takes it away again
 #   PIVOT_STACK    name of the stack (default Pivot); another name is a separate copy with its own data
 set -euo pipefail
@@ -13,7 +13,7 @@ action=${1:?action (diff|deploy)}
 case "$action" in diff | deploy) ;; *) echo "unknown action: $action" >&2; exit 2 ;; esac
 shift
 cd "$(dirname "$0")/.."
-region=${RELAY_REGION:-us-east-1}
+region=${PIVOT_REGION:-us-east-1}
 stack=${PIVOT_STACK:-Pivot}
 domain=${PIVOT_DOMAIN:-}
 

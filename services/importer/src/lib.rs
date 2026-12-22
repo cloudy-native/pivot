@@ -81,7 +81,7 @@ pub struct Services {
 }
 
 /// Deterministic id for an imported row: same workspace, site and Jira id,
-/// same Relay id. `kind` keeps issues, comments, users ... apart.
+/// same Pivot id. `kind` keeps issues, comments, users ... apart.
 pub fn stable_id(ws: Uuid, site: &str, kind: &str, jira_id: &str) -> Uuid {
     const NS: Uuid = Uuid::from_u128(0x6a1d_57c3_0b0e_4f4e_9a51_7e1a_5e00_0358);
     Uuid::new_v5(&NS, format!("{ws}/{site}/{kind}/{jira_id}").as_bytes())

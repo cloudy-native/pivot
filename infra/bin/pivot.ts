@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { CertStack } from "../lib/cert-stack";
 import { appConfig, appDomain, stackName } from "../lib/config";
-import { RelayStack } from "../lib/relay-stack";
+import { PivotStack } from "../lib/pivot-stack";
 
 const app = new App();
 const root = path.join(__dirname, "..", "..");
@@ -24,7 +24,7 @@ if (!existsSync(path.join(siteDir, "index.html"))) {
 // Account comes from the CLI profile; region defaults to us-east-1.
 const env = {
   account: process.env.CDK_DEFAULT_ACCOUNT,
-  region: process.env.RELAY_REGION ?? "us-east-1",
+  region: process.env.PIVOT_REGION ?? process.env.RELAY_REGION ?? "us-east-1",
 };
 
 const name = stackName();
@@ -36,7 +36,7 @@ if (domainName) {
     description: `Pivot: certificate for ${domainName}`,
   });
 }
-new RelayStack(app, name, {
+new PivotStack(app, name, {
   env,
   cfg: appConfig(name),
   apiCodeDir: lambdaDir("api"),
