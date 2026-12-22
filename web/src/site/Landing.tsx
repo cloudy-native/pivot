@@ -8,6 +8,8 @@ import "./landing.css";
  * pages stay plain, so all of its styles live in landing.css under .landing.
  */
 
+const REPO_URL = "https://github.com/cloudy-native/relay-the-work-organizer";
+
 const MODES = [
   { tone: "try", folder: "synth-test-2", big: "Maybe", mode: "Experiment", name: "Granular synth", now: "Two prototypes in. Pick one or let it go." },
   { tone: "night", folder: "new-idea-FINAL", big: "3:12 am", mode: "Late-night idea", name: "Podcast for cats", now: "Abandoned. No cat finished an episode." },
@@ -24,14 +26,23 @@ export function Landing(props: { go: (p: SitePage) => void }) {
             An experiment, a late-night idea that went nowhere and something due on Thursday. In a list of agent sessions
             they all look the same. Pivot keeps them apart.
           </p>
-          <div class="row">
-            <button onClick={() => props.go("docs")}>Read the docs</button>
-            <button class="ghost" onClick={() => props.go("about")}>
-              Why it exists
-            </button>
-          </div>
         </div>
       </header>
+
+      <div class="free">
+        <p>
+          <b>Free, and completely open source.</b> I built Pivot for myself and I'm giving it away. There's nothing to buy
+          and nobody to pay but AWS: it runs in your own account, for pennies a day.
+        </p>
+        <div class="row">
+          <a class="btn" href={REPO_URL}>
+            Get the code
+          </a>
+          <button class="ghost" onClick={() => props.go("docs")}>
+            Read the docs
+          </button>
+        </div>
+      </div>
 
       <ul class="modes">
         <For each={MODES}>
@@ -100,7 +111,7 @@ export function Landing(props: { go: (p: SitePage) => void }) {
           Pivot only wakes when you look at your projects or an agent has something to tell it. The rest of the time it's
           asleep and out of your way.
         </p>
-        <p>Industrial-strength, on your own AWS account. That's the whole bill for light use.</p>
+        <p>Industrial-strength, on your own AWS account. That's the whole bill for light use, and it goes to AWS.</p>
       </section>
     </>
   );

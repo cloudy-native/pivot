@@ -11,7 +11,11 @@
 .site.landing section { margin-top: 88px; }
 
 .hero { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 40px; align-items: end; }
-.site.landing .hero .row { margin: 20px 0 0; }
+/* What it costs, before anything else: nothing. */
+.free { display: flex; align-items: center; justify-content: space-between; gap: 24px 48px; margin-top: 40px; padding: 22px 0; border-block: 2px solid var(--fg); }
+.site.landing .free p { font-size: 19px; max-width: 58ch; }
+.site.landing .free .row { margin: 0; flex: none; }
+.free .btn { font-weight: 600; color: #fff; background: var(--accent); border-radius: 8px; padding: 10px 14px; text-decoration: none; }
 
 /* Three look-alike folders, each opening into its own mood. */
 .site.landing .modes { list-style: none; margin: 56px 0 0; padding: 0; display: flex; gap: 14px; }
@@ -71,6 +75,7 @@
   .hero, .fast, .tech, .drive { grid-template-columns: minmax(0, 1fr); }
   .hero, .fast, .drive { gap: 28px; }
   .site.landing .modes { flex-direction: column; gap: 22px; margin-top: 36px; }
+  .free { flex-direction: column; align-items: flex-start; margin-top: 28px; }
   .poster { min-height: 210px; }
   .poster .big { font-size: 60px; }
   .cells { grid-template-columns: repeat(16, 1fr); }
