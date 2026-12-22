@@ -136,7 +136,6 @@ impl FromRequestParts<App> for Caller {
 async fn health() -> Json<Value> {
     Json(json!({
         "status": "ok",
-        "stage": std::env::var("RELAY_STAGE").unwrap_or_else(|_| "local".into()),
         "version": env!("CARGO_PKG_VERSION"),
     }))
 }
@@ -217,7 +216,7 @@ async fn update_me(
     Ok(Json(repo::update_profile(&app.db, ctx, &body).await?))
 }
 
-/// Wipe and reseed the caller's workspace (dev stage only).
+/// Wipe and reseed the caller's workspace (only with ALLOW_DEMO_RESET=true).
 async fn reset(State(app): State<App>, Caller(ctx): Caller) -> ApiResult<StatusCode> {
     repo::reset_workspace(&app.db, ctx).await?;
     Ok(StatusCode::NO_CONTENT)
@@ -244,7 +243,7 @@ async fn main() -> Result<(), lambda_http::Error> {
         db,
         import,
         ctx_cache: Default::default(),
-        // One owner per deployment, on every stage. Deliberately not a setting.
+        // One owner per deployment. Deliberately not a setting.
         sign_ups: repo::SignUps::OwnerOnly,
     }))
     .await

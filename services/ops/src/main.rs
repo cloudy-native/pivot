@@ -2,9 +2,9 @@
 //! (empty payload: migrate), nightly by EventBridge (export), and by
 //! `infra/scripts/ops.sh`:
 //!   {"action": "migrate"}
-//!   {"action": "reset", "email": "me@example.com"}   // dev only; no email = every workspace
+//!   {"action": "reset", "email": "me@example.com"}   // only with ALLOW_DEMO_RESET=true; no email = every workspace
 //!   {"action": "export"}                              // JSON of every table to the backup bucket
-//!   {"action": "restore", "key": "exports/...json", "confirm": "pivot-<stage>"}
+//!   {"action": "restore", "key": "exports/...json", "confirm": "<name>"}
 //! Restore exports the current data to `pre-restore/` first, then replaces
 //! every table with the export's rows in one transaction.
 //! Waits out an Aurora auto-pause resume.
@@ -28,15 +28,16 @@ struct Ops {
     db: Db,
     s3: S3,
     bucket: String,
-    stage: String,
+    /// The stack's name in lower case, such as `pivot`: names exports, and is typed back to restore.
+    name: String,
 }
 
 impl Ops {
-    /// Export to `<prefix>/YYYY/MM/DD/pivot-<stage>-<stamp>.json`.
+    /// Export to `<prefix>/YYYY/MM/DD/<name>-<stamp>.json`.
     async fn export(&self, prefix: &str) -> Result<Value, Error> {
         let (doc, rows) = backup::export(&self.db).await?;
         let at = doc["exported_at"].as_str().unwrap_or_default().to_owned();
-        let key = export_key(prefix, &self.stage, &at);
+        let key = export_key(prefix, &self.name, &at);
         let body = serde_json::to_vec(&doc)?;
         let bytes = body.len();
         self.s3
@@ -52,7 +53,7 @@ impl Ops {
     }
 
     async fn restore(&self, key: &str, confirm: &str) -> Result<Value, Error> {
-        let want = format!("pivot-{}", self.stage);
+        let want = &self.name;
         if confirm != want {
             return Err(format!("restore replaces all data: pass \"confirm\": \"{want}\"").into());
         }
@@ -72,11 +73,11 @@ impl Ops {
     }
 }
 
-/// `exports/2026/12/21/pivot-dev-20261221T030000Z.json` from `2026-12-21T03:00:00Z`.
-fn export_key(prefix: &str, stage: &str, at: &str) -> String {
+/// `exports/2026/12/21/pivot-20261221T030000Z.json` from `2026-12-21T03:00:00Z`.
+fn export_key(prefix: &str, name: &str, at: &str) -> String {
     let day = at.get(..10).unwrap_or("unknown").replace('-', "/");
     let stamp: String = at.chars().filter(|c| *c != '-' && *c != ':').collect();
-    format!("{prefix}/{day}/pivot-{stage}-{stamp}.json")
+    format!("{prefix}/{day}/{name}-{stamp}.json")
 }
 
 async fn handle(ops: &Ops, event: Value) -> Result<Value, Error> {
@@ -115,7 +116,7 @@ async fn main() -> Result<(), Error> {
         db: Db(Arc::new(DataApi::from_env(true).await?)),
         s3: S3::new(&conf),
         bucket: std::env::var("BACKUP_BUCKET").map_err(|_| "BACKUP_BUCKET is not set")?,
-        stage: std::env::var("RELAY_STAGE").map_err(|_| "RELAY_STAGE is not set")?,
+        name: std::env::var("PIVOT_NAME").map_err(|_| "PIVOT_NAME is not set")?,
     });
     lambda_runtime::run(service_fn(|e: LambdaEvent<Value>| {
         let ops = ops.clone();
@@ -131,8 +132,8 @@ mod tests {
     #[test]
     fn keys_sort_by_time() {
         assert_eq!(
-            export_key("exports", "dev", "2026-12-21T03:00:05Z"),
-            "exports/2026/12/21/pivot-dev-20261221T030005Z.json"
+            export_key("exports", "pivot", "2026-12-21T03:00:05Z"),
+            "exports/2026/12/21/pivot-20261221T030005Z.json"
         );
     }
 }

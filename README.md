@@ -6,7 +6,7 @@ A tracker for one person's AI-agent projects, with MCP front and center. New her
 
 Runs in your own AWS account: see [Deploy to AWS](#deploy-to-aws). Serverless; idle cost is ~$0: everything bills per request.
 
-(The Rust crates keep the old name, Relay. The app's CDK stacks are `Pivot-<stage>`; the old `Relay-*` stacks can be destroyed once Pivot is up.)
+(The Rust crates keep the old name, Relay. The app's CDK stack is `Pivot`; the old `Relay-*` stacks can be destroyed once Pivot is up.)
 
 ## The model
 
@@ -19,10 +19,10 @@ Runs in your own AWS account: see [Deploy to AWS](#deploy-to-aws). Serverless; i
 
 ## Connect an agent (MCP)
 
-Settings → Connect an agent creates a personal access token (`pvt_…`, read-only or read-write) and shows the client config. The server is Streamable HTTP at `https://<your stage>/mcp` (CloudFront proxies it to the API Lambda; the Lambda checks the token, no Cognito):
+Settings → Connect an agent creates a personal access token (`pvt_…`, read-only or read-write) and shows the client config. The server is Streamable HTTP at `https://<your Pivot>/mcp` (CloudFront proxies it to the API Lambda; the Lambda checks the token, no Cognito):
 
 ```sh
-claude mcp add --transport http pivot https://<your stage>/mcp --header "Authorization: Bearer pvt_..."
+claude mcp add --transport http pivot https://<your Pivot>/mcp --header "Authorization: Bearer pvt_..."
 ```
 
 Tools: `checkin` (find the project by repo, start a session, get brief, rules, places and what's next), `whats_next`, `capture`, `get`, `start`, `log`, `link`, `needs_you`, `verify`, `done`, `drop`, `update`, `block`, `plan_day`, `project_stage`, `project_update`, `track_add`, `milestone_add`, `search`, `place_add`, `where`, `artifact`, `projects`, `standup`, `merge_projects`, `wrap_up`, and clean-up tools marked destructive: `delete_task`, `delete_project` (spark, abandoned or retired only; both need the key typed back), `unlink`, `place_remove`, `artifact_remove`. Tasks from paused, abandoned and retired projects stay out of Needs you, Verify and Today. Resources: `pivot://today`, `pivot://needs-you`, `pivot://project/{key}/brief|rules|places`. Prompts: `standup`, `plan-my-day`, `wrap-up`, `triage-ideas`, `revive-project`. Read-only tokens see only the read tools.
@@ -54,21 +54,14 @@ cp .env.example .env
 | Setting | What |
 |---|---|
 | `RELAY_REGION` | Region for the app, default `us-east-1`. Pick the one nearest you that has Aurora Serverless v2 and Cognito. A region that is off by default has to be enabled in the account first |
-| `PIVOT_DOMAIN_PROD`, `PIVOT_DOMAIN_DEV` | Optional: [the stage's own address](#use-your-own-domain) |
-
-There are two stages, and most people only need `prod`:
-
-| | `prod` | `dev` |
-|---|---|---|
-| Stack can be deleted | after turning off termination protection | yes, but the database is protected on both |
-| Database sleeps after | 30 minutes idle | 5 minutes idle |
-| "Reset demo data" | off | on |
+| `PIVOT_DOMAIN` | Optional: [the app's own address](#use-your-own-domain). Without it, the app answers on its CloudFront address |
+| `PIVOT_STACK` | Optional: the stack's name, default `Pivot`. Another name, such as `Pivot-test`, is [a separate copy](#try-a-change-on-a-copy) |
 
 ### 3. Deploy
 
 ```bash
 bun run bootstrap      # once per account and region
-bun run deploy:prod
+bun run deploy
 ```
 
 CDK lists the IAM changes and asks before it creates anything. At the end it prints the stack's outputs; **`WebUrl`** is your Pivot.
@@ -79,7 +72,7 @@ Open `WebUrl`, choose **Create account**, and enter the code Cognito emails you 
 
 ### Use your own domain
 
-Any domain or subdomain works, such as `pivot.example.com`, if its DNS is a public hosted zone on Route 53 in the same AWS account. Set it in `infra/.env`, for example `PIVOT_DOMAIN_PROD=pivot.example.com`, and run `bun run deploy:prod`. The script finds the zone, creates a certificate (in us-east-1, where CloudFront needs it, as the small stack `Pivot-prod-<region>-Cert`), and adds the DNS records.
+Any domain or subdomain works, such as `pivot.example.com`, if its DNS is a public hosted zone on Route 53 in the same AWS account. Set it in `infra/.env`, for example `PIVOT_DOMAIN=pivot.example.com`, and run `bun run deploy`. The script finds the zone, creates a certificate (in us-east-1, where CloudFront needs it, as the small stack `Pivot-<region>-Cert`), and adds the DNS records.
 
 - You can add it on day one or later. If you add, change or remove it later, **passkeys stop working**, because they are tied to the address. Sign in with your password and add a new one in Security.
 - The CloudFront address keeps answering, so agents already connected to it carry on.
@@ -90,10 +83,20 @@ Any domain or subdomain works, such as `pivot.example.com`, if its DNS is a publ
 
 ```bash
 git pull
-cd infra && bun install && bun run deploy:prod
+cd infra && bun install && bun run deploy
 ```
 
-`bun run diff:prod` compares the last build with what is deployed. Database migrations run as part of the deploy. Don't call `cdk deploy` directly: it ships whatever was built last.
+`bun run diff` compares the last build with what is deployed. Database migrations run as part of the deploy. Don't call `cdk deploy` directly: it ships whatever was built last.
+
+Installed when there were two stages, `Pivot-dev` and `Pivot-prod`? Set `PIVOT_STACK=Pivot-prod` (or `Pivot-dev`) in `infra/.env` to keep updating that stack in place, and rename `PIVOT_DOMAIN_PROD` or `PIVOT_DOMAIN_DEV` to `PIVOT_DOMAIN`. To move to a new stack instead, set `PIVOT_STACK=Pivot`, deploy, and restore the old stack's [export](#commands) into it before you sign up.
+
+### Try a change on a copy
+
+```bash
+bun run deploy:test
+```
+
+This deploys `Pivot-test`: the same app with its own empty database and logins, on a CloudFront address, whatever domain your real one has. Prefix other commands with the name, such as `PIVOT_STACK=Pivot-test bun run ops export`. It is protected like the real one, so [remove it](#remove-it) the same way when you're done.
 
 ### What it costs
 
@@ -112,10 +115,10 @@ About $1 a month when idle (storage and two secrets), plus roughly $0.09 for eac
 
 ### Remove it
 
-Take a last export first if you want the data (`bun run export:prod`, then copy it from the backup bucket). The database refuses to be deleted until you say so:
+Take a last export first if you want the data (`bun run ops export`, then copy it from the backup bucket). The database refuses to be deleted until you say so:
 
 ```bash
-stack=Pivot-prod region=us-east-1    # your RELAY_REGION
+stack=Pivot region=us-east-1    # your RELAY_REGION
 cluster=$(aws cloudformation describe-stacks --region $region --stack-name $stack \
   --query "Stacks[0].Outputs[?contains(OutputKey,'ClusterArn')].OutputValue" --output text)
 aws rds modify-db-cluster --region $region --db-cluster-identifier "${cluster##*:}" --no-deletion-protection --apply-immediately
@@ -123,7 +126,7 @@ aws cloudformation update-termination-protection --region $region --stack-name $
 aws cloudformation delete-stack --region $region --stack-name $stack
 ```
 
-On purpose, this leaves a final database snapshot and the backup bucket, and on `prod` the user pool, site bucket and logs. Delete them by hand when you're sure.
+On purpose, this leaves a final database snapshot, the backup bucket, the user pool, the site bucket, the logs and the key that sealed Jira tokens. If the app had its own domain, delete its small certificate stack too (`Pivot-<region>-Cert`, in us-east-1). Delete them by hand when you're sure.
 
 ## One owner per deployment
 
@@ -141,29 +144,29 @@ The limit is a speed bump, since anyone can edit the code. What forbids selling 
 |---|---|
 | `services/api` | Rust API Lambda (axum on `lambda_http`), modular monolith: REST for the app (`/api/*`: projects, tracks, milestones, places, artifacts, tasks, Today, home, tokens) and the MCP server (`/mcp`) |
 | `services/db` | Data layer: Aurora via the RDS Data API, SQL migrations, demo seed, row-level security by workspace |
-| `services/ops` | Rust ops Lambda: runs migrations (each stack update, via a CDK Trigger), nightly JSON export and restore, and resets demo data |
+| `services/ops` | Rust ops Lambda: runs migrations (each stack update, via a CDK Trigger), nightly JSON export and restore |
 | `services/worker` | Rust SQS worker for domain events (partial batch failures, DLQ) |
 | `services/jira` | Read-only Jira Cloud client: GET-only transport, endpoint allowlist, ADF to Markdown, mapping rules, token sealing |
 | `services/importer` | Jira import jobs (shared with the API) and the importer Lambda (SQS, resumable steps) |
-| `infra` | AWS CDK (TypeScript): one `Pivot-<stage>` stack per stage, `dev` and `prod` |
+| `infra` | AWS CDK (TypeScript): one stack, `Pivot` |
 | `website` | The public website, [pivot.dinsor.org](https://pivot.dinsor.org): home page, docs, skills, blog. Static Astro, no sign-in, its own stack (`PivotWebsite`) |
 | `docs` | The docs, written once as Markdown and published by `website` |
 | `blog` | Blog posts, as Markdown, published by `website` |
 | `skills` | Agent skills, published by `website` |
 | `web` | SolidJS 2 SPA (Vite, Amplify Auth): sign-in, MFA, passkeys, and Pivot (Home, projects, board, Ideas, Shelf, task panel, command bar, agent tokens) on the API, or offline on IndexedDB |
 
-## Per stage (`Pivot-dev`, `Pivot-prod`)
+## What the stack holds
 
 - CloudFront + private S3 (OAC) for the SPA; `/api/*` proxied to the HTTP API (same origin, no CORS)
 - API Gateway HTTP API, throttled, to the API Lambda (arm64, `provided.al2023`). `GET /api/health` is public; the rest of `/api` needs a Cognito ID token (JWT authorizer)
-- Aurora Serverless v2 PostgreSQL 17 (pgvector), 0 ACU minimum with auto-pause (dev 5 min, prod 30 min), Data API only: Lambdas stay out of the VPC (isolated subnets, no NAT). First request after a pause gets a 503 for ~15 s; the SPA shows "Waking the database" and retries
+- Aurora Serverless v2 PostgreSQL 17 (pgvector), 0 ACU minimum with auto-pause after 30 min, Data API only: Lambdas stay out of the VPC (isolated subnets, no NAT). First request after a pause gets a 503 for ~15 s; the SPA shows "Waking the database" and retries
 - Row-level security: request traffic runs as role `relay_app` with `app.ws` set per transaction. The owner's first API call creates their workspace and seeds the example projects
-- EventBridge bus `pivot-<stage>`; rule `source: relay.*` to an SQS work queue + DLQ, drained by the worker
-- Cognito user pool (Essentials plan, free to 10k MAU): email sign-up, password or passkey sign-in, optional TOTP MFA. Passkey relying party is the stage's own domain, or the CloudFront one without it. The SPA reads pool ids from `/config.json`, written by CDK
+- EventBridge bus `pivot`; rule `source: relay.*` to an SQS work queue + DLQ, drained by the worker
+- Cognito user pool (Essentials plan, free to 10k MAU): email sign-up, password or passkey sign-in, optional TOTP MFA. Passkey relying party is the app's own domain, or the CloudFront one without it. The SPA reads pool ids from `/config.json`, written by CDK
 - Jira importer: its own SQS queue (+ DLQ) feeding the importer Lambda (5 min, 2 at a time); a Secrets Manager secret holds the key that seals Jira API tokens
 - Logs with fixed retention; no NAT, RDS Proxy, KMS keys, or provisioned concurrency. Idle cost: Aurora storage plus two Secrets Manager secrets (~$0.80/month)
-- Pivot data, every stage: Aurora keeps 35 days of automated backups (point-in-time restore), has deletion protection, and leaves a final snapshot if the cluster is ever deleted or replaced. A nightly export (19:00 UTC) writes every table as JSON to a versioned backup bucket that is retained when the stack is deleted (exports kept 90 days on dev, 365 on prod)
-- prod: termination protection, site bucket and logs retained, Cognito deletion protection, demo reset disabled
+- Pivot data: Aurora keeps 35 days of automated backups (point-in-time restore), has deletion protection, and leaves a final snapshot if the cluster is ever deleted or replaced. A nightly export (19:00 UTC) writes every table as JSON to a versioned backup bucket that is retained when the stack is deleted (exports kept 365 days)
+- Termination protection on the stack and deletion protection on Cognito; the user pool, site bucket, logs and sealing key are retained if the stack is deleted
 
 ## Commands
 
@@ -175,29 +178,25 @@ cd infra && bun install && bun run test
 cd infra && bun run build:lambdas && bun run build:web && bun run synth
 cd web && bun run dev                                 # prototype, no sign-in, data in IndexedDB
 cd web && bun run seed:export                         # after editing src/data/seed.ts (the server seed is generated from it)
-cd web && cp .env.example .env.local && bun run dev   # with sign-in: fill in pool ids from Pivot-dev outputs
-cd infra && bun run diff:dev
+cd web && cp .env.example .env.local && bun run dev   # with sign-in: fill in pool ids from the stack's outputs
+cd infra && bun run diff
 ```
 
-Ship to a stage with `bun run deploy:dev` / `deploy:prod` ([Deploy to AWS](#deploy-to-aws)). The website ships on its own with `bun run deploy:website` ([website](website/README.md)). Account-global names (CloudFront OAC and Functions) carry stage and region, so one stage can live in several regions of one account.
+Ship with `bun run deploy` ([Deploy to AWS](#deploy-to-aws)). The website ships on its own with `bun run deploy:website` ([website](website/README.md)). Account-global names (CloudFront OAC and Functions) carry the stack name and region, so one stack can live in several regions of one account.
 
 Database ops (from `infra`). Migrations also run on every stack update.
 
 ```bash
-bun run migrate:dev                       # apply pending migrations
-bun run reset:dev -- you@example.com      # wipe + reseed one user's workspace (dev only)
-bun run reset:dev                         # every workspace on dev
+bun run ops migrate                       # apply pending migrations
 ```
 
-Signed in, the app's "Reset demo data" does the same for your own workspace (`POST /api/admin/reset`, dev only).
-
-Backups (from `infra`). Restore replaces all data on the stage in one transaction, after saving the current data under `pre-restore/`; it asks you to type `pivot-<stage>` first. The export must come from the same or an older schema (later migrations that only add tables or defaulted columns are fine).
+Backups (from `infra`). Restore replaces all data in one transaction, after saving the current data under `pre-restore/`; it asks you to type the stack's name (`pivot`) first. The export must come from the same or an older schema (later migrations that only add tables or defaulted columns are fine).
 
 ```bash
-bun run export:dev                                                        # export now (also runs nightly)
-aws s3 ls s3://<BackupBucketName>/exports/ --recursive                     # bucket name is a Pivot-<stage> output
-bun run ops dev restore exports/2026/12/21/pivot-dev-20261221T190000Z.json
-bun run ops dev restore ./pivot-dev-20261221T190000Z.json               # a local file is uploaded first
+bun run ops export                                                     # export now (also runs nightly)
+aws s3 ls s3://<BackupBucketName>/exports/ --recursive                     # bucket name is a stack output
+bun run ops restore exports/2026/12/21/pivot-20261221T190000Z.json
+bun run ops restore ./pivot-20261221T190000Z.json                       # a local file is uploaded first
 ```
 
 For a lost cluster, restore Aurora from its automated backups or final snapshot instead (console or `aws rds restore-db-cluster-to-point-in-time`), or deploy a fresh stack and restore the latest export into it.

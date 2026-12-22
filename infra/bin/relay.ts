@@ -3,7 +3,7 @@ import { App } from "aws-cdk-lib";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { CertStack } from "../lib/cert-stack";
-import { STAGES, stageDomain } from "../lib/config";
+import { appConfig, appDomain, stackName } from "../lib/config";
 import { RelayStack } from "../lib/relay-stack";
 
 const app = new App();
@@ -27,25 +27,24 @@ const env = {
   region: process.env.RELAY_REGION ?? "us-east-1",
 };
 
-for (const cfg of Object.values(STAGES)) {
-  const domainName = stageDomain(cfg.stage);
-  if (domainName) {
-    new CertStack(app, `Pivot-${cfg.stage}-${env.region}-Cert`, {
-      env: { ...env, region: "us-east-1" },
-      domainName,
-      description: `Pivot ${cfg.stage}: certificate for ${domainName}`,
-    });
-  }
-  new RelayStack(app, `Pivot-${cfg.stage}`, {
-    env,
-    cfg,
-    apiCodeDir: lambdaDir("api"),
-    workerCodeDir: lambdaDir("worker"),
-    opsCodeDir: lambdaDir("ops"),
-    importerCodeDir: lambdaDir("importer"),
-    siteDir,
+const name = stackName();
+const domainName = appDomain();
+if (domainName) {
+  new CertStack(app, `${name}-${env.region}-Cert`, {
+    env: { ...env, region: "us-east-1" },
     domainName,
-    terminationProtection: cfg.stage === "prod",
-    description: `Pivot ${cfg.stage}: SPA, HTTP API, Rust Lambdas, Aurora Serverless v2, EventBridge, SQS`,
+    description: `Pivot: certificate for ${domainName}`,
   });
 }
+new RelayStack(app, name, {
+  env,
+  cfg: appConfig(name),
+  apiCodeDir: lambdaDir("api"),
+  workerCodeDir: lambdaDir("worker"),
+  opsCodeDir: lambdaDir("ops"),
+  importerCodeDir: lambdaDir("importer"),
+  siteDir,
+  domainName,
+  terminationProtection: true,
+  description: "Pivot: SPA, HTTP API, Rust Lambdas, Aurora Serverless v2, EventBridge, SQS",
+});

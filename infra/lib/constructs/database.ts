@@ -10,12 +10,12 @@ import {
 } from "aws-cdk-lib/aws-rds";
 import { InvocationType, Trigger } from "aws-cdk-lib/triggers";
 import { Construct } from "constructs";
-import { StageConfig } from "../config";
+import { AppConfig } from "../config";
 import { RustFunction } from "./rust-function";
 
 export interface DatabaseProps {
-  cfg: StageConfig;
-  /** `bootstrap` for the ops Lambda (migrate, export, restore, reset). */
+  cfg: AppConfig;
+  /** `bootstrap` for the ops Lambda (migrate, export, restore). */
   opsCodeDir: string;
 }
 
@@ -31,7 +31,7 @@ export const DB_NAME = "relay";
  * retries.
  *
  * Migrations run on every deploy that changes the ops Lambda (CDK Trigger),
- * and on demand via `scripts/ops.sh <stage> migrate`.
+ * and on demand via `scripts/ops.sh migrate`.
  */
 export class Database extends Construct {
   readonly cluster: DatabaseCluster;
@@ -61,7 +61,7 @@ export class Database extends Construct {
       vpcSubnets: { subnetType: SubnetType.PRIVATE_ISOLATED },
       storageEncrypted: true,
       backup: { retention: Duration.days(cfg.db.backupDays) },
-      // Pivot data is real in every stage: a stack delete or replacement
+      // A stack delete or replacement
       // cannot drop the cluster (turn protection off first) and leaves a
       // final snapshot if it does.
       deletionProtection: true,
@@ -71,13 +71,12 @@ export class Database extends Construct {
 
     this.ops = new RustFunction(this, "Ops", {
       codeDir: props.opsCodeDir,
-      functionName: `pivot-${cfg.stage}-ops`,
-      description: `Pivot DB ops: migrate, export, restore, reset demo data (${cfg.stage})`,
+      functionName: `${cfg.name}-ops`,
+      description: `Pivot DB ops: migrate, export, restore (${cfg.name})`,
       memorySize: 512,
       timeout: Duration.minutes(10),
       logRetention: cfg.logRetention,
-      retainLogs: cfg.retainData,
-      environment: { RELAY_STAGE: cfg.stage, ...this.env(cfg) },
+      environment: { PIVOT_NAME: cfg.name, ...this.env() },
     });
     this.grant(this.ops);
 
@@ -93,12 +92,11 @@ export class Database extends Construct {
   }
 
   /** Env a Data API client needs. */
-  env(cfg: StageConfig): Record<string, string> {
+  env(): Record<string, string> {
     return {
       DB_CLUSTER_ARN: this.cluster.clusterArn,
       DB_SECRET_ARN: this.cluster.secret!.secretArn,
       DB_NAME,
-      ALLOW_DEMO_RESET: String(cfg.allowDemoReset),
     };
   }
 

@@ -7,7 +7,7 @@ import type { Repository } from "./repo";
  * Which Repository the app uses. Set once at startup, before the workspace
  * loads: "idb" (offline prototype, IndexedDB) or "api" (Pivot API + Aurora).
  */
-export type Backend = { kind: "idb" } | ({ kind: "api"; canReset: boolean } & Omit<HttpOptions, "onWaking">);
+export type Backend = { kind: "idb" } | ({ kind: "api" } & Omit<HttpOptions, "onWaking">);
 
 let backend: Backend = { kind: "idb" };
 let wakingListener: (waking: boolean) => void = () => {};
@@ -28,8 +28,8 @@ export function onWaking(fn: (waking: boolean) => void) {
   wakingListener = fn;
 }
 
-/** Show "Reset demo data"? Always offline; on the API only where the stage allows it. */
-export const canReset = () => backend.kind === "idb" || backend.canReset;
+/** Show "Reset demo data"? Only offline: on the API it would wipe real data. */
+export const canReset = () => backend.kind === "idb";
 
 export function createRepository(): Repository {
   return backend.kind === "api"
