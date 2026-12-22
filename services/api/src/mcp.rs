@@ -146,7 +146,16 @@ async fn handle(State(app): State<App>, headers: HeaderMap, body: String) -> Res
     };
     let mut res = match result {
         Ok(r) => Json(json!({ "jsonrpc": "2.0", "id": id, "result": r })).into_response(),
-        Err(e) => Json(rpc_error(id, -32603, &e.to_string())).into_response(),
+        Err(e) => {
+            let message = match e {
+                Error::Other(m) => {
+                    tracing::error!(error = %m, method, "request failed");
+                    "internal error".to_owned()
+                }
+                e => e.to_string(),
+            };
+            Json(rpc_error(id, -32603, &message)).into_response()
+        }
     };
     if let Some(sid) = session_out
         && let Ok(v) = HeaderValue::from_str(&sid.to_string())

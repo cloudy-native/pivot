@@ -11,18 +11,23 @@ use lambda_http::aws_lambda_events::apigw::{
 };
 use tower::ServiceExt;
 
+mod tenancy;
+
 fn app(url: &str) -> Router {
     router(App {
         db: Db(Arc::new(Pg::new(url))),
         import: None,
         ctx_cache: Default::default(),
-        sign_ups: repo::SignUps::Anyone,
     })
 }
 
 fn ctx_for(sub: &str, email: &str) -> RequestContext {
     let mut jwt = ApiGatewayRequestAuthorizerJwtDescription::default();
-    jwt.claims = HashMap::from([("sub".into(), sub.into()), ("email".into(), email.into())]);
+    jwt.claims = HashMap::from([
+        ("sub".into(), sub.into()),
+        ("email".into(), email.into()),
+        ("email_verified".into(), "true".into()),
+    ]);
     let mut auth = ApiGatewayRequestAuthorizer::default();
     auth.jwt = Some(jwt);
     let mut rc = ApiGatewayV2httpRequestContext::default();
@@ -923,7 +928,6 @@ async fn jira_connect_and_start_a_dry_run() {
             connect: fake.connector(),
         }),
         ctx_cache: Default::default(),
-        sign_ups: repo::SignUps::Anyone,
     });
 
     let (s, b) = c.call("GET", "/api/import/jira", None).await;

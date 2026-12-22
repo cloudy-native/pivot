@@ -3,6 +3,7 @@
 //! `infra/scripts/ops.sh`:
 //!   {"action": "migrate"}
 //!   {"action": "reset", "email": "me@example.com"}   // only with ALLOW_DEMO_RESET=true; no email = every workspace
+//!   {"action": "release", "email": "me@example.com"}  // or "all": true; see repo::release_workspaces
 //!   {"action": "export"}                              // JSON of every table to the backup bucket
 //!   {"action": "restore", "key": "exports/...json", "confirm": "<name>"}
 //! Restore exports the current data to `pre-restore/` first, then replaces
@@ -19,9 +20,19 @@ use std::sync::Arc;
 #[serde(tag = "action", rename_all = "lowercase")]
 enum Action {
     Migrate,
-    Reset { email: Option<String> },
+    Reset {
+        email: Option<String>,
+    },
+    Release {
+        email: Option<String>,
+        #[serde(default)]
+        all: bool,
+    },
     Export,
-    Restore { key: String, confirm: String },
+    Restore {
+        key: String,
+        confirm: String,
+    },
 }
 
 struct Ops {
@@ -97,6 +108,14 @@ async fn handle(ops: &Ops, event: Value) -> Result<Value, Error> {
             migrate::run(db).await?;
             let reset = repo::reset_by_email(db, email.as_deref()).await?;
             Ok(json!({ "reset": reset.len() }))
+        }
+        Action::Release { email, all } => {
+            let email = email.filter(|e| !e.trim().is_empty());
+            if email.is_some() == all {
+                return Err("release needs an email, or \"all\": true".into());
+            }
+            let n = repo::release_workspaces(db, email.as_deref().map(str::trim)).await?;
+            Ok(json!({ "released": n }))
         }
         Action::Export => ops.export("exports").await,
         Action::Restore { key, confirm } => ops.restore(&key, &confirm).await,

@@ -4,10 +4,14 @@
 #   bun run ops export                  # JSON of all data to the backup bucket now
 #   bun run ops restore exports/2026/12/21/pivot-20261221T190000Z.json
 #   bun run ops restore ./pivot-20261221T190000Z.json   # local file: uploaded first
+#   bun run ops release you@example.com # let that owner back in with a new account
+#   bun run ops release all             # every owner
+# Release is for after a restore into a fresh stack, where every account is
+# new: the next sign-in with the same verified email takes the workspace over.
 # Restore replaces ALL data (after saving the current data under pre-restore/)
 # and asks you to type the stack's name first.
 set -euo pipefail
-action=${1:?action (migrate|export|restore)}
+action=${1:?action (migrate|release|export|restore)}
 arg=${2:-}
 region=${RELAY_REGION:-us-east-1}
 name=$(tr '[:upper:]' '[:lower:]' <<<"${PIVOT_STACK:-Pivot}")
@@ -15,6 +19,10 @@ fn="$name-ops"
 case "$action" in
   migrate) payload='{"action":"migrate"}' ;;
   export) payload='{"action":"export"}' ;;
+  release)
+    [ -n "$arg" ] || { echo "release needs an email, or all" >&2; exit 2; }
+    payload=$(ARG="$arg" bun -e 'const a=process.env.ARG;console.log(JSON.stringify(a==="all"?{action:"release",all:true}:{action:"release",email:a}))')
+    ;;
   restore)
     [ -n "$arg" ] || { echo "restore needs an S3 key or a local export file" >&2; exit 2; }
     key=$arg
