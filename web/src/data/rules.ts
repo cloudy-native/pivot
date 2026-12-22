@@ -1,5 +1,5 @@
 import type { Issue, IssuePatch, Milestone, Project, ProjectPatch, Ref, Snapshot } from "./types";
-import { ACTIVE_STAGES, isOpen } from "./types";
+import { ACTIVE_STAGES, isOpen, SHELVED_STAGES } from "./types";
 
 /**
  * Pivot's rules, shared by the offline repository and the optimistic store.
@@ -165,6 +165,12 @@ export function pulse(s: Pick<Snapshot, "projects" | "issues" | "milestones">, t
     ...waking.map((p) => ({ projectId: p.id, recommend: "Revive or re-pause", why: `wake date ${p.wakeOn} reached` })),
   ];
   return { alive, waking, recommendations };
+}
+
+/** Tasks whose project isn't on the shelf. */
+export function liveIssues(issues: Issue[], projects: Project[]): Issue[] {
+  const shelved = new Set(projects.filter((p) => SHELVED_STAGES.includes(p.stage)).map((p) => p.id));
+  return issues.filter((i) => !shelved.has(i.projectId));
 }
 
 /** Needs-you items grouped by where the human step happens. */

@@ -23,7 +23,7 @@ import type {
 } from "../data/types";
 import { isOpen } from "../data/types";
 import type { SitePage } from "../site/Site";
-import { createHistory } from "./history";
+import { createHistory, offScreen, type Gate, type HistoryAction, type HistoryEntry } from "./history";
 
 /**
  * App state: one normalized store loaded from the Repository, mutated
@@ -151,6 +151,7 @@ export type Overlay =
   | { kind: "stage"; projectId: string; stage: Project["stage"] }
   | { kind: "help" }
   | { kind: "doneWarn"; issueId: string; patch: IssuePatch; undo?: string | false }
+  | { kind: "offScreen"; action: HistoryAction; label: string; projectId: string; issueId?: string; proceed: () => void }
   | { kind: "pick"; field: "status" | "priority"; issueId: string };
 export const [overlay, setOverlay] = createSignal<Overlay | null>(null);
 export type PanelFocus = "summary" | "comment";
@@ -197,9 +198,59 @@ export function toast(text: string, undo?: () => void, error = false) {
 export const dismissToast = (id: number) => setToasts((t) => t.filter((x) => x.id !== id));
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-const history = createHistory((text) => toast(text));
-export function pushUndo(label: string, undo: () => void, showToast = false, redo?: () => void) {
-  const entry = history.push({ label, undo, redo });
+/** The element showing a task or project in the main list, if it is rendered. */
+const navEl = (key: string) => document.querySelector(`main [data-nav="${CSS.escape(key)}"]`);
+
+/** Bring a task into view after undo or redo touched it: its row if it has one, else the panel. */
+function reveal(issueId: string) {
+  // Let the view render the change (and any navigation) first.
+  setTimeout(() => {
+    if (!db.issues[issueId] || openId() === issueId) return;
+    const el = navEl(issueId);
+    if (!el) return openIssue(issueId);
+    setCursor(issueId);
+    el.scrollIntoView({ block: "nearest" });
+  });
+}
+
+/** Undo and redo never change anything out of sight: ask, go to the project, then show the task. */
+const gate: Gate = (action, entry, proceed) => {
+  const at = entry.at;
+  if (!at) return proceed();
+  const { issueId } = at;
+  // The task may have moved to another project since (a merge).
+  const projectId = (issueId && db.issues[issueId]?.projectId) || at.projectId;
+  if (!db.projects[projectId]) {
+    history.forget(entry);
+    return toast(`Can't ${action} "${entry.label}": its project is gone`, undefined, true);
+  }
+  const run = () => {
+    proceed();
+    if (issueId) reveal(issueId);
+  };
+  const screen = {
+    projectId: current()?.id,
+    shows: () => (issueId ? openId() === issueId || !!navEl(issueId) : !!navEl(`p:${projectId}`)),
+  };
+  if (!offScreen({ projectId, issueId }, screen)) return run();
+  setOverlay({
+    kind: "offScreen",
+    action,
+    label: entry.label,
+    projectId,
+    issueId,
+    proceed: () => {
+      setOpenId(null);
+      // Tasks don't show on the Project tab.
+      openProject(projectId, issueId && lastTab === "about" ? "work" : undefined);
+      run();
+    },
+  });
+};
+
+const history = createHistory((text) => toast(text), 50, gate);
+export function pushUndo(label: string, at: HistoryEntry["at"], undo: () => void, showToast = false, redo?: () => void) {
+  const entry = history.push({ label, at, undo, redo });
   if (showToast) toast(label, () => void history.undoEntry(entry));
 }
 export const undoLast = () => history.undo();
@@ -265,7 +316,13 @@ export function updateIssue(
   const label = opts.undo ?? `Updated ${cur.key}`;
   const revert = () => setDb((d) => void (d.issues[id] && Object.assign(d.issues[id], prev)));
   if (label !== false)
-    pushUndo(label, () => updateIssue(id, prev, { undo: false }), !opts.silent, () => updateIssue(id, patch, { undo: false }));
+    pushUndo(
+      label,
+      { projectId: cur.projectId, issueId: id },
+      () => updateIssue(id, prev, { undo: false, confirmed: true }),
+      !opts.silent,
+      () => updateIssue(id, patch, { undo: false, confirmed: true }),
+    );
   return sync(repo.updateIssue(id, patch), revert, `update ${cur.key}`);
 }
 
@@ -309,7 +366,7 @@ export function createIssue(input: NewIssue, opts: { undo?: boolean } = {}): Iss
   });
   if (opts.undo !== false) {
     let restore: (() => void) | undefined;
-    pushUndo(`Created ${key}`, () => void (restore = removeIssue(id)), true, () => restore?.());
+    pushUndo(`Created ${key}`, { projectId: project.id, issueId: id }, () => void (restore = removeIssue(id)), true, () => restore?.());
   }
   void sync(
     repo.createIssue({ ...input, id }).then((saved) => {
@@ -328,7 +385,7 @@ export function deleteIssue(id: string) {
   const cur = db.issues[id];
   if (!cur) return;
   let restore = removeIssue(id);
-  if (restore) pushUndo(`Deleted ${cur.key}`, () => restore?.(), true, () => void (restore = removeIssue(id)));
+  if (restore) pushUndo(`Deleted ${cur.key}`, { projectId: cur.projectId, issueId: id }, () => restore?.(), true, () => void (restore = removeIssue(id)));
 }
 
 function removeIssue(id: string): (() => void) | undefined {
@@ -393,7 +450,7 @@ export function updateProject(id: string, patch: ProjectPatch, label?: string) {
   setDb((d) => void Object.assign(d.projects[id], r.next));
   const revert = () => setDb((d) => void (d.projects[id] && Object.assign(d.projects[id], plain)));
   if (label)
-    pushUndo(label, () => updateProject(id, { stage: plain.stage, stageNote: plain.stageNote, wakeOn: plain.wakeOn }), true);
+    pushUndo(label, { projectId: id }, () => updateProject(id, { stage: plain.stage, stageNote: plain.stageNote, wakeOn: plain.wakeOn }), true);
   return sync(
     repo.updateProject(id, patch).then((saved) => setDb((d) => void (d.projects[id] && Object.assign(d.projects[id], saved)))),
     revert,

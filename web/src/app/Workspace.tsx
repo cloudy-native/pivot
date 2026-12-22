@@ -10,7 +10,7 @@ import { Home, ProjectShelf } from "./Home";
 import { Import } from "./Import";
 import { IssuePanel } from "./IssuePanel";
 import { ProjectView } from "./ProjectView";
-import { DoneWarning, NewProject, QuickCreate, StageDialog } from "./QuickCreate";
+import { DoneWarning, NewProject, OffScreenWarning, QuickCreate, StageDialog } from "./QuickCreate";
 import { Settings } from "./Settings";
 import {
   current,
@@ -271,6 +271,9 @@ function Overlays(props: { o: Overlay; hasAuth: boolean }) {
       <Match when={props.o.kind === "doneWarn" && (props.o as Extract<Overlay, { kind: "doneWarn" }>)}>
         {(o) => <DoneWarning issueId={o().issueId} patch={o().patch} undo={o().undo} />}
       </Match>
+      <Match when={props.o.kind === "offScreen" && (props.o as Extract<Overlay, { kind: "offScreen" }>)}>
+        {(o) => <OffScreenWarning {...o()} />}
+      </Match>
       <Match when={props.o.kind === "pick" && (props.o as Extract<Overlay, { kind: "pick" }>)}>
         {(o) => <Picker field={o().field} issueId={o().issueId} />}
       </Match>
@@ -392,14 +395,10 @@ function useShortcuts() {
       if (e.key === "Escape") (e.target as HTMLElement).blur();
       return;
     }
-    if (isUndoKey(e)) {
+    if (isUndoKey(e) || isRedoKey(e, isMac)) {
       e.preventDefault();
-      undoLast();
-      return;
-    }
-    if (isRedoKey(e, isMac)) {
-      e.preventDefault();
-      redoLast();
+      // A dialog hides what would change, and may be the one asking about it.
+      if (!overlay()) isUndoKey(e) ? undoLast() : redoLast();
       return;
     }
     if (mod || e.altKey) return;

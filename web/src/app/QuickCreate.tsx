@@ -4,7 +4,7 @@ import type { IssuePatch, IssueType, Project, Stage, Status } from "../data/type
 import { ACTIVE_STAGES, STAGE_HINT, STAGE_LABEL, STAGES } from "../data/types";
 import { PROJECT_COLORS, projectKey, projectShort } from "../data/rules";
 import { badgeError, BadgeEditor, Modal } from "./bits";
-import { createIssue, createProject, db, openIssue, openProject, projects, projectTracks, setCursor, setOverlay, updateIssue, updateProject } from "./store";
+import { createIssue, createProject, db, openIssue, openProject, projects, projectTracks, setCursor, setOverlay, updateIssue, updateProject, type Overlay } from "./store";
 
 /** C opens, ⏎ creates, "create another" keeps it open. */
 export function QuickCreate(props: { projectId?: string; trackId?: string | null; status?: Status }) {
@@ -225,6 +225,43 @@ export function DoneWarning(props: { issueId: string; patch: IssuePatch; undo?: 
             Close, and don't ask again for this project
           </button>
           <button type="submit">Close anyway</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Undo or redo would change something that isn't on screen: say where, then go there. */
+export function OffScreenWarning(props: Omit<Extract<Overlay, { kind: "offScreen" }>, "kind">) {
+  let ok!: HTMLButtonElement;
+  onSettled(() => ok.focus());
+  const name = () => db.projects[props.projectId]?.name;
+  const verb = () => (props.action === "undo" ? "Undo" : "Redo");
+  const close = () => setOverlay(null);
+  const confirm = () => {
+    const proceed = props.proceed;
+    close();
+    proceed();
+  };
+  return (
+    <Modal onClose={close} label={`${verb()} in another project`} class="create">
+      <form onSubmit={(e) => (e.preventDefault(), confirm())}>
+        <h2>
+          {verb()} a change in {name()}?
+        </h2>
+        <p>
+          <b>{props.label}</b>
+          <Show when={props.issueId ? db.issues[props.issueId] : undefined}>{(i) => <span class="muted"> · {i().summary}</span>}</Show>
+        </p>
+        <p class="muted">This isn't on screen now. {verb()} opens {name()} so you can see it.</p>
+        <div class="row-fields">
+          <span class="spacer" />
+          <button type="button" class="ghost" onClick={close}>
+            Cancel
+          </button>
+          <button type="submit" ref={ok}>
+            {verb()} and show {name()}
+          </button>
         </div>
       </form>
     </Modal>

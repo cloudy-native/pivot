@@ -34,6 +34,8 @@ export const isOpen = (s: Status) => s !== "done" && s !== "dropped";
 
 export const STAGES: Stage[] = ["spark", "exploring", "building", "shipped", "paused", "abandoned", "retired"];
 export const ACTIVE_STAGES: Stage[] = ["exploring", "building", "shipped"];
+/** Set aside: their tasks stay out of Needs you and Verify until the project comes back (SHELVED on the server). */
+export const SHELVED_STAGES: Stage[] = ["paused", "abandoned", "retired"];
 export const STAGE_LABEL: Record<Stage, string> = {
   spark: "Spark",
   exploring: "Exploring",

@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { needsYouByPlace } from "../data/rules";
+import { liveIssues, needsYouByPlace } from "../data/rules";
 import type { Issue, PlanItem } from "../data/types";
 import { STAGE_LABEL } from "../data/types";
 import { Icon, ProjBadge, relDay, StagePill, StatusPill, TypeIcon } from "./bits";
@@ -10,8 +10,9 @@ import { db, go, home, issues, openIssue, openProject, planToggle, projects, set
  * The same picture the agent's daily standup reads over MCP.
  */
 export function Home() {
-  const needs = () => needsYouByPlace(issues());
-  const verify = () => issues().filter((i) => i.status === "verify");
+  const live = () => liveIssues(issues(), projects());
+  const needs = () => needsYouByPlace(live());
+  const verify = () => live().filter((i) => i.status === "verify");
   const ideas = () => projects().filter((p) => p.stage === "spark").length;
   const shelf = () => projects().filter((p) => ["paused", "abandoned", "retired"].includes(p.stage)).length;
   const must = () => db.plan?.items.filter((x) => x.slot === "must") ?? [];
@@ -70,7 +71,7 @@ export function Home() {
         <section class="box">
           <header>
             <h2>Needs you</h2>
-            <span class="count">{issues().filter((i) => i.status === "needs_you").length}</span>
+            <span class="count">{live().filter((i) => i.status === "needs_you").length}</span>
           </header>
           <Show when={needs().length} fallback={<p class="muted">Nothing is waiting on you.</p>}>
             <For each={needs()}>
