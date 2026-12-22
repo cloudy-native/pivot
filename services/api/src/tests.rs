@@ -1096,6 +1096,15 @@ async fn mcp_session_end_to_end() {
         assert!(names.iter().any(|x| x == n), "{n}");
     }
 
+    let (s, _) = c
+        .call(
+            "PATCH",
+            "/api/me",
+            Some(json!({ "workStyle": "Small PRs. Ask before touching CI.", "priorities": " ", "persona": null })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK);
+
     // Unknown repo: told how to register it.
     let remote = "git@github.com:someone/new-thing.git";
     let (err, r) = tool(&c.app, &token, &sid, "checkin", json!({ "remote": remote })).await;
@@ -1119,6 +1128,11 @@ async fn mcp_session_end_to_end() {
             .contains("hosted CI")
     );
     assert_eq!(r["sessionId"], sid.as_str());
+    // How the human works comes along, without the fields they left empty.
+    let human = json!({ "workStyle": "Small PRs. Ask before touching CI." });
+    assert_eq!(r["human"], human);
+    let (_, st) = tool(&c.app, &token, &sid, "standup", json!({})).await;
+    assert_eq!(st["human"], human);
     let (_, r) = tool(
         &c.app,
         &token,

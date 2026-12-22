@@ -68,13 +68,14 @@ export class Web extends Construct {
     });
 
     const apiOrigin = new HttpOrigin(apiDomain);
+    const siteOrigin = S3BucketOrigin.withOriginAccessControl(this.bucket, { originAccessControl: oac });
     this.distribution = new Distribution(this, "Cdn", {
       comment: `Pivot web (${cfg.stage})`,
       defaultRootObject: "index.html",
       priceClass: PriceClass.PRICE_CLASS_100,
       httpVersion: HttpVersion.HTTP2_AND_3,
       defaultBehavior: {
-        origin: S3BucketOrigin.withOriginAccessControl(this.bucket, { originAccessControl: oac }),
+        origin: siteOrigin,
         viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         cachePolicy: CachePolicy.CACHING_OPTIMIZED,
         responseHeadersPolicy: ResponseHeadersPolicy.SECURITY_HEADERS,
@@ -82,19 +83,28 @@ export class Web extends Construct {
           { function: spaRewrite, eventType: FunctionEventType.VIEWER_REQUEST },
         ],
       },
-      additionalBehaviors: Object.fromEntries(
-        // /mcp: agents reach Pivot's MCP server at the same origin as the app.
-        ["/api/*", "/mcp"].map((path) => [
-          path,
-          {
-            origin: apiOrigin,
-            viewerProtocolPolicy: ViewerProtocolPolicy.HTTPS_ONLY,
-            allowedMethods: AllowedMethods.ALLOW_ALL,
-            cachePolicy: CachePolicy.CACHING_DISABLED,
-            originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
-          },
-        ]),
-      ),
+      additionalBehaviors: {
+        ...Object.fromEntries(
+          // /mcp: agents reach Pivot's MCP server at the same origin as the app.
+          ["/api/*", "/mcp"].map((path) => [
+            path,
+            {
+              origin: apiOrigin,
+              viewerProtocolPolicy: ViewerProtocolPolicy.HTTPS_ONLY,
+              allowedMethods: AllowedMethods.ALLOW_ALL,
+              cachePolicy: CachePolicy.CACHING_DISABLED,
+              originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+            },
+          ]),
+        ),
+        // Agent Skills index and files (web/skillsPlugin.ts): public, and readable by browser-based agents.
+        "/.well-known/*": {
+          origin: siteOrigin,
+          viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+          cachePolicy: CachePolicy.CACHING_OPTIMIZED,
+          responseHeadersPolicy: ResponseHeadersPolicy.CORS_ALLOW_ALL_ORIGINS_AND_SECURITY_HEADERS,
+        },
+      },
     });
 
     new CfnOutput(this, "WebUrl", { value: `https://${this.distribution.distributionDomainName}` });
@@ -109,7 +119,8 @@ export class Web extends Construct {
       sources: [Source.asset(siteDir), Source.jsonData("config.json", runtimeConfig)],
       destinationBucket: this.bucket,
       distribution: this.distribution,
-      distributionPaths: ["/index.html", "/config.json"],
+      // A skill cached from an older deploy would fail the digest check in a fresh index.
+      distributionPaths: ["/index.html", "/config.json", "/.well-known/*"],
       cacheControl: [],
       memoryLimit: 256,
     });

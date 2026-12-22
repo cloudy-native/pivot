@@ -10,7 +10,8 @@ A day plan is small on purpose: at most 3 Must and 3 Stretch.
 ## 1. Read
 
 1. `plan_day` (no items): today's plan and each item's `carried` count.
-2. `standup`: what needs the human, and projects that are stale or waking.
+2. `standup`: what needs the human, projects that are stale or waking, and `human`, how they like to work. Let their
+   priorities and work style shape the proposal.
 3. `whats_next` with `limit: 15`: ready work across active projects.
 
 ## 2. Ask one question first

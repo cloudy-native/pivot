@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { For, Match, Switch } from "solid-js";
+import { createSignal, For, Match, onSettled, Switch } from "solid-js";
 import { AGENT_TOC, AgentDocs } from "./AgentDocs";
 import "./site.css";
 
@@ -17,7 +17,7 @@ export const SITE_NAV: { page: SitePage; label: string }[] = [
 
 export function SitePages(props: { page: SitePage; go: (p: SitePage) => void; signedIn?: boolean }) {
   return (
-    <article class="site">
+    <article class={{ site: true, withtoc: props.page === "docs" }}>
       <Switch>
         <Match when={props.page === "overview"}>
           <Overview go={props.go} />
@@ -48,41 +48,49 @@ export function SitePages(props: { page: SitePage; go: (p: SitePage) => void; si
   );
 }
 
+/** The same three projects before and after Pivot: what the landing page is about. */
+const MODES = [
+  { folder: "synth-test-2", mode: "Experiment", tone: "try", name: "Granular synth", now: "Two prototypes in. Pick one by Friday or let it go." },
+  { folder: "new-idea-FINAL", mode: "Late-night idea", tone: "nap", name: "Podcast for cats", now: "Abandoned: no cat finished an episode." },
+  { folder: "client-app", mode: "Actual deadline", tone: "due", name: "Booking site", now: "Due Thursday. One step needs you, on the Mac." },
+];
+
 function Overview(props: { go: (p: SitePage) => void }) {
   return (
     <>
       <p class="overline">For one person and their AI agents</p>
-      <h1>Keep every project you and your agents run in one place.</h1>
+      <h1>Not every project is serious. Know which ones are.</h1>
       <p class="lede">
-        Pivot is a tracker for people who build with AI coding agents. Projects move through a life (idea, exploring,
-        building, shipped, paused), agents check in over MCP, log what they did and hand you the steps only you can do.
-        You see what needs you, what to do today, and which projects have gone quiet.
+        You have an experiment, a late-night idea that went nowhere and something due on Thursday. In a list of agent
+        sessions they all look the same.
       </p>
+      <div class="modes">
+        <div class="mixed" aria-label="Without Pivot">
+          <For each={[MODES[1], MODES[2], MODES[0]]}>{(m) => <code>{m.folder}</code>}</For>
+        </div>
+        <ul aria-label="With Pivot">
+          <For each={MODES}>
+            {(m) => (
+              <li class={`mode-${m.tone}`}>
+                <span class="modetag">{m.mode}</span>
+                <b>{m.name}</b>
+                <span>{m.now}</span>
+              </li>
+            )}
+          </For>
+        </ul>
+      </div>
+      <section class="workstyle">
+        <h2>Tell Pivot how you work. Your agents read it.</h2>
+        <blockquote>Small PRs. One question at a time. Ask before touching CI. No calls before ten.</blockquote>
+        <p>Write it once in Settings. Every agent gets it when it checks in, whichever project it's on.</p>
+      </section>
       <div class="row">
         <button onClick={() => props.go("docs")}>Read the docs</button>
         <button class="ghost" onClick={() => props.go("about")}>
           Why it exists
         </button>
       </div>
-      <h2>What you get</h2>
-      <ul class="cards">
-        <li>
-          <b>Needs you, by place</b>
-          <span>Agents mark steps that need a human and say where: “on the Windows laptop”, “in the App Store console”.</span>
-        </li>
-        <li>
-          <b>Today, with carry-over</b>
-          <span>A short must and stretch list. Unfinished items carry over and show how many days they slipped.</span>
-        </li>
-        <li>
-          <b>Standup</b>
-          <span>Each project has an idle window. Past it, the standup asks: revive, pause, abandon or retire?</span>
-        </li>
-        <li>
-          <b>Done-when, with evidence</b>
-          <span>Tasks list what “done” means. Agents attach evidence; closing without it asks first.</span>
-        </li>
-      </ul>
     </>
   );
 }
@@ -124,22 +132,66 @@ function Shot(props: ShotProps) {
   );
 }
 
+const TOC: [string, string][] = [
+  ["d-tour", "Tour"],
+  ["d-model", "The model"],
+  ["d-stages", "Stages"],
+  ["d-tasks", "Tasks"],
+  ["d-you", "How you work"],
+  ...AGENT_TOC,
+  ["d-keys", "Keyboard"],
+  ["d-import", "Import from Jira"],
+];
+
+/** Left panel of section links; the one being read is marked as the page scrolls. */
+function Toc() {
+  const [active, setActive] = createSignal(TOC[0][0]);
+  let nav!: HTMLElement;
+  /** A section just clicked stays marked while its heading shows: the last ones can't scroll to the top. */
+  let clicked: string | null = null;
+  const track = () => {
+    // The pane that scrolls: the app's main area, or the window when signed out.
+    const pane = nav.closest(".sitewrap") ?? document.scrollingElement!;
+    const box = pane === document.scrollingElement ? { top: 0, height: window.innerHeight } : pane.getBoundingClientRect();
+    const y = (id: string) => (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) - box.top;
+    if (clicked && y(clicked) >= -4 && y(clicked) < box.height) return setActive(clicked);
+    clicked = null;
+    // Reading line near the top, sliding to the bottom over the last screenful so the final sections get their turn.
+    const left = pane.scrollHeight - pane.scrollTop - box.height;
+    const line = Math.max(100, box.height - left);
+    setActive(TOC.filter(([id]) => y(id) <= line).at(-1)?.[0] ?? TOC[0][0]);
+  };
+  onSettled(() => {
+    // Scroll events don't bubble; capturing on window hears either pane.
+    window.addEventListener("scroll", track, { capture: true, passive: true });
+    window.addEventListener("resize", track);
+    track();
+    return () => {
+      window.removeEventListener("scroll", track, { capture: true });
+      window.removeEventListener("resize", track);
+    };
+  });
+  return (
+    <nav class="toc" aria-label="On this page" ref={nav}>
+      <For each={TOC}>
+        {([id, label]) => (
+          <a href={`#${id}`} aria-current={active() === id ? "location" : undefined} onClick={() => setActive((clicked = id))}>
+            {label}
+          </a>
+        )}
+      </For>
+    </nav>
+  );
+}
+
 function Docs() {
   const url = typeof location === "undefined" ? "https://<your-pivot>/mcp" : `${location.origin}/mcp`;
   return (
-    <>
+    <div class="docs">
+      <Toc />
+      <div class="docsbody">
       <p class="overline">Docs</p>
       <h1>Using Pivot</h1>
-      <nav class="toc" aria-label="On this page">
-        <a href="#d-tour">Tour</a>
-        <a href="#d-model">The model</a>
-        <a href="#d-stages">Stages</a>
-        <a href="#d-tasks">Tasks</a>
-        <For each={AGENT_TOC}>{([id, label]) => <a href={`#${id}`}>{label}</a>}</For>
-        <a href="#d-keys">Keyboard</a>
-        <a href="#d-import">Import from Jira</a>
-      </nav>
-
       <h2 id="d-tour">Tour</h2>
       <For each={TOUR}>{(s) => <Shot {...s} />}</For>
 
@@ -205,6 +257,13 @@ function Docs() {
         supersedes it. Press <kbd>t</kbd> to put a task on Today.
       </p>
 
+      <h2 id="d-you">How you work</h2>
+      <p>
+        <i>Settings → How you work</i> holds your priorities, your work style (“small PRs, ask before touching CI”) and
+        an optional persona. Agents get all three from <code>checkin</code> and <code>standup</code>, on every project.
+        Use a project's rules for anything that applies to that project only.
+      </p>
+
       <AgentDocs url={url} />
 
       <h2 id="d-keys">Keyboard</h2>
@@ -221,7 +280,8 @@ function Docs() {
         updates what earlier imports brought in, or starts fresh if you ask. Tasks keep their Jira keys unless you tick{" "}
         <i>Give tasks their project's key</i>; the old key still finds the task.
       </p>
-    </>
+      </div>
+    </div>
   );
 }
 

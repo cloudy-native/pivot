@@ -26,6 +26,9 @@ Start every working session here, before touching code.
 Read `rules` and treat them as standing instructions for the whole session. If one conflicts with what the human asks
 now, the human wins; mention the conflict once.
 
+Read `human` too: their work style, priorities and persona. Fit your pace, updates and task suggestions to it. A
+project rule wins where the two differ.
+
 ## 3. Pick the work
 
 Tell the human in four lines at most:

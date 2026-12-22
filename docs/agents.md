@@ -281,7 +281,7 @@ key or name. ✎ marks tools that need a write token.
 
 | Tool | What it does |
 | --- | --- |
-| `checkin` ✎ | Start of every session. Finds the project by git remote, then path (or `project`), and returns its brief, rules, places, what needs you, Doing tasks, the next ready ones and today's plan. Pass `ephemeral: true` in a cloud sandbox or CI so the throwaway path isn't saved. |
+| `checkin` ✎ | Start of every session. Finds the project by git remote, then path (or `project`), and returns its brief, rules, places, how you work (`human`: your work style, priorities and persona from Settings), what needs you, Doing tasks, the next ready ones and today's plan. Pass `ephemeral: true` in a cloud sandbox or CI so the throwaway path isn't saved. |
 | `whats_next` | Ready tasks, ranked: today's plan first, then priority and your order. |
 | `get` | One task with description, Done-when checks, work log, links, blocks and artifacts. |
 | `search` | Find tasks by text, project, status. |
@@ -343,25 +343,38 @@ never write secrets into Pivot.
 
 ### Install the skills
 
-Get the folder first (the repo is private, so clone it with your GitHub access):
+Your Pivot serves them at the standard Agent Skills address, so the usual installer works (needs Node.js). It asks
+which skills and which agents:
 
 ```sh
-git clone https://github.com/cloudy-native/relay-the-work-organizer ~/src/pivot
-cd ~/src/pivot
+npx skills add https://<your-pivot>
 ```
 
-| Agent | Every project on this machine | One repo |
-| --- | --- | --- |
-| Claude Code | `~/.claude/skills/` | `<repo>/.claude/skills/` |
-| Codex CLI, Windsurf, Cursor, VS Code Copilot, Gemini CLI, Cline and other [Agent Skills](https://agentskills.io) readers | `~/.agents/skills/` (Codex and Windsurf read it; for the others check the agent's docs) | `<repo>/.agents/skills/` |
-
-Copy (swap `~/.claude/skills` for `~/.agents/skills` for the other agents):
+Every skill for Claude Code in every project, no questions:
 
 ```sh
-mkdir -p ~/.claude/skills && cp -R skills/pivot-* ~/.claude/skills/
+npx skills add https://<your-pivot> --skill '*' -a claude-code -g -y
 ```
 
-Or link, so `git pull` keeps them current:
+Leave out `-g` to install into the current repo only. `npx skills update` fetches newer versions.
+
+| URL | What it is |
+| --- | --- |
+| `https://<your-pivot>/.well-known/agent-skills/index.json` | Every skill with its description, URL and digest ([discovery format 0.2.0](https://schemas.agentskills.io/discovery/0.2.0/schema.json)) |
+| `https://<your-pivot>/.well-known/agent-skills/<name>/SKILL.md` | One skill, as plain Markdown |
+
+These URLs are public, like the docs pages. They hold the skills only, none of your data.
+
+Without Node.js, download one by hand:
+
+```sh
+curl -fsSL --create-dirs -o ~/.claude/skills/pivot-standup/SKILL.md \
+  https://<your-pivot>/.well-known/agent-skills/pivot-standup/SKILL.md
+```
+
+Codex CLI, Windsurf and most other [Agent Skills](https://agentskills.io) readers use `~/.agents/skills/` (or a
+repo's `.agents/skills/`) instead of `~/.claude/skills/`. From a clone of the repo you can also link the folder, so
+`git pull` keeps the skills current:
 
 ```sh
 for d in "$PWD"/skills/pivot-*; do ln -sfn "$d" ~/.claude/skills/"$(basename "$d")"; done

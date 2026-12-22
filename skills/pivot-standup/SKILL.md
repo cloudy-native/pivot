@@ -13,6 +13,7 @@ Needs the Pivot MCP server (`pivot`). If its tools are missing, say so and stop.
 ## 1. Gather (no questions yet)
 
 1. Call `standup` (pass `day` only if the human named one). It returns:
+   - `human`: their work style and priorities. Fit the report and your recommendations to them.
    - `needsYou`: steps waiting on the human, with `where` they happen.
    - `verify`: tasks waiting for evidence or a look.
    - `projects`: active projects with `idle` days, their `idleDays` window, `open` count and `stale` flag.
