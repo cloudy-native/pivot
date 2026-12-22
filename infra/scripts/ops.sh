@@ -11,6 +11,7 @@
 # Restore replaces ALL data (after saving the current data under pre-restore/)
 # and asks you to type the stack's name first.
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 action=${1:?action (migrate|release|export|restore)}
 arg=${2:-}
 region=${RELAY_REGION:-us-east-1}

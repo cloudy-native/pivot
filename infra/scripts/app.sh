@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the app and diff or deploy it. Run through bun, which loads infra/.env:
+# Build the app and diff or deploy it:
 #   bun run deploy
 #   bun run diff
 #   bun run deploy:test    a separate copy, Pivot-test, on its CloudFront address
@@ -8,6 +8,7 @@
 #   PIVOT_DOMAIN   the app's own address (optional); "none" takes it away again
 #   PIVOT_STACK    name of the stack (default Pivot); another name is a separate copy with its own data
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 action=${1:?action (diff|deploy)}
 case "$action" in diff | deploy) ;; *) echo "unknown action: $action" >&2; exit 2 ;; esac
 shift

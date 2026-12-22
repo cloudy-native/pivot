@@ -2,6 +2,7 @@
 # Prepare this AWS account for the CDK, once per account and region. Run it as `bun run bootstrap`.
 # us-east-1 too: certificates for CloudFront live there.
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 account=$(aws sts get-caller-identity --query Account --output text)
 region=${RELAY_REGION:-us-east-1}
 targets=("aws://$account/$region")
