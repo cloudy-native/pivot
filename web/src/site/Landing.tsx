@@ -65,7 +65,7 @@ export function Landing(props: { go: (p: SitePage) => void }) {
         </div>
         <div class="rust">
           <h2>Rust at the back.</h2>
-          <p>Every request is answered by a small Rust program that starts when it's needed, then gets out of the way.</p>
+          <p>Every request is answered by a small Rust program that starts in milliseconds and stops when it's done.</p>
         </div>
       </section>
 
@@ -95,11 +95,12 @@ export function Landing(props: { go: (p: SitePage) => void }) {
       </section>
 
       <section class="price">
-        <h2>Less than a Starbucks.</h2>
+        <h2>Less than a Starbucks a month.</h2>
         <p>
-          That's a month of Pivot on your own AWS account, working about an hour a day. Industrial-strength, and about $1
-          if you take the month off.
+          Pivot only wakes when you look at your projects or an agent has something to tell it. The rest of the time it's
+          asleep and out of your way.
         </p>
+        <p>Industrial-strength, on your own AWS account. That's the whole bill for light use.</p>
       </section>
     </>
   );
