@@ -4,6 +4,7 @@
 #   scripts/website.sh deploy
 # The address comes from site.ts at the repo root; its Route 53 zone must be in this AWS account.
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 action=${1:?action (diff|deploy)}
 case "$action" in diff | deploy) ;; *) echo "unknown action: $action" >&2; exit 2 ;; esac
 shift
