@@ -14,7 +14,7 @@ domain=$(bun -e 'import { SITE_URL } from "../site"; console.log(new URL(SITE_UR
 name=$domain zone=
 while [[ $name == *.* ]]; do
   zone=$(aws route53 list-hosted-zones-by-name --dns-name "$name" \
-    --query "HostedZones[?Name=='$name.' && !Config.PrivateZone].Id" --output text)
+    --query "HostedZones[?Name=='$name.' && !(Config.PrivateZone)].Id" --output text)
   [ -n "$zone" ] && break
   name=${name#*.}
 done
