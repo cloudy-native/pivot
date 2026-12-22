@@ -96,6 +96,8 @@ Shelved projects keep everything and wait on the **Shelf** with that note. **Rev
 `⌘K` (`Ctrl K`) finds tasks and projects and runs actions. `c` makes a task, `⇧P` a project, `s` sets status, `p` priority,
 and `?` lists every shortcut.
 
+**Settings → Appearance** switches between Light, Dark and System (follows your computer). It's saved per device.
+
 ## Connect an agent
 
 <img src="../web/public/docs/connect-light.webp" width="520" alt="Settings with a new token and the command to copy">

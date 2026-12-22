@@ -1,6 +1,7 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
 import { PERSONAS, type PersonaId } from "../data/personas";
 import type { Token } from "../data/types";
+import { setTheme, theme, THEMES } from "../theme";
 import { CopyBlock } from "./bits";
 import { me, pending, repo, toast, updateProfile } from "./store";
 
@@ -18,6 +19,19 @@ export function Settings() {
   
   return (
     <div class="settings">
+      <section>
+        <h2>Appearance</h2>
+        <p class="muted">System follows your computer's light or dark setting. Saved on this device.</p>
+        <div class="seg themes" role="group" aria-label="Theme">
+          <For each={THEMES}>
+            {(t) => (
+              <button class={{ on: theme() === t }} aria-pressed={theme() === t ? "true" : "false"} onClick={() => setTheme(t)}>
+                {t[0].toUpperCase() + t.slice(1)}
+              </button>
+            )}
+          </For>
+        </div>
+      </section>
       <section>
         <h2>How you work</h2>
         <p class="muted">

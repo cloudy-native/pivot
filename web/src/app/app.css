@@ -32,15 +32,13 @@
   --field-bg: light-dark(#ffffff, #0d0f13);
   --field-edge: light-dark(#b9c0cb, #4a5261);
 }
-/* light-dark() takes colors only, so shadows switch here. color-scheme follows the OS. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.45), 0 6px 16px rgb(0 0 0 / 0.28);
-    --shadow-pop: 0 10px 30px rgb(0 0 0 / 0.6);
-    --shadow-modal: 0 24px 70px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.03);
-    --shadow-panel: -12px 0 32px rgb(0 0 0 / 0.45);
-    --shadow-section: 0 2px 10px rgb(0 0 0 / 0.4);
-  }
+/* light-dark() takes colors only, so shadows switch here, on the resolved theme (theme.ts). */
+:root[data-theme="dark"] {
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.45), 0 6px 16px rgb(0 0 0 / 0.28);
+  --shadow-pop: 0 10px 30px rgb(0 0 0 / 0.6);
+  --shadow-modal: 0 24px 70px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.03);
+  --shadow-panel: -12px 0 32px rgb(0 0 0 / 0.45);
+  --shadow-section: 0 2px 10px rgb(0 0 0 / 0.4);
 }
 #root.app { display: block; place-items: normal; padding: 0; min-height: 0; }
 .boot { display: grid; place-items: center; height: 100vh; color: var(--muted); }
@@ -141,7 +139,7 @@ input, select { padding: 6px 8px; border-radius: 6px; }
 .check { display: flex; flex-direction: row; align-items: center; gap: 6px; color: var(--fg); font-size: 13px; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
 .seg button { padding: 5px 10px; border-radius: 0; font-size: 13px; }
-.seg button.on { background: var(--sel); color: var(--accent); }
+.seg button.on { background: var(--sel); color: light-dark(var(--accent), #b8cbff); }
 
 /* Backlog (virtual list) */
 .vlist { flex: 1; overflow: auto; contain: strict; }
@@ -358,6 +356,7 @@ ins { color: light-dark(#006644, #8fe0b6); text-decoration: none; font-weight: 6
 }
 .settings p { margin: 0; }
 .settings textarea { width: 100%; }
+.settings .themes { justify-self: start; margin-top: 10px; }
 .diff .why { color: var(--accent); }
 .receipt .prefsused { margin-top: 4px; }
 
