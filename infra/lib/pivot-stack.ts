@@ -10,6 +10,7 @@ import { Backups } from "./constructs/backups";
 import { Database } from "./constructs/database";
 import { Events } from "./constructs/events";
 import { Importer } from "./constructs/importer";
+import { Live } from "./constructs/live";
 import { Web } from "./constructs/web";
 import { Worker } from "./constructs/worker";
 
@@ -19,6 +20,7 @@ export interface PivotStackProps extends StackProps {
   workerCodeDir: string;
   opsCodeDir: string;
   importerCodeDir: string;
+  liveCodeDir: string;
   siteDir: string;
   /**
    * The app's own address, such as pivot.example.com; without it the app
@@ -42,6 +44,7 @@ export class PivotStack extends Stack {
   readonly db: Database;
   readonly backups: Backups;
   readonly importer: Importer;
+  readonly live: Live;
 
   /**
    * First two AZs resolved by CloudFormation (Fn::GetAZs) at deploy time, not
@@ -65,6 +68,9 @@ export class PivotStack extends Stack {
     this.importer = new Importer(this, "Importer", { cfg, codeDir: props.importerCodeDir, db: this.db });
     for (const [k, v] of Object.entries(this.importer.env())) this.api.handler.addEnvironment(k, v);
     this.importer.grant(this.api.handler);
+    this.live = new Live(this, "Live", { cfg, codeDir: props.liveCodeDir });
+    this.live.connect(this.api.handler);
+    this.live.connect(this.importer.handler);
     this.worker = new Worker(this, "Worker", {
       cfg,
       codeDir: props.workerCodeDir,

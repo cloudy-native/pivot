@@ -1,5 +1,7 @@
-import { createMemo, createSignal, createStore, snapshot } from "solid-js";
-import { createRepository, onWaking } from "../data/backend";
+import { createMemo, createSignal, createStore, flush, reconcile, snapshot } from "solid-js";
+import { createRepository, liveCaller, onWaking, quietRepository } from "../data/backend";
+import { TAB } from "../data/http";
+import { startLive } from "../data/live";
 import { withLatency, type Repository } from "../data/repo";
 import { applyIssue, applyStage, pulse, todayIn, unmetChecks, withBadges } from "../data/rules";
 import type {
@@ -24,6 +26,7 @@ import type {
 } from "../data/types";
 import { isOpen } from "../data/types";
 import { ROUTE_KEY } from "../routeKey";
+import { keepTyping, trackTyping } from "./typing";
 import { createHistory, offScreen, type Gate, type HistoryAction, type HistoryEntry } from "./history";
 
 /**
@@ -75,6 +78,7 @@ const byId = <T extends { id: string }>(xs: T[]) => Object.fromEntries(xs.map((x
 
 export async function load() {
   const s = await repo.load();
+  seen = s.version ?? null;
   const plan = await repo.today();
   setDb((d) => {
     d.me = s.me;
@@ -91,6 +95,108 @@ export async function load() {
     d.ready = true;
   });
 }
+
+// ---------- Live updates ----------
+
+/** The version of what is on screen (see data/live.ts). */
+let seen: number | null = null;
+/** Writes started so far. A fetch that overlaps one may lack it. */
+let writes = 0;
+let refreshing: Promise<void> | null = null;
+let stale = false;
+/** Agents write in bursts: gather them, and leave a gap between fetches. */
+const GATHER_MS = 300;
+const GAP_MS = 2_000;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Follow changes made elsewhere: by agents, in other tabs, on other devices. Returns a function that stops. */
+export function followChanges(): () => void {
+  const call = liveCaller();
+  if (!call) return () => {};
+  const untrack = trackTyping();
+  const stop = startLive({
+    call,
+    onVersion(v, from) {
+      // This tab's own change, already on screen, with nothing missed before it.
+      if (from === TAB && seen !== null && v === seen + 1) seen = v;
+      // An old message can arrive late; a check that finds a lower number means the count started over.
+      else if (from === null ? v !== seen : seen === null || v > seen) void refresh();
+    },
+  });
+  return () => {
+    stop();
+    untrack();
+  };
+}
+
+/** Bring the app up to date with the server, keeping place, open task and unsaved typing. */
+export function refresh(): Promise<void> {
+  stale = true;
+  return (refreshing ??= (async () => {
+    try {
+      while (stale) {
+        await sleep(GATHER_MS);
+        stale = false;
+        if (!(await refreshOnce())) stale = true;
+        await sleep(GAP_MS);
+      }
+    } catch (e) {
+      // Offline or asleep: the next version check tries again.
+      console.warn("refresh failed", e);
+    } finally {
+      refreshing = null;
+    }
+  })());
+}
+
+/** False if a write got in the way: what was fetched may not have it. */
+async function refreshOnce(): Promise<boolean> {
+  if (pending()) return false;
+  const before = writes;
+  const quiet = quietRepository();
+  const open = openId();
+  const about = (() => {
+    const r = route();
+    return r.view === "project" && r.tab === "about" ? r.id : null;
+  })();
+  const s = await quiet.load();
+  const [plan, detail, sessions] = await Promise.all([
+    quiet.today(),
+    open && s.issues.some((i) => i.id === open) ? quiet.issueDetail(open).catch(() => null) : null,
+    about && s.projects.some((p) => p.id === about) ? quiet.sessions(about).catch(() => null) : null,
+  ]);
+  if (writes !== before || pending()) return false;
+  const old = snapshot(db) as DB;
+  const next: DB = {
+    ready: true,
+    me: s.me,
+    projects: byId(withBadges(s.projects)),
+    users: byId(s.users),
+    tracks: byId(s.tracks),
+    milestones: byId(s.milestones),
+    places: byId(s.places),
+    artifacts: byId(s.artifacts),
+    issues: byId(s.issues),
+    details: detail && open ? { ...old.details, [open]: extras(detail) } : old.details,
+    sessions: sessions && about ? { ...old.sessions, [about]: sessions } : old.sessions,
+    plan,
+  };
+  keepTyping(() => {
+    setDb(reconcile(next, "id"));
+    flush();
+  });
+  seen = s.version ?? null;
+  const id = openId();
+  if (id && !db.issues[id]) {
+    setOpenId(null);
+    toast(`${old.issues[id]?.key ?? "The open task"} was deleted`);
+  }
+  const r = route();
+  if (r.view === "project" && !db.projects[r.id]) go({ view: "home" });
+  return true;
+}
+
+const extras = ({ comments, refs, artifacts, blocks, blockedBy }: IssueDetail): Extras => ({ comments, refs, artifacts, blocks, blockedBy });
 
 // ---------- Navigation ----------
 
@@ -265,6 +371,7 @@ export const undoLast = () => history.undo();
 export const redoLast = () => history.redo();
 
 function sync<T>(p: Promise<T>, revert: () => void, what: string): Promise<T | undefined> {
+  writes++;
   setPending((n) => n + 1);
   return p
     .catch((e) => {
@@ -277,6 +384,7 @@ function sync<T>(p: Promise<T>, revert: () => void, what: string): Promise<T | u
 
 /** Not optimistic: wait for the repository, then apply. */
 async function call<T>(p: Promise<T>, what: string): Promise<T | undefined> {
+  writes++;
   setPending((n) => n + 1);
   try {
     return await p;
@@ -440,8 +548,7 @@ export async function loadDetail(id: string) {
   await restoring.get(id);
   const d = await call(repo.issueDetail(id), "load the task");
   if (!d) return;
-  const { comments, refs, artifacts, blocks, blockedBy } = d;
-  setDb((s) => void (s.details[id] = { comments, refs, artifacts, blocks, blockedBy }));
+  setDb((s) => void (s.details[id] = extras(d)));
 }
 
 export function addComment(issueId: string, body: string) {

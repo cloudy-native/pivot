@@ -8,6 +8,7 @@ publish.workspace = true
 db.workspace = true
 importer.workspace = true
 jira.workspace = true
+live.workspace = true
 lambda_http.workspace = true
 axum.workspace = true
 base64 = "0.22"
@@ -21,6 +22,7 @@ uuid.workspace = true
 
 [dev-dependencies]
 importer = { workspace = true, features = ["fixtures"] }
+live = { workspace = true, features = ["fixtures"] }
 async-trait.workspace = true
 db = { workspace = true, features = ["pg"] }
 tower = { version = "0.5", features = ["util"] }
