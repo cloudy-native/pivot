@@ -39,9 +39,11 @@ AWS's Data API, which needs both an AWS permission and the database secret. Stor
 health check is public. The MCP address takes access tokens instead, and the program checks those itself, first thing, on every
 request.
 
-**Agents get their own tokens.** A token is random and shown once, and only its SHA-256 hash is stored. Each can be read-only or
-read-write. A read-only token is refused before any tool that writes gets to run. Revoke a token and its next request fails. Tokens
-don't work on the web app's API, and no MCP tool can create one, so an agent can't give itself more access.
+**Agents get their own tokens.** A token is random and shown once, and only its SHA-256 hash is stored. Apps such as claude.ai
+don't need one: they send you to Pivot to sign in and allow them, and get a token that lasts an hour and is replaced on
+each renewal. Either kind can be read-only or read-write. A read-only token is refused before any tool that writes gets to run.
+Revoke a token and its next request fails. Tokens don't work on the web app's API, and no MCP tool can create one, so an agent
+can't give itself more access.
 
 **Deleting takes intent.** An agent has to repeat the key of the task or project it wants to delete. A project also has to be an idea,
 abandoned or retired first.

@@ -1,0 +1,147 @@
+# How Pivot works inside
+
+The technical design as built. A pull request that changes any of this changes this page too ([CLAUDE.md](../CLAUDE.md)).
+For what the words mean and how to run Pivot, see the [README](../README.md); for the MCP tools, see
+[Connect your agents](agents.md).
+
+## The parts
+
+```mermaid
+flowchart LR
+  Browser -->|site and /api| CF[CloudFront]
+  Agent[Agent, MCP client] -->|/mcp, /oauth| CF
+  CF --> S3[(S3: web app)]
+  CF --> HTTP[HTTP API]
+  HTTP --> API[API Lambda]
+  API -->|Data API| DB[(Aurora PostgreSQL)]
+  API -->|import jobs| Q[SQS] --> Importer[Importer Lambda]
+  Importer -->|Data API| DB
+  Importer -->|GET only| Jira
+  API --> Live[(DynamoDB: live updates)]
+  Importer --> Live
+  Browser <-->|WebSocket| WS[WebSocket API]
+  WS -->|connect| Connect[Connect Lambda] --> Live
+  API -->|version number| WS
+  Importer -->|version number| WS
+```
+
+One CloudFormation stack holds all of it, named `Pivot` unless `PIVOT_STACK` says otherwise. There are no stages: a copy to
+try things on is the same stack under another name. An app with its own domain also has a small certificate stack in
+us-east-1, and the public website is a separate stack, `PivotWebsite`.
+
+Choices everything else depends on:
+
+- **Idle costs nothing much.** Aurora pauses after 30 minutes without a query and takes about 15 seconds to wake. So an
+  open tab may never query it on a timer. The one scheduled job is the nightly export.
+- **One API program.** The app's REST routes and the MCP tools are in the same Rust Lambda and use the same data layer
+  (`services/db`), so a rule is written once.
+- **No AI inside.** Agents connect to Pivot. It calls no model.
+- **Lambdas stay out of the VPC.** They reach Aurora only through the RDS Data API.
+
+An EventBridge bus, a queue and a worker Lambda are deployed for domain events, but nothing publishes to them yet.
+
+## A change from the app
+
+1. The app applies the change on screen and calls `/api` with the Cognito ID token.
+2. API Gateway checks the token. The Lambda finds the workspace from its `sub`.
+3. The query runs in a transaction as the role `relay_app`, confined to that workspace.
+4. The other open tabs are told that something changed ([live updates](#live-updates)).
+
+If Aurora is asleep, the API answers 503 and the app shows "Waking the database" and tries again. `/mcp` and `/oauth/token`
+wait up to about 20 seconds instead, because agents don't retry well.
+
+## A change from an agent
+
+`POST /mcp` is Streamable HTTP: one JSON-RPC message, one JSON reply, no server stream. The Lambda checks the token before
+anything else, and refuses every tool outside `READ_ONLY` (`services/api/src/mcp.rs`) for a read-only one. `initialize` with a
+write token opens a session, whose id comes back in `Mcp-Session-Id`; log entries, links and artifacts are tied to it.
+
+`capture` can set the priority, Done-when checks, links and blockers of a new task in the same call. They are saved in one
+transaction, so a bad link or blocker leaves no half-filed task.
+
+## Sign-in and tokens
+
+| Who | Sends | Checked by | Reaches |
+| --- | --- | --- | --- |
+| The web app | Cognito ID token | API Gateway | `/api` |
+| An agent with a token | `pvt_…`, made in Settings | the API Lambda | `/mcp` |
+| An app that signs in, such as claude.ai | `pvto_…`, from OAuth | the API Lambda | `/mcp` |
+| A tab opening the WebSocket | one-time ticket | the connect Lambda | live updates |
+
+Pivot is its own OAuth 2.1 server for `/mcp` (`services/api/src/oauth.rs`), because Cognito has no dynamic client
+registration and claude.ai needs it. People still sign in with Cognito.
+
+1. The client finds the endpoints under `/.well-known/` and registers at `/oauth/register`. Nothing is stored: the client id
+   is the registration itself, encoded.
+2. It opens `/oauth/authorize`, a page of the web app. The person signs in, sees the address they will be sent to, and picks
+   Read and write or Read only.
+3. The client trades the one-time code (5 minutes, PKCE S256) at `/oauth/token` for an access token (1 hour) and a refresh
+   token (lapses after 90 days without use).
+4. Each refresh replaces both. The old pair works for another 60 seconds, for lost replies. Using a code twice, or an old
+   refresh token after that, ends the connection.
+
+A connection is a row in `api_tokens`, like a personal token, in the workspace of whoever pressed Allow. It is listed and
+revoked in the same place. Only SHA-256 hashes of tokens are stored.
+
+## Workspaces
+
+Every verified sign-up gets its own workspace on its first call. It starts empty. Home offers the demo projects, which
+`projects.demo` marks so that they can be removed together; nothing adds them unasked.
+
+The workspace always comes from who is calling. Row-level security confines each transaction to it, and foreign keys between
+tenant tables include it. [Workspaces and tenancy](../README.md#workspaces-and-tenancy) in the README has the full list and
+the tests that hold it.
+
+## Live updates
+
+A change made by an agent, another tab or an import shows in every open tab within a few seconds, without a reload. The
+server only says that something changed. The tab then reads the new state through `/api`, with the same checks as any read.
+
+```mermaid
+sequenceDiagram
+  participant T as Open tab
+  participant A as API Lambda
+  participant D as DynamoDB
+  participant W as WebSocket API
+  T->>A: POST /api/live (signed in)
+  A->>D: store ticket (60 s, one use)
+  A-->>T: address, ticket, version
+  T->>W: connect with ticket
+  W->>D: connect Lambda takes the ticket, notes the connection
+  Note over A: an agent's write succeeds
+  A->>D: add 1 to the workspace's version
+  A->>W: send { v, from } to each connection
+  W-->>T: { v, from }
+  T->>A: fetch the new state
+```
+
+- **Tickets** exist because a browser can't send its sign-in with a WebSocket. The API picks the workspace.
+- **Versions** count a workspace's changes. A tab also asks for the version when it connects, every 5 minutes, and when it is
+  shown again, so a missed message is caught up on.
+- **`from`** names the tab that made the change, so it doesn't fetch its own.
+- **Hidden tabs** disconnect after a minute.
+- **DynamoDB, not Aurora**, holds tickets, connections, versions and each account's workspace (`services/live/src/lib.rs` has
+  the keys). An open tab that is only waiting never wakes the database.
+- **Failure is harmless.** The write is already saved. Announcing it gets 2 seconds at most, and an error is only logged.
+- **Typing is safe.** New data is merged by id, and a half-typed field keeps its text (`web/src/app/typing.ts`).
+
+Every write path has to announce its change. REST does it in one middleware (`services/api/src/live.rs`), MCP after any tool
+outside `READ_ONLY`, and the importer after each step.
+
+Rejected: polling, which would keep Aurora awake at about $0.09 an hour, and server-sent events from Lambda, which bill for as
+long as a tab is open.
+
+## Jira import
+
+The API puts a job on a queue. The importer reads Jira page by page, saves its place with each page, and queues itself again
+before it runs out of time. It can only send `GET`. The README has [the rules and the mapping](../README.md#import-from-jira-read-only).
+
+## Where data is
+
+| Store | Holds | If lost |
+| --- | --- | --- |
+| Aurora | everything people and agents write | 35 days of point-in-time restore, plus the nightly export |
+| Backup bucket (S3) | nightly JSON export of every table, kept 365 days | kept when the stack is deleted |
+| Cognito | accounts and passkeys | people sign up again; see [release](../README.md#commands) |
+| DynamoDB | live-update tickets, connections, versions | nothing: tabs reconnect |
+| Secrets Manager | the database login, the key that seals Jira tokens | connect Jira again |
