@@ -54,6 +54,12 @@ kbd { font: inherit; font-size: .88em; padding: 1px 6px; border: 1px solid color
 .skills dt { font-weight: 600; }
 .skills dd { margin: 2px 0 0; color: var(--muted); }
 .skills div { padding: 12px 0; border-top: 1px solid var(--line); }
+.site .posts { list-style: none; padding: 0; }
+.site .posts li { padding: 18px 0; border-top: 1px solid var(--line); margin: 0; }
+.site .posts h2 { margin: 2px 0 4px; }
+.posts p { margin: 0; color: var(--muted); }
+.posts time, .postdate { font-size: 14px; color: var(--muted); }
+.postdate { margin: 0 0 10px; }
 
 /* Docs: pages and sections in a left panel that stays put; above the text on narrow screens. */
 .site.docs { max-width: 1060px; display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 44px; align-items: start; }

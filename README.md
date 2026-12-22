@@ -149,8 +149,9 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 | `services/jira` | Read-only Jira Cloud client: GET-only transport, endpoint allowlist, ADF to Markdown, mapping rules, token sealing |
 | `services/importer` | Jira import jobs (shared with the API) and the importer Lambda (SQS, resumable steps) |
 | `infra` | AWS CDK (TypeScript): one `Pivot-<stage>` stack per stage, `dev` and `prod` |
-| `website` | The public website, [pivot.dinsor.org](https://pivot.dinsor.org): home page, docs, skills. Static Astro, no sign-in, its own stack (`PivotWebsite`) |
+| `website` | The public website, [pivot.dinsor.org](https://pivot.dinsor.org): home page, docs, skills, blog. Static Astro, no sign-in, its own stack (`PivotWebsite`) |
 | `docs` | The docs, written once as Markdown and published by `website` |
+| `blog` | Blog posts, as Markdown, published by `website` |
 | `skills` | Agent skills, published by `website` |
 | `web` | SolidJS 2 SPA (Vite, Amplify Auth): sign-in, MFA, passkeys, and Pivot (Home, projects, board, Ideas, Shelf, task panel, command bar, agent tokens) on the API, or offline on IndexedDB |
 
