@@ -3,6 +3,7 @@ import { liveIssues, needsYouByPlace } from "../data/rules";
 import type { Issue, PlanItem } from "../data/types";
 import { STAGE_LABEL } from "../data/types";
 import { Icon, ProjBadge, relDay, StagePill, StatusPill, TypeIcon } from "./bits";
+import { DemoNote, DemoOffer } from "./DemoProjects";
 import { GetStarted } from "./GetStarted";
 import { db, go, home, issues, openIssue, openProject, planToggle, projects, setOverlay, setToday, today } from "./store";
 
@@ -21,6 +22,7 @@ export function Home() {
 
   return (
     <div class="home">
+      <DemoOffer />
       <GetStarted />
       <Show when={home().recommendations.length}>
         <section class="box recs">
@@ -143,6 +145,7 @@ export function Home() {
             {shelf()} on the shelf
           </button>
         </p>
+        <DemoNote />
       </section>
     </div>
   );

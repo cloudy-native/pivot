@@ -190,18 +190,15 @@ export function needsYouByPlace(issues: Issue[]): [string, Issue[]][] {
   return [...groups.entries()].sort(([a], [b]) => (a === "Anywhere" ? 1 : b === "Anywhere" ? -1 : a.localeCompare(b)));
 }
 
-/** Keys of the example projects a new workspace starts with (seed.ts). */
-export const EXAMPLE_KEYS = ["TIDE", "RECIPE", "BOOK", "CHESS", "BOT", "POD", "SITE"];
-
 /** Which first steps are done: an agent has called in, a project of your own exists, agents can read how you work. */
 export function startSteps(s: {
   tokens: Pick<Token, "lastUsedAt">[];
   me?: Pick<User, "persona" | "priorities" | "workStyle">;
-  projects: Pick<Project, "key">[];
+  projects: Pick<Project, "demo">[];
 }) {
   return {
     agent: s.tokens.some((t) => !!t.lastUsedAt),
-    project: s.projects.some((p) => !EXAMPLE_KEYS.includes(p.key)),
+    project: s.projects.some((p) => !p.demo),
     style: !!(s.me?.persona || s.me?.priorities || s.me?.workStyle),
   };
 }

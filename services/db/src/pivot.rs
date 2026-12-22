@@ -231,11 +231,26 @@ pub async fn delete_project(db: &Db, ctx: Ctx, id: Uuid) -> Result<()> {
 /// Fold `src` into `dst` (see `pivot_merge` in 0005_pivot.sql).
 pub async fn merge_projects(db: &Db, ctx: Ctx, src: Uuid, dst: Uuid) -> Result<Value> {
     in_ws!(db, ctx, |tx| async {
+        let real: bool = json(
+            tx.query(
+                "SELECT CAST(EXISTS (SELECT 1 FROM projects WHERE id = CAST(:src AS uuid) AND NOT demo) AS text)",
+                &[("src", p(src))],
+            )
+            .await?,
+        )?;
         tx.query(
             "SELECT CAST(pivot_merge(app_ws(), CAST(:src AS uuid), CAST(:dst AS uuid)) AS text)",
             &[("src", p(src)), ("dst", p(dst))],
         )
         .await?;
+        // Real work merged into a demo project must survive removing the demo.
+        if real {
+            tx.exec(
+                "UPDATE projects SET demo = false WHERE id = CAST(:dst AS uuid)",
+                &[("dst", p(dst))],
+            )
+            .await?;
+        }
         json(
             tx.query(
                 "SELECT CAST(project_json(p) AS text) FROM projects p WHERE id = CAST(:dst AS uuid)",

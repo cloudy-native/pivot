@@ -30,6 +30,7 @@ pub const MIGRATIONS: &[(&str, &str)] = &[
     ("0009_rekey", include_str!("../migrations/0009_rekey.sql")),
     ("0010_trash", include_str!("../migrations/0010_trash.sql")),
     ("0011_oauth", include_str!("../migrations/0011_oauth.sql")),
+    ("0012_demo", include_str!("../migrations/0012_demo.sql")),
 ];
 
 /// Apply pending migrations; returns the versions applied.

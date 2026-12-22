@@ -183,7 +183,6 @@ async fn provision(tx: &mut dyn Tx, who: &Identity) -> Result<Ctx> {
         )
         .await?,
     )?;
-    seed::insert(tx, ws, me).await?;
     tracing::info!(%ws, "provisioned workspace");
     Ok(Ctx { ws, me })
 }
@@ -428,6 +427,39 @@ pub async fn how_i_work(db: &Db, ctx: Ctx) -> Result<Value> {
             )
             .await?,
         )
+    })
+}
+
+/// Add the demo projects. Only to a workspace without projects.
+pub async fn add_demo(db: &Db, ctx: Ctx) -> Result<()> {
+    in_ws!(db, ctx, |tx| async {
+        let empty: bool = json(
+            tx.query(
+                "SELECT CAST(NOT EXISTS (SELECT 1 FROM projects) AS text)",
+                &[],
+            )
+            .await?,
+        )?;
+        if !empty {
+            return Err(Error::Conflict(
+                "Demo projects can only be added while there are no projects".into(),
+            ));
+        }
+        seed::insert(tx, ctx.ws, ctx.me).await
+    })
+}
+
+/// Delete the demo projects and everything in them; the rest stays.
+pub async fn remove_demo(db: &Db, ctx: Ctx) -> Result<()> {
+    in_ws!(db, ctx, |tx| async {
+        // Deleting a project keeps its sessions; these are made up too.
+        tx.exec(
+            "DELETE FROM sessions WHERE project_id IN (SELECT id FROM projects WHERE demo)",
+            &[],
+        )
+        .await?;
+        tx.exec("DELETE FROM projects WHERE demo", &[]).await?;
+        Ok(())
     })
 }
 

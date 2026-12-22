@@ -50,7 +50,7 @@ export function GetStarted() {
           <button class="link" onClick={() => go({ view: "import" })}>
             import from Jira
           </button>
-          . The ones already here are examples.
+          .
         </>
       ),
     },

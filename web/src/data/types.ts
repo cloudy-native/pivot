@@ -111,6 +111,8 @@ export interface Project {
   activeAt: string;
   /** Warn when a task closes with Done-when checks that lack evidence. */
   checkWarnings: boolean;
+  /** Example data the person asked for; removable in one step. */
+  demo: boolean;
 }
 
 export type ProjectPatch = Partial<
