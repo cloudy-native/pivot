@@ -5,7 +5,7 @@
 //! As in `repo`, every query returns JSON already in the SPA's shape
 //! (web/src/data/types.ts) and patches change only the keys present.
 
-use crate::{Db, Error, Result, Tx, finish, json, p, repo::Ctx};
+use crate::{Db, Error, Result, Tx, finish, json, oauth, p, repo::Ctx};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -1066,8 +1066,10 @@ pub async fn list_tokens(db: &Db, ctx: Ctx) -> Result<Value> {
         json(
             tx.query(
                 "SELECT CAST(COALESCE(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'scope', scope,
-                   'createdAt', iso(created_at), 'lastUsedAt', iso(last_used_at)) ORDER BY created_at DESC), '[]') AS text)
-                 FROM api_tokens WHERE revoked_at IS NULL AND member_id = CAST(:me AS uuid)",
+                   'createdAt', iso(created_at), 'lastUsedAt', iso(last_used_at), 'signedIn', client_id IS NOT NULL)
+                   ORDER BY created_at DESC), '[]') AS text)
+                 FROM api_tokens WHERE revoked_at IS NULL AND token_hash IS NOT NULL
+                   AND (refresh_expires_at IS NULL OR refresh_expires_at > now()) AND member_id = CAST(:me AS uuid)",
                 &[("me", p(ctx.me))],
             )
             .await?,
@@ -1089,17 +1091,20 @@ pub async fn revoke_token(db: &Db, ctx: Ctx, id: Uuid) -> Result<()> {
 }
 
 /// Who a bearer token belongs to (admin lookup: the token picks the
-/// workspace). Returns the context and whether it may write.
+/// workspace), whether made in Settings or by OAuth sign-in. Returns the
+/// context and whether it may write.
 pub async fn token_ctx(db: &Db, token: &str) -> Result<Option<(Ctx, bool)>> {
-    if !token.starts_with(TOKEN_PREFIX) {
+    if !token.starts_with(TOKEN_PREFIX) && !token.starts_with(oauth::ACCESS_PREFIX) {
         return Ok(None);
     }
     let row = db
         .query(
             &format!(
                 "UPDATE api_tokens SET last_used_at = now()
-             WHERE token_hash = {HASH} AND revoked_at IS NULL
-             RETURNING CAST(json_build_object('ws', workspace_id, 'me', member_id, 'write', scope = 'write') AS text)"
+             WHERE (token_hash = {HASH} OR (prev_token_hash = {HASH} AND refreshed_at > now() - interval '{} seconds'))
+               AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())
+             RETURNING CAST(json_build_object('ws', workspace_id, 'me', member_id, 'write', scope = 'write') AS text)",
+                oauth::GRACE_SECS
             ),
             &[("token", p(token))],
         )

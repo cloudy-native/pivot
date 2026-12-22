@@ -10,11 +10,13 @@ importer.workspace = true
 jira.workspace = true
 lambda_http.workspace = true
 axum.workspace = true
-tokio.workspace = true
+base64 = "0.22"
+tokio = { workspace = true, features = ["time"] }
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+url.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]

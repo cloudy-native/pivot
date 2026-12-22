@@ -117,7 +117,7 @@ const ZONES = () => {
   return [...z];
 };
 
-/** Personal access tokens and the MCP client config that uses them. */
+/** Personal access tokens, the MCP client config that uses them, and apps that signed in. */
 function Agents() {
   const api = repo.tokens;
   const [list, setList] = createSignal<Token[]>([]);
@@ -148,9 +148,16 @@ function Agents() {
       <h2>Connect an agent (MCP)</h2>
       <p class="muted">
         Agents check in to a project, log work, hand you steps (“needs you on the Windows laptop”), attach evidence and
-        artifacts, and plan your day. Each agent gets its own token; read-only tokens can look but not change anything.
+        artifacts, and plan your day. Read-only access can look but not change anything.
       </p>
       <Show when={api} fallback={<p class="muted small">Tokens need the online version: the offline demo has no server for agents to reach.</p>}>
+        <p class="small">
+          <b>claude.ai</b>, and other apps that can sign in: add a custom connector with this address, then allow it here.
+        </p>
+        <CopyBlock text={url} label="Copy address" />
+        <p class="small">
+          <b>Claude Code</b> and everything else: make a token for each agent.
+        </p>
         <div class="inlineform">
           <input aria-label="Token name" value={name()} onInput={(e) => setName(e.currentTarget.value)} />
           <select aria-label="Scope" value={scope()} onChange={(e) => setScope(e.currentTarget.value as Token["scope"])}>
@@ -179,7 +186,8 @@ function Agents() {
               <li>
                 <b>{t.name}</b>
                 <span class="muted small">
-                  {t.scope} · created {t.createdAt.slice(0, 10)}
+                  {t.signedIn ? "signed in · " : ""}
+                  {t.scope} · {t.signedIn ? "allowed" : "created"} {t.createdAt.slice(0, 10)}
                   {t.lastUsedAt ? ` · used ${t.lastUsedAt.slice(0, 10)}` : " · never used"}
                 </span>
                 <span class="spacer" />

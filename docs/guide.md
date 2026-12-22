@@ -131,8 +131,8 @@ and `?` lists every shortcut.
 
 <img src="images/connect-light.webp" width="520" alt="Settings with a new token and the command to copy">
 
-**Settings → Connect an agent (MCP)** makes a token and shows the command to paste. It's shown once. Steps for each client,
-the tools and the ready-made skills are in [Connect your agents](agents.md).
+**Settings → Connect an agent (MCP)** has the address to add to claude.ai, which then asks you to sign in and allow it.
+For Claude Code and others it makes a token and shows the command to paste. It's shown once. Steps for each client, the tools and the ready-made skills are in [Connect your agents](agents.md).
 
 ## Import from Jira
 
