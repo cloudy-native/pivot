@@ -7,6 +7,7 @@ Content is written once, elsewhere in the repo:
 - **Docs**: the Markdown in [docs](../docs), listed in [src/lib/docs.ts](src/lib/docs.ts). Links between the files become links between the pages.
 - **Blog**: the Markdown in [blog](../blog), listed with its date in [src/lib/blog.ts](src/lib/blog.ts).
 - **Skills**: every folder in [skills](../skills), listed on `/skills/` and served at `/.well-known/agent-skills/` for `npx skills add`.
+- **Hero screenshot**: retaken from the offline demo with `doc-shots.mjs hero` in [web/scripts](../web/scripts), which also records where the callouts point. Their words are in `src/pages/index.astro`.
 - **Address**: [site.ts](../site.ts), also read by the app's Docs links and the hosting stack.
 
 ```bash

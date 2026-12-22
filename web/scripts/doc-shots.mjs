@@ -7,6 +7,9 @@
  *   npm i --no-save --prefix /tmp/shots playwright  # once, anywhere outside the repo
  *   PLAYWRIGHT=/tmp/shots node scripts/doc-shots.mjs
  *
+ * "hero" is the website's home page picture. It also writes where each callout
+ * points to website/src/hero-spots.json, so the two can't drift apart.
+ *
  * CHROME=/path/to/chrome uses an installed browser instead of Playwright's.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -17,6 +20,7 @@ import { fileURLToPath } from "node:url";
 const { chromium } = createRequire(resolve(process.env.PLAYWRIGHT ?? ".", "node_modules/"))("playwright");
 const URL_ = process.env.PIVOT_URL ?? "http://localhost:5199/";
 const out = fileURLToPath(new URL("../../docs/images/", import.meta.url));
+const heroSpots = fileURLToPath(new URL("../../website/src/hero-spots.json", import.meta.url));
 mkdirSync(out, { recursive: true });
 
 const project = async (p, name, tab) => {
@@ -25,9 +29,37 @@ const project = async (p, name, tab) => {
 };
 const box = (p, title) => p.locator("section.box", { has: p.locator(`h2:text-is("${title}")`) });
 
+/** Callout -> the elements it frames in the hero shot, after the space to leave at their sides. */
+const HERO_SPOTS = {
+  standup: [0, ".recs"],
+  today: [0, ".homegrid > .box:first-child"],
+  needs: [12, ".homegrid > .box:last-child > header", ".homegrid .place:last-of-type"],
+  verify: [12, ".homegrid > .box:last-child > h3.sub", ".homegrid > .box:last-child > h3.sub + .tlist"],
+  projects: [8, ".pgrid"],
+};
+/** Sizes other than the default window. */
+const VIEWPORTS = { hero: { width: 1060, height: 748 } };
+
 /** name -> steps, returning what to capture (default: the window). */
 const SHOTS = {
   home: async () => {},
+  hero: async (p) => {
+    await p.click('.start button:has-text("Hide")');
+    await p.click(".navtoggle");
+    await p.waitForTimeout(300);
+    const { width, height } = VIEWPORTS.hero;
+    const spots = {};
+    for (const [name, [pad, ...selectors]] of Object.entries(HERO_SPOTS)) {
+      const boxes = await Promise.all(selectors.map((s) => p.locator(s).boundingBox()));
+      const x = Math.min(...boxes.map((b) => b.x)) - pad;
+      const y = Math.min(...boxes.map((b) => b.y)) - pad / 2;
+      const right = Math.max(...boxes.map((b) => b.x + b.width)) + pad;
+      const bottom = Math.max(...boxes.map((b) => b.y + b.height)) + pad / 2;
+      const pct = (n, of) => Math.round((n / of) * 10000) / 100;
+      spots[name] = { x: pct(x, width), y: pct(y, height), w: pct(right - x, width), h: pct(bottom - y, height) };
+    }
+    writeFileSync(heroSpots, `${JSON.stringify({ width, height, spots }, null, 2)}\n`);
+  },
   tasks: (p) => project(p, "Tidepool", "Tasks"),
   board: async (p) => {
     await project(p, "Tidepool", "Board");
@@ -100,7 +132,7 @@ await Promise.all(
   ["light", "dark"].map(async (colorScheme) => {
     for (const [name, steps] of Object.entries(SHOTS)) {
       if (only.length && !only.includes(name)) continue;
-      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme, deviceScaleFactor: 2, timezoneId: "UTC" });
+      const ctx = await browser.newContext({ viewport: VIEWPORTS[name] ?? { width: 1440, height: 900 }, colorScheme, deviceScaleFactor: 2, timezoneId: "UTC" });
       const p = await ctx.newPage();
       await p.route("**/src/data/idb.ts*", async (route) => {
         const res = await route.fetch();

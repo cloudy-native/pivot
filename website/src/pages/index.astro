@@ -5,7 +5,18 @@
  */
 import Base from "../layouts/Base.astro";
 import { REPO_URL, SITE_URL } from "../../../site";
+import hero from "../hero-spots.json";
 import "../styles/landing.css";
+
+/** Callouts on the hero screenshot, top to bottom. Where they point comes from web/scripts/doc-shots.mjs. */
+const CALLOUTS = [
+  { spot: "standup", title: "Hear what's stalled", text: "The photo book has sat for 19 days. Pause it or pick it up." },
+  { spot: "today", title: "Keep today short", text: "Two musts and a stretch. ↻2 means it has slipped twice." },
+  { spot: "needs", title: "See what needs you", text: "Steps your agents can't do, grouped by where you do them." },
+  { spot: "verify", title: "Ask for proof", text: "An agent says it's fixed. Pivot asks for the evidence." },
+  { spot: "projects", title: "Know which are serious", text: "Shipped, exploring or building. Ideas and dead ends stay out of the way." },
+] as const;
+const FIRST = "needs";
 
 const MODES = [
   { tone: "try", folder: "synth-test-2", big: "Maybe", mode: "Experiment", name: "Granular synth", now: "Two prototypes in. Pick one or let it go." },
@@ -26,6 +37,43 @@ const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0
       </p>
     </div>
   </header>
+
+  <figure class="shot" style={`--ratio: ${hero.width} / ${hero.height}`}>
+    <div class="view">
+      <div class="pan">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="/docs/images/hero-dark.webp">
+          <img src="/docs/images/hero-light.webp" width={hero.width} height={hero.height} fetchpriority="high" alt="Pivot's Home screen with example projects: Standup, Today, Needs you, Verify and Projects">
+        </picture>
+        {CALLOUTS.map((c, i) => {
+          const { x, y, w, h } = hero.spots[c.spot];
+          return (
+            <span class:list={["spot", { on: c.spot === FIRST }]} data-spot={c.spot} style={`left:${x}%;top:${y}%;width:${w}%;height:${h}%`} aria-hidden="true">
+              <i>{i + 1}</i>
+            </span>
+          );
+        })}
+      </div>
+    </div>
+    <ol class="callouts">
+      {CALLOUTS.map((c) => (
+        <li>
+          <button type="button" data-spot={c.spot} aria-current={c.spot === FIRST ? "true" : undefined}>
+            <b>{c.title}</b>
+            <span>{c.text}</span>
+          </button>
+        </li>
+      ))}
+    </ol>
+    <svg class="arrow" aria-hidden="true">
+      <defs>
+        <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M0 0 10 5 0 10z" />
+        </marker>
+      </defs>
+      <path class="line" marker-end="url(#arrowhead)" />
+    </svg>
+  </figure>
 
   <div class="free">
     <p>
@@ -116,5 +164,6 @@ const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0
     </p>
     <p>Industrial-strength, on your own AWS account. That's the whole bill for light use, and it goes to AWS.</p>
   </section>
+  <script src="../scripts/hero.ts"></script>
   <script src="../scripts/speed.tsx"></script>
 </Base>
