@@ -18,7 +18,7 @@ struct Env {
     tables: Vec<(String, &'static str)>,
 }
 
-/// Two seeded workspaces, each with at least one row in every table.
+/// Two workspaces with the demo projects, each with at least one row in every table.
 async fn env() -> Option<Env> {
     let url = std::env::var("RELAY_TEST_PG").ok()?;
     let name = format!(
@@ -39,6 +39,7 @@ async fn env() -> Option<Env> {
             email_verified: true,
         };
         let ctx = repo::ensure_workspace(&db, &who).await.unwrap();
+        repo::add_demo(&db, ctx).await.unwrap();
         fill(&db, ctx).await;
         ctxs.push(ctx);
     }

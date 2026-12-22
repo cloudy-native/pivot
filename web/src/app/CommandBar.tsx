@@ -19,11 +19,13 @@ import {
   projects,
   setNavOpen,
   resetDemo,
+  addDemo,
   setOverlay,
   undoLast,
   redoLast,
   updateIssue,
 } from "./store";
+import { confirmRemoveDemo } from "./DemoProjects";
 
 interface Cmd {
   id: string;
@@ -85,6 +87,8 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
     push({ id: "idea", group: "Actions", label: "Capture an idea (Spark project)", run: () => setOverlay({ kind: "newProject", stage: "spark" }) });
     push({ id: "undo", group: "Actions", label: "Undo last change", hint: `${MOD} Z`, run: undoLast });
     push({ id: "redo", group: "Actions", label: "Redo last undone change", hint: isMac ? "⇧⌘ Z" : "Ctrl ⇧ Z", run: redoLast });
+    if (!projects().length) push({ id: "demo", group: "Actions", label: "Add demo projects", run: addDemo });
+    if (projects().some((p) => p.demo)) push({ id: "undemo", group: "Actions", label: "Remove demo projects", run: confirmRemoveDemo });
     if (canReset()) push({ id: "reset", group: "Actions", label: "Reset demo data", run: resetDemo });
     push({ id: "help", group: "Actions", label: "Keyboard shortcuts", hint: "?", run: () => setOverlay({ kind: "help" }) });
     push({ id: "gh", group: "Navigate", label: "Go Home: Today, Needs you, projects", hint: "g h", run: () => go({ view: "home" }) });

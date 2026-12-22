@@ -267,6 +267,7 @@ export function createIdbRepository(): Repository {
           createdAt: t,
           activeAt: t,
           checkWarnings: true,
+          demo: false,
         };
         s.projects.put(p);
         return p;
@@ -307,7 +308,7 @@ export function createIdbRepository(): Repository {
           for (const x of await all<{ id: string; projectId: string | null }>(s[n]))
             if (x.projectId === src) s[n].put({ ...x, projectId: dst });
         const join = (a: string, b: string) => [a, b].filter((x) => x.trim()).join("\n\n");
-        const next = { ...into, brief: join(into.brief, from.brief), rules: join(into.rules, from.rules), activeAt: now() };
+        const next = { ...into, brief: join(into.brief, from.brief), rules: join(into.rules, from.rules), activeAt: now(), demo: into.demo && from.demo };
         s.projects.put(next);
         s.projects.delete(src);
         return next;
@@ -452,6 +453,25 @@ export function createIdbRepository(): Repository {
     },
 
     tokens: null,
+    async addDemo() {
+      const any = await tx(["projects"], "readonly", (s) => all<Project>(s.projects));
+      if (any.length) fail("Demo projects can only be added while there are no projects");
+      const users = await tx(["users"], "readonly", (s) => all<User>(s.users));
+      await writeSeed();
+      // Keep what the person said about themselves.
+      await tx(["users"], "readwrite", (s) => users.forEach((u) => s.users.put(u)));
+    },
+    removeDemo() {
+      return tx(STORES, "readwrite", async (s) => {
+        const demo = new Set((await all<Project>(s.projects)).filter((p) => p.demo).map((p) => p.id));
+        const gone = new Set((await all<Issue>(s.issues)).filter((i) => demo.has(i.projectId)).map((i) => i.id));
+        for (const n of ["tracks", "milestones", "places", "artifacts", "issues", "sessions"] as const)
+          for (const x of await all<{ id: string; projectId: string | null }>(s[n])) if (x.projectId && demo.has(x.projectId)) s[n].delete(x.id);
+        for (const c of await all<Comment>(s.comments)) if (gone.has(c.issueId)) s.comments.delete(c.id);
+        for (const r of await all<PlanRow>(s.dayplan)) if (gone.has(r.issueId)) s.dayplan.delete([r.day, r.issueId]);
+        for (const id of demo) s.projects.delete(id);
+      });
+    },
     reset: writeSeed,
   };
 }

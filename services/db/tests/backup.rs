@@ -32,7 +32,8 @@ async fn export_restore_round_trip() {
             email: email.into(),
             email_verified: true,
         };
-        repo::ensure_workspace(&db, &who).await.unwrap();
+        let ctx = repo::ensure_workspace(&db, &who).await.unwrap();
+        repo::add_demo(&db, ctx).await.unwrap();
     }
 
     let (before, counts) = backup::export(&db).await.unwrap();

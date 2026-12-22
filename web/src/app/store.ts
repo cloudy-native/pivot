@@ -605,6 +605,20 @@ export function updateProfile(patch: ProfilePatch) {
   return sync(repo.updateProfile(patch), () => setDb((d) => void Object.assign(d.users[d.me], prev)), "save your preferences");
 }
 
+export async function addDemo() {
+  if (!(await call(repo.addDemo().then(() => true), "add the demo projects"))) return;
+  await load();
+}
+
+export async function removeDemo() {
+  if (!(await call(repo.removeDemo().then(() => true), "remove the demo projects"))) return;
+  setOpenId(null);
+  setCursor(null);
+  if (current()?.demo) go({ view: "home" });
+  await load();
+  toast("Removed the demo projects");
+}
+
 export async function resetDemo() {
   await repo.reset();
   setOpenId(null);

@@ -48,6 +48,7 @@ fn router(app: App) -> Router {
             get(list_comments).post(add_comment),
         )
         .route("/api/me", patch(update_me))
+        .route("/api/demo", post(add_demo).delete(remove_demo))
         .route("/api/admin/reset", post(reset))
         .merge(import::routes())
         .merge(routes::routes())
@@ -220,6 +221,16 @@ async fn update_me(
 }
 
 /// Wipe and reseed the caller's workspace (only with ALLOW_DEMO_RESET=true).
+async fn add_demo(State(app): State<App>, Caller(ctx): Caller) -> ApiResult<StatusCode> {
+    repo::add_demo(&app.db, ctx).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn remove_demo(State(app): State<App>, Caller(ctx): Caller) -> ApiResult<StatusCode> {
+    repo::remove_demo(&app.db, ctx).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 async fn reset(State(app): State<App>, Caller(ctx): Caller) -> ApiResult<StatusCode> {
     repo::reset_workspace(&app.db, ctx).await?;
     Ok(StatusCode::NO_CONTENT)

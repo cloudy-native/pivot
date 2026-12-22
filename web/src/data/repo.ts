@@ -81,6 +81,10 @@ export interface Repository {
     create(name: string, scope: Token["scope"]): Promise<Token>;
     revoke(id: string): Promise<void>;
   } | null;
+  /** Add the demo projects (refused unless there are no projects). */
+  addDemo(): Promise<void>;
+  /** Delete the demo projects with everything in them; the rest stays. */
+  removeDemo(): Promise<void>;
   /** Drop all data and reseed (demo only). */
   reset(): Promise<void>;
 }

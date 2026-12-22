@@ -29,7 +29,8 @@
    "rules": "",
    "createdAt": -17280000000,
    "activeAt": -7743600000,
-   "checkWarnings": true
+   "checkWarnings": true,
+   "demo": true
   },
   {
    "id": "p5",
@@ -47,7 +48,8 @@
    "rules": "",
    "createdAt": -10368000000,
    "activeAt": -4287600000,
-   "checkWarnings": true
+   "checkWarnings": true,
+   "demo": true
   },
   {
    "id": "p4",
@@ -65,7 +67,8 @@
    "rules": "",
    "createdAt": -6912000000,
    "activeAt": -2559600000,
-   "checkWarnings": true
+   "checkWarnings": true,
+   "demo": true
   },
   {
    "id": "p1",
@@ -83,7 +86,8 @@
    "rules": "Do not trigger hosted CI to test fixes: batch them and run on my say-so.\nRelease builds are signed on the Mac only.\nNever push tags without asking.",
    "createdAt": -5184000000,
    "activeAt": 32400000,
-   "checkWarnings": true
+   "checkWarnings": true,
+   "demo": true
   },
   {
    "id": "p3",
@@ -101,7 +105,8 @@
    "rules": "",
    "createdAt": -3888000000,
    "activeAt": -1609200000,
-   "checkWarnings": true
+   "checkWarnings": true,
+   "demo": true
   },
   {
    "id": "p2",
@@ -119,7 +124,8 @@
    "rules": "",
    "createdAt": -777600000,
    "activeAt": -54000000,
-   "checkWarnings": true
+   "checkWarnings": true,
+   "demo": true
   },
   {
    "id": "p6",
@@ -137,7 +143,8 @@
    "rules": "",
    "createdAt": -172800000,
    "activeAt": -140400000,
-   "checkWarnings": true
+   "checkWarnings": true,
+   "demo": true
   }
  ],
  "tracks": [

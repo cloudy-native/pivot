@@ -67,7 +67,7 @@ fn remap_obj(m: &mut Map<String, Value>, ids: &mut HashMap<String, String>) {
 const AT: &str =
     "date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' + make_interval(secs => r.";
 
-/// Insert the demo data into `ws` (owner transaction; workspace already empty).
+/// Insert the demo data into `ws`, which has no projects yet.
 pub async fn insert(tx: &mut dyn Tx, ws: Uuid, me: Uuid) -> Result<()> {
     let d = demo(me);
     let part = |k: &str| p(d[k].to_string());
@@ -87,11 +87,11 @@ pub async fn insert(tx: &mut dyn Tx, ws: Uuid, me: Uuid) -> Result<()> {
         run(
             format!(
                 r#"INSERT INTO projects (id, workspace_id, key, short, color, name, next_number, stage, stage_note, stage_at,
-                   wake_on, idle_days, brief, rules, created_at, active_at)
+                   wake_on, idle_days, brief, rules, created_at, active_at, demo)
                  SELECT r.id, CAST(:ws AS uuid), r.key, r.short, r.color, r.name, r."nextNumber", r.stage, r."stageNote",
                    {AT}"stageAt" / 1000.0),
                    CAST(date_trunc('day', now() AT TIME ZONE 'UTC') AS date) + r."wakeOn",
-                   r."idleDays", r.brief, r.rules, {AT}"createdAt" / 1000.0), {AT}"activeAt" / 1000.0)
+                   r."idleDays", r.brief, r.rules, {AT}"createdAt" / 1000.0), {AT}"activeAt" / 1000.0), true
                  FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS r(id uuid, key text, short text, color text, name text, "nextNumber" int,
                    stage text, "stageNote" text, "stageAt" bigint, "wakeOn" int, "idleDays" int, brief text,
                    rules text, "createdAt" bigint, "activeAt" bigint)"#

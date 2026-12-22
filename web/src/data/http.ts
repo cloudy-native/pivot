@@ -107,6 +107,8 @@ export function createHttpRepository(opts: HttpOptions): Repository {
       create: (name, scope) => call<Token>("POST", "/tokens", { name, scope }),
       revoke: (id) => call<void>("DELETE", `/tokens/${id}`),
     },
+    addDemo: () => call<void>("POST", "/demo"),
+    removeDemo: () => call<void>("DELETE", "/demo"),
     reset: () => call<void>("POST", "/admin/reset"),
   };
 }

@@ -69,8 +69,16 @@ impl Client {
     }
 }
 
-/// A signed-in client on the test database, or None to skip.
+/// A signed-in client with the demo projects, or None to skip.
 async fn signed_in() -> Option<Client> {
+    let c = signed_in_empty().await?;
+    let (s, b) = c.call("POST", "/api/demo", None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{b}");
+    Some(c)
+}
+
+/// A signed-in client on the test database, new to Pivot, or None to skip.
+async fn signed_in_empty() -> Option<Client> {
     let url = std::env::var("RELAY_TEST_PG").ok()?;
     let _ = tracing_subscriber::fmt().with_test_writer().try_init();
     let db = Db(Arc::new(Pg::new(&url)));
@@ -120,7 +128,94 @@ fn by_key<'a>(list: &'a Value, key: &str) -> &'a Value {
 const SEED_ISSUES: usize = 30;
 
 #[tokio::test]
-async fn first_call_provisions_a_seeded_workspace() {
+async fn demo_projects_are_opt_in_and_leave_in_one_step() {
+    let Some(c) = signed_in_empty().await else {
+        return;
+    };
+    let count = |v: &Value, k: &str| v[k].as_array().unwrap().len();
+    let (s, snap) = c.call("GET", "/api/snapshot", None).await;
+    assert_eq!(s, StatusCode::OK, "{snap}");
+    assert_eq!((count(&snap, "projects"), count(&snap, "issues")), (0, 0));
+    let (_, home) = c.call("GET", "/api/home", None).await;
+    assert_eq!(count(&home, "needsYou"), 0, "{home}");
+    assert_eq!(home["today"]["items"], json!([]));
+
+    assert_eq!(
+        c.call("POST", "/api/demo", None).await.0,
+        StatusCode::NO_CONTENT
+    );
+    // Not twice, and not on top of anything.
+    assert_eq!(
+        c.call("POST", "/api/demo", None).await.0,
+        StatusCode::CONFLICT
+    );
+    let (_, snap) = c.call("GET", "/api/snapshot", None).await;
+    assert_eq!(count(&snap, "projects"), 7);
+    assert!(
+        snap["projects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|p| p["demo"] == true)
+    );
+
+    // Real work: a project of one's own, and one merged into a demo project.
+    let mut mine = Vec::new();
+    for name in ["Mine", "Folded"] {
+        let (s, p) = c
+            .call("POST", "/api/projects", Some(json!({ "name": name })))
+            .await;
+        assert!(s.is_success(), "{p}");
+        assert_eq!(p["demo"], false);
+        let (s, i) = c
+            .call(
+                "POST",
+                "/api/issues",
+                Some(json!({ "projectId": p["id"], "summary": name })),
+            )
+            .await;
+        assert!(s.is_success(), "{i}");
+        mine.push((p["id"].as_str().unwrap().to_owned(), i["id"].clone()));
+    }
+    let bot = by_key(&snap["projects"], "BOT")["id"].clone();
+    let (s, merged) = c
+        .call(
+            "POST",
+            &format!("/api/projects/{}/merge", mine[1].0),
+            Some(json!({ "into": bot })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{merged}");
+    assert_eq!(merged["demo"], false);
+
+    assert_eq!(
+        c.call("DELETE", "/api/demo", None).await.0,
+        StatusCode::NO_CONTENT
+    );
+    let (_, after) = c.call("GET", "/api/snapshot", None).await;
+    let left: std::collections::HashSet<_> = after["projects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(left, ["Mine", "Crypto trading bot"].into());
+    for (_, issue) in &mine {
+        assert!(
+            after["issues"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|i| i["id"] == *issue)
+        );
+    }
+    let (_, home) = c.call("GET", "/api/home", None).await;
+    assert_eq!(count(&home, "needsYou"), 0, "{home}");
+    assert_eq!(home["today"]["items"], json!([]));
+}
+
+#[tokio::test]
+async fn demo_shows_every_part_of_the_model() {
     let Some(c) = signed_in().await else { return };
     let (s, snap) = c.call("GET", "/api/snapshot", None).await;
     assert_eq!(s, StatusCode::OK, "{snap}");
