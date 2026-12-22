@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { applyIssue, applyStage, liveIssues, needsYouByPlace, projectKey, projectShort, pulse, refKind, todayIn, unmetChecks, withBadges, inkOn } from "../src/data/rules";
+import { applyIssue, applyStage, liveIssues, needsYouByPlace, projectKey, projectShort, pulse, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn } from "../src/data/rules";
 import { seed } from "../src/data/seed";
 import type { Issue, Project } from "../src/data/types";
 
@@ -90,4 +90,12 @@ describe("Project badges", () => {
     expect(inkOn("#ffe066")).toBe("#111318");
     expect(inkOn("#3b5bdb")).toBe("#fff");
   });
+});
+
+test("a pasted link gets https:// when it's missing; anything else is refused", () => {
+  expect(webUrl(" github.com/o/r/pull/1 ")).toBe("https://github.com/o/r/pull/1");
+  expect(webUrl("example.com")).toBe("https://example.com");
+  expect(webUrl("example.com:8080?x=1")).toBe("https://example.com:8080?x=1");
+  expect(webUrl("http://localhost:5199/a")).toBe("http://localhost:5199/a");
+  for (const bad of ["", "BOOK-12", "fix the thing. later", "example.com is down", "javascript:alert(1)", "/tmp/a.txt", "https://", "1.5"]) expect(webUrl(bad)).toBe(null);
 });

@@ -1,5 +1,6 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
 import type { DoneCheck, Issue, IssuePatch } from "../data/types";
+import { webUrl } from "../data/rules";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
 import { Avatar, Icon, relTime, StatusPill, TypeIcon } from "./bits";
 import {
@@ -15,6 +16,7 @@ import {
   planToggle,
   projects,
   projectTracks,
+  removeRef,
   setBlock,
   setOpenId,
   setPanelFocus,
@@ -362,6 +364,9 @@ function Links(props: { issue: Issue }) {
               <a href={r.url} target="_blank" rel="noopener noreferrer" class="ellipsis">
                 {r.title || r.url}
               </a>
+              <button class="link muted" aria-label={`Remove link ${r.title || r.url}`} title="Remove link" onClick={() => removeRef(props.issue.id, { ...r })}>
+                ×
+              </button>
             </li>
           )}
         </For>
@@ -400,9 +405,11 @@ function Links(props: { issue: Issue }) {
           value={url()}
           onInput={(e) => setUrl(e.currentTarget.value)}
           onKeyDown={(e) => {
-            if (e.key !== "Enter" || !/^https?:\/\//.test(url().trim())) return;
+            if (e.key !== "Enter" || !url().trim()) return;
             e.preventDefault();
-            void addRef(props.issue.id, url().trim());
+            const link = webUrl(url());
+            if (!link) return toast(`"${url().trim()}" isn't a web address`, undefined, true);
+            void addRef(props.issue.id, link);
             setUrl("");
           }}
         />

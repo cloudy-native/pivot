@@ -378,15 +378,25 @@ export function createIdbRepository(): Repository {
     },
 
     deleteIssue(id) {
-      return tx(["issues", "links", "dayplan"], "readwrite", async (s) => {
-        for (const l of await all<Link>(s.links)) if (l.from === id || l.to === id) s.links.delete([l.from, l.to]);
-        for (const r of await all<PlanRow>(s.dayplan)) if (r.issueId === id) s.dayplan.delete([r.day, r.issueId]);
+      return tx(["meta", "issues", "links", "dayplan"], "readwrite", async (s) => {
+        const links = (await all<Link>(s.links)).filter((l) => l.from === id || l.to === id);
+        const days = (await all<PlanRow>(s.dayplan)).filter((r) => r.issueId === id);
+        for (const l of links) s.links.delete([l.from, l.to]);
+        for (const r of days) s.dayplan.delete([r.day, r.issueId]);
         s.issues.delete(id);
+        // Notes, refs and artifacts keep their rows; these go to the trash for undo.
+        s.meta.put({ k: `trash:${id}`, links, days });
       });
     },
 
     async restoreIssue(issue) {
-      await tx(["issues"], "readwrite", (s) => void s.issues.put(issue));
+      await tx(["meta", "issues", "links", "dayplan"], "readwrite", async (s) => {
+        const kept = await get<{ links: Link[]; days: PlanRow[] }>(s.meta, `trash:${issue.id}`);
+        s.issues.put(issue);
+        for (const l of kept?.links ?? []) s.links.put(l);
+        for (const r of kept?.days ?? []) s.dayplan.put(r);
+        s.meta.delete(`trash:${issue.id}`);
+      });
       return issue;
     },
 
@@ -406,11 +416,13 @@ export function createIdbRepository(): Repository {
       return tx(["refs"], "readwrite", async (s) => {
         const dup = (await all<Ref>(s.refs)).find((r) => r.issueId === issueId && r.url === ref.url);
         if (dup) return dup;
-        const r: Ref = { id: crypto.randomUUID(), issueId, kind: ref.kind ?? refKind(ref.url), url: ref.url, title: ref.title ?? "", sessionId: null, createdAt: now() };
+        const r: Ref = { id: crypto.randomUUID(), issueId, kind: ref.kind ?? refKind(ref.url), url: ref.url, title: ref.title ?? "", sessionId: ref.sessionId ?? null, createdAt: now() };
         s.refs.put(r);
         return r;
       });
     },
+
+    removeRef: (_issueId, refId) => tx(["refs"], "readwrite", (s) => void s.refs.delete(refId)),
 
     setBlock(from, to, on) {
       if (from === to) return Promise.reject(new Error("A task can't block itself"));

@@ -39,6 +39,10 @@ pub fn routes() -> Router<App> {
         .route("/api/issues/{id}/detail", get(issue_detail))
         .route("/api/issues/{id}/refs", post(add_ref))
         .route(
+            "/api/issues/{id}/refs/{ref}",
+            axum::routing::delete(remove_ref),
+        )
+        .route(
             "/api/issues/{id}/blocks/{to}",
             put(add_block).delete(remove_block),
         )
@@ -228,6 +232,15 @@ async fn add_ref(
         StatusCode::CREATED,
         Json(pivot::add_ref(&app.db, ctx, id, &body).await?),
     ))
+}
+
+async fn remove_ref(
+    State(app): State<App>,
+    Caller(ctx): Caller,
+    Path((id, r)): Path<(Uuid, Uuid)>,
+) -> ApiResult<StatusCode> {
+    pivot::remove_ref(&app.db, ctx, id, r).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn add_block(

@@ -201,8 +201,12 @@ function Docs() {
 
       <h2 id="d-tasks">Tasks</h2>
       <p>
-        A task moves Later → Ready → Doing → Needs you or Verify → Done. Dropped needs a reason or the task that
+        A task moves Later → Ready → Doing → Needs you or Verify → Done. Dropped asks for a reason or the task that
         supersedes it. Press <kbd>t</kbd> to put a task on Today.
+      </p>
+      <p>
+        Undo brings a deleted task back whole: its notes, work log, links, blocks and place on Today. Pivot keeps a
+        deleted task for 30 days for this.
       </p>
 
       <AgentDocs url={url} />

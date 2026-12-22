@@ -30,7 +30,7 @@ export type PlacePatch = Partial<Pick<Place, "kind" | "location" | "description"
 export type NewArtifact = Pick<Artifact, "projectId" | "name" | "location"> &
   Partial<Pick<Artifact, "kind" | "description" | "status" | "issueId" | "placeId" | "milestoneId" | "expiresAt">>;
 export type ArtifactPatch = Partial<Omit<NewArtifact, "projectId">>;
-export type NewRef = Pick<Ref, "url"> & Partial<Pick<Ref, "kind" | "title">>;
+export type NewRef = Pick<Ref, "url"> & Partial<Pick<Ref, "kind" | "title" | "sessionId">>;
 
 /**
  * The only data boundary the UI knows about: IndexedDB offline, the Pivot
@@ -60,12 +60,13 @@ export interface Repository {
   createIssue(input: NewIssue): Promise<Issue>;
   updateIssue(id: string, patch: IssuePatch): Promise<Issue>;
   deleteIssue(id: string): Promise<void>;
-  /** Re-insert a deleted issue exactly as it was (undo). */
+  /** Bring a deleted issue back (undo), with its notes, log, links, blocks and place on Today. */
   restoreIssue(issue: Issue): Promise<Issue>;
   /** The issue with notes, work log, refs, artifacts and blocks. */
   issueDetail(id: string): Promise<IssueDetail>;
   addComment(issueId: string, body: string): Promise<Comment>;
   addRef(issueId: string, ref: NewRef): Promise<Ref>;
+  removeRef(issueId: string, refId: string): Promise<void>;
   /** `from` blocks `to` (on) or no longer does (off). */
   setBlock(from: string, to: string, on: boolean): Promise<void>;
 
