@@ -29,6 +29,7 @@ struct App {
     import: Option<importer::Services>,
     /// Cognito sub -> workspace context, so warm requests skip the lookup.
     ctx_cache: Arc<Mutex<HashMap<String, repo::Ctx>>>,
+    sign_ups: repo::SignUps,
 }
 
 fn router(app: App) -> Router {
@@ -104,6 +105,7 @@ fn identity(parts: &Parts) -> Option<repo::Identity> {
     Some(repo::Identity {
         sub: claims.get("sub")?.clone(),
         email: claims.get("email").cloned().unwrap_or_default(),
+        email_verified: claims.get("email_verified").is_some_and(|v| v == "true"),
     })
 }
 
@@ -121,7 +123,7 @@ impl FromRequestParts<App> for Caller {
         if let Some(ctx) = app.ctx_cache.lock().unwrap().get(&who.sub) {
             return Ok(Caller(*ctx));
         }
-        let ctx = repo::ensure_workspace(&app.db, &who)
+        let ctx = repo::ensure_workspace(&app.db, &who, app.sign_ups)
             .await
             .map_err(|e| ApiError(e).into_response())?;
         app.ctx_cache.lock().unwrap().insert(who.sub, ctx);
@@ -242,6 +244,8 @@ async fn main() -> Result<(), lambda_http::Error> {
         db,
         import,
         ctx_cache: Default::default(),
+        // One owner per deployment, on every stage. Deliberately not a setting.
+        sign_ups: repo::SignUps::OwnerOnly,
     }))
     .await
 }

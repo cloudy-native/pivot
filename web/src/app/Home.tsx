@@ -3,6 +3,7 @@ import { liveIssues, needsYouByPlace } from "../data/rules";
 import type { Issue, PlanItem } from "../data/types";
 import { STAGE_LABEL } from "../data/types";
 import { Icon, ProjBadge, relDay, StagePill, StatusPill, TypeIcon } from "./bits";
+import { GetStarted } from "./GetStarted";
 import { db, go, home, issues, openIssue, openProject, planToggle, projects, setOverlay, setToday, today } from "./store";
 
 /**
@@ -20,6 +21,7 @@ export function Home() {
 
   return (
     <div class="home">
+      <GetStarted />
       <Show when={home().recommendations.length}>
         <section class="box recs">
           <h2>Standup</h2>

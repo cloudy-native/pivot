@@ -1,4 +1,4 @@
-import type { Issue, IssuePatch, Milestone, Project, ProjectPatch, Ref, Snapshot } from "./types";
+import type { Issue, IssuePatch, Milestone, Project, ProjectPatch, Ref, Snapshot, Token, User } from "./types";
 import { ACTIVE_STAGES, isOpen, SHELVED_STAGES } from "./types";
 
 /**
@@ -188,4 +188,20 @@ export function needsYouByPlace(issues: Issue[]): [string, Issue[]][] {
     groups.set(w, [...(groups.get(w) ?? []), i]);
   }
   return [...groups.entries()].sort(([a], [b]) => (a === "Anywhere" ? 1 : b === "Anywhere" ? -1 : a.localeCompare(b)));
+}
+
+/** Keys of the example projects a new workspace starts with (seed.ts). */
+export const EXAMPLE_KEYS = ["TIDE", "RECIPE", "BOOK", "CHESS", "BOT", "POD", "SITE"];
+
+/** Which first steps are done: an agent has called in, a project of your own exists, agents can read how you work. */
+export function startSteps(s: {
+  tokens: Pick<Token, "lastUsedAt">[];
+  me?: Pick<User, "persona" | "priorities" | "workStyle">;
+  projects: Pick<Project, "key">[];
+}) {
+  return {
+    agent: s.tokens.some((t) => !!t.lastUsedAt),
+    project: s.projects.some((p) => !EXAMPLE_KEYS.includes(p.key)),
+    style: !!(s.me?.persona || s.me?.priorities || s.me?.workStyle),
+  };
 }

@@ -27,6 +27,20 @@ export interface StageConfig {
   allowDemoReset: boolean;
 }
 
+/**
+ * The stage's own address, from PIVOT_DOMAIN_DEV or PIVOT_DOMAIN_PROD (kept in
+ * infra/.env). Unset, empty or "none": the app answers on its CloudFront address.
+ */
+export function stageDomain(stage: Stage, env: Record<string, string | undefined> = process.env): string | undefined {
+  const name = `PIVOT_DOMAIN_${stage.toUpperCase()}`;
+  const domain = env[name]?.trim().toLowerCase();
+  if (!domain || domain === "none") return undefined;
+  if (!/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(domain)) {
+    throw new Error(`${name} must be a bare domain such as pivot.example.com, not "${domain}"`);
+  }
+  return domain;
+}
+
 export const STAGES: Record<Stage, StageConfig> = {
   dev: {
     stage: "dev",

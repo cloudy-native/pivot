@@ -10,18 +10,7 @@ shift
 cd "$(dirname "$0")/.."
 
 domain=$(bun -e 'import { SITE_URL } from "../site"; console.log(new URL(SITE_URL).hostname)')
-# The closest parent domain with a public zone here: pivot.example.org, then example.org.
-name=$domain zone=
-while [[ $name == *.* ]]; do
-  zone=$(aws route53 list-hosted-zones-by-name --dns-name "$name" \
-    --query "HostedZones[?Name=='$name.' && !(Config.PrivateZone)].Id" --output text)
-  [ -n "$zone" ] && break
-  name=${name#*.}
-done
-[ -n "$zone" ] || { echo "No public Route 53 zone for $domain in this AWS account" >&2; exit 1; }
-[ "$(wc -w <<<"$zone")" -eq 1 ] || { echo "More than one public zone named $name: $zone" >&2; exit 1; }
-zone=${zone#/hostedzone/}
-echo "$domain in zone $name ($zone)"
+zone=$(scripts/zone.sh "$domain")
 
 bun run build:website
 exec bunx cdk "$action" --app "bun bin/website.ts" PivotWebsite --parameters "HostedZoneId=$zone" "$@"
