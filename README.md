@@ -1,6 +1,6 @@
 # Pivot
 
-A tracker for one person's AI-agent projects, with MCP front and center. New here? Read the docs at [pivot.dinsor.org](https://pivot.dinsor.org/docs/), or here: [using Pivot](docs/guide.md), [installing it](docs/install.md), [connecting an agent](docs/agents.md).
+A tracker for one person's AI-agent projects, with MCP front and center. New here? Read the docs at [pivot.dinsor.org](https://pivot.dinsor.org/docs/), or here: [using Pivot](docs/guide.md), [installing it](docs/install.md), [connecting an agent](docs/agents.md). Changing it? Start with [how it works inside](docs/design.md).
 
 ![Home: standup, Today, Needs you and projects](docs/images/home-light.webp)
 
@@ -148,13 +148,13 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 | `services/api` | Rust API Lambda (axum on `lambda_http`), modular monolith: REST for the app (`/api/*`: projects, tracks, milestones, places, artifacts, tasks, Today, home, tokens) and the MCP server (`/mcp`) with its OAuth endpoints (`/oauth/*`, `/.well-known/*`) |
 | `services/db` | Data layer: Aurora via the RDS Data API, SQL migrations, demo seed, row-level security by workspace |
 | `services/ops` | Rust ops Lambda: runs migrations (each stack update, via a CDK Trigger), nightly JSON export and restore |
-| `services/worker` | Rust SQS worker for domain events (partial batch failures, DLQ) |
+| `services/worker` | Rust SQS worker for domain events (partial batch failures, DLQ). Nothing publishes events yet |
 | `services/jira` | Read-only Jira Cloud client: GET-only transport, endpoint allowlist, ADF to Markdown, mapping rules, token sealing |
 | `services/importer` | Jira import jobs (shared with the API) and the importer Lambda (SQS, resumable steps) |
 | `services/live` | Live updates (shared with the API and the importer) and the Lambda that lets a browser onto the WebSocket |
 | `infra` | AWS CDK (TypeScript): one stack, `Pivot` |
 | `website` | The public website, [pivot.dinsor.org](https://pivot.dinsor.org): home page, docs, skills, blog. Static Astro, no sign-in, its own stack (`PivotWebsite`) |
-| `docs` | The docs, written once as Markdown and published by `website` |
+| `docs` | The docs, written once as Markdown and published by `website`, plus the technical design, [`design.md`](docs/design.md) |
 | `blog` | Blog posts, as Markdown, published by `website` |
 | `skills` | Agent skills, published by `website` |
 | `web` | SolidJS 2 SPA (Vite, Amplify Auth): sign-in, MFA, passkeys, and Pivot (Home, projects, board, Ideas, Shelf, task panel, command bar, agent tokens) on the API, or offline on IndexedDB |
@@ -165,7 +165,7 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 - API Gateway HTTP API, throttled, to the API Lambda (arm64, `provided.al2023`). `GET /api/health` is public; `/mcp`, `/oauth/*` and `/.well-known/*` are checked by the Lambda; the rest of `/api` needs a Cognito ID token (JWT authorizer)
 - Aurora Serverless v2 PostgreSQL 17 (pgvector), 0 ACU minimum with auto-pause after 30 min, Data API only: Lambdas stay out of the VPC (isolated subnets, no NAT). First request after a pause gets a 503 for ~15 s; the SPA shows "Waking the database" and retries, and `/mcp` and token requests wait it out
 - Row-level security: request traffic runs as role `relay_app` with `app.ws` set per transaction. An account's first API call creates its workspace, empty until the person adds a project or asks for the demo ones (the role, the database name and the event prefix keep an early working name, because renaming them means migrating live stacks)
-- EventBridge bus `pivot`; rule `source: relay.*` to an SQS work queue + DLQ, drained by the worker
+- EventBridge bus `pivot`; rule `source: relay.*` to an SQS work queue + DLQ, drained by the worker. In place for later: nothing publishes to it yet
 - Cognito user pool (Essentials plan, free to 10k MAU): email sign-up, password or passkey sign-in, optional TOTP MFA. Passkey relying party is the app's own domain, or the CloudFront one without it. The SPA reads pool ids from `/config.json`, written by CDK
 - Live updates: a WebSocket API. After each write (app, MCP or import) the server sends that workspace's open tabs a version number, no data, and they fetch the change through `/api`. A tab connects with a one-time, 60-second ticket from `POST /api/live`. Tickets, connections and versions are in one on-demand DynamoDB table, so an open tab doesn't keep Aurora awake. A tab hidden for a minute disconnects and catches up when it is back
 - Jira importer: its own SQS queue (+ DLQ) feeding the importer Lambda (5 min, 2 at a time); a Secrets Manager secret holds the key that seals Jira API tokens
