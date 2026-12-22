@@ -23,7 +23,13 @@ They all need the Pivot MCP server connected as `pivot`. Setup for Claude Code, 
 
 ## Install
 
-For every project on this machine (Claude Code personal skills):
+From your Pivot, which serves this folder at `/.well-known/agent-skills/`:
+
+```sh
+npx skills add https://<your-pivot>
+```
+
+Or from a clone, for every project on this machine (Claude Code personal skills):
 
 ```sh
 mkdir -p ~/.claude/skills
@@ -53,3 +59,6 @@ Start a new session after installing. Ask "run my standup" or type `/pivot-stand
 
 Keep the description to one sentence that says when to use it, with the phrases a human would say. Name only tools
 the server has (see *Docs → MCP tools*). Keep the body under about 80 lines.
+
+The web build publishes every folder here (`web/skillsPlugin.ts`), so a skill is live after the next deploy. Keep it
+to the one `SKILL.md`, with `name` matching the folder.

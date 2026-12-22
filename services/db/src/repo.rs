@@ -323,6 +323,24 @@ pub async fn update_profile(db: &Db, ctx: Ctx, patch: &Value) -> Result<Value> {
     })
 }
 
+/// How the caller works, for their agents: `priorities`, `workStyle` and
+/// `persona`, leaving out what they haven't filled in.
+pub async fn how_i_work(db: &Db, ctx: Ctx) -> Result<Value> {
+    in_ws!(db, ctx, |tx| async {
+        json(
+            tx.query(
+                "SELECT CAST(jsonb_strip_nulls(jsonb_build_object(
+                   'priorities', NULLIF(btrim(priorities), ''),
+                   'workStyle', NULLIF(btrim(work_style), ''),
+                   'persona', persona)) AS text)
+                 FROM members WHERE id = CAST(:me AS uuid)",
+                &[("me", p(ctx.me))],
+            )
+            .await?,
+        )
+    })
+}
+
 /// Wipe and reseed the caller's workspace. Dev stages only.
 pub async fn reset_workspace(db: &Db, ctx: Ctx) -> Result<()> {
     seed::reset_allowed()?;

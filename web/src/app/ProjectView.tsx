@@ -396,6 +396,7 @@ function Board(props: { project: Project }) {
         {(s) => (
           <div
             class={{ col: true, dropcol: over()?.s === s && over()?.lane === lane.key && !before() }}
+            data-status={STATUS_LABEL[s]}
             onDragOver={(e) => {
               e.preventDefault();
               const o = over();

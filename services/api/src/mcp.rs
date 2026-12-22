@@ -163,7 +163,8 @@ fn rpc_error(id: Value, code: i64, message: &str) -> Value {
 const INSTRUCTIONS: &str = "Pivot tracks your human's AI-agent projects. Start every session with \
 `checkin` (pass the git remote and path of the repo you are in, and ephemeral true in a throwaway \
 container or CI): it returns the project's brief, its \
-rules (follow them), what needs the human, and the next ready tasks. Then: `start` a task before \
+rules (follow them), how the human likes to work (`human`: fit your pace, updates and suggestions to \
+it), what needs the human, and the next ready tasks. Then: `start` a task before \
 working on it, `log` what you did and found, `link` PRs and commits, `artifact` for outputs worth \
 finding again. When a step needs the human (a device, an account, a decision), call `needs_you` with \
 where it happens. Close with `verify` (evidence for each Done-when check) or `done`. Capture stray \
@@ -247,7 +248,7 @@ fn tools() -> Vec<Value> {
         tool(
             "checkin",
             "Check in",
-            "Start of every session. Finds the project for this repo (by git remote, then path) and returns its brief, rules, places, what needs the human, and the next ready tasks.",
+            "Start of every session. Finds the project for this repo (by git remote, then path) and returns its brief, rules, places, how the human likes to work, what needs the human, and the next ready tasks.",
             json!({
                 "remote": s("git remote URL of the repo you are in"),
                 "path": s("absolute path of the working directory"),
@@ -508,7 +509,7 @@ fn tools() -> Vec<Value> {
         tool(
             "standup",
             "Standup",
-            "The daily standup: what needs the human, today's plan, active projects, and a recommendation for each project idle past its own window or due to wake.",
+            "The daily standup: how the human likes to work, what needs them, today's plan, active projects, and a recommendation for each project idle past its own window or due to wake.",
             json!({ "day": s("YYYY-MM-DD") }),
             &[],
             true,
@@ -745,6 +746,7 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
             let mut brief = pivot::brief(db, ctx, project).await?;
             brief["today"] = pivot::day_plan(db, ctx, None).await?["items"].clone();
             brief["sessionId"] = json!(session);
+            brief["human"] = repo::how_i_work(db, ctx).await?;
             Ok(brief)
         }
         "whats_next" => {
@@ -1150,7 +1152,11 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
             pivot::remove_artifact(db, ctx, id, need(a, "artifact")?).await?;
             Ok(json!({ "ok": true }))
         }
-        "standup" => pivot::standup(db, ctx, arg(a, "day")).await,
+        "standup" => {
+            let mut s = pivot::standup(db, ctx, arg(a, "day")).await?;
+            s["human"] = repo::how_i_work(db, ctx).await?;
+            Ok(s)
+        }
         "projects" => {
             let stages: Vec<&str> = a["stage"]
                 .as_array()

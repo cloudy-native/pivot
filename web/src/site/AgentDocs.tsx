@@ -7,6 +7,8 @@ import { CopyBlock } from "../app/bits";
  */
 
 const SKILLS_URL = "https://github.com/cloudy-native/relay-the-work-organizer/tree/main/skills";
+/** Where web/skillsPlugin.ts publishes them. */
+const SKILLS_PATH = "/.well-known/agent-skills";
 
 export const AGENT_TOC: [string, string][] = [
   ["d-access", "Tokens and access"],
@@ -20,10 +22,10 @@ export const AGENT_TOC: [string, string][] = [
 const READ_TOOLS = ["whats_next", "get", "search", "where", "standup", "projects"];
 
 const MCP_TOOLS: [string, string][] = [
-  ["checkin", "Start of every session: finds the project by git remote, then path, and returns its brief, rules, places, what needs you, Doing and ready tasks, and today's plan. Pass ephemeral: true in a cloud sandbox or CI."],
+  ["checkin", "Start of every session: finds the project by git remote, then path, and returns its brief, rules, places, how you work, what needs you, Doing and ready tasks, and today's plan. Pass ephemeral: true in a cloud sandbox or CI."],
   ["whats_next", "Ready tasks, ranked: today's plan first, then priority and your order."],
   ["get / search / projects", "One task in full; find tasks; list projects by stage."],
-  ["standup", "Needs-you steps by place, tasks to verify, idle and waking projects, with a recommendation for each stale one."],
+  ["standup", "How you work, needs-you steps by place, tasks to verify, idle and waking projects, with a recommendation for each stale one."],
   ["where", "Where a project's work lives, and whether this device can reach it."],
   ["capture", "A task or bug from one sentence (with Done-when checks), or a new idea (kind spark)."],
   ["start / log / link", "Take a task, write did / found / next to its work log, attach PRs, commits, docs and deploys."],
@@ -171,6 +173,7 @@ function Rows(props: { rows: string[][] }) {
 }
 
 export function AgentDocs(props: { url: string }) {
+  const site = () => props.url.replace(/\/mcp$/, "");
   return (
     <>
       <h2 id="d-access">Tokens and access</h2>
@@ -240,18 +243,41 @@ export function AgentDocs(props: { url: string }) {
       <h2 id="d-skills">Agent skills</h2>
       <p>
         Twelve skills in the open Agent Skills format teach an agent Pivot's routines. They live in the repo's{" "}
-        <a href={SKILLS_URL}>skills folder</a>. The agent picks one up when your words match, or you call it by name (
+        <a href={SKILLS_URL}>skills folder</a> and are served here. The agent picks one up when your words match, or you call it by name (
         <code>/pivot-standup</code> in Claude Code, <code>$pivot-standup</code> in Codex). Each one reads first, asks
         you one question at a time, and changes a stage, drops a task or replaces your plan only after you answer.
       </p>
       <p>
-        Install for Claude Code into <code>~/.claude/skills</code> (or a repo's <code>.claude/skills</code>). Codex,
-        Windsurf and other Agent Skills readers use <code>~/.agents/skills</code> or a repo's{" "}
-        <code>.agents/skills</code>. From a clone of the repo:
+        Install them from this site. The installer asks which skills and which agents (Claude Code, Codex, Cursor and
+        others), and needs Node.js:
       </p>
-      <CopyBlock text="mkdir -p ~/.claude/skills && cp -R skills/pivot-* ~/.claude/skills/" label="Copy command" />
-      <p>Start a new session afterwards.</p>
-      <Rows rows={AGENT_SKILLS} />
+      <CopyBlock text={`npx skills add ${site()}`} label="Copy command" />
+      <p>
+        All of them for Claude Code, in every project: add <code>--skill '*' -a claude-code -g</code>. Update later with{" "}
+        <code>npx skills update</code>. Without Node.js, save any skill below as{" "}
+        <code>~/.claude/skills/&lt;name&gt;/SKILL.md</code>. Start a new session afterwards.
+      </p>
+      <p>
+        The list for tools is <a href={`${SKILLS_PATH}/index.json`}>{SKILLS_PATH}/index.json</a>, the standard Agent
+        Skills address.
+      </p>
+      <table class="wrap">
+        <tbody>
+          <For each={AGENT_SKILLS}>
+            {([name, say, what]) => (
+              <tr>
+                <td>
+                  <a href={`${SKILLS_PATH}/${name}/SKILL.md`}>
+                    <code>{name}</code>
+                  </a>
+                </td>
+                <td>{say}</td>
+                <td>{what}</td>
+              </tr>
+            )}
+          </For>
+        </tbody>
+      </table>
 
       <h2 id="d-day">A typical day</h2>
       <ol>
@@ -261,7 +287,7 @@ export function AgentDocs(props: { url: string }) {
           Stretch, carried items first.
         </li>
         <li>
-          <b>Session start</b>: in a repo the agent calls <code>checkin</code>, reads the brief and rules, agrees a task
+          <b>Session start</b>: in a repo the agent calls <code>checkin</code>, reads the brief, the rules and how you work, agrees a task
           with you and calls <code>start</code>.
         </li>
         <li>
