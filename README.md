@@ -1,12 +1,12 @@
 # Pivot
 
-A tracker for one person's AI-agent projects, with MCP front and center. New here? Start with the [guide, with screenshots](docs/guide.md); to connect an agent, see [docs/agents.md](docs/agents.md).
+A tracker for one person's AI-agent projects, with MCP front and center. New here? Read the docs at [pivot.dinsor.org](https://pivot.dinsor.org/docs/), or here: [using Pivot](docs/guide.md), [installing it](docs/install.md), [connecting an agent](docs/agents.md).
 
-![Home: standup, Today, Needs you and projects](web/public/docs/home-light.webp)
+![Home: standup, Today, Needs you and projects](docs/images/home-light.webp)
 
-Serverless AWS; idle cost is ~$0: everything bills per request.
+Runs in your own AWS account: see [Deploy to AWS](#deploy-to-aws). Serverless; idle cost is ~$0: everything bills per request.
 
-(The repo and crates keep the old name, Relay. The CDK stacks are `Pivot-<stage>` and `PivotSite-<stage>`; the old `Relay-*` stacks can be destroyed once Pivot is up.)
+(The Rust crates keep the old name, Relay. The app's CDK stacks are `Pivot-<stage>`; the old `Relay-*` stacks can be destroyed once Pivot is up.)
 
 ## The model
 
@@ -27,6 +27,114 @@ claude mcp add --transport http pivot https://<your stage>/mcp --header "Authori
 
 Tools: `checkin` (find the project by repo, start a session, get brief, rules, places and what's next), `whats_next`, `capture`, `get`, `start`, `log`, `link`, `needs_you`, `verify`, `done`, `drop`, `update`, `block`, `plan_day`, `project_stage`, `project_update`, `track_add`, `milestone_add`, `search`, `place_add`, `where`, `artifact`, `projects`, `standup`, `merge_projects`, `wrap_up`, and clean-up tools marked destructive: `delete_task`, `delete_project` (spark, abandoned or retired only; both need the key typed back), `unlink`, `place_remove`, `artifact_remove`. Tasks from paused, abandoned and retired projects stay out of Needs you, Verify and Today. Resources: `pivot://today`, `pivot://needs-you`, `pivot://project/{key}/brief|rules|places`. Prompts: `standup`, `plan-my-day`, `wrap-up`, `triage-ideas`, `revive-project`. Read-only tokens see only the read tools.
 
+## Deploy to AWS
+
+One command builds everything and creates one CloudFormation stack in your account. Allow half an hour for the first deploy; much of it is AWS making the database and CloudFront.
+
+### 1. Get ready
+
+- An **AWS account** and the [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), signed in. `aws sts get-caller-identity` should print the account you mean to use. The first deploy needs administrator access: it creates IAM roles, a VPC, a database and a user pool.
+- [Node.js](https://nodejs.org) 22+ and [Bun](https://bun.sh) (version in `.bun-version`).
+- [Rust](https://rustup.rs) and [cargo-lambda](https://www.cargo-lambda.info/), which cross-compile the server for arm64. No Docker.
+
+```bash
+brew tap cargo-lambda/cargo-lambda && brew install cargo-lambda   # or: uv tool install cargo-lambda
+rustup target add aarch64-unknown-linux-gnu
+```
+
+### 2. Choose settings
+
+```bash
+cd infra && bun install
+cp .env.example .env
+```
+
+`infra/.env` is read by every `bun run` command there and is not committed, so keep a copy: a later deploy has to use the same settings.
+
+| Setting | What |
+|---|---|
+| `RELAY_REGION` | Region for the app, default `us-east-1`. Pick the one nearest you that has Aurora Serverless v2 and Cognito. A region that is off by default has to be enabled in the account first |
+| `PIVOT_DOMAIN_PROD`, `PIVOT_DOMAIN_DEV` | Optional: [the stage's own address](#use-your-own-domain) |
+
+There are two stages, and most people only need `prod`:
+
+| | `prod` | `dev` |
+|---|---|---|
+| Stack can be deleted | after turning off termination protection | yes, but the database is protected on both |
+| Database sleeps after | 30 minutes idle | 5 minutes idle |
+| "Reset demo data" | off | on |
+
+### 3. Deploy
+
+```bash
+bun run bootstrap      # once per account and region
+bun run deploy:prod
+```
+
+CDK lists the IAM changes and asks before it creates anything. At the end it prints the stack's outputs; **`WebUrl`** is your Pivot.
+
+### 4. Create your account, straight away
+
+Open `WebUrl`, choose **Create account**, and enter the code Cognito emails you (check spam; it comes from `no-reply@verificationemail.com`). **The first account to sign in owns this Pivot, and everyone after it is refused**, so do this before you share the address. Home then walks you through connecting an agent.
+
+### Use your own domain
+
+Any domain or subdomain works, such as `pivot.example.com`, if its DNS is a public hosted zone on Route 53 in the same AWS account. Set it in `infra/.env`, for example `PIVOT_DOMAIN_PROD=pivot.example.com`, and run `bun run deploy:prod`. The script finds the zone, creates a certificate (in us-east-1, where CloudFront needs it, as the small stack `Pivot-prod-<region>-Cert`), and adds the DNS records.
+
+- You can add it on day one or later. If you add, change or remove it later, **passkeys stop working**, because they are tied to the address. Sign in with your password and add a new one in Security.
+- The CloudFront address keeps answering, so agents already connected to it carry on.
+- The name must not already have an A or AAAA record in the zone.
+- To go back, set it to `none` and deploy. If you just leave it out, the script stops rather than take your address away.
+
+### Update
+
+```bash
+git pull
+cd infra && bun install && bun run deploy:prod
+```
+
+`bun run diff:prod` compares the last build with what is deployed. Database migrations run as part of the deploy. Don't call `cdk deploy` directly: it ships whatever was built last.
+
+### What it costs
+
+About $1 a month when idle (storage and two secrets), plus roughly $0.09 for each hour the database is awake, depending on the region. Your own domain adds the Route 53 zone ($0.50 a month) if you don't already have one. For peace of mind, set an [AWS budget alert](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-create.html).
+
+### If something goes wrong
+
+| You see | Do this |
+|---|---|
+| `cargo-lambda not found`, or a missing Rust target | Install what the message names (step 1) |
+| `Has the environment been bootstrapped?` | `bun run bootstrap`, with the same `RELAY_REGION` |
+| `No public Route 53 zone for ...` | The zone is in another account, or the domain's DNS is hosted elsewhere |
+| The certificate stack waits for more than a few minutes | The domain's registrar doesn't point at the zone's name servers. Fix that and it finishes by itself |
+| "Waking the database" | Normal after a quiet spell; about 15 seconds |
+| "This Pivot already has an owner" | You signed in with a different email from the first account's |
+
+### Remove it
+
+Take a last export first if you want the data (`bun run export:prod`, then copy it from the backup bucket). The database refuses to be deleted until you say so:
+
+```bash
+stack=Pivot-prod region=us-east-1    # your RELAY_REGION
+cluster=$(aws cloudformation describe-stacks --region $region --stack-name $stack \
+  --query "Stacks[0].Outputs[?contains(OutputKey,'ClusterArn')].OutputValue" --output text)
+aws rds modify-db-cluster --region $region --db-cluster-identifier "${cluster##*:}" --no-deletion-protection --apply-immediately
+aws cloudformation update-termination-protection --region $region --stack-name $stack --no-enable-termination-protection
+aws cloudformation delete-stack --region $region --stack-name $stack
+```
+
+On purpose, this leaves a final database snapshot and the backup bucket, and on `prod` the user pool, site bucket and logs. Delete them by hand when you're sure.
+
+## One owner per deployment
+
+Underneath, Pivot is multitenant: each account has its own workspace, every row carries a workspace id, Postgres row-level security keeps workspaces apart, and an agent's token reaches only its own. A deployment is limited to one all the same. The first account to sign in gets the workspace and the API refuses later ones (`SignUps::OwnerOnly` in `services/db`). There is no setting to change that.
+
+- Accounts that already had a workspace before this rule keep it.
+- The owner is recognised by verified email, so restoring a backup into a fresh stack and signing up again with the same address gets the workspace back.
+- Someone else can still register with Cognito, but gets no workspace and sees no data.
+
+The limit is a speed bump, since anyone can edit the code. What forbids selling hosted Pivot is the [license](#license).
+
 ## Layout
 
 | Path | What |
@@ -38,6 +146,9 @@ Tools: `checkin` (find the project by repo, start a session, get brief, rules, p
 | `services/jira` | Read-only Jira Cloud client: GET-only transport, endpoint allowlist, ADF to Markdown, mapping rules, token sealing |
 | `services/importer` | Jira import jobs (shared with the API) and the importer Lambda (SQS, resumable steps) |
 | `infra` | AWS CDK (TypeScript): one `Pivot-<stage>` stack per stage, `dev` and `prod` |
+| `website` | The public website, [pivot.dinsor.org](https://pivot.dinsor.org): home page, docs, skills. Static Astro, no sign-in, its own stack (`PivotWebsite`) |
+| `docs` | The docs, written once as Markdown and published by `website` |
+| `skills` | Agent skills, published by `website` |
 | `web` | SolidJS 2 SPA (Vite, Amplify Auth): sign-in, MFA, passkeys, and Pivot (Home, projects, board, Ideas, Shelf, task panel, command bar, agent tokens) on the API, or offline on IndexedDB |
 
 ## Per stage (`Pivot-dev`, `Pivot-prod`)
@@ -45,9 +156,9 @@ Tools: `checkin` (find the project by repo, start a session, get brief, rules, p
 - CloudFront + private S3 (OAC) for the SPA; `/api/*` proxied to the HTTP API (same origin, no CORS)
 - API Gateway HTTP API, throttled, to the API Lambda (arm64, `provided.al2023`). `GET /api/health` is public; the rest of `/api` needs a Cognito ID token (JWT authorizer)
 - Aurora Serverless v2 PostgreSQL 17 (pgvector), 0 ACU minimum with auto-pause (dev 5 min, prod 30 min), Data API only: Lambdas stay out of the VPC (isolated subnets, no NAT). First request after a pause gets a 503 for ~15 s; the SPA shows "Waking the database" and retries
-- Row-level security: request traffic runs as role `relay_app` with `app.ws` set per transaction. A user's first API call creates their personal workspace and seeds the demo project
+- Row-level security: request traffic runs as role `relay_app` with `app.ws` set per transaction. The owner's first API call creates their workspace and seeds the example projects
 - EventBridge bus `pivot-<stage>`; rule `source: relay.*` to an SQS work queue + DLQ, drained by the worker
-- Cognito user pool (Essentials plan, free to 10k MAU): email sign-up, password or passkey sign-in, optional TOTP MFA. Passkey relying party is the CloudFront domain. The SPA reads pool ids from `/config.json`, written by CDK
+- Cognito user pool (Essentials plan, free to 10k MAU): email sign-up, password or passkey sign-in, optional TOTP MFA. Passkey relying party is the stage's own domain, or the CloudFront one without it. The SPA reads pool ids from `/config.json`, written by CDK
 - Jira importer: its own SQS queue (+ DLQ) feeding the importer Lambda (5 min, 2 at a time); a Secrets Manager secret holds the key that seals Jira API tokens
 - Logs with fixed retention; no NAT, RDS Proxy, KMS keys, or provisioned concurrency. Idle cost: Aurora storage plus two Secrets Manager secrets (~$0.80/month)
 - Pivot data, every stage: Aurora keeps 35 days of automated backups (point-in-time restore), has deletion protection, and leaves a final snapshot if the cluster is ever deleted or replaced. A nightly export (19:00 UTC) writes every table as JSON to a versioned backup bucket that is retained when the stack is deleted (exports kept 90 days on dev, 365 on prod)
@@ -55,14 +166,7 @@ Tools: `checkin` (find the project by repo, start a session, get brief, rules, p
 
 ## Commands
 
-Needs Rust, [Bun](https://bun.sh) (`.bun-version`), and [cargo-lambda](https://www.cargo-lambda.info/) (brings zig for the arm64 cross-compile):
-
-```bash
-brew tap cargo-lambda/cargo-lambda && brew install cargo-lambda   # or: uv tool install cargo-lambda
-rustup target add aarch64-unknown-linux-gnu
-```
-
-`bun run build:lambdas` checks these first and names what is missing (`bun run preflight` runs just the check).
+For working on Pivot. The tools are the ones in [Deploy to AWS](#1-get-ready); `bun run preflight` in `infra` names what is missing.
 
 ```bash
 cd services && cargo test        # DB tests skip unless RELAY_TEST_PG points at Postgres 17+ with pgvector
@@ -74,9 +178,9 @@ cd web && cp .env.example .env.local && bun run dev   # with sign-in: fill in po
 cd infra && bun run diff:dev
 ```
 
-Ship to a stage with `bun run deploy:dev` / `deploy:prod` from `infra`. First time per account/region: `bunx cdk bootstrap`. Region is `RELAY_REGION` (default us-east-1); account-global names (CloudFront OAC and Functions) carry stage and region, so one stage can live in several regions of one account.
+Ship to a stage with `bun run deploy:dev` / `deploy:prod` ([Deploy to AWS](#deploy-to-aws)). The website ships on its own with `bun run deploy:website` ([website](website/README.md)). Account-global names (CloudFront OAC and Functions) carry stage and region, so one stage can live in several regions of one account.
 
-Database ops (from `infra`, same `RELAY_REGION`). Migrations also run on every stack update.
+Database ops (from `infra`). Migrations also run on every stack update.
 
 ```bash
 bun run migrate:dev                       # apply pending migrations
@@ -91,8 +195,8 @@ Backups (from `infra`). Restore replaces all data on the stage in one transactio
 ```bash
 bun run export:dev                                                        # export now (also runs nightly)
 aws s3 ls s3://<BackupBucketName>/exports/ --recursive                     # bucket name is a Pivot-<stage> output
-scripts/ops.sh dev restore exports/2026/12/21/pivot-dev-20261221T190000Z.json
-scripts/ops.sh dev restore ./pivot-dev-20261221T190000Z.json               # a local file is uploaded first
+bun run ops dev restore exports/2026/12/21/pivot-dev-20261221T190000Z.json
+bun run ops dev restore ./pivot-dev-20261221T190000Z.json               # a local file is uploaded first
 ```
 
 For a lost cluster, restore Aurora from its automated backups or final snapshot instead (console or `aws rds restore-db-cluster-to-point-in-time`), or deploy a fresh stack and restore the latest export into it.
@@ -134,4 +238,4 @@ Tests use hand-written fixtures in the documented response shapes (`services/jir
 
 ## License
 
-[MIT](LICENSE)
+[O'Saasy](LICENSE): MIT, plus one condition. Use it, change it, share it and run it for yourself or your company for free. You may not offer it to others as a hosted or managed service that competes with the original. That condition means it is source-available rather than open source as the OSI defines it.

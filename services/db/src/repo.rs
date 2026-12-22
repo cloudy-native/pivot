@@ -18,6 +18,17 @@ pub struct Ctx {
 pub struct Identity {
     pub sub: String,
     pub email: String,
+    /// Cognito's `email_verified`: only a verified address can reclaim a workspace.
+    pub email_verified: bool,
+}
+
+/// Who may get a workspace on first use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SignUps {
+    /// The first account owns the deployment; later ones are refused.
+    OwnerOnly,
+    /// Everyone gets their own. Tests only: many run on one database.
+    Anyone,
 }
 
 impl Identity {
@@ -55,18 +66,77 @@ const CTX_SQL: &str = "SELECT CAST(json_build_object('ws', w.id, 'me', m.id) AS 
   WHERE w.owner_sub = :sub";
 
 /// Find the caller's personal workspace, creating and seeding it on first use
-/// (sign-up creates no rows: the first API call does).
-pub async fn ensure_workspace(db: &Db, who: &Identity) -> Result<Ctx> {
+/// (sign-up creates no rows: the first API call does). A workspace that
+/// already exists keeps working whatever `sign_ups` says.
+pub async fn ensure_workspace(db: &Db, who: &Identity, sign_ups: SignUps) -> Result<Ctx> {
     if let Some(ctx) = db.query(CTX_SQL, &[("sub", p(&who.sub))]).await? {
         return json(Some(ctx));
     }
     let mut tx = db.begin_admin().await?;
-    let r = provision(&mut *tx, who).await;
+    let r = async {
+        if sign_ups == SignUps::OwnerOnly {
+            // Two first sign-ins at once: one waits here, then sees the other's workspace.
+            tx.exec("LOCK TABLE workspaces IN SHARE ROW EXCLUSIVE MODE", &[])
+                .await?;
+            if let Some(ctx) = tx.query(CTX_SQL, &[("sub", p(&who.sub))]).await? {
+                return json(Some(ctx));
+            }
+            if let Some(ctx) = reclaim(&mut *tx, who).await? {
+                return Ok(ctx);
+            }
+            let taken = tx
+                .query(
+                    "SELECT CAST(EXISTS (SELECT 1 FROM workspaces) AS text)",
+                    &[],
+                )
+                .await?;
+            if taken.as_deref() == Some("true") {
+                return Err(Error::Forbidden(OWNED.into()));
+            }
+        }
+        provision(&mut *tx, who).await
+    }
+    .await;
     match finish(tx, r).await {
         // Lost a race with a concurrent first request: use theirs.
         Err(Error::Conflict(_)) => json(db.query(CTX_SQL, &[("sub", p(&who.sub))]).await?),
         r => r,
     }
+}
+
+const OWNED: &str =
+    "This Pivot already has an owner. Pivot is for one person: deploy your own to use it.";
+
+/// The owner with a new Cognito account (data restored into a fresh stack, or
+/// a recreated user): same verified email, new `sub`. Hand the workspace over.
+async fn reclaim(tx: &mut dyn Tx, who: &Identity) -> Result<Option<Ctx>> {
+    if !who.email_verified || who.email.is_empty() {
+        return Ok(None);
+    }
+    let found = tx
+        .query(
+            "SELECT CAST(json_build_object('ws', w.id, 'me', m.id) AS text)
+             FROM workspaces w JOIN members m ON m.workspace_id = w.id AND m.sub = w.owner_sub
+             WHERE lower(m.email) = lower(:email) ORDER BY w.created_at LIMIT 1",
+            &[("email", p(&who.email))],
+        )
+        .await?;
+    if found.is_none() {
+        return Ok(None);
+    }
+    let ctx: Ctx = json(found)?;
+    tx.exec(
+        "UPDATE workspaces SET owner_sub = :sub WHERE id = CAST(:id AS uuid)",
+        &[("sub", p(&who.sub)), ("id", p(ctx.ws))],
+    )
+    .await?;
+    tx.exec(
+        "UPDATE members SET sub = :sub WHERE id = CAST(:id AS uuid)",
+        &[("sub", p(&who.sub)), ("id", p(ctx.me))],
+    )
+    .await?;
+    tracing::info!(ws = %ctx.ws, "owner reclaimed workspace");
+    Ok(Some(ctx))
 }
 
 async fn provision(tx: &mut dyn Tx, who: &Identity) -> Result<Ctx> {
@@ -382,6 +452,7 @@ mod tests {
         let who = Identity {
             sub: "s".into(),
             email: "jane.doe+relay@example.com".into(),
+            email_verified: true,
         };
         assert_eq!(who.display_name(), "Jane Doe");
         assert_eq!(Identity::initials("Jane Doe"), "JD");

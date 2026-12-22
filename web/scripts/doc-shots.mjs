@@ -1,6 +1,6 @@
 /**
- * Retake the docs screenshots (web/public/docs) from the offline demo, light
- * and dark. Used by the in-app Docs page and docs/guide.md. Run it after a
+ * Retake the docs screenshots (docs/images) from the offline demo, light
+ * and dark. Used by docs/*.md, which the website publishes. Run it after a
  * visible UI change:
  *
  *   bun run dev --port 5199                         # in one terminal
@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 
 const { chromium } = createRequire(resolve(process.env.PLAYWRIGHT ?? ".", "node_modules/"))("playwright");
 const URL_ = process.env.PIVOT_URL ?? "http://localhost:5199/";
-const out = fileURLToPath(new URL("../public/docs/", import.meta.url));
+const out = fileURLToPath(new URL("../../docs/images/", import.meta.url));
 mkdirSync(out, { recursive: true });
 
 const project = async (p, name, tab) => {

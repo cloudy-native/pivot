@@ -1,27 +1,24 @@
 ---
-// Every page renders through this layout. Design system: dinsor-design
-// (tokens, base, components) imported as a package and inlined at build.
-import "dinsor-design/dist/dinsor.css";
+// Every page renders through this layout.
 import "../styles/site.css";
-import sans from "dinsor-design/fonts/SourceSans3-Variable.woff2?url";
-import serif from "dinsor-design/fonts/SourceSerif4-Medium.woff2?url";
-import { NAV, FOOTER_NAV, PRODUCT, TAGLINE } from "../config";
+import { NAV, PRODUCT, TAGLINE } from "../config";
+import { REPO_URL } from "../../../site";
 
 interface Props {
   /** Page title without the product suffix. Omit on Home. */
   title?: string;
   description?: string;
-  /** Keep placeholder pages out of search results until they have content. */
   noindex?: boolean;
+  /** Page layout: "landing" or "docs". Others are one plain column. */
+  class?: string;
 }
 
-const { title, description = TAGLINE, noindex = false } = Astro.props;
-const fullTitle = title ? `${title} · ${PRODUCT}` : `${PRODUCT}: work tracking without the busywork`;
+const { title, description = TAGLINE, noindex = false, class: layout } = Astro.props;
+const fullTitle = title ? `${title} · ${PRODUCT}` : `${PRODUCT}: know which projects are serious`;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
-const ogImage = new URL("/og.png", Astro.site).href;
 const path = Astro.url.pathname;
-const current = (href: string) => (path === href ? "page" : undefined);
-const year = new Date().getFullYear();
+// Install is one of the docs, so only the longest match is current.
+const current = [...NAV].filter((n) => path.startsWith(n.href)).sort((a, b) => b.href.length - a.href.length)[0];
 ---
 <!doctype html>
 <html lang="en">
@@ -32,17 +29,14 @@ const year = new Date().getFullYear();
 <meta name="description" content={description}>
 <link rel="canonical" href={canonical}>
 {noindex && <meta name="robots" content="noindex">}
-<meta name="theme-color" content="#F5F4ED">
-<meta name="color-scheme" content="light">
-<link rel="preload" href={sans} as="font" type="font/woff2" crossorigin>
-<link rel="preload" href={serif} as="font" type="font/woff2" crossorigin>
+<meta name="color-scheme" content="light dark">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content={PRODUCT}>
 <meta property="og:title" content={fullTitle}>
 <meta property="og:description" content={description}>
 <meta property="og:url" content={canonical}>
-<meta property="og:image" content={ogImage}>
+<meta property="og:image" content={new URL("/og.png", Astro.site).href}>
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -53,20 +47,23 @@ const year = new Date().getFullYear();
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
-<header class="inner site-header">
-  <a class="wordmark" href="/" aria-current={current("/")}>{PRODUCT}</a>
-  <nav aria-label="Primary">
-    {NAV.map((n) => <a href={n.href} aria-current={current(n.href)}>{n.label}</a>)}
+<header class="top">
+  <a class="brand" href="/">{PRODUCT}</a>
+  <nav aria-label="Site">
+    {NAV.map((n) => <a href={n.href} aria-current={n === current ? (path === n.href ? "page" : "true") : undefined}>{n.label}</a>)}
   </nav>
+  <a class="btn" href={REPO_URL}>Get the code</a>
 </header>
-<main id="content" class="inner">
+<main id="content" class:list={["site", layout]}>
   <slot />
 </main>
-<footer class="inner site-footer">
-  <nav aria-label="Footer" class="row">
-    {FOOTER_NAV.map((n) => <a href={n.href} aria-current={current(n.href)}>{n.label}</a>)}
+<footer class="foot">
+  <nav aria-label="Footer">
+    {NAV.map((n) => <a href={n.href}>{n.label}</a>)}
+    <a href="/privacy/">Privacy</a>
+    <a href={REPO_URL}>Source code (O'Saasy license)</a>
   </nav>
-  <p class="caption">© {year} {PRODUCT}</p>
 </footer>
+<script src="../scripts/copy.ts"></script>
 </body>
 </html>

@@ -1,0 +1,91 @@
+# Install Pivot
+
+Pivot runs in your own AWS account. There is no hosted version and nothing to buy: you deploy it once, open the address it
+prints, and create your account.
+
+## What you need
+
+- An **AWS account**, and the [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)
+  signed in to it with permission to create resources.
+- **[Node.js](https://nodejs.org)** 22 or later and **[Bun](https://bun.sh)**.
+- **[Rust](https://rustup.rs)** and **[cargo-lambda](https://www.cargo-lambda.info/)**, which build the server:
+
+```sh
+brew tap cargo-lambda/cargo-lambda && brew install cargo-lambda   # or: uv tool install cargo-lambda
+rustup target add aarch64-unknown-linux-gnu
+```
+
+## Deploy it
+
+Get the code:
+
+```sh
+git clone https://github.com/cloudy-native/pivot.git
+cd pivot/infra && bun install
+```
+
+Make your settings file, and in it set `RELAY_REGION` to the AWS region nearest you. It has to offer Aurora Serverless v2
+and Cognito:
+
+```sh
+cp .env.example .env
+```
+
+Prepare the account for the AWS CDK, once per account and region:
+
+```sh
+bun run bootstrap
+```
+
+Then deploy. This checks your tools, builds everything and creates the `Pivot-prod` stack:
+
+```sh
+bun run deploy:prod
+```
+
+When it finishes it prints a **WebUrl**. Open it, choose **Create account**, and confirm the code sent to your email. The
+first load after a quiet spell takes about 15 seconds while the database wakes.
+
+Do this straight away: **the first account to sign in owns this Pivot**, and later ones are refused. It starts with example
+projects to look around in, and Home shows what to do first. Then [connect an agent](agents.md).
+
+## Use your own domain
+
+Optional. If the domain's DNS is a hosted zone on Route 53 in the same AWS account, add the address you want to
+`infra/.env` and deploy again:
+
+```sh
+PIVOT_DOMAIN_PROD=pivot.example.com
+```
+
+The certificate and DNS records are made for you. Passkeys are tied to the address, so if you change it later, sign in with
+your password and add a new one.
+
+## Update it
+
+```sh
+git pull
+cd infra && bun install && bun run deploy:prod
+```
+
+Keep your `infra/.env`: the update has to use the same settings. Database changes are applied for you.
+
+## What it costs
+
+Everything bills for use and the database switches off when idle. Expect about $1 a month in fixed costs (storage and two
+secrets) plus roughly $0.09 for each hour the database is awake; the exact price depends on the region. Light use comes to
+a few dollars a month.
+
+## Your data
+
+Aurora keeps 35 days of backups, and a nightly export writes everything as JSON to a bucket in your account. Both are on
+from the start. The [README](../README.md#commands) has the export and restore commands, and
+[how to remove Pivot](../README.md#remove-it).
+
+## Try it without AWS
+
+The app runs in your browser alone, with demo data and no sign-in. Agents can't connect to this version:
+
+```sh
+cd pivot/web && bun install && bun run dev
+```

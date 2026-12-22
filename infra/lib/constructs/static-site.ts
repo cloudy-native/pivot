@@ -1,5 +1,5 @@
-import { CfnOutput, Duration, RemovalPolicy, Stack } from "aws-cdk-lib";
-import { Certificate } from "aws-cdk-lib/aws-certificatemanager";
+import { Duration, RemovalPolicy } from "aws-cdk-lib";
+import { ICertificate } from "aws-cdk-lib/aws-certificatemanager";
 import {
   CachePolicy,
   Distribution,
@@ -20,16 +20,14 @@ import { BlockPublicAccess, Bucket, BucketEncryption, ObjectOwnership } from "aw
 import { BucketDeployment, CacheControl, Source } from "aws-cdk-lib/aws-s3-deployment";
 import { Construct } from "constructs";
 import path from "node:path";
-import { StageConfig } from "../config";
 
 export interface StaticSiteProps {
-  cfg: StageConfig;
   /** Built static site, e.g. website/dist. Hashed assets live in `<assetsDir>/`. */
   siteDir: string;
   /** Folder of content-hashed files, cached for a year. Astro: `_astro`. */
   assetsDir?: string;
-  /** Optional custom domain. The certificate must be in us-east-1. */
-  domain?: { names: string[]; certificateArn: string };
+  /** The certificate must be in us-east-1. */
+  domain: { name: string; certificate: ICertificate };
 }
 
 // Directory URLs: "/about/" and "/about" both serve "/about/index.html".
@@ -53,31 +51,32 @@ export class StaticSite extends Construct {
 
   constructor(scope: Construct, id: string, props: StaticSiteProps) {
     super(scope, id);
-    const { cfg, siteDir, assetsDir = "_astro" } = props;
+    const { siteDir, domain, assetsDir = "_astro" } = props;
 
     this.bucket = new Bucket(this, "Bucket", {
       blockPublicAccess: BlockPublicAccess.BLOCK_ALL,
       encryption: BucketEncryption.S3_MANAGED,
       enforceSSL: true,
       objectOwnership: ObjectOwnership.BUCKET_OWNER_ENFORCED,
-      removalPolicy: cfg.retainData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
-      autoDeleteObjects: !cfg.retainData,
+      // Nothing here that a rebuild from the repo doesn't bring back.
+      removalPolicy: RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
     });
 
-    // OACs and response headers policies are account-global and CDK's default
-    // names ignore the region: name them per stage + region (same rule as Web).
-    const prefix = `pivot-website-${cfg.stage}-${Stack.of(this).region}`;
+    // OACs and response headers policies are account-global: named after the site, one per account.
+    const prefix = domain.name.replaceAll(".", "-");
     const oac = new S3OriginAccessControl(this, "Oac", { originAccessControlName: prefix });
+    const origin = S3BucketOrigin.withOriginAccessControl(this.bucket, { originAccessControl: oac });
 
     const headers = new ResponseHeadersPolicy(this, "Headers", {
       responseHeadersPolicyName: `${prefix}-headers`,
-      comment: `Static site security headers (${cfg.stage})`,
+      comment: `Security headers for ${domain.name}`,
       securityHeadersBehavior: {
-        // No scripts except the speculation-rules hint used for hover prerender.
+        // Script files from the site only, plus the speculation-rules hint used for hover prerender.
         contentSecurityPolicy: {
           contentSecurityPolicy:
             "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
-            "script-src 'inline-speculation-rules'; base-uri 'self'; form-action 'self'; " +
+            "script-src 'self' 'inline-speculation-rules'; base-uri 'self'; form-action 'self'; " +
             "frame-ancestors 'none'; object-src 'none'",
           override: true,
         },
@@ -94,21 +93,29 @@ export class StaticSite extends Construct {
     });
 
     this.distribution = new Distribution(this, "Cdn", {
-      comment: `Pivot website (${cfg.stage})`,
+      comment: `Pivot website (${domain.name})`,
       defaultRootObject: "index.html",
       priceClass: PriceClass.PRICE_CLASS_100,
       httpVersion: HttpVersion.HTTP2_AND_3,
-      domainNames: props.domain?.names,
-      certificate: props.domain
-        ? Certificate.fromCertificateArn(this, "Cert", props.domain.certificateArn)
-        : undefined,
+      domainNames: [domain.name],
+      certificate: domain.certificate,
       defaultBehavior: {
-        origin: S3BucketOrigin.withOriginAccessControl(this.bucket, { originAccessControl: oac }),
+        origin,
         viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         cachePolicy: CachePolicy.CACHING_OPTIMIZED,
         compress: true,
         responseHeadersPolicy: headers,
         functionAssociations: [{ function: rewrite, eventType: FunctionEventType.VIEWER_REQUEST }],
+      },
+      additionalBehaviors: {
+        // Agent Skills index and files: readable by browser-based agents too.
+        "/.well-known/*": {
+          origin,
+          viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+          cachePolicy: CachePolicy.CACHING_OPTIMIZED,
+          compress: true,
+          responseHeadersPolicy: ResponseHeadersPolicy.CORS_ALLOW_ALL_ORIGINS_AND_SECURITY_HEADERS,
+        },
       },
       // Without s3:ListBucket, S3 answers a missing key with 403.
       errorResponses: [403, 404].map((httpStatus) => ({
@@ -140,7 +147,5 @@ export class StaticSite extends Construct {
       memoryLimit: 256,
     });
     pages.node.addDependency(assets);
-
-    new CfnOutput(this, "SiteUrl", { value: `https://${this.distribution.distributionDomainName}` });
   }
 }

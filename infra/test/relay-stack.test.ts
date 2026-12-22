@@ -5,7 +5,8 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { STAGES, Stage } from "../lib/config";
+import { CertStack } from "../lib/cert-stack";
+import { STAGES, Stage, stageDomain } from "../lib/config";
 import { RelayStack } from "../lib/relay-stack";
 
 function fakeDir(file: string): string {
@@ -14,7 +15,7 @@ function fakeDir(file: string): string {
   return dir;
 }
 
-function synth(stage: Stage, region = "us-east-1"): Template {
+function synth(stage: Stage, region = "us-east-1", domainName?: string): Template {
   const app = new App();
   const stack = new RelayStack(app, `Pivot-${stage}`, {
     env: { account: "111111111111", region },
@@ -24,6 +25,7 @@ function synth(stage: Stage, region = "us-east-1"): Template {
     opsCodeDir: fakeDir("bootstrap"),
     importerCodeDir: fakeDir("bootstrap"),
     siteDir: fakeDir("index.html"),
+    domainName,
   });
   return Template.fromStack(stack);
 }
@@ -46,19 +48,6 @@ describe("RelayStack", () => {
     assert.equal(east.length, 2);
     assert.ok(east.includes("pivot-dev-us-east-1-site"));
     for (const n of bkk) assert.ok(!east.includes(n), `${n} collides across regions`);
-  });
-
-  it("publishes agent skills with CORS and never serves a stale copy after a deploy", () => {
-    dev.hasResourceProperties("AWS::CloudFront::Distribution", {
-      DistributionConfig: Match.objectLike({
-        CacheBehaviors: Match.arrayWith([
-          Match.objectLike({ PathPattern: "/.well-known/*", FunctionAssociations: Match.absent() }),
-        ]),
-      }),
-    });
-    dev.hasResourceProperties("Custom::CDKBucketDeployment", {
-      DistributionPaths: Match.arrayWith(["/.well-known/*"]),
-    });
   });
 
   it("runs app Lambdas as Rust on arm64", () => {
@@ -193,7 +182,6 @@ describe("RelayStack", () => {
         CacheBehaviors: [
           Match.objectLike({ PathPattern: "/api/*" }),
           Match.objectLike({ PathPattern: "/mcp" }),
-          Match.objectLike({ PathPattern: "/.well-known/*" }),
         ],
       }),
     });
@@ -217,6 +205,56 @@ describe("RelayStack", () => {
       ExplicitAuthFlows: Match.arrayWith(["ALLOW_USER_SRP_AUTH", "ALLOW_USER_AUTH"]),
     });
     prod.hasResourceProperties("AWS::Cognito::UserPool", { DeletionProtection: "ACTIVE" });
+  });
+
+  it("answers on its CloudFront address without a domain", () => {
+    dev.resourceCountIs("AWS::Route53::RecordSet", 0);
+    dev.hasResourceProperties("AWS::CloudFront::Distribution", {
+      DistributionConfig: Match.objectLike({ Aliases: Match.absent() }),
+    });
+    assert.ok(!dev.toJSON().Parameters.HostedZoneId);
+  });
+
+  it("answers at its own domain in any region, and ties passkeys to it", () => {
+    const t = synth("dev", "ap-southeast-7", "pivot.example.com");
+    t.hasResourceProperties("AWS::CloudFront::Distribution", {
+      DistributionConfig: Match.objectLike({
+        Aliases: ["pivot.example.com"],
+        ViewerCertificate: Match.objectLike({ AcmCertificateArn: { Ref: "CertificateArn" } }),
+      }),
+    });
+    for (const Type of ["A", "AAAA"]) {
+      t.hasResourceProperties("AWS::Route53::RecordSet", {
+        Type,
+        Name: "pivot.example.com.",
+        HostedZoneId: { Ref: "HostedZoneId" },
+      });
+    }
+    t.hasResourceProperties("AWS::Cognito::UserPool", { WebAuthnRelyingPartyID: "pivot.example.com" });
+    const urls = Object.entries(t.findOutputs("*")).filter(([k]) => k.includes("WebUrl"));
+    assert.deepEqual(urls.map(([, o]) => o.Value), ["https://pivot.example.com"]);
+  });
+
+  it("makes the certificate in its own stack, validated in the given zone", () => {
+    const t = Template.fromStack(
+      new CertStack(new App(), "Cert", {
+        env: { account: "111111111111", region: "us-east-1" },
+        domainName: "pivot.example.com",
+      }),
+    );
+    t.hasResourceProperties("AWS::CertificateManager::Certificate", {
+      DomainName: "pivot.example.com",
+      DomainValidationOptions: [{ DomainName: "pivot.example.com", HostedZoneId: { Ref: "HostedZoneId" } }],
+    });
+    t.hasOutput("CertificateArn", {});
+  });
+
+  it("reads each stage's domain from its own setting", () => {
+    const env = { PIVOT_DOMAIN_PROD: " Pivot.Example.com ", PIVOT_DOMAIN_DEV: "none" };
+    assert.equal(stageDomain("prod", env), "pivot.example.com");
+    assert.equal(stageDomain("dev", env), undefined);
+    assert.equal(stageDomain("dev", {}), undefined);
+    assert.throws(() => stageDomain("prod", { PIVOT_DOMAIN_PROD: "https://pivot.example.com" }), /PIVOT_DOMAIN_PROD/);
   });
 
   it("runs the Jira importer from its own queue, with a sealing key the API can read", () => {

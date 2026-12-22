@@ -1,13 +1,26 @@
 # Using Pivot
 
-A tour of the app through the moments you meet most. The screens show the demo workspace that `bun run dev` opens (from
-`web`, no sign-in needed). To connect an agent, see [agents.md](agents.md). The app has the same tour under **Docs**.
+A tour of the app through the moments you meet most. The screens show the demo workspace. To set Pivot up, see
+[Install Pivot](install.md); to connect an agent, see [Connect your agents](agents.md).
+
+## The model
+
+- **Project**: one thing you are making. It has a brief (what and why), rules (standing instructions for agents), an idle
+  window, places and artifacts. Its two-letter badge and colour are yours to pick in its **Project** tab.
+- **Track**: an optional line of work inside a project, such as "Windows build" or "Docs". Tracks can be done, dropped or
+  superseded.
+- **Task** or **Bug**: the work itself, with Done-when checks, a work log and links. It moves *Later → Ready → Doing →
+  Needs you* or *Verify → Done*. *Dropped* asks for a reason or the task that supersedes it.
+- **Milestone**: a dated target, such as 1.4.0.
+- **Place**: where the work lives (a local folder per device, a git remote, a synced folder, a live site). Agents check in
+  by git remote, then by path.
+- **Artifact**: an output worth finding again (a build, doc, video or site), usable as Done-when evidence.
 
 ## Start on Home
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../web/public/docs/home-dark.webp">
-  <img src="../web/public/docs/home-light.webp" alt="Home with Standup, Today, Needs you and Projects">
+  <source media="(prefers-color-scheme: dark)" srcset="images/home-dark.webp">
+  <img src="images/home-light.webp" alt="Home with Standup, Today, Needs you and Projects">
 </picture>
 
 - **Standup** lists projects idle past their window (14 days unless you change it) and paused projects whose wake date has
@@ -20,16 +33,16 @@ A tour of the app through the moments you meet most. The screens show the demo w
 ## Work through a project
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../web/public/docs/tasks-dark.webp">
-  <img src="../web/public/docs/tasks-light.webp" alt="The task list of a project, grouped by track">
+  <source media="(prefers-color-scheme: dark)" srcset="images/tasks-dark.webp">
+  <img src="images/tasks-light.webp" alt="The task list of a project, grouped by track">
 </picture>
 
 Tasks are grouped by **track**, an optional line of work. Drag a row to reorder it or move it to another track. *Later*
 sits at the bottom; tick **Show later and closed** for the rest.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../web/public/docs/board-dark.webp">
-  <img src="../web/public/docs/board-light.webp" alt="The board with one lane per track">
+  <source media="(prefers-color-scheme: dark)" srcset="images/board-dark.webp">
+  <img src="images/board-light.webp" alt="The board with one lane per track">
 </picture>
 
 **Board** shows the same tasks by status. Drag a card to change its status, or between lanes to change its track. Later and
@@ -38,8 +51,8 @@ dropped tasks don't appear here.
 ## Open a task
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../web/public/docs/task-dark.webp">
-  <img src="../web/public/docs/task-light.webp" alt="A task open beside the list, with Done-when checks and fields">
+  <source media="(prefers-color-scheme: dark)" srcset="images/task-dark.webp">
+  <img src="images/task-light.webp" alt="A task open beside the list, with Done-when checks and fields">
 </picture>
 
 The panel holds the status (and *where*, when it needs you), **Done when** checks with their evidence, links to PRs and
@@ -49,8 +62,8 @@ next task with the panel open.
 ## Close work with evidence
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../web/public/docs/evidence-dark.webp">
-  <img src="../web/public/docs/evidence-light.webp" alt="Dialog: close TIDE-1 without evidence for 2 checks?">
+  <source media="(prefers-color-scheme: dark)" srcset="images/evidence-dark.webp">
+  <img src="images/evidence-light.webp" alt="Dialog: close TIDE-1 without evidence for 2 checks?">
 </picture>
 
 A task with Done-when checks closes cleanly once each has evidence: a link, a test run, a note. Without it, Pivot asks
@@ -62,35 +75,51 @@ with its notes, work log, links, blocks and place on Today. Pivot keeps a delete
 ## Tell agents what they need to know
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../web/public/docs/project-dark.webp">
-  <img src="../web/public/docs/project-light.webp" alt="The Project tab with badge, brief, rules and milestones">
+  <source media="(prefers-color-scheme: dark)" srcset="images/project-dark.webp">
+  <img src="images/project-light.webp" alt="The Project tab with badge, brief, rules and milestones">
 </picture>
 
 The **Project** tab holds the brief (what and why) and rules ("never push tags without asking") that every agent session
 reads first. Below are milestones, **places** (where the work lives, which is how an agent finds the project), artifacts and
 past agent sessions.
 
+**Settings → How you work** holds what's true for every project: your priorities, your work style ("small PRs, ask before
+touching CI") and an optional persona. Agents get all three from `checkin` and `standup`.
+
 ## Shelve and revive
 
+A project is always in one stage:
+
+| Stage | Meaning |
+| --- | --- |
+| **Spark** | An idea. Lives on the Ideas page until it won't leave you alone. |
+| **Exploring** | Spikes and prototypes. |
+| **Building** | Real work: tracks, milestones, Today. |
+| **Shipped** | Out in the world and iterating. |
+| **Paused** | Off the list until a wake date or condition. |
+| **Abandoned** | Let go, with a reason, so future you can revive it. |
+| **Retired** | Finished on purpose. Archived. |
+
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../web/public/docs/stage-dark.webp">
-  <img src="../web/public/docs/stage-light.webp" alt="Dialog moving a project to Paused with a reason">
+  <source media="(prefers-color-scheme: dark)" srcset="images/stage-dark.webp">
+  <img src="images/stage-light.webp" alt="Dialog moving a project to Paused with a reason">
 </picture>
 
 Click a project's stage to change it. Pausing needs a wake date or the condition it waits for; abandoning needs a reason.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../web/public/docs/shelf-dark.webp">
-  <img src="../web/public/docs/shelf-light.webp" alt="The Shelf with a paused, an abandoned and a retired project">
+  <source media="(prefers-color-scheme: dark)" srcset="images/shelf-dark.webp">
+  <img src="images/shelf-light.webp" alt="The Shelf with a paused, an abandoned and a retired project">
 </picture>
 
-Shelved projects keep everything and wait on the **Shelf** with that note. **Revive** brings one back.
+Shelved projects keep everything and wait on the **Shelf** with that note. **Revive** brings one back. Deleting a project
+is for mistakes: it can't be undone.
 
 ## Do anything from the keyboard
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../web/public/docs/command-dark.webp">
-  <img src="../web/public/docs/command-light.webp" alt="The command bar showing results for release">
+  <source media="(prefers-color-scheme: dark)" srcset="images/command-dark.webp">
+  <img src="images/command-light.webp" alt="The command bar showing results for release">
 </picture>
 
 `⌘K` (`Ctrl K`) finds tasks and projects and runs actions. `c` makes a task, `⇧P` a project, `s` sets status, `p` priority,
@@ -100,11 +129,14 @@ and `?` lists every shortcut.
 
 ## Connect an agent
 
-<img src="../web/public/docs/connect-light.webp" width="520" alt="Settings with a new token and the command to copy">
+<img src="images/connect-light.webp" width="520" alt="Settings with a new token and the command to copy">
 
 **Settings → Connect an agent (MCP)** makes a token and shows the command to paste. It's shown once. Steps for each client,
-the tools and the ready-made skills are in [agents.md](agents.md).
+the tools and the ready-made skills are in [Connect your agents](agents.md).
 
----
+## Import from Jira
 
-Screenshots come from `web/scripts/doc-shots.mjs`; run it again after a visible change.
+Pivot only reads from Jira. Connect with a site, email and API token, choose projects, run the preview (it writes
+nothing), then import. Epics become projects; stories with children become tracks. Importing again updates what earlier
+imports brought in, or starts fresh if you ask. Tasks keep their Jira keys unless you tick *Give tasks their project's
+key*; the old key still finds the task.

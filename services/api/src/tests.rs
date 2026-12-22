@@ -16,6 +16,7 @@ fn app(url: &str) -> Router {
         db: Db(Arc::new(Pg::new(url))),
         import: None,
         ctx_cache: Default::default(),
+        sign_ups: repo::SignUps::Anyone,
     })
 }
 
@@ -922,6 +923,7 @@ async fn jira_connect_and_start_a_dry_run() {
             connect: fake.connector(),
         }),
         ctx_cache: Default::default(),
+        sign_ups: repo::SignUps::Anyone,
     });
 
     let (s, b) = c.call("GET", "/api/import/jira", None).await;

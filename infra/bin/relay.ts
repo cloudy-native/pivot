@@ -2,9 +2,9 @@
 import { App } from "aws-cdk-lib";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { STAGES } from "../lib/config";
+import { CertStack } from "../lib/cert-stack";
+import { STAGES, stageDomain } from "../lib/config";
 import { RelayStack } from "../lib/relay-stack";
-import { SiteStack } from "../lib/site-stack";
 
 const app = new App();
 const root = path.join(__dirname, "..", "..");
@@ -28,6 +28,14 @@ const env = {
 };
 
 for (const cfg of Object.values(STAGES)) {
+  const domainName = stageDomain(cfg.stage);
+  if (domainName) {
+    new CertStack(app, `Pivot-${cfg.stage}-${env.region}-Cert`, {
+      env: { ...env, region: "us-east-1" },
+      domainName,
+      description: `Pivot ${cfg.stage}: certificate for ${domainName}`,
+    });
+  }
   new RelayStack(app, `Pivot-${cfg.stage}`, {
     env,
     cfg,
@@ -36,24 +44,8 @@ for (const cfg of Object.values(STAGES)) {
     opsCodeDir: lambdaDir("ops"),
     importerCodeDir: lambdaDir("importer"),
     siteDir,
+    domainName,
     terminationProtection: cfg.stage === "prod",
     description: `Pivot ${cfg.stage}: SPA, HTTP API, Rust Lambdas, Aurora Serverless v2, EventBridge, SQS`,
   });
-}
-
-// Marketing website: its own stack per stage, so the app ships without it and vice versa.
-// Skipped (with a note) when website/dist is missing, so app-only synths need no site build.
-const websiteDir = path.join(root, "website", "dist");
-if (existsSync(path.join(websiteDir, "index.html"))) {
-  for (const cfg of Object.values(STAGES)) {
-    new SiteStack(app, `PivotSite-${cfg.stage}`, {
-      env,
-      cfg,
-      siteDir: websiteDir,
-      terminationProtection: cfg.stage === "prod",
-      description: `Pivot website ${cfg.stage}: static Astro site on S3 + CloudFront`,
-    });
-  }
-} else {
-  console.error(`Note: ${websiteDir} not built; PivotSite-* stacks skipped. Run: bun run build:website`);
 }

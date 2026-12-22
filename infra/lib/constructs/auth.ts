@@ -12,7 +12,7 @@ import { StageConfig } from "../config";
 
 export interface AuthProps {
   cfg: StageConfig;
-  /** Host the SPA is served from (CloudFront domain): the passkey relying party. */
+  /** Host the SPA is served from (own domain, else CloudFront's): the passkey relying party. Changing it strands existing passkeys. */
   webDomain: string;
 }
 
