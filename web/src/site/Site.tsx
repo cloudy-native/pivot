@@ -1,5 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { For, Match, Switch } from "solid-js";
+import { resolvedTheme } from "../theme";
 import { AGENT_TOC, AgentDocs } from "./AgentDocs";
 import "./site.css";
 
@@ -113,10 +114,7 @@ function Shot(props: ShotProps) {
   const src = (scheme: "light" | "dark") => `/docs/${props.name}-${scheme}.webp`;
   return (
     <figure class="shot">
-      <picture>
-        <source srcset={src("dark")} media="(prefers-color-scheme: dark)" />
-        <img src={src("light")} alt={`${props.title}. ${props.text}`} width={props.size[0] / 2} height={props.size[1] / 2} loading="lazy" />
-      </picture>
+      <img src={src(resolvedTheme())} alt={`${props.title}. ${props.text}`} width={props.size[0] / 2} height={props.size[1] / 2} loading="lazy" />
       <figcaption>
         <b>{props.title}.</b> {props.text}
       </figcaption>

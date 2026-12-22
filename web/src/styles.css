@@ -11,6 +11,10 @@
   color: var(--fg);
   background: var(--bg);
 }
+/* theme.ts always resolves the setting to one of these. Set on the root only:
+   nested color-scheme flips of light-dark() tokens break in Safari. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; }
