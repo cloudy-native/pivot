@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { applyIssue, applyStage, liveIssues, needsYouByPlace, projectKey, projectShort, pulse, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn } from "../src/data/rules";
+import { applyIssue, applyStage, liveIssues, needsYouByPlace, projectKey, projectShort, pulse, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, EXAMPLE_KEYS, startSteps } from "../src/data/rules";
 import { seed } from "../src/data/seed";
 import type { Issue, Project } from "../src/data/types";
 
@@ -98,4 +98,16 @@ test("a pasted link gets https:// when it's missing; anything else is refused", 
   expect(webUrl("example.com:8080?x=1")).toBe("https://example.com:8080?x=1");
   expect(webUrl("http://localhost:5199/a")).toBe("http://localhost:5199/a");
   for (const bad of ["", "BOOK-12", "fix the thing. later", "example.com is down", "javascript:alert(1)", "/tmp/a.txt", "https://", "1.5"]) expect(webUrl(bad)).toBe(null);
+});
+
+describe("Get started", () => {
+  test("a fresh workspace has every step to do", () => {
+    expect(EXAMPLE_KEYS.toSorted()).toEqual(s.projects.map((p) => p.key).toSorted());
+    expect(startSteps({ tokens: [], me: s.users[0], projects: s.projects })).toEqual({ agent: false, project: false, style: false });
+  });
+  test("a token counts once an agent has used it", () => {
+    const steps = (lastUsedAt: string | null) => startSteps({ tokens: [{ lastUsedAt }], projects: [{ key: "MINE" }], me: { persona: null, priorities: "", workStyle: "Solo" } });
+    expect(steps(null)).toEqual({ agent: false, project: true, style: true });
+    expect(steps("2026-12-22T00:00:00Z").agent).toBe(true);
+  });
 });

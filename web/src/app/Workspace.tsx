@@ -56,7 +56,7 @@ export interface WorkspaceProps {
 export function Workspace(props: WorkspaceProps) {
   const [error, setError] = createSignal<string>();
   onSettled(() => {
-    load().catch((e) => setError(String(e)));
+    load().catch((e) => setError(e instanceof Error ? e.message : String(e)));
     document.title = "Pivot";
   });
   useShortcuts();
@@ -69,7 +69,20 @@ export function Workspace(props: WorkspaceProps) {
         <Waking />
       </Loading>
     </Show>
-    <Show when={db.ready} fallback={<div class="boot">{error() ?? "Loading…"}</div>}>
+    <Show when={db.ready} fallback={
+        <div class="boot">
+          <Show when={error()} fallback="Loading…">
+            {(e) => (
+              <div class="blocked">
+                <p>{e()}</p>
+                <Show when={props.onSignOut}>
+                  <button onClick={() => props.onSignOut?.()}>Sign out</button>
+                </Show>
+              </div>
+            )}
+          </Show>
+        </div>
+      }>
       <div class={{ ws: true, withpanel: !!openId(), navclosed: !navOpen() }} inert={waking() || undefined}>
         <nav class={{ side: true, closed: !navOpen() }} aria-label="App">
           <div class="brandrow">

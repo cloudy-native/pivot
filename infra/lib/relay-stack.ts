@@ -1,4 +1,7 @@
-import { CfnOutput, Fn, Stack, StackProps, Tags } from "aws-cdk-lib";
+import { CfnOutput, CfnParameter, Fn, Stack, StackProps, Tags } from "aws-cdk-lib";
+import { Certificate } from "aws-cdk-lib/aws-certificatemanager";
+import { AaaaRecord, ARecord, HostedZone, RecordTarget } from "aws-cdk-lib/aws-route53";
+import { CloudFrontTarget } from "aws-cdk-lib/aws-route53-targets";
 import { Construct } from "constructs";
 import { StageConfig } from "./config";
 import { Api } from "./constructs/api";
@@ -17,6 +20,11 @@ export interface RelayStackProps extends StackProps {
   opsCodeDir: string;
   importerCodeDir: string;
   siteDir: string;
+  /**
+   * The app's own address, such as pivot.example.com; without it the app
+   * answers on its CloudFront address. Its zone must be on Route 53.
+   */
+  domainName?: string;
 }
 
 /**
@@ -47,7 +55,7 @@ export class RelayStack extends Stack {
 
   constructor(scope: Construct, id: string, props: RelayStackProps) {
     super(scope, id, props);
-    const { cfg } = props;
+    const { cfg, domainName } = props;
     Tags.of(this).add("app", "pivot");
     Tags.of(this).add("stage", cfg.stage);
 
@@ -63,10 +71,34 @@ export class RelayStack extends Stack {
       codeDir: props.workerCodeDir,
       queue: this.events.workQueue,
     });
-    this.web = new Web(this, "Web", { cfg, httpApi: this.api.httpApi });
+    // Parameters, not lookups, so synth needs no AWS credentials (CI). scripts/app.sh finds both.
+    const domain = domainName
+      ? {
+          name: domainName,
+          certificate: Certificate.fromCertificateArn(
+            this,
+            "Cert",
+            new CfnParameter(this, "CertificateArn", {
+              description: `Certificate for ${domainName}, in us-east-1`,
+            }).valueAsString,
+          ),
+        }
+      : undefined;
+    this.web = new Web(this, "Web", { cfg, httpApi: this.api.httpApi, domain });
+    if (domainName) {
+      const zoneId = new CfnParameter(this, "HostedZoneId", {
+        type: "AWS::Route53::HostedZone::Id",
+        description: `Public Route 53 zone that holds ${domainName}`,
+      });
+      // Records use full names (trailing dot), so the zone's own name is never used.
+      const zone = HostedZone.fromHostedZoneAttributes(this, "Zone", { hostedZoneId: zoneId.valueAsString, zoneName: domainName });
+      const target = RecordTarget.fromAlias(new CloudFrontTarget(this.web.distribution));
+      new ARecord(this, "A", { zone, recordName: `${domainName}.`, target });
+      new AaaaRecord(this, "Aaaa", { zone, recordName: `${domainName}.`, target });
+    }
     this.auth = new Auth(this, "Auth", {
       cfg,
-      webDomain: this.web.distribution.distributionDomainName,
+      webDomain: this.web.host,
     });
     this.api.protect(this.auth.userPool, this.auth.client);
     this.web.deploySite(props.siteDir, {

@@ -53,6 +53,10 @@ function SignedOut() {
   return (
     <main class="signedout">
       <h1>Pivot</h1>
+      <p class="lede">
+        One person's AI-agent projects, in one place. Just deployed it? Choose <b>Create account</b>: the first account
+        owns this Pivot.
+      </p>
       <AuthScreens />
       <nav class="footer" aria-label="Help">
         {HELP_LINKS.map((l) => (

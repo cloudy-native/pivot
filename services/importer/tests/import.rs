@@ -44,7 +44,9 @@ async fn env() -> Option<Env> {
             sub: Uuid::new_v4().to_string(),
             // Matches the fixture's Alice, so she maps to this member.
             email: "Alice@Example.com".into(),
+            email_verified: true,
         },
+        repo::SignUps::Anyone,
     )
     .await
     .unwrap();

@@ -24,16 +24,17 @@ git clone https://github.com/cloudy-native/pivot.git
 cd pivot/infra && bun install
 ```
 
-Choose the AWS region nearest you. It has to offer Aurora Serverless v2 and Cognito:
+Make your settings file, and in it set `RELAY_REGION` to the AWS region nearest you. It has to offer Aurora Serverless v2
+and Cognito:
 
 ```sh
-export RELAY_REGION=us-east-1
+cp .env.example .env
 ```
 
 Prepare the account for the AWS CDK, once per account and region:
 
 ```sh
-bunx cdk bootstrap aws://$(aws sts get-caller-identity --query Account --output text)/$RELAY_REGION
+bun run bootstrap
 ```
 
 Then deploy. This checks your tools, builds everything and creates the `Pivot-prod` stack:
@@ -45,7 +46,20 @@ bun run deploy:prod
 When it finishes it prints a **WebUrl**. Open it, choose **Create account**, and confirm the code sent to your email. The
 first load after a quiet spell takes about 15 seconds while the database wakes.
 
-Your account starts with a demo project to look around in. Then [connect an agent](agents.md).
+Do this straight away: **the first account to sign in owns this Pivot**, and later ones are refused. It starts with example
+projects to look around in, and Home shows what to do first. Then [connect an agent](agents.md).
+
+## Use your own domain
+
+Optional. If the domain's DNS is a hosted zone on Route 53 in the same AWS account, add the address you want to
+`infra/.env` and deploy again:
+
+```sh
+PIVOT_DOMAIN_PROD=pivot.example.com
+```
+
+The certificate and DNS records are made for you. Passkeys are tied to the address, so if you change it later, sign in with
+your password and add a new one.
 
 ## Update it
 
@@ -54,7 +68,7 @@ git pull
 cd infra && bun install && bun run deploy:prod
 ```
 
-Use the same `RELAY_REGION` as before. Database changes are applied for you.
+Keep your `infra/.env`: the update has to use the same settings. Database changes are applied for you.
 
 ## What it costs
 
@@ -65,7 +79,8 @@ a few dollars a month.
 ## Your data
 
 Aurora keeps 35 days of backups, and a nightly export writes everything as JSON to a bucket in your account. Both are on
-from the start. The [README](../README.md#commands) has the export and restore commands.
+from the start. The [README](../README.md#commands) has the export and restore commands, and
+[how to remove Pivot](../README.md#remove-it).
 
 ## Try it without AWS
 

@@ -1,5 +1,6 @@
 import { CfnOutput, RemovalPolicy, Stack } from "aws-cdk-lib";
 import { HttpApi } from "aws-cdk-lib/aws-apigatewayv2";
+import { ICertificate } from "aws-cdk-lib/aws-certificatemanager";
 import {
   AllowedMethods,
   CachePolicy,
@@ -24,6 +25,8 @@ import { StageConfig } from "../config";
 export interface WebProps {
   cfg: StageConfig;
   httpApi: HttpApi;
+  /** The app's own address. The certificate must be in us-east-1. */
+  domain?: { name: string; certificate: ICertificate };
 }
 
 // Paths without a file extension are client-side routes: serve index.html.
@@ -35,15 +38,17 @@ const SPA_REWRITE = `function handler(event) {
 
 /**
  * SolidJS SPA on private S3 behind CloudFront (OAC). `/api/*` is proxied to the
- * HTTP API so the browser talks to one origin: no CORS, one cert later.
+ * HTTP API so the browser talks to one origin: no CORS, one certificate.
  */
 export class Web extends Construct {
   readonly bucket: Bucket;
   readonly distribution: Distribution;
+  /** Host people open: the own domain, else CloudFront's. */
+  readonly host: string;
 
   constructor(scope: Construct, id: string, props: WebProps) {
     super(scope, id);
-    const { cfg } = props;
+    const { cfg, domain } = props;
 
     this.bucket = new Bucket(this, "Site", {
       blockPublicAccess: BlockPublicAccess.BLOCK_ALL,
@@ -74,6 +79,7 @@ export class Web extends Construct {
       defaultRootObject: "index.html",
       priceClass: PriceClass.PRICE_CLASS_100,
       httpVersion: HttpVersion.HTTP2_AND_3,
+      ...(domain && { domainNames: [domain.name], certificate: domain.certificate }),
       defaultBehavior: {
         origin: siteOrigin,
         viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
@@ -100,7 +106,8 @@ export class Web extends Construct {
       },
     });
 
-    new CfnOutput(this, "WebUrl", { value: `https://${this.distribution.distributionDomainName}` });
+    this.host = domain?.name ?? this.distribution.distributionDomainName;
+    new CfnOutput(this, "WebUrl", { value: `https://${this.host}` });
   }
 
   /**

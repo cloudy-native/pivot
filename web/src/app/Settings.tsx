@@ -144,7 +144,7 @@ function Agents() {
   const json = () =>
     JSON.stringify({ mcpServers: { pivot: { type: "http", url, headers: { Authorization: `Bearer ${fresh()?.token ?? "<token>"}` } } } }, null, 2);
   return (
-    <section>
+    <section id="agents">
       <h2>Connect an agent (MCP)</h2>
       <p class="muted">
         Agents check in to a project, log work, hand you steps (“needs you on the Windows laptop”), attach evidence and

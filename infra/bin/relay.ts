@@ -2,7 +2,8 @@
 import { App } from "aws-cdk-lib";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { STAGES } from "../lib/config";
+import { CertStack } from "../lib/cert-stack";
+import { STAGES, stageDomain } from "../lib/config";
 import { RelayStack } from "../lib/relay-stack";
 
 const app = new App();
@@ -27,6 +28,14 @@ const env = {
 };
 
 for (const cfg of Object.values(STAGES)) {
+  const domainName = stageDomain(cfg.stage);
+  if (domainName) {
+    new CertStack(app, `Pivot-${cfg.stage}-${env.region}-Cert`, {
+      env: { ...env, region: "us-east-1" },
+      domainName,
+      description: `Pivot ${cfg.stage}: certificate for ${domainName}`,
+    });
+  }
   new RelayStack(app, `Pivot-${cfg.stage}`, {
     env,
     cfg,
@@ -35,6 +44,7 @@ for (const cfg of Object.values(STAGES)) {
     opsCodeDir: lambdaDir("ops"),
     importerCodeDir: lambdaDir("importer"),
     siteDir,
+    domainName,
     terminationProtection: cfg.stage === "prod",
     description: `Pivot ${cfg.stage}: SPA, HTTP API, Rust Lambdas, Aurora Serverless v2, EventBridge, SQS`,
   });

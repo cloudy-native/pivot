@@ -119,6 +119,12 @@ export function go(r: Route) {
   localStorage.setItem(ROUTE_KEY, JSON.stringify(r));
   setCursor(null);
 }
+/** Settings, at the agent tokens. */
+export function openAgentSettings() {
+  go({ view: "settings" });
+  // Let the view render first.
+  setTimeout(() => document.getElementById("agents")?.scrollIntoView({ block: "start" }));
+}
 export type ProjectTab = "work" | "board" | "about";
 /** The project tab last shown; switching projects keeps it. */
 let lastTab: ProjectTab = savedRoute?.view === "project" ? savedRoute.tab : "work";
