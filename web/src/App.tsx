@@ -3,6 +3,7 @@ import { getCurrentUser, signOut } from "aws-amplify/auth";
 import { createSignal, lazy, Loading, Match, onSettled, Switch } from "solid-js";
 import { AuthScreens } from "./auth/AuthScreens";
 import { HELP_LINKS } from "./links";
+import { ROUTE_KEY } from "./routeKey";
 
 type Session = { state: "loading" } | { state: "signedOut" } | { state: "signedIn"; email: string };
 
@@ -20,7 +21,13 @@ export function App() {
   onSettled(() => {
     refresh();
     return Hub.listen("auth", ({ payload }) => {
-      if (payload.event === "signedIn" || payload.event === "signedOut") refresh();
+      if (payload.event === "signedIn") refresh();
+      // The next person to sign in here may be someone else. Starting the page over drops everything this account
+      // had loaded: projects, undo history, open panels.
+      if (payload.event === "signedOut") {
+        localStorage.removeItem(ROUTE_KEY);
+        location.reload();
+      }
     });
   });
 
@@ -54,8 +61,8 @@ function SignedOut() {
     <main class="signedout">
       <h1>Pivot</h1>
       <p class="lede">
-        One person's AI-agent projects, in one place. Just deployed it? Choose <b>Create account</b>: the first account
-        owns this Pivot.
+        One person's AI-agent projects, in one place. New here? Choose <b>Create account</b>: you get a workspace of your
+        own, which no other account can see.
       </p>
       <AuthScreens />
       <nav class="footer" aria-label="Help">

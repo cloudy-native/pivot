@@ -18,17 +18,9 @@ pub struct Ctx {
 pub struct Identity {
     pub sub: String,
     pub email: String,
-    /// Cognito's `email_verified`: only a verified address can reclaim a workspace.
+    /// Cognito's `email_verified`. An unverified address is never stored, so
+    /// nobody can plant a workspace under someone else's.
     pub email_verified: bool,
-}
-
-/// Who may get a workspace on first use.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SignUps {
-    /// The first account owns the deployment; later ones are refused.
-    OwnerOnly,
-    /// Everyone gets their own. Tests only: many run on one database.
-    Anyone,
 }
 
 impl Identity {
@@ -65,36 +57,19 @@ const CTX_SQL: &str = "SELECT CAST(json_build_object('ws', w.id, 'me', m.id) AS 
   FROM workspaces w JOIN members m ON m.workspace_id = w.id AND m.sub = w.owner_sub
   WHERE w.owner_sub = :sub";
 
-/// Find the caller's personal workspace, creating and seeding it on first use
-/// (sign-up creates no rows: the first API call does). A workspace that
-/// already exists keeps working whatever `sign_ups` says.
-pub async fn ensure_workspace(db: &Db, who: &Identity, sign_ups: SignUps) -> Result<Ctx> {
+/// Find the caller's own workspace, creating and seeding it on first use
+/// (sign-up creates no rows: the first API call does). Every account gets its
+/// own; nobody is ever let into a workspace that belongs to another account.
+pub async fn ensure_workspace(db: &Db, who: &Identity) -> Result<Ctx> {
     if let Some(ctx) = db.query(CTX_SQL, &[("sub", p(&who.sub))]).await? {
         return json(Some(ctx));
     }
     let mut tx = db.begin_admin().await?;
     let r = async {
-        if sign_ups == SignUps::OwnerOnly {
-            // Two first sign-ins at once: one waits here, then sees the other's workspace.
-            tx.exec("LOCK TABLE workspaces IN SHARE ROW EXCLUSIVE MODE", &[])
-                .await?;
-            if let Some(ctx) = tx.query(CTX_SQL, &[("sub", p(&who.sub))]).await? {
-                return json(Some(ctx));
-            }
-            if let Some(ctx) = reclaim(&mut *tx, who).await? {
-                return Ok(ctx);
-            }
-            let taken = tx
-                .query(
-                    "SELECT CAST(EXISTS (SELECT 1 FROM workspaces) AS text)",
-                    &[],
-                )
-                .await?;
-            if taken.as_deref() == Some("true") {
-                return Err(Error::Forbidden(OWNED.into()));
-            }
+        match claim_released(&mut *tx, who).await? {
+            Some(ctx) => Ok(ctx),
+            None => provision(&mut *tx, who).await,
         }
-        provision(&mut *tx, who).await
     }
     .await;
     match finish(tx, r).await {
@@ -104,39 +79,81 @@ pub async fn ensure_workspace(db: &Db, who: &Identity, sign_ups: SignUps) -> Res
     }
 }
 
-const OWNED: &str =
-    "This Pivot already has an owner. Pivot is for one person: deploy your own to use it.";
+/// `owner_sub` of a workspace waiting for its owner's new account. Never a
+/// Cognito `sub`, which is a bare UUID.
+const RELEASED: &str = "released:";
 
-/// The owner with a new Cognito account (data restored into a fresh stack, or
-/// a recreated user): same verified email, new `sub`. Hand the workspace over.
-async fn reclaim(tx: &mut dyn Tx, who: &Identity) -> Result<Option<Ctx>> {
+/// Take over a workspace the operator released (`release_workspaces`): same
+/// verified email, new `sub`. Matching on email alone is not enough: an
+/// address can pass to someone else while the old account still exists.
+async fn claim_released(tx: &mut dyn Tx, who: &Identity) -> Result<Option<Ctx>> {
     if !who.email_verified || who.email.is_empty() {
         return Ok(None);
     }
     let found = tx
         .query(
-            "SELECT CAST(json_build_object('ws', w.id, 'me', m.id) AS text)
-             FROM workspaces w JOIN members m ON m.workspace_id = w.id AND m.sub = w.owner_sub
-             WHERE lower(m.email) = lower(:email) ORDER BY w.created_at LIMIT 1",
-            &[("email", p(&who.email))],
+            "UPDATE workspaces SET owner_sub = :sub
+             WHERE starts_with(owner_sub, :released) AND id = (
+               SELECT w.id FROM workspaces w JOIN members m ON m.workspace_id = w.id AND m.sub = w.owner_sub
+               WHERE starts_with(w.owner_sub, :released) AND lower(m.email) = lower(:email)
+               ORDER BY w.created_at LIMIT 1)
+             RETURNING CAST(id AS text)",
+            &[
+                ("sub", p(&who.sub)),
+                ("email", p(&who.email)),
+                ("released", p(RELEASED)),
+            ],
         )
         .await?;
-    if found.is_none() {
-        return Ok(None);
+    let Some(ws) = found else { return Ok(None) };
+    let me = tx
+        .query(
+            "UPDATE members SET sub = :sub
+             WHERE workspace_id = CAST(:ws AS uuid) AND starts_with(sub, :released)
+             RETURNING CAST(json_build_object('ws', workspace_id, 'me', id) AS text)",
+            &[
+                ("sub", p(&who.sub)),
+                ("ws", p(&ws)),
+                ("released", p(RELEASED)),
+            ],
+        )
+        .await?;
+    tracing::info!(ws, "released workspace claimed");
+    Ok(Some(json(me)?))
+}
+
+/// Let the owner of the workspace signed up with `email` (or every owner, if
+/// `None`) back in with a new account. For the operator, after restoring a
+/// backup into a fresh stack, where every account is new: the next sign-in
+/// with that verified email takes the workspace. Returns how many.
+pub async fn release_workspaces(db: &Db, email: Option<&str>) -> Result<u64> {
+    let mut tx = db.begin_admin().await?;
+    let r = async {
+        let ids: Value = json(
+            tx.query(
+                "WITH w AS (
+                   SELECT w.id, w.owner_sub FROM workspaces w
+                   JOIN members m ON m.workspace_id = w.id AND m.sub = w.owner_sub
+                   WHERE m.email <> '' AND (CAST(:email AS text) IS NULL OR lower(m.email) = lower(:email))
+                 ), mem AS (
+                   UPDATE members m SET sub = CAST(:released AS text) || w.id FROM w
+                   WHERE m.workspace_id = w.id AND m.sub = w.owner_sub
+                 ), upd AS (
+                   UPDATE workspaces x SET owner_sub = CAST(:released AS text) || w.id FROM w WHERE x.id = w.id
+                   RETURNING x.id
+                 )
+                 SELECT CAST(COALESCE(json_agg(id), '[]') AS text) FROM upd",
+                &[
+                    ("email", email.map(str::to_owned)),
+                    ("released", p(RELEASED)),
+                ],
+            )
+            .await?,
+        )?;
+        Ok(ids.as_array().map_or(0, Vec::len) as u64)
     }
-    let ctx: Ctx = json(found)?;
-    tx.exec(
-        "UPDATE workspaces SET owner_sub = :sub WHERE id = CAST(:id AS uuid)",
-        &[("sub", p(&who.sub)), ("id", p(ctx.ws))],
-    )
-    .await?;
-    tx.exec(
-        "UPDATE members SET sub = :sub WHERE id = CAST(:id AS uuid)",
-        &[("sub", p(&who.sub)), ("id", p(ctx.me))],
-    )
-    .await?;
-    tracing::info!(ws = %ctx.ws, "owner reclaimed workspace");
-    Ok(Some(ctx))
+    .await;
+    finish(tx, r).await
 }
 
 async fn provision(tx: &mut dyn Tx, who: &Identity) -> Result<Ctx> {
@@ -156,7 +173,10 @@ async fn provision(tx: &mut dyn Tx, who: &Identity) -> Result<Ctx> {
             &[
                 ("ws", p(ws)),
                 ("sub", p(&who.sub)),
-                ("email", p(&who.email)),
+                (
+                    "email",
+                    Some(who.email.clone()).filter(|e| who.email_verified && !e.is_empty()),
+                ),
                 ("initials", p(Identity::initials(&name))),
                 ("name", p(name)),
             ],

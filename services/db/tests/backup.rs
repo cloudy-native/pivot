@@ -32,9 +32,7 @@ async fn export_restore_round_trip() {
             email: email.into(),
             email_verified: true,
         };
-        repo::ensure_workspace(&db, &who, repo::SignUps::Anyone)
-            .await
-            .unwrap();
+        repo::ensure_workspace(&db, &who).await.unwrap();
     }
 
     let (before, counts) = backup::export(&db).await.unwrap();
@@ -58,7 +56,6 @@ async fn export_restore_round_trip() {
             email: "c@example.com".into(),
             email_verified: true,
         },
-        repo::SignUps::Anyone,
     )
     .await
     .unwrap();
@@ -76,10 +73,10 @@ async fn export_restore_round_trip() {
     let _ = db::Backend::query(&admin, &format!("DROP DATABASE {name} WITH (FORCE)"), &[]).await;
 }
 
-/// As deployed: the first account owns the database. Others are refused, and
-/// the owner gets back in with a new Cognito account on the same email.
+/// Every account gets its own workspace, and one is only ever handed to a new
+/// account after the operator releases it (a restore into a fresh stack).
 #[tokio::test(flavor = "current_thread")]
-async fn first_account_owns_the_deployment() {
+async fn each_account_owns_one_workspace() {
     let Ok(url) = std::env::var("RELAY_TEST_PG") else {
         return;
     };
@@ -91,29 +88,38 @@ async fn first_account_owns_the_deployment() {
         email: email.into(),
         email_verified,
     };
-    let enter =
-        async |w: &repo::Identity| repo::ensure_workspace(&db, w, repo::SignUps::OwnerOnly).await;
+    let enter = async |w: &repo::Identity| repo::ensure_workspace(&db, w).await.unwrap();
 
-    // Two first sign-ins at once: exactly one wins.
+    // Two at once get one each; one account's parallel first calls share one.
     let (a, b) = (who("a@example.com", true), who("b@example.com", true));
-    let (ra, rb) = tokio::join!(enter(&a), enter(&b));
-    let (owner, ctx, other) = match (ra, rb) {
-        (Ok(c), Err(db::Error::Forbidden(_))) => (a, c, b),
-        (Err(db::Error::Forbidden(_)), Ok(c)) => (b, c, a),
-        r => panic!("{r:?}"),
-    };
-    assert_eq!(enter(&owner).await.unwrap(), ctx);
-    assert!(matches!(enter(&other).await, Err(db::Error::Forbidden(_))));
+    let (ca, cb, ca2) = tokio::join!(enter(&a), enter(&b), enter(&a));
+    assert_ne!(ca.ws, cb.ws);
+    assert_eq!(ca, ca2);
 
-    // Same email, new sub: only a verified address gets the workspace back.
-    let unverified = who(&owner.email, false);
-    assert!(matches!(
-        enter(&unverified).await,
-        Err(db::Error::Forbidden(_))
-    ));
-    let again = who(&owner.email.to_uppercase(), true);
-    assert_eq!(enter(&again).await.unwrap(), ctx);
-    assert!(matches!(enter(&owner).await, Ok(c) if c == ctx));
+    // The same address on a new account is not enough to get in.
+    let heir = who("a@example.com", true);
+    let ch = enter(&heir).await;
+    assert_ne!(ch.ws, ca.ws);
+    assert_eq!(enter(&a).await, ca, "the owner keeps their workspace");
+
+    // An unverified address is not kept, so it can't be released to anyone.
+    enter(&who("b@example.com", false)).await;
+    let n = repo::release_workspaces(&db, Some("B@example.com")).await;
+    assert_eq!(n.unwrap(), 1);
+
+    // Released: an unverified or different address still gets its own.
+    assert_ne!(enter(&who("b@example.com", false)).await.ws, cb.ws);
+    assert_ne!(enter(&who("c@example.com", true)).await.ws, cb.ws);
+    // The verified one takes it, once, even with two first calls at a time.
+    let back = who("B@EXAMPLE.com", true);
+    let (r1, r2) = tokio::join!(enter(&back), enter(&back));
+    assert_eq!((r1, r2), (cb, cb));
+    assert_ne!(enter(&who("b@example.com", true)).await.ws, cb.ws);
+    assert_eq!(enter(&a).await, ca, "others are untouched");
+
+    // Everyone, after a restore into a fresh stack.
+    assert!(repo::release_workspaces(&db, None).await.unwrap() >= 4);
+    assert_eq!(enter(&who("b@example.com", true)).await, cb);
 
     let admin = Pg::new(&url);
     let _ = db::Backend::query(&admin, &format!("DROP DATABASE {name} WITH (FORCE)"), &[]).await;

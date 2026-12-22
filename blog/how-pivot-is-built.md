@@ -68,13 +68,14 @@ written badly. There are four layers.
    can't point at another workspace's project, even by accident.
 4. **Secrets are tied to their workspace.** A stored Jira token copied into another workspace won't decrypt.
 
-[A test](../services/api/src/tests.rs) signs in as two people and has one try to read, change, comment on and delete the
-other's work. It runs against a real Postgres on every pull request.
+[Tests](../services/api/src/tests/tenancy.rs) set one workspace against another. The attacker tries every app route that takes
+an id, and every MCP tool, with the other's ids. Nothing may come back and nothing may change. They run against a real
+Postgres on every pull request.
 
 ## What this doesn't cover
 
 - **Some code has to work across workspaces.** Looking up a sign-in or token, creating a workspace, migrations, backups and
-  resetting demo data all run as the database owner, which row-level security doesn't limit. The API holds that access and gives it up at
+  handing a restored workspace back to its owner all run as the database owner, which row-level security doesn't limit. The API holds that access and gives it up at
   the start of each workspace transaction. I keep that list short.
 - **Whoever runs the AWS account can read everything in it.** That's the point when it's your account. If you use
   someone else's Pivot, you're trusting them.

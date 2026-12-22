@@ -23,6 +23,7 @@ import type {
   User,
 } from "../data/types";
 import { isOpen } from "../data/types";
+import { ROUTE_KEY } from "../routeKey";
 import { createHistory, offScreen, type Gate, type HistoryAction, type HistoryEntry } from "./history";
 
 /**
@@ -102,7 +103,6 @@ export type Route =
   | { view: "import" }
   | { view: "security" };
 
-const ROUTE_KEY = "pivot.route";
 const savedRoute = (() => {
   try {
     const r = JSON.parse(localStorage.getItem(ROUTE_KEY) ?? "") as Route | { view: "site" };
