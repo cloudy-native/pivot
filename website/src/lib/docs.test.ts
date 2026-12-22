@@ -8,6 +8,10 @@ describe("docs links", () => {
     expect(siteLink("../README.md#commands")).toEndWith("/blob/main/README.md#commands");
     expect(siteLink("https://bun.sh")).toBe("https://bun.sh");
   });
+  test("work from the blog folder too", () => {
+    expect(siteLink("../docs/install.md", "blog")).toBe("/docs/install/");
+    expect(siteLink("../LICENSE", "blog")).toEndWith("/blob/main/LICENSE");
+  });
   test("fail the build when the file is gone", () => {
     expect(() => siteLink("nope.md")).toThrow("missing file");
   });
