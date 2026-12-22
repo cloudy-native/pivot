@@ -48,9 +48,9 @@ export function App() {
   );
 }
 
-/** Signed out: the site's nav over the public pages and the sign-in card. */
+/** Signed out: the home page first, with the site's nav and Sign in above it. */
 function PublicShell() {
-  const [page, setPage] = createSignal<SitePage | "signin">("signin");
+  const [page, setPage] = createSignal<SitePage | "signin">("overview");
   const go = (p: SitePage | "signin") => {
     setPage(p);
     window.scrollTo(0, 0);

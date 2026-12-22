@@ -1,6 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, Match, onSettled, Switch } from "solid-js";
 import { AGENT_TOC, AgentDocs } from "./AgentDocs";
+import { Landing } from "./Landing";
 import "./site.css";
 
 /**
@@ -17,10 +18,10 @@ export const SITE_NAV: { page: SitePage; label: string }[] = [
 
 export function SitePages(props: { page: SitePage; go: (p: SitePage) => void; signedIn?: boolean }) {
   return (
-    <article class={{ site: true, withtoc: props.page === "docs" }}>
+    <article class={{ site: true, withtoc: props.page === "docs", landing: props.page === "overview" }}>
       <Switch>
         <Match when={props.page === "overview"}>
-          <Overview go={props.go} />
+          <Landing go={props.go} />
         </Match>
         <Match when={props.page === "docs"}>
           <Docs />
@@ -45,53 +46,6 @@ export function SitePages(props: { page: SitePage; go: (p: SitePage) => void; si
         </For>
       </footer>
     </article>
-  );
-}
-
-/** The same three projects before and after Pivot: what the landing page is about. */
-const MODES = [
-  { folder: "synth-test-2", mode: "Experiment", tone: "try", name: "Granular synth", now: "Two prototypes in. Pick one by Friday or let it go." },
-  { folder: "new-idea-FINAL", mode: "Late-night idea", tone: "nap", name: "Podcast for cats", now: "Abandoned: no cat finished an episode." },
-  { folder: "client-app", mode: "Actual deadline", tone: "due", name: "Booking site", now: "Due Thursday. One step needs you, on the Mac." },
-];
-
-function Overview(props: { go: (p: SitePage) => void }) {
-  return (
-    <>
-      <p class="overline">For one person and their AI agents</p>
-      <h1>Not every project is serious. Know which ones are.</h1>
-      <p class="lede">
-        You have an experiment, a late-night idea that went nowhere and something due on Thursday. In a list of agent
-        sessions they all look the same.
-      </p>
-      <div class="modes">
-        <div class="mixed" aria-label="Without Pivot">
-          <For each={[MODES[1], MODES[2], MODES[0]]}>{(m) => <code>{m.folder}</code>}</For>
-        </div>
-        <ul aria-label="With Pivot">
-          <For each={MODES}>
-            {(m) => (
-              <li class={`mode-${m.tone}`}>
-                <span class="modetag">{m.mode}</span>
-                <b>{m.name}</b>
-                <span>{m.now}</span>
-              </li>
-            )}
-          </For>
-        </ul>
-      </div>
-      <section class="workstyle">
-        <h2>Tell Pivot how you work. Your agents read it.</h2>
-        <blockquote>Small PRs. One question at a time. Ask before touching CI. No calls before ten.</blockquote>
-        <p>Write it once in Settings. Every agent gets it when it checks in, whichever project it's on.</p>
-      </section>
-      <div class="row">
-        <button onClick={() => props.go("docs")}>Read the docs</button>
-        <button class="ghost" onClick={() => props.go("about")}>
-          Why it exists
-        </button>
-      </div>
-    </>
   );
 }
 

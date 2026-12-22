@@ -13,30 +13,6 @@
 .site details pre { margin: 6px 0; }
 .site pre { font-size: 12px; background: var(--hover, var(--card)); padding: 10px; border-radius: 6px; white-space: pre-wrap; word-break: break-all; }
 .site .row { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0 12px; }
-/* Landing page: the same projects as one grey pile, then each in its own mode. */
-.modes { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 28px; align-items: center; margin: 28px 0; }
-.mixed { display: grid; gap: 10px; }
-.mixed code { padding: 8px 10px; border: 1px dashed color-mix(in srgb, var(--fg) 25%, transparent); border-radius: 6px; color: var(--muted); font-size: 12px; }
-.mixed code:nth-child(1) { rotate: -3deg; }
-.mixed code:nth-child(2) { rotate: 2deg; translate: 10px; }
-.mixed code:nth-child(3) { rotate: -1deg; translate: -4px; }
-.site .modes ul { list-style: none; margin: 0; padding: 0; gap: 10px; }
-.site .modes li { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 0 14px; align-items: baseline; padding: 12px 14px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
-.site .modes li > span:last-child { grid-column: 2; color: var(--muted); font-size: 14px; }
-.modetag { font-size: 12px; font-weight: 700; color: var(--tone); }
-.mode-try { --tone: light-dark(#5f3dc4, #d0bfff); }
-.mode-nap { --tone: var(--muted); }
-.mode-nap b { color: var(--muted); }
-.mode-due { --tone: light-dark(#b34700, #ffc27a); }
-.site .modes .mode-due { border-color: var(--tone); }
-.site .workstyle { border-top: 1px solid var(--line); padding-top: 4px; margin-bottom: 24px; }
-.site .workstyle blockquote { margin: 12px 0; font-size: 18px; line-height: 1.5; padding: 14px 18px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 12%, transparent); }
-@media (max-width: 640px) {
-  .modes { grid-template-columns: minmax(0, 1fr); }
-  .mixed { justify-content: start; }
-  .site .modes li { grid-template-columns: minmax(0, 1fr); }
-  .site .modes li > span:last-child { grid-column: 1; }
-}
 .site details { border-bottom: 1px solid var(--line); padding: 10px 0; }
 .site summary { cursor: pointer; font-weight: 600; }
 .site details p { margin: 6px 0 0; color: var(--muted); }
@@ -67,3 +43,5 @@
 .public > main { display: grid; place-items: start center; padding: 24px; }
 .public > main.auth { place-items: center; }
 .public button.ghost, .site button.ghost { background: none; color: var(--fg); border: 1px solid color-mix(in srgb, var(--fg) 25%, transparent); }
+.public > header button { white-space: nowrap; flex: none; }
+@media (max-width: 480px) { .public > header { padding: 12px 16px; gap: 12px; } .public > header nav { gap: 12px; } }

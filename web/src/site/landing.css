@@ -1,0 +1,78 @@
+/* Home page only. The rest of the site and the app stay plain (site.css, app.css). */
+.site.landing {
+  --try: #dccfff; --try-ink: #2c1763;
+  --night: #0d1233; --night-ink: #cdd6ff;
+  --due: #ff7043; --due-ink: #2b0b00;
+  max-width: 1180px; padding: 40px 0 48px; line-height: 1.5;
+}
+.site.landing h1 { font-size: clamp(38px, 6.2vw, 82px); line-height: 1; letter-spacing: -0.045em; font-weight: 800; margin: 0; text-wrap: balance; }
+.site.landing h2 { font-size: clamp(26px, 3vw, 40px); line-height: 1.08; letter-spacing: -0.03em; margin: 0 0 12px; text-wrap: balance; }
+.site.landing p { font-size: 17px; margin: 0; max-width: 46ch; }
+.site.landing section { margin-top: 88px; }
+
+.hero { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 40px; align-items: end; }
+.site.landing .hero .row { margin: 20px 0 0; }
+
+/* Three look-alike folders, each opening into its own mood. */
+.site.landing .modes { list-style: none; margin: 56px 0 0; padding: 0; display: flex; gap: 14px; }
+.site.landing .modes li { flex: 1 1 0; min-width: 0; display: grid; grid-template-rows: auto 1fr; gap: 10px; }
+.site.landing .modes code { font-size: 13px; color: var(--muted); border: 1px dashed color-mix(in srgb, var(--fg) 30%, transparent); border-radius: 6px; padding: 7px 10px; justify-self: start; }
+.poster { position: relative; overflow: hidden; border-radius: 18px; padding: 20px 22px 22px; min-height: 320px; display: flex; flex-direction: column; }
+.poster > * { position: relative; }
+.poster .mode { font-weight: 600; }
+.poster .big { margin: auto 0; font-weight: 800; letter-spacing: -0.05em; line-height: 1; font-size: clamp(40px, 5.4vw, 76px); white-space: nowrap; }
+.poster b { font-size: 18px; }
+.poster.try { color: var(--try-ink); background: radial-gradient(circle, rgb(44 23 99 / .22) 1.2px, transparent 1.4px) 0 0 / 16px 16px, var(--try); }
+.poster.try .big { font-style: italic; font-weight: 500; rotate: -5deg; transform-origin: left; }
+.poster.night { color: var(--night-ink); background: var(--night); }
+.poster.night::before { content: ""; position: absolute; width: 68px; height: 68px; border-radius: 50%; right: 24px; top: 20px; box-shadow: inset -16px 6px 0 0 #f4e9bd; rotate: 20deg; }
+.poster.night .big { font-weight: 200; font-variant-numeric: tabular-nums; opacity: .9; }
+.poster.due { color: var(--due-ink); background: var(--due); }
+
+.fast { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 48px; align-items: center; }
+.site.landing .fast h2 { font-size: clamp(38px, 5vw, 66px); letter-spacing: -0.045em; line-height: 1; }
+.cells { display: grid; grid-template-columns: repeat(24, 1fr); touch-action: pan-y; cursor: crosshair; }
+.cells i { aspect-ratio: 1; padding: 2px; background: color-mix(in srgb, var(--fg) 13%, transparent) content-box; }
+.cells i.on { background-color: light-dark(#6a3df0, #b79cff); }
+.cells i.on:nth-child(7n + 3) { background-color: var(--due); }
+.readout { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; min-height: 44px; font-variant-numeric: tabular-nums; }
+.readout button { flex: none; }
+
+.tech { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 14px; }
+.tech > div { border-radius: 18px; padding: 28px; }
+.sleep { background: var(--night); }
+.site.landing .sleep h2, .site.landing .sleep p { color: var(--night-ink); }
+.sleep figure { margin: 32px 0 0; }
+.sleep svg { display: block; width: 100%; height: auto; }
+.sleep .awake { fill: #f4e9bd; }
+.sleep .asleep { fill: #56619c; }
+.sleep figcaption { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 13px; color: #a5b0e6; }
+.rust { background: #a63d14; display: flex; flex-direction: column; justify-content: flex-end; }
+.site.landing .rust h2 { color: #fff; font-size: clamp(34px, 4vw, 54px); line-height: 1; }
+.site.landing .rust p { color: #ffe9de; }
+
+.drive { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; }
+.site.landing .drive ol { list-style: none; margin: 20px 0 0; padding: 0; gap: 0; }
+.site.landing .drive ol li { padding: 11px 0; border-top: 1px solid var(--line); }
+.drive ol code { display: inline-block; min-width: 104px; font-weight: 700; }
+.site.landing .drive .say { width: fit-content; padding: 9px 16px; border-radius: 18px 18px 18px 4px; background: var(--try); color: var(--try-ink); margin: 0 0 8px; }
+.site.landing .drive .say:nth-of-type(1) { margin-top: 20px; }
+.drive .copyblock { margin-top: 18px; }
+
+.site.landing .style blockquote { margin: 20px 0; font-size: clamp(22px, 2.8vw, 36px); line-height: 1.3; letter-spacing: -0.02em; padding-left: 22px; border-left: 5px solid var(--due); max-width: 26em; }
+
+.price { display: flex; align-items: center; gap: 36px; border-radius: 18px; padding: 24px 40px; color: var(--due-ink); background: var(--due); }
+.price .dollar { font-size: clamp(110px, 21vw, 270px); line-height: .9; font-weight: 800; letter-spacing: -0.07em; padding-right: .06em; }
+.site.landing .price p { color: inherit; }
+
+@media (max-width: 760px) {
+  .site.landing { padding-top: 12px; }
+  .site.landing section { margin-top: 60px; }
+  .hero, .fast, .tech, .drive { grid-template-columns: minmax(0, 1fr); }
+  .hero, .fast, .drive { gap: 28px; }
+  .site.landing .modes { flex-direction: column; gap: 22px; margin-top: 36px; }
+  .poster { min-height: 210px; }
+  .poster .big { font-size: 60px; }
+  .cells { grid-template-columns: repeat(16, 1fr); }
+  .price { flex-direction: column; align-items: flex-start; gap: 12px; padding: 24px; }
+}
