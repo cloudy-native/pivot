@@ -124,6 +124,9 @@ sequenceDiagram
   the keys). An open tab that is only waiting never wakes the database.
 - **Failure is harmless.** The write is already saved. Announcing it gets 2 seconds at most, and an error is only logged.
 - **Typing is safe.** New data is merged by id, and a half-typed field keeps its text (`web/src/app/typing.ts`).
+- **Changes are shown, not just applied.** If every new or moved task is out of sight, the page scrolls to the latest one
+  before it animates (`web/src/app/motion.ts`). It stays put while you type, drag or have a dialog open, and it never leaves
+  the view you are in.
 
 Every write path has to announce its change. REST does it in one middleware (`services/api/src/live.rs`), MCP after any tool
 outside `READ_ONLY`, and the importer after each step.
