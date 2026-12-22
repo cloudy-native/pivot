@@ -3,10 +3,11 @@ import type { DayPlan, Issue } from "../data/types";
 /**
  * Motion for changes that arrive from elsewhere (an agent, another device): a
  * new task lands with a splash, a moved one whooshes to its new place, and the
- * rows around them slide aside. Your own changes don't animate; you made them.
+ * rows around them slide aside. When all of it is out of sight, the page first
+ * scrolls to the latest change. Your own changes don't animate; you made them.
  *
  * Everything runs on the Web Animations API and cleans up after itself, so
- * layout, clicks and typing are never affected.
+ * clicks and typing are never affected.
  */
 
 interface State {
@@ -44,6 +45,10 @@ function measure(): Rects {
   return out;
 }
 
+/** The same elements, where they are now. */
+const measureFrom = (rects: Rects): Rects =>
+  new Map([...rects].map(([id, xs]) => [id, xs.map(({ el }) => ({ el, r: el.getBoundingClientRect() }))]));
+
 const centre = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
 
 /** On screen and not under the task panel or a dialog. */
@@ -53,6 +58,38 @@ function inSight({ el, r }: { el: HTMLElement; r: DOMRect }) {
   return !!top && el.contains(top);
 }
 
+const shifted = (r: DOMRect, y: number) => new DOMRect(r.left, r.top + y, r.width, r.height);
+
+/** Typing, dragging or answering a dialog: not the time to move the page. */
+function occupied() {
+  const at = document.activeElement;
+  return !!document.querySelector(".backdrop, .dragging") || !!at?.matches("textarea, input:not([type=checkbox])");
+}
+
+/** The nearest box that scrolls up and down. */
+function scrollerOf(el: HTMLElement) {
+  for (let p = el.parentElement; p; p = p.parentElement)
+    if (p.scrollHeight > p.clientHeight && /auto|scroll/.test(getComputedStyle(p).overflowY)) return p;
+  return null;
+}
+
+const PAN_MS = 380;
+
+/** Scroll `box` until `el` shows. Returns how far it went; 0 if that can't bring it into sight. */
+function bring(el: HTMLElement, box: HTMLElement): number {
+  const was = box.scrollTop;
+  box.scrollTop += centre(el.getBoundingClientRect()).y - centre(box.getBoundingClientRect()).y;
+  if (!inSight({ el, r: el.getBoundingClientRect() })) box.scrollTop = was;
+  return box.scrollTop - was;
+}
+
+/** The scroll was instant, so everything could be measured; now its content glides there. */
+function glide(box: HTMLElement, by: number) {
+  for (const c of box.children)
+    if (getComputedStyle(c).position !== "sticky")
+      c.animate({ transform: [`translateY(${by}px)`, "none"] }, { duration: PAN_MS, easing: "ease-in-out" });
+}
+
 /** Run `update` (which must render at once) and animate what it changed. */
 export function animateChanges(old: State, next: State, update: () => void) {
   if (document.visibilityState === "hidden") return update();
@@ -60,8 +97,23 @@ export function animateChanges(old: State, next: State, update: () => void) {
   const before = measure();
   const wasInSight = new Set(moved.filter((id) => before.get(id)?.some(inSight)));
   update();
-  const after = measure();
+  let after = measure();
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let wait = 0;
+  let pan = () => {};
+  const shown = [...added, ...moved].filter((id) => after.has(id));
+  if (shown.length && !occupied() && !shown.some((id) => after.get(id)!.some(inSight))) {
+    const latest = shown.reduce((a, b) => (next.issues[b].updatedAt > next.issues[a].updatedAt ? b : a));
+    const { el } = after.get(latest)![0];
+    const box = scrollerOf(el);
+    const by = box ? bring(el, box) : 0;
+    if (by) {
+      after = measureFrom(after);
+      for (const xs of before.values()) for (const x of xs) x.r = shifted(x.r, -by);
+      wait = calm ? 0 : PAN_MS;
+      pan = () => glide(box!, by);
+    }
+  }
   // Decide everything first: elements in motion are not where they will be.
   const sight = new Set([...added, ...moved].flatMap((id) => (after.get(id) ?? []).filter(inSight)));
   const seen = (ids: string[]) => ids.filter((id) => after.get(id)?.some((x) => sight.has(x)));
@@ -70,24 +122,25 @@ export function animateChanges(old: State, next: State, update: () => void) {
   const gone = moved.filter((id) => wasInSight.has(id) && !after.has(id)).slice(0, MOST);
   const busy = new Set([...added, ...moved]);
 
+  if (wait) pan();
   if (!calm)
     for (const [id, now] of after) {
       const was = before.get(id);
       if (busy.has(id) || was?.length !== now.length) continue;
-      now.forEach(({ el, r }, k) => slide(el, was[k].r, r));
+      now.forEach(({ el, r }, k) => slide(el, was[k].r, r, wait));
     }
-  for (const id of splashes) for (const x of after.get(id)!) if (sight.has(x)) calm ? glow(x.r) : splash(x.el, x.r);
+  for (const id of splashes) for (const x of after.get(id)!) if (sight.has(x)) calm ? glow(x.r) : splash(x.el, x.r, wait);
   for (const id of whooshes) {
     const from = [...(before.get(id) ?? [])];
     for (const x of after.get(id)!) {
       const near = nearest(from, x.r);
       const was = near < 0 ? null : from.splice(near, 1)[0].r;
       if (!sight.has(x)) continue;
-      if (calm || (was && Math.hypot(was.left - x.r.left, was.top - x.r.top) < 4)) glow(x.r);
-      else whoosh(x.el, was, x.r);
+      if (calm || (was && Math.hypot(was.left - x.r.left, was.top - x.r.top) < 4)) later(wait, () => glow(x.r));
+      else whoosh(x.el, was, x.r, wait);
     }
   }
-  if (!calm) for (const id of gone) streak(before.get(id)![0].r, { x: 160, y: 0 });
+  if (!calm && !wait) for (const id of gone) streak(before.get(id)![0].r, { x: 160, y: 0 });
 }
 
 function nearest(from: { r: DOMRect }[], to: DOMRect) {
@@ -100,11 +153,14 @@ function nearest(from: { r: DOMRect }[], to: DOMRect) {
   return best;
 }
 
+/** Now, or once the page has scrolled there. */
+const later = (wait: number, run: () => void) => void (wait ? setTimeout(run, wait) : run());
+
 /** Make room, or close the gap. */
-function slide(el: HTMLElement, was: DOMRect, now: DOMRect) {
+function slide(el: HTMLElement, was: DOMRect, now: DOMRect, wait: number) {
   const [x, y] = [was.left - now.left, was.top - now.top];
   if (Math.abs(x) + Math.abs(y) < 1) return;
-  el.animate({ transform: [`translate(${x}px, ${y}px)`, "none"] }, { duration: 320, easing: EASE });
+  el.animate({ transform: [`translate(${x}px, ${y}px)`, "none"] }, { duration: 320, easing: EASE, delay: wait, fill: "backwards" });
 }
 
 /** Something drawn over the page for a moment. */
@@ -129,7 +185,7 @@ function glow(r: DOMRect) {
 }
 
 /** The task drops in: it dips and bobs, rings spread, drops fly up and fall. */
-function splash(el: HTMLElement, r: DOMRect) {
+function splash(el: HTMLElement, r: DOMRect, wait: number) {
   el.animate(
     [
       { transform: "translateY(-14px) scale(.96)", opacity: 0, easing: "cubic-bezier(.5, 0, .9, .5)" },
@@ -137,8 +193,12 @@ function splash(el: HTMLElement, r: DOMRect) {
       { transform: "translateY(-2px) scale(1, 1.03)", offset: 0.5, easing: "ease-in-out" },
       { transform: "none", opacity: 1 },
     ],
-    { duration: 700 },
+    { duration: 700, delay: wait, fill: "backwards" },
   );
+  later(wait, () => ripple(r));
+}
+
+function ripple(r: DOMRect) {
   const { x, y } = centre(r);
   const hit = 170;
   for (let k = 0; k < 3; k++) {
@@ -175,9 +235,12 @@ function splash(el: HTMLElement, r: DOMRect) {
 }
 
 /** The task flies from where it was, stretched along the way, with wind behind it. */
-function whoosh(el: HTMLElement, was: DOMRect | null, now: DOMRect) {
+function whoosh(el: HTMLElement, was: DOMRect | null, now: DOMRect, wait: number) {
   // Not on this view before: it blows in from the side.
   const from = was ? { x: was.left - now.left, y: was.top - now.top } : { x: -Math.min(320, now.width * 0.6), y: 0 };
+  // From far down a long list, only the last stretch is worth showing.
+  const most = innerHeight * 0.7;
+  if (Math.abs(from.y) > most) from.y = Math.sign(from.y) * most;
   const far = Math.hypot(from.x, from.y);
   const lean = Math.max(-10, Math.min(10, from.x / 24));
   const duration = Math.min(720, 420 + far * 0.35);
@@ -189,9 +252,9 @@ function whoosh(el: HTMLElement, was: DOMRect | null, now: DOMRect) {
       { transform: `translate(${from.x * -0.025}px, ${from.y * -0.025}px) skewX(${-lean / 4}deg)`, opacity: 1, filter: "blur(0)", offset: 0.82, easing: "ease-in-out" },
       { transform: "none", opacity: 1, filter: "blur(0)" },
     ].map((f) => ({ ...f, ...over })),
-    { duration },
+    { duration, delay: wait, fill: "backwards" },
   );
-  streak(new DOMRect(now.left + from.x, now.top + from.y, now.width, now.height), { x: -from.x, y: -from.y }, duration);
+  later(wait, () => streak(new DOMRect(now.left + from.x, now.top + from.y, now.width, now.height), { x: -from.x, y: -from.y }, duration));
 }
 
 /** Speed lines from `r` along `by`. */

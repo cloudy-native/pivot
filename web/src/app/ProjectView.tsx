@@ -184,25 +184,26 @@ function WorkList(props: { project: Project }) {
           <input placeholder="New track…" value={newTrack()} onInput={(e) => setNewTrack(e.currentTarget.value)} aria-label="New track" />
         </form>
       </div>
-      <For each={groups()}>
+      {/* By id: the groups are rebuilt on every change, and new sections would lose the scroll position. */}
+      <For each={groups()} keyed={(g) => g.id ?? ""}>
         {(g) => (
-          <section class={{ trackgroup: true, dropzone: !!drag() && overGroup() === (g.id ?? "") }} {...zone(g.id ?? "", { trackId: g.id, name: g.name }, () => g.items)}>
+          <section class={{ trackgroup: true, dropzone: !!drag() && overGroup() === (g().id ?? "") }} {...zone(g().id ?? "", { trackId: g().id, name: g().name }, () => g().items)}>
             <header>
-              <Show when={g.id} fallback={<b>{g.name}</b>}>
+              <Show when={g().id} fallback={<b>{g().name}</b>}>
                 <input
                   class="trackname"
                   aria-label="Track name"
-                  value={g.name}
+                  value={g().name}
                   onChange={(e) => {
                     const v = e.currentTarget.value.trim();
-                    if (v && v !== g.name) updateTrack(g.id!, { name: v });
+                    if (v && v !== g().name) updateTrack(g().id!, { name: v });
                   }}
                 />
                 <select
                   class="small"
                   aria-label="Track state"
-                  value={g.state}
-                  onChange={(e) => updateTrack(g.id!, { state: e.currentTarget.value as never })}
+                  value={g().state}
+                  onChange={(e) => updateTrack(g().id!, { state: e.currentTarget.value as never })}
                 >
                   <option value="active">Active</option>
                   <option value="done">Done</option>
@@ -210,12 +211,12 @@ function WorkList(props: { project: Project }) {
                   <option value="superseded">Superseded</option>
                 </select>
               </Show>
-              <span class="muted small">{g.items.length}</span>
+              <span class="muted small">{g().items.length}</span>
             </header>
             <ul class="rows">
-              <For each={g.items}>{(i) => <TaskRow issue={i} dnd={dnd} items={() => g.items} />}</For>
+              <For each={g().items}>{(i) => <TaskRow issue={i} dnd={dnd} items={() => g().items} />}</For>
             </ul>
-            <AddRow projectId={props.project.id} trackId={g.id} />
+            <AddRow projectId={props.project.id} trackId={g().id} />
           </section>
         )}
       </For>
@@ -390,27 +391,27 @@ function Board(props: { project: Project }) {
     if (!next.delete(key)) next.add(key);
     setFolded(next);
   };
-  const cellCols = (lane: Lane) => (
+  const cellCols = (lane: () => Lane) => (
     <div class="lanecols">
       <For each={FLOW}>
         {(s) => (
           <div
-            class={{ col: true, dropcol: over()?.s === s && over()?.lane === lane.key && !before() }}
+            class={{ col: true, dropcol: over()?.s === s && over()?.lane === lane().key && !before() }}
             data-status={STATUS_LABEL[s]}
             onDragOver={(e) => {
               e.preventDefault();
               const o = over();
-              if (o?.s !== s || o.lane !== lane.key) setOver({ s, lane: lane.key });
+              if (o?.s !== s || o.lane !== lane().key) setOver({ s, lane: lane().key });
               if (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains("colbody")) setBefore(null);
             }}
             onDragLeave={(e) => {
               const o = over();
-              if (o?.s === s && o.lane === lane.key && !e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null);
+              if (o?.s === s && o.lane === lane().key && !e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null);
             }}
-            onDrop={(e) => (e.preventDefault(), drop(s, lane))}
+            onDrop={(e) => (e.preventDefault(), drop(s, lane()))}
           >
             <div class="colbody">
-              <For each={lane.cells[s]}>
+              <For each={lane().cells[s]}>
                 {(i) => (
                   <div
                     class={{ bcard: true, cur: cursor() === i.id, open: openId() === i.id, dropbefore: !!drag() && before() === i.id && drag() !== i.id, dragging: drag() === i.id }}
@@ -420,7 +421,7 @@ function Board(props: { project: Project }) {
                     onDragEnd={end}
                     onDragOver={(e) => {
                       const r = e.currentTarget.getBoundingClientRect();
-                      const list = lane.cells[s];
+                      const list = lane().cells[s];
                       const k = list.findIndex((x) => x.id === i.id);
                       setBefore(e.clientY < r.top + r.height / 2 ? i.id : (list[k + 1]?.id ?? null));
                     }}
@@ -434,7 +435,7 @@ function Board(props: { project: Project }) {
                       <TypeIcon type={i.type} />
                       <span class="key">{i.key}</span>
                       <span class="spacer" />
-                      <Show when={lane.key === "*" && i.trackId ? db.tracks[i.trackId] : undefined}>{(t) => <span class="muted small ellipsis">{t().name}</span>}</Show>
+                      <Show when={lane().key === "*" && i.trackId ? db.tracks[i.trackId] : undefined}>{(t) => <span class="muted small ellipsis">{t().name}</span>}</Show>
                       <PriorityIcon priority={i.priority} />
                     </footer>
                   </div>
@@ -466,27 +467,27 @@ function Board(props: { project: Project }) {
             )}
           </For>
         </div>
-        <For each={lanes()}>
+        <For each={lanes()} keyed={(l) => l.key}>
           {(lane) => (
-            <Show when={lane.key !== "*"} fallback={cellCols(lane)}>
-              <section class={{ lane: true, droplane: !!drag() && over()?.lane === lane.key }}>
+            <Show when={lane().key !== "*"} fallback={cellCols(lane)}>
+              <section class={{ lane: true, droplane: !!drag() && over()?.lane === lane().key }}>
                 <button
                   class="lanehead"
-                  aria-expanded={folded().has(lane.key) ? "false" : "true"}
+                  aria-expanded={folded().has(lane().key) ? "false" : "true"}
                   title="Fold or unfold. Drop a card here to move it to this track, keeping its status."
-                  onClick={() => toggle(lane.key)}
-                  onDragOver={(e) => (e.preventDefault(), setBefore(null), over()?.lane !== lane.key && setOver({ s: "ready", lane: lane.key }))}
+                  onClick={() => toggle(lane().key)}
+                  onDragOver={(e) => (e.preventDefault(), setBefore(null), over()?.lane !== lane().key && setOver({ s: "ready", lane: lane().key }))}
                   onDrop={(e) => {
                     e.preventDefault();
                     const i = drag() ? db.issues[drag()!] : undefined;
-                    if (i) drop(i.status, lane);
+                    if (i) drop(i.status, lane());
                   }}
                 >
-                  <span class="caret">{folded().has(lane.key) ? "▸" : "▾"}</span>
-                  <b class="ellipsis">{lane.name}</b>
-                  <span class="muted small">{FLOW.filter((s) => s !== "done").reduce((n, s) => n + lane.cells[s].length, 0)} open</span>
+                  <span class="caret">{folded().has(lane().key) ? "▸" : "▾"}</span>
+                  <b class="ellipsis">{lane().name}</b>
+                  <span class="muted small">{FLOW.filter((s) => s !== "done").reduce((n, s) => n + lane().cells[s].length, 0)} open</span>
                 </button>
-                <Show when={!folded().has(lane.key)}>{cellCols(lane)}</Show>
+                <Show when={!folded().has(lane().key)}>{cellCols(lane)}</Show>
               </section>
             </Show>
           )}
