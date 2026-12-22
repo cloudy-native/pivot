@@ -26,6 +26,7 @@ import type {
 } from "../data/types";
 import { isOpen } from "../data/types";
 import { ROUTE_KEY } from "../routeKey";
+import { animateChanges } from "./motion";
 import { keepTyping, trackTyping } from "./typing";
 import { createHistory, offScreen, type Gate, type HistoryAction, type HistoryEntry } from "./history";
 
@@ -181,10 +182,12 @@ async function refreshOnce(): Promise<boolean> {
     sessions: sessions && about ? { ...old.sessions, [about]: sessions } : old.sessions,
     plan,
   };
-  keepTyping(() => {
-    setDb(reconcile(next, "id"));
-    flush();
-  });
+  animateChanges(old, next, () =>
+    keepTyping(() => {
+      setDb(reconcile(next, "id"));
+      flush();
+    }),
+  );
   seen = s.version ?? null;
   const id = openId();
   if (id && !db.issues[id]) {
