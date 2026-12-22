@@ -1,5 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, Match, onSettled, Switch } from "solid-js";
+import { resolvedTheme } from "../theme";
 import { AGENT_TOC, AgentDocs } from "./AgentDocs";
 import { Landing } from "./Landing";
 import "./site.css";
@@ -75,10 +76,7 @@ function Shot(props: ShotProps) {
   const src = (scheme: "light" | "dark") => `/docs/${props.name}-${scheme}.webp`;
   return (
     <figure class="shot">
-      <picture>
-        <source srcset={src("dark")} media="(prefers-color-scheme: dark)" />
-        <img src={src("light")} alt={`${props.title}. ${props.text}`} width={props.size[0] / 2} height={props.size[1] / 2} loading="lazy" />
-      </picture>
+      <img src={src(resolvedTheme())} alt={`${props.title}. ${props.text}`} width={props.size[0] / 2} height={props.size[1] / 2} loading="lazy" />
       <figcaption>
         <b>{props.title}.</b> {props.text}
       </figcaption>
@@ -207,8 +205,12 @@ function Docs() {
 
       <h2 id="d-tasks">Tasks</h2>
       <p>
-        A task moves Later → Ready → Doing → Needs you or Verify → Done. Dropped needs a reason or the task that
+        A task moves Later → Ready → Doing → Needs you or Verify → Done. Dropped asks for a reason or the task that
         supersedes it. Press <kbd>t</kbd> to put a task on Today.
+      </p>
+      <p>
+        Undo brings a deleted task back whole: its notes, work log, links, blocks and place on Today. Pivot keeps a
+        deleted task for 30 days for this.
       </p>
 
       <h2 id="d-you">How you work</h2>

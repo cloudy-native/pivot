@@ -17,6 +17,7 @@ import type {
   ProfilePatch,
   Project,
   ProjectPatch,
+  Ref,
   Session,
   Track,
   User,
@@ -151,6 +152,7 @@ export type Overlay =
   | { kind: "stage"; projectId: string; stage: Project["stage"] }
   | { kind: "help" }
   | { kind: "doneWarn"; issueId: string; patch: IssuePatch; undo?: string | false }
+  | { kind: "drop"; issueId: string; patch: IssuePatch; undo?: string | false }
   | { kind: "offScreen"; action: HistoryAction; label: string; projectId: string; issueId?: string; proceed: () => void }
   | { kind: "pick"; field: "status" | "priority"; issueId: string };
 export const [overlay, setOverlay] = createSignal<Overlay | null>(null);
@@ -230,7 +232,7 @@ const gate: Gate = (action, entry, proceed) => {
   };
   const screen = {
     projectId: current()?.id,
-    shows: () => (issueId ? openId() === issueId || !!navEl(issueId) : !!navEl(`p:${projectId}`)),
+    shows: () => (issueId ? openId() === issueId || !!navEl(issueId) || (!!at.onToday && route().view === "home") : !!navEl(`p:${projectId}`)),
   };
   if (!offScreen({ projectId, issueId }, screen)) return run();
   setOverlay({
@@ -295,7 +297,11 @@ export function updateIssue(
   if (!cur) return;
   const plain = snapshot(cur) as Issue;
   const r = applyIssue(plain, patch);
-  if ("error" in r) return void toast(r.error, undefined, true);
+  if ("error" in r) {
+    // Dropping needs a reason or a successor: ask for it.
+    if (patch.status === "dropped") return void setOverlay({ kind: "drop", issueId: id, patch, undo: opts.undo });
+    return void toast(r.error, undefined, true);
+  }
   // Closing with unmet Done-when checks: ask first, unless muted for the project.
   const next = r.next as Issue;
   if (
@@ -384,27 +390,48 @@ export function createIssue(input: NewIssue, opts: { undo?: boolean } = {}): Iss
 export function deleteIssue(id: string) {
   const cur = db.issues[id];
   if (!cur) return;
+  const onToday = inToday(id);
   let restore = removeIssue(id);
-  if (restore) pushUndo(`Deleted ${cur.key}`, { projectId: cur.projectId, issueId: id }, () => restore?.(), true, () => void (restore = removeIssue(id)));
+  if (restore) pushUndo(`Deleted ${cur.key}`, { projectId: cur.projectId, issueId: id, onToday }, () => restore?.(), true, () => void (restore = removeIssue(id)));
 }
 
 function removeIssue(id: string): (() => void) | undefined {
   const cur = db.issues[id];
   if (!cur) return;
   const plain = JSON.parse(JSON.stringify(snapshot(cur))) as Issue;
+  const day = db.plan?.day;
+  const at = db.plan?.items.findIndex((x) => x.issueId === id) ?? -1;
+  const planned = at >= 0 ? { ...(snapshot(db.plan!.items[at]) as PlanItem) } : undefined;
+  /** Back in the store, and on Today where it was. */
+  const putBack = () =>
+    setDb((d) => {
+      d.issues[id] = plain;
+      if (planned && d.plan?.day === day && !d.plan!.items.some((x) => x.issueId === id)) d.plan!.items.splice(at, 0, planned);
+    });
+  drop(id);
+  if (openId() === id) setOpenId(null);
+  // A redo waits for the undo before it.
+  const deleted = sync((restoring.get(id) ?? Promise.resolve()).then(() => repo.deleteIssue(id)).then(() => true), putBack, `delete ${plain.key}`);
+  return () => {
+    putBack();
+    // After the delete, or the restore could overtake it. A failed delete left nothing to restore.
+    const back: Promise<unknown> = deleted.then((ok) => (ok ? sync(repo.restoreIssue(plain), () => drop(id), `restore ${plain.key}`) : undefined));
+    restoring.set(id, back);
+    void back.finally(() => restoring.get(id) === back && restoring.delete(id));
+  };
+}
+
+/** Take a task out of the store and off Today. */
+const drop = (id: string) =>
   setDb((d) => {
     delete d.issues[id];
     if (d.plan) d.plan.items = d.plan.items.filter((x) => x.issueId !== id);
   });
-  if (openId() === id) setOpenId(null);
-  void sync(repo.deleteIssue(id), () => setDb((d) => void (d.issues[id] = plain)), `delete ${plain.key}`);
-  return () => {
-    setDb((d) => void (d.issues[id] = plain));
-    void sync(repo.restoreIssue(plain), () => setDb((d) => void delete d.issues[id]), `restore ${plain.key}`);
-  };
-}
+/** Tasks on their way back from the trash: their details can't load before that. */
+const restoring = new Map<string, Promise<unknown>>();
 
 export async function loadDetail(id: string) {
+  await restoring.get(id);
   const d = await call(repo.issueDetail(id), "load the task");
   if (!d) return;
   const { comments, refs, artifacts, blocks, blockedBy } = d;
@@ -425,6 +452,26 @@ export function addComment(issueId: string, body: string) {
 
 export async function addRef(issueId: string, url: string, title = "") {
   if (await call(repo.addRef(issueId, { url, title }), "add the link")) await loadDetail(issueId);
+}
+
+/** Remove a link; undo adds it back. */
+export async function removeRef(issueId: string, ref: Ref) {
+  const { kind, url, title, sessionId } = ref;
+  const remove = async (r: Ref | undefined) => {
+    if (!r || !(await call(repo.removeRef(issueId, r.id).then(() => true), "remove the link"))) return false;
+    await loadDetail(issueId);
+    return true;
+  };
+  const add = async () => {
+    const saved = await call(repo.addRef(issueId, { kind, url, title, sessionId }), "add the link");
+    if (saved) await loadDetail(issueId);
+    return saved;
+  };
+  if (!(await remove(ref))) return;
+  const i = db.issues[issueId];
+  if (!i) return;
+  let back: Promise<Ref | undefined> | undefined;
+  pushUndo(`Removed a link from ${i.key}`, { projectId: i.projectId, issueId }, () => void (back = add()), true, () => void back?.then(remove));
 }
 
 export async function setBlock(from: string, to: string, on: boolean) {

@@ -1,5 +1,8 @@
 import { render } from "@solidjs/web";
 import "./styles.css";
+import { initTheme } from "./theme";
+
+initTheme();
 
 /**
  * Local mode (no Cognito env in dev, or VITE_AUTH=off): skip sign-in and

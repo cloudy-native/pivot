@@ -206,10 +206,11 @@ pub async fn update_issue(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Result<
     })
 }
 
+/// Delete a task. It stays in the trash, whole, for 30 days (0010_trash.sql).
 pub async fn delete_issue(db: &Db, ctx: Ctx, id: Uuid) -> Result<()> {
     in_ws!(db, ctx, |tx| async {
-        tx.exec(
-            "DELETE FROM issues WHERE id = CAST(:id AS uuid)",
+        tx.query(
+            "SELECT CAST(trash_issue(CAST(:id AS uuid)) AS text)",
             &[("id", p(id))],
         )
         .await?;
@@ -217,12 +218,29 @@ pub async fn delete_issue(db: &Db, ctx: Ctx, id: Uuid) -> Result<()> {
     })
 }
 
-/// Re-insert a deleted issue exactly as it was (undo). Comments do not come back.
+/// Bring a deleted issue back (undo): from the trash with its notes, log,
+/// links, blocks and Today rows, else from the body alone.
 pub async fn restore_issue(db: &Db, ctx: Ctx, id: Uuid, issue: &Value) -> Result<Value> {
     if issue["id"].as_str() != Some(&id.to_string()) {
         return Err(bad("id in body does not match the URL"));
     }
     in_ws!(db, ctx, |tx| async {
+        let whole: bool = json(
+            tx.query(
+                "SELECT CAST(restore_issue_trash(CAST(:id AS uuid)) AS text)",
+                &[("id", p(id))],
+            )
+            .await?,
+        )?;
+        if whole {
+            return json(
+                tx.query(
+                    "SELECT CAST(issue_json(i) AS text) FROM issues i WHERE i.id = CAST(:id AS uuid)",
+                    &[("id", p(id))],
+                )
+                .await?,
+            );
+        }
         json(
             tx.query(
                 "WITH j AS (SELECT CAST(:issue AS jsonb) AS b)

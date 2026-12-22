@@ -56,6 +56,9 @@ next task with the panel open.
 A task with Done-when checks closes cleanly once each has evidence: a link, a test run, a note. Without it, Pivot asks
 first. *Don't ask again* applies to that project; turn it back on in its **Project** tab.
 
+Dropping a task asks why, or which task replaces it. Deleting is for mistakes: undo (⌘Z) brings the task back whole,
+with its notes, work log, links, blocks and place on Today. Pivot keeps a deleted task for 30 days for this.
+
 ## Tell agents what they need to know
 
 <picture>
@@ -92,6 +95,8 @@ Shelved projects keep everything and wait on the **Shelf** with that note. **Rev
 
 `⌘K` (`Ctrl K`) finds tasks and projects and runs actions. `c` makes a task, `⇧P` a project, `s` sets status, `p` priority,
 and `?` lists every shortcut.
+
+**Settings → Appearance** switches between Light, Dark and System (follows your computer). It's saved per device.
 
 ## Connect an agent
 

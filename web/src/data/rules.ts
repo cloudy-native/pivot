@@ -49,6 +49,13 @@ export function refKind(url: string): Ref["kind"] {
   return "url";
 }
 
+/** A pasted link as a URL: `https://` is added when missing. Null if it isn't a web address. */
+export function webUrl(text: string): string | null {
+  const t = text.trim();
+  const full = /^https?:\/\//i.test(t) ? t : /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z][a-z0-9-]*(:\d+)?([/?#]|$)/i.test(t) ? `https://${t}` : "";
+  return full && !/\s/.test(full) && URL.canParse(full) ? full : null;
+}
+
 /** Project key from a name: initials, else the first letters, made unique. */
 export function projectKey(name: string, taken: string[]): string {
   const words = name.toUpperCase().match(/[A-Z0-9]+/g) ?? ["P"];

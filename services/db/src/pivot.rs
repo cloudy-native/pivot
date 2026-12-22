@@ -1252,6 +1252,19 @@ pub async fn rank_beside(db: &Db, ctx: Ctx, target: Uuid, before: bool) -> Resul
     })
 }
 
+/// Remove one reference from a task.
+pub async fn remove_ref(db: &Db, ctx: Ctx, issue: Uuid, id: Uuid) -> Result<()> {
+    in_ws!(db, ctx, |tx| async {
+        let n = tx
+            .exec(
+                "DELETE FROM issue_refs WHERE id = CAST(:id AS uuid) AND issue_id = CAST(:issue AS uuid)",
+                &[("id", p(id)), ("issue", p(issue))],
+            )
+            .await?;
+        if n == 0 { Err(Error::NotFound) } else { Ok(()) }
+    })
+}
+
 /// Remove a reference from a task by its URL (any kind).
 pub async fn delete_ref(db: &Db, ctx: Ctx, issue: Uuid, url: &str) -> Result<()> {
     in_ws!(db, ctx, |tx| async {

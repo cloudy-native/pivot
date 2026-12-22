@@ -1,7 +1,7 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
 import { unmetChecks } from "../data/rules";
-import type { IssuePatch, IssueType, Project, Stage, Status } from "../data/types";
-import { ACTIVE_STAGES, STAGE_HINT, STAGE_LABEL, STAGES } from "../data/types";
+import type { Issue, IssuePatch, IssueType, Project, Stage, Status } from "../data/types";
+import { ACTIVE_STAGES, isOpen, STAGE_HINT, STAGE_LABEL, STAGES } from "../data/types";
 import { PROJECT_COLORS, projectKey, projectShort } from "../data/rules";
 import { badgeError, BadgeEditor, Modal } from "./bits";
 import { createIssue, createProject, db, openIssue, openProject, projects, projectTracks, setCursor, setOverlay, updateIssue, updateProject, type Overlay } from "./store";
@@ -225,6 +225,75 @@ export function DoneWarning(props: { issueId: string; patch: IssuePatch; undo?: 
             Close, and don't ask again for this project
           </button>
           <button type="submit">Close anyway</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Dropping a task needs a reason or the task that replaces it. */
+export function DropDialog(props: { issueId: string; patch: IssuePatch; undo?: string | false }) {
+  const issue = () => db.issues[props.issueId];
+  const [why, setWhy] = createSignal("");
+  const [key, setKey] = createSignal("");
+  let input!: HTMLTextAreaElement;
+  onSettled(() => input.focus());
+  // This project's open tasks first: the likeliest successors.
+  const others = () => {
+    const i = issue();
+    const rank = (x: Issue) => (x.projectId === i?.projectId ? 0 : 2) + (isOpen(x.status) ? 0 : 1);
+    return Object.values(db.issues)
+      .filter((x) => x.id !== props.issueId)
+      .sort((a, b) => rank(a) - rank(b) || a.rank - b.rank);
+  };
+  const successor = () => others().find((x) => x.key === key().trim().toUpperCase());
+  const unknown = () => !!key().trim() && !successor();
+  const ready = () => !unknown() && (!!why().trim() || !!successor());
+  const close = () => setOverlay(null);
+  const submit = (e: Event) => {
+    e.preventDefault();
+    const i = issue();
+    if (!i || !ready()) return;
+    const patch = { ...props.patch, resolution: why().trim(), supersededBy: successor()?.id ?? null };
+    close();
+    updateIssue(i.id, patch, { undo: props.undo });
+  };
+  return (
+    <Modal onClose={close} label="Drop task" class="create">
+      <form onSubmit={submit}>
+        <h2>Drop {issue()?.key}?</h2>
+        <p class="muted">{issue()?.summary}</p>
+        <label class="field block">
+          <span>Why?</span>
+          <textarea
+            ref={input}
+            rows={3}
+            maxlength={2000}
+            placeholder="So nobody picks it up again by mistake"
+            value={why()}
+            onInput={(e) => setWhy(e.currentTarget.value)}
+            onKeyDown={(e) => e.key === "Enter" && (e.metaKey || e.ctrlKey) && submit(e)}
+          />
+        </label>
+        <label class="field block">
+          <span>Or the task that replaces it</span>
+          <input list="successors" placeholder="KEY-12, or search by name" value={key()} aria-invalid={unknown() ? "true" : "false"} onInput={(e) => setKey(e.currentTarget.value)} />
+        </label>
+        <datalist id="successors">
+          <For each={others()}>{(x) => <option value={x.key}>{x.summary}</option>}</For>
+        </datalist>
+        <Show when={successor()}>{(s) => <p class="muted small">{s().summary}</p>}</Show>
+        <Show when={unknown()}>
+          <p class="muted small">No task with that key</p>
+        </Show>
+        <div class="row-fields">
+          <span class="spacer" />
+          <button type="button" class="ghost" onClick={close}>
+            Cancel
+          </button>
+          <button type="submit" disabled={!ready()}>
+            Drop
+          </button>
         </div>
       </form>
     </Modal>
