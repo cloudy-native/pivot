@@ -491,6 +491,10 @@ async fn mcp_gives_nothing_across_workspaces() {
         ),
         ("whats_next", json!({ "project": KEY })),
         ("capture", json!({ "text": "x", "project": KEY })),
+        (
+            "capture",
+            json!({ "text": "x", "project": "TIDE", "blockedBy": [task] }),
+        ),
         ("plan_day", json!({ "items": [{ "task": task }] })),
         ("block", json!({ "task": own, "blocks": task })),
         ("drop", json!({ "task": own, "supersededBy": task })),

@@ -290,7 +290,7 @@ key or name. ✎ marks tools that need a write token.
 | `projects` | Projects, filtered by stage. |
 | `standup` | Needs-you steps by place, tasks to verify, active projects with idle days, waking projects, and a recommendation for each stale one. |
 | `where` | Where a project's work lives, and whether this device can reach it. |
-| `capture` ✎ | A task or bug from one sentence (with optional Done-when checks, track, milestone), or a new idea (`kind: "spark"`). |
+| `capture` ✎ | A task or bug from one sentence (with optional Done-when checks, track, milestone, `priority`, `links` to attach and the task keys it is `blockedBy`), or a new idea (`kind: "spark"`). It files everything or nothing. |
 | `start` ✎ | Move a task to Doing and tie it to this session. |
 | `log` ✎ | Work-log entry: `did`, `found`, `next`. |
 | `link` ✎ / `unlink` ✎ | Attach or remove a PR, commit, branch, doc, deploy or URL. |

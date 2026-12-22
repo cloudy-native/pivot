@@ -322,6 +322,9 @@ fn tools() -> Vec<Value> {
                 "description": s("Markdown details"),
                 "doneWhen": { "type": "array", "items": { "type": "string" }, "description": "Checks that must have evidence before Done" },
                 "later": { "type": "boolean", "description": "Park it in Later instead of Ready" },
+                "priority": { "type": "string", "enum": ["highest", "high", "medium", "low", "lowest"], "description": "medium if left out" },
+                "links": { "type": "array", "items": { "type": "string" }, "description": "URLs (or commit hashes) to attach: PRs, commits, docs" },
+                "blockedBy": { "type": "array", "items": { "type": "string" }, "description": "Keys of the tasks that must finish first" },
             }),
             &["text"],
             false,
@@ -800,7 +803,23 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
         "capture" => {
             let text = need(a, "text")?;
             let kind = arg(a, "kind").unwrap_or("task");
+            let mut refs = Vec::new();
+            for url in strings(a, "links")? {
+                refs.push(
+                    json!({ "kind": guess_kind(url), "url": url, "sessionId": call.session }),
+                );
+            }
+            let mut blockers = Vec::new();
+            for key in strings(a, "blockedBy")? {
+                blockers.push(pivot::resolve_issue(db, ctx, key).await?);
+            }
             if kind == "spark" {
+                if arg(a, "priority").is_some() || !refs.is_empty() || !blockers.is_empty() {
+                    return Err(Error::BadRequest(
+                        "a spark has no priority, links or blockers; put them on a task in it"
+                            .into(),
+                    ));
+                }
                 let p = pivot::create_project(
                     db,
                     ctx,
@@ -828,7 +847,11 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
             if let Some(m) = arg(a, "milestone") {
                 body["milestoneId"] = json!(pivot::resolve_milestone(db, ctx, project, m).await?);
             }
-            Ok(short(&repo::create_issue(db, ctx, &body).await?))
+            if let Some(p) = arg(a, "priority") {
+                body["priority"] = json!(p);
+            }
+            let made = repo::create_issue_with(db, ctx, &body, &refs, &blockers).await?;
+            Ok(short(&made))
         }
         "get" => {
             let id = task_of(app, call, a).await?;
@@ -1251,6 +1274,24 @@ fn checks(new: Option<&Value>, old: &Value) -> Value {
         })
         .collect();
     Value::Array(list)
+}
+
+/// A list of non-empty strings, or an error: a list sent in another shape must not be dropped silently.
+fn strings<'a>(args: &'a Value, k: &str) -> db::Result<Vec<&'a str>> {
+    let wrong = || Error::BadRequest(format!("{k} must be a list of strings"));
+    match &args[k] {
+        Value::Null => Ok(vec![]),
+        Value::Array(xs) => xs
+            .iter()
+            .map(|x| {
+                x.as_str()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .ok_or_else(wrong)
+            })
+            .collect(),
+        _ => Err(wrong()),
+    }
 }
 
 fn guess_kind(url: &str) -> &'static str {
