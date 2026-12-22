@@ -49,6 +49,10 @@ impl Error {
         let message = plain(&message);
         match state {
             "23505" => Error::Conflict(message),
+            // pivot_merge: a project that isn't in this workspace.
+            "P0002" => Error::NotFound,
+            // A write aimed at another workspace's row: as if it weren't there.
+            "42501" if message.contains("row-level security") => Error::NotFound,
             s if s.starts_with("22") || s.starts_with("23") => Error::BadRequest(message),
             _ => Error::Other(message),
         }

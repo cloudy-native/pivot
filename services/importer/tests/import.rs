@@ -46,7 +46,6 @@ async fn env() -> Option<Env> {
             email: "Alice@Example.com".into(),
             email_verified: true,
         },
-        repo::SignUps::Anyone,
     )
     .await
     .unwrap();
@@ -596,4 +595,65 @@ async fn rekeys_tasks_to_their_project() {
     );
     let done = e.job(m).await["report"]["rekey"].clone();
     assert_eq!(shape(&preview), shape(&done));
+}
+
+/// A job, connection or sealed token means nothing in another workspace.
+#[tokio::test]
+async fn jobs_stay_in_their_workspace() {
+    let (Some(a), Some(b)) = (env().await, env().await) else {
+        return;
+    };
+    let job = a.start(false).await;
+    let before = a.job(job).await;
+    // A queue message pairing B's workspace with A's job does nothing.
+    let forged = JobMsg {
+        ws: b.ctx.ws,
+        job: job.job,
+    };
+    assert_eq!(
+        run::step(&b.db, &b.svc, forged, budget()).await.unwrap(),
+        Outcome::Skipped
+    );
+    assert!(store::job(&b.db, b.ctx.ws, job.job).await.is_err());
+    assert!(store::reopen(&b.db, b.ctx.ws, job.job).await.is_err());
+    assert_eq!(a.job(job).await, before);
+
+    // Forgetting B's connection leaves A's, which B's workspace can't open.
+    store::delete_connection(&b.db, b.ctx.ws).await.unwrap();
+    assert!(store::connection(&b.db, b.ctx.ws).await.unwrap().is_none());
+    let conn = store::connection(&a.db, a.ctx.ws).await.unwrap().unwrap();
+    let sealer = a.svc.keys.sealer().await.unwrap();
+    assert!(sealer.open(&conn.secret, &a.ctx.ws.to_string()).is_ok());
+    assert!(sealer.open(&conn.secret, &b.ctx.ws.to_string()).is_err());
+
+    // The same Jira project imported into both: "start fresh" in one leaves
+    // the other's rows alone.
+    let count = "SELECT CAST(count(*) AS text) FROM issues WHERE external IS NOT NULL";
+    assert_eq!(
+        run::step(&a.db, &a.svc, job, budget()).await.unwrap(),
+        Outcome::Done
+    );
+    let imported = a.q(count).await;
+    assert!(imported.as_u64().unwrap() > 0);
+    let sealed = sealer.seal("token", &b.ctx.ws.to_string()).unwrap();
+    store::put_connection(
+        &b.db,
+        b.ctx.ws,
+        b.ctx.me,
+        SITE,
+        "alice@example.com",
+        &sealed,
+        &json!({}),
+    )
+    .await
+    .unwrap();
+    for _ in 0..2 {
+        let m = b.start_mode(false, store::Mode::Fresh).await;
+        assert_eq!(
+            run::step(&b.db, &b.svc, m, budget()).await.unwrap(),
+            Outcome::Done
+        );
+    }
+    assert_eq!(b.q(count).await, imported);
+    assert_eq!(a.q(count).await, imported);
 }

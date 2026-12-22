@@ -73,9 +73,9 @@ bun run deploy:prod
 
 CDK lists the IAM changes and asks before it creates anything. At the end it prints the stack's outputs; **`WebUrl`** is your Pivot.
 
-### 4. Create your account, straight away
+### 4. Create your account
 
-Open `WebUrl`, choose **Create account**, and enter the code Cognito emails you (check spam; it comes from `no-reply@verificationemail.com`). **The first account to sign in owns this Pivot, and everyone after it is refused**, so do this before you share the address. Home then walks you through connecting an agent.
+Open `WebUrl`, choose **Create account**, and enter the code Cognito emails you (check spam; it comes from `no-reply@verificationemail.com`). Home then walks you through connecting an agent. Anyone else who opens the address can do the same and gets [a workspace of their own](#workspaces-and-tenancy).
 
 ### Use your own domain
 
@@ -108,7 +108,6 @@ About $1 a month when idle (storage and two secrets), plus roughly $0.09 for eac
 | `No public Route 53 zone for ...` | The zone is in another account, or the domain's DNS is hosted elsewhere |
 | The certificate stack waits for more than a few minutes | The domain's registrar doesn't point at the zone's name servers. Fix that and it finishes by itself |
 | "Waking the database" | Normal after a quiet spell; about 15 seconds |
-| "This Pivot already has an owner" | You signed in with a different email from the first account's |
 
 ### Remove it
 
@@ -125,15 +124,19 @@ aws cloudformation delete-stack --region $region --stack-name $stack
 
 On purpose, this leaves a final database snapshot and the backup bucket, and on `prod` the user pool, site bucket and logs. Delete them by hand when you're sure.
 
-## One owner per deployment
+## Workspaces and tenancy
 
-Underneath, Pivot is multitenant: each account has its own workspace, every row carries a workspace id, Postgres row-level security keeps workspaces apart, and an agent's token reaches only its own. A deployment is limited to one all the same. The first account to sign in gets the workspace and the API refuses later ones (`SignUps::OwnerOnly` in `services/db`). There is no setting to change that.
+Pivot is multitenant. Anyone who signs up with an email they can verify gets a workspace of their own on their first call; there is no setting for it and no way to join someone else's. What keeps workspaces apart:
 
-- Accounts that already had a workspace before this rule keep it.
-- The owner is recognised by verified email, so restoring a backup into a fresh stack and signing up again with the same address gets the workspace back.
-- Someone else can still register with Cognito, but gets no workspace and sees no data.
+- **The workspace comes from who is calling**, never from the request: the Cognito `sub` in the ID token for the app, the token's own row for MCP (`pvt_…`, stored as a SHA-256).
+- **Postgres enforces it.** Every tenant table has row-level security on its workspace. Requests and import jobs run as the role `relay_app`, with the workspace set for one transaction; with none set, they see nothing.
+- **References can't cross.** Every foreign key between tenant tables includes `workspace_id`.
+- **The owner role, which bypasses those policies, is used in a short list of places**: finding the workspace for a sign-in or token, creating or [releasing](#commands) one, migrations, backups and the dev-only demo reset. A test fails if that list grows.
+- **Jira tokens** are sealed with the workspace id, so one copied to another workspace doesn't open. Import queue messages name a workspace and a job, and a job only runs in its own.
 
-The limit is a speed bump, since anyone can edit the code. What forbids selling hosted Pivot is the [license](#license).
+`services/db/tests/tenancy.rs` checks the live schema and every table, so a new table without a policy fails the build. `services/api/src/tests/tenancy.rs` has one workspace attack another through every REST route that takes an id and every MCP tool.
+
+Shared, not separate: the API's rate limit, the two import slots, the database's capacity, and the AWS bill. Cognito's own mail sender allows about 50 emails a day for the whole deployment. Backups hold every workspace, and whoever runs the AWS account can read them all. What forbids selling hosted Pivot is the [license](#license).
 
 ## Layout
 
@@ -156,7 +159,7 @@ The limit is a speed bump, since anyone can edit the code. What forbids selling 
 - CloudFront + private S3 (OAC) for the SPA; `/api/*` proxied to the HTTP API (same origin, no CORS)
 - API Gateway HTTP API, throttled, to the API Lambda (arm64, `provided.al2023`). `GET /api/health` is public; the rest of `/api` needs a Cognito ID token (JWT authorizer)
 - Aurora Serverless v2 PostgreSQL 17 (pgvector), 0 ACU minimum with auto-pause (dev 5 min, prod 30 min), Data API only: Lambdas stay out of the VPC (isolated subnets, no NAT). First request after a pause gets a 503 for ~15 s; the SPA shows "Waking the database" and retries
-- Row-level security: request traffic runs as role `relay_app` with `app.ws` set per transaction. The owner's first API call creates their workspace and seeds the example projects
+- Row-level security: request traffic runs as role `relay_app` with `app.ws` set per transaction. An account's first API call creates its workspace and seeds the example projects
 - EventBridge bus `pivot-<stage>`; rule `source: relay.*` to an SQS work queue + DLQ, drained by the worker
 - Cognito user pool (Essentials plan, free to 10k MAU): email sign-up, password or passkey sign-in, optional TOTP MFA. Passkey relying party is the stage's own domain, or the CloudFront one without it. The SPA reads pool ids from `/config.json`, written by CDK
 - Jira importer: its own SQS queue (+ DLQ) feeding the importer Lambda (5 min, 2 at a time); a Secrets Manager secret holds the key that seals Jira API tokens
@@ -197,6 +200,13 @@ bun run export:dev                                                        # expo
 aws s3 ls s3://<BackupBucketName>/exports/ --recursive                     # bucket name is a Pivot-<stage> output
 bun run ops dev restore exports/2026/12/21/pivot-dev-20261221T190000Z.json
 bun run ops dev restore ./pivot-dev-20261221T190000Z.json               # a local file is uploaded first
+```
+
+A fresh stack has a fresh user pool, so everyone signs up again and Pivot can't tell that they are the same people. After restoring into one, and before anyone signs in, release the workspaces: the next sign-in with the same verified email takes its workspace over. An email alone is never enough, because an address can change hands. Agent tokens from before the restore keep working.
+
+```bash
+bun run ops prod release you@example.com     # one owner
+bun run ops prod release all                 # every owner
 ```
 
 For a lost cluster, restore Aurora from its automated backups or final snapshot instead (console or `aws rds restore-db-cluster-to-point-in-time`), or deploy a fresh stack and restore the latest export into it.

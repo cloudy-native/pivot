@@ -46,8 +46,11 @@ bun run deploy:prod
 When it finishes it prints a **WebUrl**. Open it, choose **Create account**, and confirm the code sent to your email. The
 first load after a quiet spell takes about 15 seconds while the database wakes.
 
-Do this straight away: **the first account to sign in owns this Pivot**, and later ones are refused. It starts with example
-projects to look around in, and Home shows what to do first. Then [connect an agent](agents.md).
+Your workspace starts with example projects to look around in, and Home shows what to do first. Then
+[connect an agent](agents.md).
+
+**Anyone who can open the address can create an account.** Each account gets a separate workspace that no other account can
+see, so friends can use your Pivot too; you pay the AWS bill for all of them.
 
 ## Use your own domain
 
