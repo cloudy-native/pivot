@@ -1,16 +1,12 @@
 import { Duration } from "aws-cdk-lib";
 import { RetentionDays } from "aws-cdk-lib/aws-logs";
 
-export type Stage = "dev" | "prod";
+type Env = Record<string, string | undefined>;
 
-export interface StageConfig {
-  stage: Stage;
-  /**
-   * Site buckets, logs, Cognito and secrets survive stack deletion in prod
-   * only. Pivot data itself (Aurora, backup bucket) is protected in every
-   * stage: see Database and Backups.
-   */
-  retainData: boolean;
+/** One configuration for every deployment: a copy to try things on is the same app under another stack name. */
+export interface AppConfig {
+  /** The stack's name in lower case: prefixes the names AWS wants unique per region or account. */
+  name: string;
   logRetention: RetentionDays;
   /** HTTP API default-route throttle: caps runaway cost and abuse. */
   apiThrottle: { rateLimit: number; burstLimit: number };
@@ -23,45 +19,38 @@ export interface StageConfig {
   db: { maxAcu: number; autoPause: Duration; backupDays: number };
   /** Nightly JSON exports: days kept, and days a replaced or deleted version is kept. */
   exports: { keepDays: number; noncurrentDays: number };
-  /** Wipe-and-reseed endpoints exist only where this is true. */
-  allowDemoReset: boolean;
+}
+
+/** The stack to deploy: PIVOT_STACK, or "Pivot". Another name is a separate copy with its own data. */
+export function stackName(env: Env = process.env): string {
+  const name = env.PIVOT_STACK?.trim() || "Pivot";
+  if (!/^Pivot(-[A-Za-z0-9]+)*$/.test(name) || name.length > 30) {
+    throw new Error(`PIVOT_STACK must be Pivot or start with "Pivot-", such as Pivot-test, not "${name}"`);
+  }
+  return name;
 }
 
 /**
- * The stage's own address, from PIVOT_DOMAIN_DEV or PIVOT_DOMAIN_PROD (kept in
- * infra/.env). Unset, empty or "none": the app answers on its CloudFront address.
+ * The app's own address, from PIVOT_DOMAIN (kept in infra/.env). Unset, empty
+ * or "none": the app answers on its CloudFront address.
  */
-export function stageDomain(stage: Stage, env: Record<string, string | undefined> = process.env): string | undefined {
-  const name = `PIVOT_DOMAIN_${stage.toUpperCase()}`;
-  const domain = env[name]?.trim().toLowerCase();
+export function appDomain(env: Env = process.env): string | undefined {
+  const domain = env.PIVOT_DOMAIN?.trim().toLowerCase();
   if (!domain || domain === "none") return undefined;
   if (!/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(domain)) {
-    throw new Error(`${name} must be a bare domain such as pivot.example.com, not "${domain}"`);
+    throw new Error(`PIVOT_DOMAIN must be a bare domain such as pivot.example.com, not "${domain}"`);
   }
   return domain;
 }
 
-export const STAGES: Record<Stage, StageConfig> = {
-  dev: {
-    stage: "dev",
-    retainData: false,
-    logRetention: RetentionDays.ONE_WEEK,
-    apiThrottle: { rateLimit: 20, burstLimit: 40 },
-    apiMemoryMb: 256,
-    apiTimeout: Duration.seconds(10),
-    db: { maxAcu: 2, autoPause: Duration.minutes(5), backupDays: 35 },
-    exports: { keepDays: 90, noncurrentDays: 30 },
-    allowDemoReset: true,
-  },
-  prod: {
-    stage: "prod",
-    retainData: true,
+export function appConfig(stack: string): AppConfig {
+  return {
+    name: stack.toLowerCase(),
     logRetention: RetentionDays.THREE_MONTHS,
     apiThrottle: { rateLimit: 100, burstLimit: 200 },
     apiMemoryMb: 512,
     apiTimeout: Duration.seconds(10),
     db: { maxAcu: 4, autoPause: Duration.minutes(30), backupDays: 35 },
     exports: { keepDays: 365, noncurrentDays: 30 },
-    allowDemoReset: false,
-  },
-};
+  };
+}

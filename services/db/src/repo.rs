@@ -439,7 +439,7 @@ pub async fn reset_workspace(db: &Db, ctx: Ctx) -> Result<()> {
     finish(tx, r).await
 }
 
-/// Reset every workspace whose owner has `email` (or all, if `None`). Dev only.
+/// Reset every workspace whose owner has `email` (or all, if `None`). Only where `reset_allowed`.
 pub async fn reset_by_email(db: &Db, email: Option<&str>) -> Result<Vec<Ctx>> {
     seed::reset_allowed()?;
     let ctxs: Vec<Ctx> = json(

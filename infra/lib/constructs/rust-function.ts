@@ -9,7 +9,6 @@ export interface RustFunctionProps {
   memorySize: number;
   timeout: Duration;
   logRetention: RetentionDays;
-  retainLogs: boolean;
   environment?: Record<string, string>;
   description: string;
   functionName?: string;
@@ -20,7 +19,7 @@ export class RustFunction extends Function {
   constructor(scope: Construct, id: string, props: RustFunctionProps) {
     const logGroup = new LogGroup(scope, `${id}Logs`, {
       retention: props.logRetention,
-      removalPolicy: props.retainLogs ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
+      removalPolicy: RemovalPolicy.RETAIN,
     });
     super(scope, id, {
       runtime: Runtime.PROVIDED_AL2023,

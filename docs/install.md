@@ -37,10 +37,10 @@ Prepare the account for the AWS CDK, once per account and region:
 bun run bootstrap
 ```
 
-Then deploy. This checks your tools, builds everything and creates the `Pivot-prod` stack:
+Then deploy. This checks your tools, builds everything and creates the `Pivot` stack:
 
 ```sh
-bun run deploy:prod
+bun run deploy
 ```
 
 When it finishes it prints a **WebUrl**. Open it, choose **Create account**, and confirm the code sent to your email. The
@@ -58,7 +58,7 @@ Optional. If the domain's DNS is a hosted zone on Route 53 in the same AWS accou
 `infra/.env` and deploy again:
 
 ```sh
-PIVOT_DOMAIN_PROD=pivot.example.com
+PIVOT_DOMAIN=pivot.example.com
 ```
 
 The certificate and DNS records are made for you. Passkeys are tied to the address, so if you change it later, sign in with
@@ -68,10 +68,13 @@ your password and add a new one.
 
 ```sh
 git pull
-cd infra && bun install && bun run deploy:prod
+cd infra && bun install && bun run deploy
 ```
 
 Keep your `infra/.env`: the update has to use the same settings. Database changes are applied for you.
+
+If you installed Pivot when it had `dev` and `prod` stages, add `PIVOT_STACK=Pivot-prod` (or `Pivot-dev`) to `infra/.env` to
+keep updating that one, and rename `PIVOT_DOMAIN_PROD` to `PIVOT_DOMAIN`.
 
 ## What it costs
 

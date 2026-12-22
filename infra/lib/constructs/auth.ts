@@ -8,10 +8,10 @@ import {
   UserPoolClient,
 } from "aws-cdk-lib/aws-cognito";
 import { Construct } from "constructs";
-import { StageConfig } from "../config";
+import { AppConfig } from "../config";
 
 export interface AuthProps {
-  cfg: StageConfig;
+  cfg: AppConfig;
   /** Host the SPA is served from (own domain, else CloudFront's): the passkey relying party. Changing it strands existing passkeys. */
   webDomain: string;
 }
@@ -31,7 +31,7 @@ export class Auth extends Construct {
     const { cfg } = props;
 
     this.userPool = new UserPool(this, "Users", {
-      userPoolName: `pivot-${cfg.stage}`,
+      userPoolName: cfg.name,
       featurePlan: FeaturePlan.ESSENTIALS,
       selfSignUpEnabled: true,
       signInAliases: { email: true },
@@ -51,13 +51,13 @@ export class Auth extends Construct {
       signInPolicy: { allowedFirstAuthFactors: { password: true, passkey: true } },
       passkeyRelyingPartyId: props.webDomain,
       passkeyUserVerification: PasskeyUserVerification.REQUIRED,
-      deletionProtection: cfg.retainData,
-      removalPolicy: cfg.retainData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
+      deletionProtection: true,
+      removalPolicy: RemovalPolicy.RETAIN,
     });
 
     // Public browser client: no secret. USER_AUTH for passkeys; SRP for passwords.
     this.client = this.userPool.addClient("Spa", {
-      userPoolClientName: `pivot-spa-${cfg.stage}`,
+      userPoolClientName: `${cfg.name}-spa`,
       generateSecret: false,
       // Custom UI calls the Cognito API directly: no hosted UI, no OAuth redirects.
       disableOAuth: true,

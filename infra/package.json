@@ -14,15 +14,10 @@
     "test": "bun test",
     "synth": "cdk synth --strict",
     "bootstrap": "scripts/bootstrap.sh",
-    "diff:dev": "scripts/app.sh dev diff",
-    "diff:prod": "scripts/app.sh prod diff",
-    "deploy:dev": "scripts/app.sh dev deploy",
-    "deploy:prod": "scripts/app.sh prod deploy",
-    "ops": "scripts/ops.sh",
-    "migrate:dev": "scripts/ops.sh dev migrate",
-    "reset:dev": "scripts/ops.sh dev reset",
-    "export:dev": "scripts/ops.sh dev export",
-    "export:prod": "scripts/ops.sh prod export"
+    "diff": "scripts/app.sh diff",
+    "deploy": "scripts/app.sh deploy",
+    "deploy:test": "PIVOT_STACK=Pivot-test PIVOT_DOMAIN=none scripts/app.sh deploy",
+    "ops": "scripts/ops.sh"
   },
   "dependencies": {
     "aws-cdk-lib": "2.278.0",

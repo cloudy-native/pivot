@@ -1,16 +1,16 @@
 import { CfnOutput } from "aws-cdk-lib";
-import { CfnStage, CorsHttpMethod, HttpApi, HttpMethod } from "aws-cdk-lib/aws-apigatewayv2";
+import { CfnStage, HttpApi, HttpMethod } from "aws-cdk-lib/aws-apigatewayv2";
 import { HttpJwtAuthorizer } from "aws-cdk-lib/aws-apigatewayv2-authorizers";
 import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations";
 import { IUserPool, IUserPoolClient } from "aws-cdk-lib/aws-cognito";
 import { IEventBus } from "aws-cdk-lib/aws-events";
 import { Construct } from "constructs";
-import { StageConfig } from "../config";
+import { AppConfig } from "../config";
 import { Database } from "./database";
 import { RustFunction } from "./rust-function";
 
 export interface ApiProps {
-  cfg: StageConfig;
+  cfg: AppConfig;
   codeDir: string;
   bus: IEventBus;
   db: Database;
@@ -32,15 +32,13 @@ export class Api extends Construct {
 
     this.handler = new RustFunction(this, "Handler", {
       codeDir: props.codeDir,
-      description: `Pivot API (${cfg.stage})`,
+      description: `Pivot API (${cfg.name})`,
       memorySize: cfg.apiMemoryMb,
       timeout: cfg.apiTimeout,
       logRetention: cfg.logRetention,
-      retainLogs: cfg.retainData,
       environment: {
-        RELAY_STAGE: cfg.stage,
         EVENT_BUS_NAME: props.bus.eventBusName,
-        ...props.db.env(cfg),
+        ...props.db.env(),
       },
     });
     props.bus.grantPutEventsTo(this.handler);
@@ -48,18 +46,9 @@ export class Api extends Construct {
 
     this.integration = new HttpLambdaIntegration("LambdaIntegration", this.handler);
     this.httpApi = new HttpApi(this, "HttpApi", {
-      apiName: `pivot-${cfg.stage}`,
-      description: `Pivot API (${cfg.stage})`,
-      // The SPA calls the API same-origin through CloudFront; CORS is only
-      // for local dev servers.
-      corsPreflight:
-        cfg.stage === "dev"
-          ? {
-              allowOrigins: ["http://localhost:5173"],
-              allowMethods: [CorsHttpMethod.ANY],
-              allowHeaders: ["authorization", "content-type"],
-            }
-          : undefined,
+      apiName: cfg.name,
+      description: `Pivot API (${cfg.name})`,
+      // No CORS: the SPA calls the API same-origin, through CloudFront or the dev server's proxy.
     });
     this.httpApi.addRoutes({
       path: "/api/health",

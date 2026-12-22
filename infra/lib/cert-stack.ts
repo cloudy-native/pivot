@@ -9,7 +9,7 @@ export interface CertStackProps extends StackProps {
 }
 
 /**
- * The certificate for an app stage's own domain. Apart from the app because
+ * The certificate for the app's own domain. Apart from the app because
  * CloudFront only takes certificates from us-east-1, and the app can live in
  * any region. scripts/app.sh deploys it first and hands its ARN to the app.
  */

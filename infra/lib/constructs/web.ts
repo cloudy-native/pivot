@@ -20,10 +20,10 @@ import { HttpOrigin, S3BucketOrigin } from "aws-cdk-lib/aws-cloudfront-origins";
 import { BlockPublicAccess, Bucket, BucketEncryption, ObjectOwnership } from "aws-cdk-lib/aws-s3";
 import { BucketDeployment, Source } from "aws-cdk-lib/aws-s3-deployment";
 import { Construct } from "constructs";
-import { StageConfig } from "../config";
+import { AppConfig } from "../config";
 
 export interface WebProps {
-  cfg: StageConfig;
+  cfg: AppConfig;
   httpApi: HttpApi;
   /** The app's own address. The certificate must be in us-east-1. */
   domain?: { name: string; certificate: ICertificate };
@@ -55,8 +55,7 @@ export class Web extends Construct {
       encryption: BucketEncryption.S3_MANAGED,
       enforceSSL: true,
       objectOwnership: ObjectOwnership.BUCKET_OWNER_ENFORCED,
-      removalPolicy: cfg.retainData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
-      autoDeleteObjects: !cfg.retainData,
+      removalPolicy: RemovalPolicy.RETAIN,
     });
 
     const spaRewrite = new CfFunction(this, "SpaRewrite", {
@@ -67,15 +66,15 @@ export class Web extends Construct {
     const apiDomain = `${props.httpApi.apiId}.execute-api.${props.httpApi.stack.region}.amazonaws.com`;
 
     // OACs are global (account-wide) and CDK's default name ignores the region,
-    // so the same stack in a second region collides. Name it per stage+region.
+    // so the same stack in a second region collides. Name it per stack+region.
     const oac = new S3OriginAccessControl(this, "Oac", {
-      originAccessControlName: `pivot-${cfg.stage}-${Stack.of(this).region}-site`,
+      originAccessControlName: `${cfg.name}-${Stack.of(this).region}-site`,
     });
 
     const apiOrigin = new HttpOrigin(apiDomain);
     const siteOrigin = S3BucketOrigin.withOriginAccessControl(this.bucket, { originAccessControl: oac });
     this.distribution = new Distribution(this, "Cdn", {
-      comment: `Pivot web (${cfg.stage})`,
+      comment: `Pivot web (${cfg.name})`,
       defaultRootObject: "index.html",
       priceClass: PriceClass.PRICE_CLASS_100,
       httpVersion: HttpVersion.HTTP2_AND_3,
@@ -112,7 +111,7 @@ export class Web extends Construct {
 
   /**
    * Upload the built SPA (e.g. web/dist) plus `/config.json`, the runtime
-   * config (Cognito ids) the SPA reads at startup, so one build fits any stage.
+   * config (Cognito ids) the SPA reads at startup, so one build fits any stack.
    */
   deploySite(siteDir: string, runtimeConfig: Record<string, string>): void {
     new BucketDeployment(this, "Deploy", {
