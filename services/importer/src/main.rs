@@ -14,6 +14,7 @@ const MARGIN: Duration = Duration::from_secs(60);
 async fn handler(
     db: &Db,
     svc: &Services,
+    live: Option<&live::Live>,
     event: LambdaEvent<SqsEvent>,
 ) -> Result<SqsBatchResponse, Error> {
     let now_ms = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis() as u64;
@@ -32,7 +33,12 @@ async fn handler(
             max_pages: None,
         };
         match run::step(db, svc, job, budget).await {
-            Ok(outcome) => tracing::info!(job = %job.job, ?outcome, "step"),
+            Ok(outcome) => {
+                tracing::info!(job = %job.job, ?outcome, "step");
+                if let Some(live) = live {
+                    live.changed(job.ws, None).await;
+                }
+            }
             Err(e) => {
                 tracing::warn!(job = %job.job, error = %e, "step will be retried");
                 let mut f = BatchItemFailure::default();
@@ -54,9 +60,10 @@ async fn main() -> Result<(), Error> {
         .init();
     let db = Db(Arc::new(DataApi::from_env(true).await?));
     let svc = importer::aws::services_from_env().await?;
+    let live = live::aws::from_env().await?;
     lambda_runtime::run(service_fn(|e: LambdaEvent<SqsEvent>| {
-        let (db, svc) = (db.clone(), svc.clone());
-        async move { handler(&db, &svc, e).await }
+        let (db, svc, live) = (db.clone(), svc.clone(), live.clone());
+        async move { handler(&db, &svc, live.as_ref(), e).await }
     }))
     .await
 }

@@ -294,7 +294,7 @@ fn owner_access_is_listed() {
         .parent()
         .unwrap();
     let mut found = Vec::new();
-    for krate in ["api", "db", "importer", "jira", "ops", "worker"] {
+    for krate in ["api", "db", "importer", "jira", "live", "ops", "worker"] {
         for f in std::fs::read_dir(root.join(krate).join("src")).unwrap() {
             let path = f.unwrap().path();
             // api/src/tests/

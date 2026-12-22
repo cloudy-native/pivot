@@ -16,6 +16,7 @@ Pivot is one CloudFormation stack in your own AWS account. Nothing in it runs al
 | Database | Aurora Serverless PostgreSQL, which pauses when nobody is using it |
 | Sign-in | Amazon Cognito, with passwords or passkeys |
 | Jira import | A second Rust Lambda, fed by a queue |
+| Live updates | A WebSocket that says "something changed", never what; the app then fetches it like anything else |
 
 The API is a single program on purpose. The web app and the agents go through the same code, so a rule about tasks or
 projects is written once and applies to both. Most queries build their JSON inside Postgres and the API passes it along,

@@ -23,6 +23,8 @@ A tour of the app through the moments you meet most. The screens show the demo w
   <img src="images/home-light.webp" alt="Home with Standup, Today, Needs you and Projects">
 </picture>
 
+What your agents do shows up here, and everywhere else in the app, within a few seconds. No reload needed.
+
 - **Standup** lists projects idle past their window (14 days unless you change it) and paused projects whose wake date has
   come, each with a suggested move.
 - **Today** holds a short *Must* and *Stretch* list. Unfinished items carry over: `↻2` means two days late. Press `t` on

@@ -24,6 +24,7 @@ function synth(name = "Pivot", region = "us-east-1", domainName?: string): Templ
     workerCodeDir: fakeDir("bootstrap"),
     opsCodeDir: fakeDir("bootstrap"),
     importerCodeDir: fakeDir("bootstrap"),
+    liveCodeDir: fakeDir("bootstrap"),
     siteDir: fakeDir("index.html"),
     domainName,
   });
@@ -54,7 +55,7 @@ describe("PivotStack", () => {
     t.resourcePropertiesCountIs(
       "AWS::Lambda::Function",
       { Runtime: "provided.al2023", Architectures: ["arm64"], Handler: "bootstrap" },
-      4,
+      5,
     );
   });
 
@@ -125,7 +126,7 @@ describe("PivotStack", () => {
   });
 
   it("fronts the API with a throttled HTTP API: public health, JWT everywhere else", () => {
-    t.resourceCountIs("AWS::ApiGatewayV2::Api", 1);
+    t.resourcePropertiesCountIs("AWS::ApiGatewayV2::Api", { ProtocolType: "HTTP" }, 1);
     t.hasResourceProperties("AWS::ApiGatewayV2::Route", {
       RouteKey: "GET /api/health",
       AuthorizationType: "NONE",
@@ -287,6 +288,26 @@ describe("PivotStack", () => {
         }),
       },
     });
+  });
+
+  it("pushes live updates over a WebSocket, billed per use", () => {
+    t.hasResourceProperties("AWS::DynamoDB::Table", {
+      BillingMode: "PAY_PER_REQUEST",
+      TimeToLiveSpecification: { AttributeName: "expires", Enabled: true },
+    });
+    t.hasResourceProperties("AWS::ApiGatewayV2::Api", { ProtocolType: "WEBSOCKET" });
+    t.hasResourceProperties("AWS::ApiGatewayV2::Stage", {
+      StageName: "live",
+      DefaultRouteSettings: { ThrottlingRateLimit: 100, ThrottlingBurstLimit: 200 },
+    });
+    // Connecting runs a Lambda; the keep-alives don't.
+    t.hasResourceProperties("AWS::ApiGatewayV2::Integration", { IntegrationType: "MOCK" });
+    // The Lambda that faces the internet unauthenticated can't reach the database.
+    const fns = Object.values(t.findResources("AWS::Lambda::Function")).map((f) => f.Properties.Environment?.Variables ?? {});
+    const live = fns.filter((v) => v.LIVE_TABLE);
+    assert.equal(live.length, 3);
+    assert.equal(live.filter((v) => v.LIVE_URL && v.DB_CLUSTER_ARN).length, 2);
+    assert.equal(live.filter((v) => !v.LIVE_URL && !v.DB_CLUSTER_ARN).length, 1);
   });
 
   it("keeps data, logins, logs and the sealing key when the stack is deleted", () => {

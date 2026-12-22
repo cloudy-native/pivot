@@ -1,0 +1,31 @@
+[package]
+name = "live"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+# Live updates: the library (tickets, versions, "something changed" messages)
+# is shared by the API and the importer; the binary is the Lambda that lets
+# browsers onto the WebSocket.
+
+[dependencies]
+async-trait.workspace = true
+aws-config.workspace = true
+aws-sdk-apigatewaymanagement.workspace = true
+aws-sdk-dynamodb.workspace = true
+futures-util.workspace = true
+lambda_runtime.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["time"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+
+[features]
+# In-memory store and sockets, for tests.
+fixtures = []
+
+[dev-dependencies]
+live = { path = ".", features = ["fixtures"] }
+tokio = { version = "1", features = ["macros", "rt"] }

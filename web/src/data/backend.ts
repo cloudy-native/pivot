@@ -37,6 +37,14 @@ export function createRepository(): Repository {
     : createIdbRepository();
 }
 
+/** The same data without the "waking" notice, for fetches nobody asked for. */
+export function quietRepository(): Repository {
+  return backend.kind === "api" ? createHttpRepository(backend) : createIdbRepository();
+}
+
+/** Calls for live updates, or null offline. */
+export const liveCaller = (): ApiCall | null => (backend.kind === "api" ? createApiCaller(backend) : null);
+
 /** Plain calls to the API, for pages outside the workspace. */
 export function apiCaller(onWaking?: (waking: boolean) => void): ApiCall {
   if (backend.kind !== "api") throw new Error("This needs the online version of Pivot.");

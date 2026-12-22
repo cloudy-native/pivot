@@ -4,7 +4,8 @@
 use axum::{
     Json, Router,
     extract::{FromRequestParts, Path, State},
-    http::{HeaderValue, StatusCode, header, request::Parts},
+    http::{Extensions, HeaderValue, StatusCode, header, request::Parts},
+    middleware,
     response::{IntoResponse, Response},
     routing::{get, patch, post, put},
 };
@@ -19,6 +20,7 @@ use std::{
 use uuid::Uuid;
 
 mod import;
+mod live;
 mod mcp;
 mod oauth;
 mod routes;
@@ -30,6 +32,8 @@ struct App {
     url: Arc<str>,
     /// Jira import (queue, sealing key, Jira client); None where not configured.
     import: Option<importer::Services>,
+    /// Live updates for open tabs; None where not configured.
+    live: Option<::live::Live>,
     /// Cognito sub -> workspace context, so warm requests skip the lookup.
     ctx_cache: Arc<Mutex<HashMap<String, repo::Ctx>>>,
 }
@@ -50,10 +54,12 @@ fn router(app: App) -> Router {
         .route("/api/me", patch(update_me))
         .route("/api/admin/reset", post(reset))
         .merge(import::routes())
+        .merge(live::routes())
         .merge(routes::routes())
         .merge(mcp::routes())
         .merge(oauth::routes())
         .fallback(not_found)
+        .layer(middleware::from_fn_with_state(app.clone(), live::announce))
         .with_state(app)
 }
 
@@ -100,8 +106,8 @@ type ApiResult<T> = Result<T, ApiError>;
 /// The signed-in caller, resolved to their workspace (created on first call).
 struct Caller(repo::Ctx);
 
-fn identity(parts: &Parts) -> Option<repo::Identity> {
-    let RequestContext::ApiGatewayV2(rc) = parts.extensions.get::<RequestContext>()? else {
+fn identity(ext: &Extensions) -> Option<repo::Identity> {
+    let RequestContext::ApiGatewayV2(rc) = ext.get::<RequestContext>()? else {
         return None;
     };
     let claims = &rc.authorizer.as_ref()?.jwt.as_ref()?.claims;
@@ -112,19 +118,23 @@ fn identity(parts: &Parts) -> Option<repo::Identity> {
     })
 }
 
+fn cached(app: &App, sub: &str) -> Option<repo::Ctx> {
+    app.ctx_cache.lock().unwrap().get(sub).copied()
+}
+
 impl FromRequestParts<App> for Caller {
     type Rejection = Response;
 
     async fn from_request_parts(parts: &mut Parts, app: &App) -> Result<Self, Self::Rejection> {
-        let who = identity(parts).ok_or_else(|| {
+        let who = identity(&parts.extensions).ok_or_else(|| {
             (
                 StatusCode::UNAUTHORIZED,
                 Json(json!({ "error": "unauthorized" })),
             )
                 .into_response()
         })?;
-        if let Some(ctx) = app.ctx_cache.lock().unwrap().get(&who.sub) {
-            return Ok(Caller(*ctx));
+        if let Some(ctx) = cached(app, &who.sub) {
+            return Ok(Caller(ctx));
         }
         let ctx = repo::ensure_workspace(&app.db, &who)
             .await
@@ -144,7 +154,14 @@ async fn health() -> Json<Value> {
 }
 
 async fn snapshot(State(app): State<App>, Caller(ctx): Caller) -> ApiResult<Json<Value>> {
-    Ok(Json(repo::snapshot(&app.db, ctx).await?))
+    // Read before the data: a change in between makes the tab fetch once more, not miss it.
+    let version = match &app.live {
+        Some(live) => live.version(ctx.ws).await.ok(),
+        None => None,
+    };
+    let mut snap = repo::snapshot(&app.db, ctx).await?;
+    snap["version"] = json!(version);
+    Ok(Json(snap))
 }
 
 async fn create_issue(
@@ -246,6 +263,7 @@ async fn main() -> Result<(), lambda_http::Error> {
         db,
         url: std::env::var("PIVOT_URL")?.into(),
         import,
+        live: ::live::aws::from_env().await?,
         ctx_cache: Default::default(),
     }))
     .await

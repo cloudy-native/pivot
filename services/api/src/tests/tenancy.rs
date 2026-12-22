@@ -60,6 +60,7 @@ async fn attack() -> Option<Attack> {
             queue: Arc::new(Queued::default()),
             connect: importer::fixtures::Fixtures::new().connector(),
         }),
+        live: None,
         ctx_cache: Default::default(),
     });
     // B shares A's Lambda instance, and so its workspace cache.

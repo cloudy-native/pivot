@@ -151,6 +151,7 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 | `services/worker` | Rust SQS worker for domain events (partial batch failures, DLQ) |
 | `services/jira` | Read-only Jira Cloud client: GET-only transport, endpoint allowlist, ADF to Markdown, mapping rules, token sealing |
 | `services/importer` | Jira import jobs (shared with the API) and the importer Lambda (SQS, resumable steps) |
+| `services/live` | Live updates (shared with the API and the importer) and the Lambda that lets a browser onto the WebSocket |
 | `infra` | AWS CDK (TypeScript): one stack, `Pivot` |
 | `website` | The public website, [pivot.dinsor.org](https://pivot.dinsor.org): home page, docs, skills, blog. Static Astro, no sign-in, its own stack (`PivotWebsite`) |
 | `docs` | The docs, written once as Markdown and published by `website` |
@@ -166,6 +167,7 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 - Row-level security: request traffic runs as role `relay_app` with `app.ws` set per transaction. An account's first API call creates its workspace and seeds the example projects (the role, the database name and the event prefix keep an early working name, because renaming them means migrating live stacks)
 - EventBridge bus `pivot`; rule `source: relay.*` to an SQS work queue + DLQ, drained by the worker
 - Cognito user pool (Essentials plan, free to 10k MAU): email sign-up, password or passkey sign-in, optional TOTP MFA. Passkey relying party is the app's own domain, or the CloudFront one without it. The SPA reads pool ids from `/config.json`, written by CDK
+- Live updates: a WebSocket API. After each write (app, MCP or import) the server sends that workspace's open tabs a version number, no data, and they fetch the change through `/api`. A tab connects with a one-time, 60-second ticket from `POST /api/live`. Tickets, connections and versions are in one on-demand DynamoDB table, so an open tab doesn't keep Aurora awake. A tab hidden for a minute disconnects and catches up when it is back
 - Jira importer: its own SQS queue (+ DLQ) feeding the importer Lambda (5 min, 2 at a time); a Secrets Manager secret holds the key that seals Jira API tokens
 - Logs with fixed retention; no NAT, RDS Proxy, KMS keys, or provisioned concurrency. Idle cost: Aurora storage plus two Secrets Manager secrets (~$0.80/month)
 - Pivot data: Aurora keeps 35 days of automated backups (point-in-time restore), has deletion protection, and leaves a final snapshot if the cluster is ever deleted or replaced. A nightly export (19:00 UTC) writes every table as JSON to a versioned backup bucket that is retained when the stack is deleted (exports kept 365 days)

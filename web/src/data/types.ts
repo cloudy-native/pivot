@@ -302,6 +302,8 @@ export interface Snapshot {
   places: Place[];
   artifacts: Artifact[];
   issues: Issue[];
+  /** How many changes this includes (live updates); absent offline. */
+  version?: number | null;
 }
 
 export interface Token {

@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { canReset } from "../data/backend";
 import type { IssuePatch } from "../data/types";
 import { PRIORITIES, STAGE_LABEL, STAGES, STATUS_LABEL, STATUSES } from "../data/types";
@@ -18,6 +18,7 @@ import {
   navOpen,
   projects,
   setNavOpen,
+  refresh,
   resetDemo,
   setOverlay,
   undoLast,
@@ -124,6 +125,21 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
     return out.sort((a, b) => b.score - a.score).slice(0, 40);
   });
 
+  /** A key this tab doesn't have: an agent may have just made it. */
+  const unknownKey = createMemo(() => {
+    const k = q().trim().toUpperCase();
+    if (!/^[A-Z][A-Z0-9]*-\d+$/.test(k)) return null;
+    return Object.values(db.issues).some((i) => i.key === k || i.aliases?.includes(k)) ? null : k;
+  });
+  const [looking, setLooking] = createSignal(false);
+  createEffect(unknownKey, (k) => {
+    if (!k) return void setLooking(false);
+    setLooking(true);
+    // Not while the number is still being typed.
+    const t = setTimeout(() => refresh().then(() => setLooking(false)), 300);
+    return () => clearTimeout(t);
+  });
+
   const run = (c?: Cmd) => {
     if (!c) return;
     close();
@@ -180,6 +196,7 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
           </For>
         </ul>
         <footer class="muted small">
+          <Show when={unknownKey()}>{(k) => <>{looking() ? `Looking for ${k()}…` : `No task ${k()}.`} · </>}</Show>
           ↑↓ select · ⏎ run · esc close · try a key like TIDE-3, or “pause”
         </footer>
       </div>

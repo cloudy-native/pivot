@@ -17,6 +17,7 @@ import {
   cursor,
   db,
   dismissToast,
+  followChanges,
   go,
   home,
   load,
@@ -56,8 +57,17 @@ export interface WorkspaceProps {
 export function Workspace(props: WorkspaceProps) {
   const [error, setError] = createSignal<string>();
   onSettled(() => {
-    load().catch((e) => setError(e instanceof Error ? e.message : String(e)));
+    let stop: (() => void) | undefined;
+    let left = false;
+    load().then(
+      () => void (left || (stop = followChanges())),
+      (e) => setError(e instanceof Error ? e.message : String(e)),
+    );
     document.title = "Pivot";
+    return () => {
+      left = true;
+      stop?.();
+    };
   });
   useShortcuts();
 

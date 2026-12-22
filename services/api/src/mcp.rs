@@ -640,7 +640,14 @@ async fn call_tool(app: &App, call: &Call, params: &Value) -> Value {
         return tool_error("this access token is read-only");
     }
     match run_tool(app, call, name, &args).await {
-        Ok(v) => text_result(&v),
+        Ok(v) => {
+            if let Some(live) = &app.live
+                && !READ_ONLY.contains(&name)
+            {
+                live.changed(call.ctx.ws, None).await;
+            }
+            text_result(&v)
+        }
         Err(Error::BadRequest(m) | Error::Conflict(m) | Error::Forbidden(m)) => tool_error(&m),
         Err(Error::NotFound) => tool_error("not found"),
         Err(Error::Resuming) => tool_error("the database is waking up; try again in a few seconds"),

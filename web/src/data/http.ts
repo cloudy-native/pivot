@@ -26,6 +26,9 @@ export interface HttpOptions {
   onWaking?: (waking: boolean) => void;
 }
 
+/** This tab, so it can tell its own changes from others' in live updates. */
+export const TAB = crypto.randomUUID();
+
 const RESUME_BUDGET_MS = 60_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -44,6 +47,7 @@ export function createApiCaller(opts: HttpOptions): ApiCall {
           method,
           headers: {
             authorization: `Bearer ${await opts.token()}`,
+            "x-pivot-tab": TAB,
             ...(body === undefined ? {} : { "content-type": "application/json" }),
           },
           body: body === undefined ? undefined : JSON.stringify(body),

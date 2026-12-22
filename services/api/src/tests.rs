@@ -11,6 +11,7 @@ use lambda_http::aws_lambda_events::apigw::{
 };
 use tower::ServiceExt;
 
+mod live;
 mod oauth;
 mod tenancy;
 
@@ -21,6 +22,7 @@ fn app(url: &str) -> Router {
         db: Db(Arc::new(Pg::new(url))),
         url: URL.into(),
         import: None,
+        live: None,
         ctx_cache: Default::default(),
     })
 }
@@ -932,6 +934,7 @@ async fn jira_connect_and_start_a_dry_run() {
             queue: queue.clone(),
             connect: fake.connector(),
         }),
+        live: None,
         ctx_cache: Default::default(),
     });
 
