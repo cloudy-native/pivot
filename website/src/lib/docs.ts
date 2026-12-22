@@ -41,15 +41,15 @@ export const slug = (text: string) =>
     .trim()
     .replace(/\s/g, "-");
 
-/** A link as written in docs/ -> where it goes on the website. */
-export function siteLink(href: string): string {
+/** A link as written in a Markdown file in `dir` -> where it goes on the website. */
+export function siteLink(href: string, dir = "docs"): string {
   if (/^(https?:|mailto:|#|\/)/.test(href)) return href;
   const [path, hash = ""] = href.split(/(?=#)/);
-  const page = DOCS.find((d) => d.file === path);
+  const target = join(dir, path);
+  const page = DOCS.find((d) => join("docs", d.file) === target);
   if (page) return page.href + hash;
-  if (/^\.\.\/skills\/?$/.test(path)) return `/skills/${hash}`;
-  const target = join("docs", path);
-  if (target.startsWith("..") || !existsSync(join(ROOT, target))) throw new Error(`docs link to a missing file: ${href}`);
+  if (/^skills\/?$/.test(target)) return `/skills/${hash}`;
+  if (target.startsWith("..") || !existsSync(join(ROOT, target))) throw new Error(`${dir} link to a missing file: ${href}`);
   return `${REPO_URL}/blob/main/${target}${hash}`;
 }
 
@@ -72,7 +72,7 @@ function image(tag: string): string {
     .replace(/^<img /, `<img width="${width}" height="${Math.round((h * width) / w)}" loading="lazy" `);
 }
 
-export function renderDoc(file: string): Rendered {
+export function renderDoc(file: string, dir = "docs"): Rendered {
   const sections: Rendered["sections"] = [];
   let title = "";
   const md = new Marked({
@@ -85,11 +85,11 @@ export function renderDoc(file: string): Rendered {
         return `<h${depth} id="${id}">${inner}</h${depth}>\n`;
       },
       link({ href, tokens }) {
-        return `<a href="${siteLink(href)}">${this.parser.parseInline(tokens)}</a>`;
+        return `<a href="${siteLink(href, dir)}">${this.parser.parseInline(tokens)}</a>`;
       },
     },
   });
-  const html = (md.parse(readFileSync(join(ROOT, "docs", file), "utf8")) as string)
+  const html = (md.parse(readFileSync(join(ROOT, dir, file), "utf8")) as string)
     .replace(/<img [^>]*>/g, image)
     .replace(/(src|srcset)="images\//g, '$1="/docs/images/');
   return { title, html, sections };

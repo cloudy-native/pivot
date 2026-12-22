@@ -1,0 +1,15 @@
+---
+import Base from "../../layouts/Base.astro";
+import { POSTS, longDate } from "../../lib/blog";
+import { renderDoc } from "../../lib/docs";
+
+export const getStaticPaths = () =>
+  POSTS.map((post) => ({ params: { slug: post.href.replace(/^\/blog\/|\/$/g, "") }, props: { post } }));
+
+const { post } = Astro.props;
+const { title, html } = renderDoc(post.file, "blog");
+---
+<Base title={title} description={post.description}>
+  <p class="postdate"><a href="/blog/">Blog</a> · <time datetime={post.date}>{longDate(post.date)}</time></p>
+  <article class="prose" set:html={html} />
+</Base>
