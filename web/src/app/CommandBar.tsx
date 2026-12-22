@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { canReset } from "../data/backend";
 import type { IssuePatch } from "../data/types";
 import { PRIORITIES, STAGE_LABEL, STAGES, STATUS_LABEL, STATUSES } from "../data/types";
+import { DOCS_URL } from "../links";
 import { isMac, MOD, TypeIcon } from "./bits";
 import {
   current,
@@ -91,7 +92,7 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
     push({ id: "gs", group: "Navigate", label: "Go to the Shelf: paused, abandoned, retired", hint: "g s", run: () => go({ view: "shelf" }) });
     push({ id: "imp", group: "Navigate", label: "Import from Jira (read-only)", hint: "g j", run: () => go({ view: "import" }) });
     push({ id: "set", group: "Navigate", label: "Settings: theme (light, dark), time zone, agent tokens (MCP), work style", hint: "g ,", run: () => go({ view: "settings" }) });
-    push({ id: "docs", group: "Navigate", label: "Docs: the model, stages, connecting an agent", run: () => go({ view: "site", page: "docs" }) });
+    push({ id: "docs", group: "Navigate", label: "Docs: the model, stages, connecting an agent (new tab)", run: () => window.open(DOCS_URL, "_blank", "noopener") });
     push({ id: "side", group: "Navigate", label: "Open or close the sidebar", hint: "[", run: () => setNavOpen(!navOpen()) });
     if (props.hasAuth) push({ id: "sec", group: "Navigate", label: "Security settings", run: () => go({ view: "security" }) });
     for (const p of projects())

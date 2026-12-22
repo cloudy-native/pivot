@@ -48,19 +48,6 @@ describe("RelayStack", () => {
     for (const n of bkk) assert.ok(!east.includes(n), `${n} collides across regions`);
   });
 
-  it("publishes agent skills with CORS and never serves a stale copy after a deploy", () => {
-    dev.hasResourceProperties("AWS::CloudFront::Distribution", {
-      DistributionConfig: Match.objectLike({
-        CacheBehaviors: Match.arrayWith([
-          Match.objectLike({ PathPattern: "/.well-known/*", FunctionAssociations: Match.absent() }),
-        ]),
-      }),
-    });
-    dev.hasResourceProperties("Custom::CDKBucketDeployment", {
-      DistributionPaths: Match.arrayWith(["/.well-known/*"]),
-    });
-  });
-
   it("runs app Lambdas as Rust on arm64", () => {
     dev.resourcePropertiesCountIs(
       "AWS::Lambda::Function",
@@ -193,7 +180,6 @@ describe("RelayStack", () => {
         CacheBehaviors: [
           Match.objectLike({ PathPattern: "/api/*" }),
           Match.objectLike({ PathPattern: "/mcp" }),
-          Match.objectLike({ PathPattern: "/.well-known/*" }),
         ],
       }),
     });

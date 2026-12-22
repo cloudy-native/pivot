@@ -1,10 +1,11 @@
 // @ts-check
+import solid from "@solidjs/vite-plugin";
 import { defineConfig } from "astro/config";
-import { SITE_URL } from "./src/config.ts";
+import { SITE_URL } from "./src/site.ts";
 
-// Static, zero client JS. Every stylesheet is inlined into its page (one request
-// per navigation). Hover prefetch comes from <script type="speculationrules">,
-// a browser hint, not JavaScript.
+// Static pages with their CSS inlined. The only scripts are small enhancements
+// (copy buttons, the docs section marker, the home page's speed grid); every
+// page reads fine without them.
 export default defineConfig({
   site: SITE_URL,
   output: "static",
@@ -13,6 +14,6 @@ export default defineConfig({
   prefetch: false,
   devToolbar: { enabled: false },
   compressHTML: true,
-  // Unminified CSS keeps token values verbatim so the dinsor lint can check the built pages. Cost: ~0.8 KB gzipped a page.
-  vite: { build: { cssMinify: false } },
+  // assetsInlineLimit 0: the content security policy allows script files, not inline scripts.
+  vite: { plugins: [solid()], build: { assetsInlineLimit: 0 } },
 });

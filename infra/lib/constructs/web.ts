@@ -97,13 +97,6 @@ export class Web extends Construct {
             },
           ]),
         ),
-        // Agent Skills index and files (web/skillsPlugin.ts): public, and readable by browser-based agents.
-        "/.well-known/*": {
-          origin: siteOrigin,
-          viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-          cachePolicy: CachePolicy.CACHING_OPTIMIZED,
-          responseHeadersPolicy: ResponseHeadersPolicy.CORS_ALLOW_ALL_ORIGINS_AND_SECURITY_HEADERS,
-        },
       },
     });
 
@@ -119,8 +112,7 @@ export class Web extends Construct {
       sources: [Source.asset(siteDir), Source.jsonData("config.json", runtimeConfig)],
       destinationBucket: this.bucket,
       distribution: this.distribution,
-      // A skill cached from an older deploy would fail the digest check in a fresh index.
-      distributionPaths: ["/index.html", "/config.json", "/.well-known/*"],
+      distributionPaths: ["/index.html", "/config.json"],
       cacheControl: [],
       memoryLimit: 256,
     });

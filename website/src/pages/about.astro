@@ -1,89 +1,18 @@
 ---
 import Base from "../layouts/Base.astro";
-import { PRODUCT } from "../config";
 ---
-<Base title="About" description={`Why ${PRODUCT} feels lighter than the tracker you have now: keyboard first, fewer fields, no schemes, AI that does the busywork, one-step capture, instant UI.`}>
-  <section class="section" aria-labelledby="page-title">
-    <p class="overline">About</p>
-    <h1 id="page-title" class="display">Friction is the product decision</h1>
-    <p class="lede">
-      Most trackers are slow in small ways: one more field, one more click, one more screen. They add up until
-      people stop updating the tracker and start updating each other. {PRODUCT} is built around one rule.
-    </p>
-  </section>
-
-  <section class="section" aria-labelledby="rule-title">
-    <h2 id="rule-title" class="visually-hidden">The rule</h2>
-    <blockquote class="quote">A change that adds a click to a common flow needs a reason.</blockquote>
-    <p class="lede">We write down the fewest keystrokes each job should take, for each kind of person who uses it, and hold every feature to that list.</p>
-  </section>
-
-  <section class="section prose" aria-labelledby="keys-title">
-    <h2 id="keys-title">Keyboard first</h2>
-    <p>Everything you can reach with the mouse, you can reach from <kbd>⌘K</kbd> (<kbd>Ctrl K</kbd> on Windows and Linux). The rest has a single key.</p>
-    <div class="table-wrap">
-      <table class="table">
-        <thead><tr><th scope="col">Job</th><th scope="col">Keys</th></tr></thead>
-        <tbody>
-          <tr><td>Capture an idea</td><td><kbd>c</kbd>, type, <kbd>⏎</kbd></td></tr>
-          <tr><td>Add a child to an epic or story</td><td><kbd>n</kbd>, type, <kbd>⏎</kbd></td></tr>
-          <tr><td>Go up to the parent</td><td><kbd>u</kbd></td></tr>
-          <tr><td>Move through a list</td><td><kbd>j</kbd> <kbd>k</kbd></td></tr>
-          <tr><td>Backlog or board</td><td><kbd>1</kbd> <kbd>2</kbd></td></tr>
-          <tr><td>Filter</td><td><kbd>/</kbd></td></tr>
-          <tr><td>Undo</td><td><kbd>⌘Z</kbd></td></tr>
-          <tr><td>All shortcuts</td><td><kbd>?</kbd></td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <section class="section prose" aria-labelledby="fields-title">
-    <h2 id="fields-title">Fewer fields</h2>
-    <p>
-      A new issue needs a title. That is all. Type, status, parent and the rest have sensible defaults and can
-      wait. When you add a child to a story, starting the title with <kbd>bug:</kbd> makes it a bug.
-    </p>
-  </section>
-
-  <section class="section prose" aria-labelledby="schemes-title">
-    <h2 id="schemes-title">No schemes</h2>
-    <p>
-      One hierarchy: an epic holds stories, a story holds tasks and bugs. It is the same in every workspace, so
-      there is nothing to configure and nothing to break. Wrong nesting is refused with a plain message, such as
-      “A task’s parent must be a story.” Orphans are fine: capture first, file later.
-    </p>
-  </section>
-
-  <section class="section prose" aria-labelledby="ai-title">
-    <h2 id="ai-title">AI that does the busywork</h2>
-    <p>
-      Turning a meeting into tickets, splitting an epic into stories, writing the status update: that is filing,
-      not thinking. The AI drafts it. A person approves it. Every result cites the lines it came from and keeps a
-      receipt with the model, tokens and cost, and which of your stated preferences it used.
-    </p>
-    <p>You choose how far it may go, from only answering questions to applying routine changes on its own. Each step up is your call, and each change can be undone.</p>
-    <p><span class="tag quiet">In development</span></p>
-  </section>
-
-  <section class="section prose" aria-labelledby="capture-title">
-    <h2 id="capture-title">One-step capture</h2>
-    <p>The worst time to fill in a form is when you have an idea. Capture takes three keys and no decisions. Sorting it into the right epic can happen later, by you or by the AI.</p>
-  </section>
-
-  <section class="section prose" aria-labelledby="instant-title">
-    <h2 id="instant-title">Instant by default</h2>
-    <p>
-      Edits apply on screen as you make them and save in the background. Pages like this one are static files served from a CDN with no scripts, so they load before you
-      notice.
-    </p>
-  </section>
-
-  <section class="section" aria-labelledby="next-title">
-    <h2 id="next-title">Where it stands</h2>
-    <p class="lede">The tracker, command bar, hierarchy and board work today in the prototype. AI intake, the delegation ladder and the Jira import are being built now.</p>
-    <div class="row cta">
-      <a class="btn secondary" href="/docs/">See what the docs will cover</a>
-    </div>
-  </section>
+<Base title="About" description="Why Pivot is built for one person working with agents, not for a team.">
+  <h1>A tracker for the way one person works with agents</h1>
+  <p class="lede">
+    Team trackers assume people hand work to people. Working with AI agents is different: you run many small projects at
+    once, agents do the typing, and the scarce thing is your attention.
+  </p>
+  <h2>What it optimises for</h2>
+  <ul>
+    <li><b>Your attention.</b> Home leads with what needs you and where, then today's plan.</li>
+    <li><b>Honest project lives.</b> Projects pause, get abandoned with a reason, or retire. Nothing rots silently on a board.</li>
+    <li><b>Agents as first-class users.</b> Everything you can do in the app, an agent can do over MCP, with its own token.</li>
+    <li><b>Speed.</b> Keyboard first. Edits apply instantly and save in the background.</li>
+  </ul>
+  <p>Pivot does no AI itself. It's an organiser; your agents bring the intelligence.</p>
 </Base>

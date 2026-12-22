@@ -1,160 +1,120 @@
 ---
+/**
+ * The home page. The one page that gets to be loud: the others stay plain, so
+ * its styles live in landing.css under .landing.
+ */
 import Base from "../layouts/Base.astro";
-import { PRODUCT } from "../config";
+import { REPO_URL, SITE_URL } from "../site";
+import "../styles/landing.css";
+
+const MODES = [
+  { tone: "try", folder: "synth-test-2", big: "Maybe", mode: "Experiment", name: "Granular synth", now: "Two prototypes in. Pick one or let it go." },
+  { tone: "night", folder: "new-idea-FINAL", big: "3:12 am", mode: "Late-night idea", name: "Podcast for cats", now: "Abandoned. No cat finished an episode." },
+  { tone: "due", folder: "client-app", big: "Thursday", mode: "Actual deadline", name: "Booking site", now: "One step needs you, on the Mac." },
+];
+
+/** An example day: database capacity by half hour. Zero means paused. */
+const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0, 0, 0, 0, 0, 2, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 6, 3, 2, 1, 0, 0, 0];
 ---
-<Base>
-  <section class="section hero" aria-labelledby="page-title">
-    <p class="overline">Work tracking, without the busywork</p>
-    <h1 id="page-title" class="display">Say what happened. {PRODUCT} files it.</h1>
-    <p class="lede">
-      A tracker for epics, stories, tasks and bugs that you drive from one command bar. Paste notes from a
-      meeting and the AI drafts the backlog. You approve it, and every change it makes comes with sources,
-      a diff and an undo.
-    </p>
-    <p class="status"><span class="tag quiet">Prototype. AI intake in development</span></p>
-    <div class="row">
-      <a class="btn primary" href="/about/">Why it feels lighter</a>
-      <a class="btn ghost" href="/docs/">Read the docs</a>
-    </div>
-
-    <figure class="card cmdk" aria-label="Illustration of the command bar turning notes into tickets">
-      <div class="cmdk-input">
-        <kbd>⌘K</kbd>
-        <span>Turn these notes into tickets</span>
-      </div>
-      <ul class="plain cmdk-list">
-        <li><span class="tag">Epic</span> Checkout v2</li>
-        <li class="indent-1"><span class="tag quiet">Story</span> Pay with a saved card</li>
-        <li class="indent-2"><span class="tag quiet">Task</span> Store the card token, not the number</li>
-        <li class="indent-2"><span class="tag quiet">Bug</span> Expiry date accepts 13 as a month</li>
-      </ul>
-      <p class="caption cmdk-receipt">Draft. Sources: 2 lines of your notes. Model, tokens and cost shown before you approve.</p>
-    </figure>
-  </section>
-
-  <section class="section" aria-labelledby="flow-title">
-    <div class="section-head">
-      <p class="overline">How work moves</p>
-      <h2 id="flow-title">Write it down once. Keep moving.</h2>
-    </div>
-    <ol class="steps">
-      <li>
-        <div>
-          <h3>Capture in one step</h3>
-          <p>Press <kbd>c</kbd>, type a title, press <kbd>⏎</kbd>. It lands in the backlog. A parent is optional, so you never pick an epic before writing the idea down.</p>
-        </div>
-      </li>
-      <li>
-        <div>
-          <h3>Let the AI draft</h3>
-          <p>Paste a conversation into <kbd>⌘K</kbd>. It proposes epics, stories and tasks in the right places, with the lines it used.</p>
-        </div>
-      </li>
-      <li>
-        <div>
-          <h3>Approve what you like</h3>
-          <p>Nothing changes until you say so. Accept all, accept some, or edit first.</p>
-        </div>
-      </li>
-      <li>
-        <div>
-          <h3>Undo anything</h3>
-          <p>Every edit applies instantly and comes back with <kbd>⌘Z</kbd>. AI changes keep a receipt: sources, diff, model and cost.</p>
-        </div>
-      </li>
-    </ol>
-  </section>
-
-  <section class="section" aria-labelledby="ladder-title">
-    <div class="section-head">
-      <p class="overline">Delegation ladder</p>
-      <h2 id="ladder-title">You decide how much the AI may do</h2>
-      <p class="lede">Four rungs. Start at the bottom and move up when you trust it. Every rung keeps the receipt.</p>
-      <p class="status"><span class="tag quiet">In development</span></p>
-    </div>
-    <div class="table-wrap">
-      <table class="table">
-        <thead>
-          <tr><th scope="col">Rung</th><th scope="col">The AI</th><th scope="col">You</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>Observe</td><td>Reads and answers questions, with citations</td><td>Ask</td></tr>
-          <tr><td>Draft</td><td>Proposes changes and holds them</td><td>Approve each one</td></tr>
-          <tr><td>Act with approval</td><td>Queues changes in an approval inbox</td><td>Approve in batches</td></tr>
-          <tr><td>Autopilot</td><td>Applies routine changes itself</td><td>Review receipts, undo if needed</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="numbers-title">
-    <div class="section-head">
-      <p class="overline">Measured in keystrokes</p>
-      <h2 id="numbers-title">Small numbers on purpose</h2>
-    </div>
-    <div class="metrics">
-      <div>
-        <p class="metric">3</p>
-        <p class="caption">Keys to capture an idea</p>
-      </div>
-      <div>
-        <p class="metric">1</p>
-        <p class="caption">Hierarchy: epic, story, task or bug</p>
-      </div>
-      <div>
-        <p class="metric">0</p>
-        <p class="caption">Writes to your Jira during import</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="jira-title">
-    <div class="section-head">
-      <p class="overline">Familiar, minus the rest</p>
-      <h2 id="jira-title">What you use in Jira, without what you don't</h2>
-    </div>
-    <div class="split">
-      <div>
-        <h3>Kept</h3>
-        <ul class="plain">
-          <li>Epics, stories, tasks and bugs</li>
-          <li>Backlog, sprints and a board grouped by epic</li>
-          <li>Status, assignee, priority and points</li>
-          <li>Keys like SF-12 that people already say out loud</li>
-        </ul>
-      </div>
-      <div>
-        <h3>Left out</h3>
-        <ul class="plain">
-          <li>Workflow, screen and permission schemes</li>
-          <li>Required fields on create</li>
-          <li>A query language you must learn to find your own work</li>
-          <li>Modal chains to add a subtask</li>
-        </ul>
-      </div>
-    </div>
-    <p class="lede">Moving over? The Jira import reads your projects and never writes back. Your Jira stays exactly as it was.</p>
-    <p class="status"><span class="tag quiet">In development</span></p>
-  </section>
-
-  <section class="section" aria-labelledby="cost-title">
-    <div class="section-head">
-      <p class="overline">Cost you can see</p>
-      <h2 id="cost-title">AI at cost, with the model you choose</h2>
-      <p class="lede">
-        Each AI result shows the model, tokens and price. You pay what the model costs, passed through, and you
-        pick a small model for simple work or a large one for planning. The service runs on serverless AWS, so an
-        idle workspace costs close to nothing.
+<Base class="landing">
+  <header class="hero">
+    <h1>Not every project is serious. Know which ones are.</h1>
+    <div>
+      <p>
+        An experiment, a late-night idea that went nowhere and something due on Thursday. In a list of agent sessions
+        they all look the same. Pivot keeps them apart.
       </p>
-      <p class="status"><span class="tag quiet">Model choice in development</span></p>
+    </div>
+  </header>
+
+  <div class="free">
+    <p>
+      <b>Free, and completely open source.</b> I built Pivot for myself and I'm giving it away. There's nothing to buy
+      and nobody to pay but AWS: it runs in your own account, for pennies a day.
+    </p>
+    <div class="row">
+      <a class="btn" href={REPO_URL}>Get the code</a>
+      <a class="btn ghost" href="/docs/install/">Install it</a>
+    </div>
+  </div>
+
+  <ul class="modes">
+    {MODES.map((m) => (
+      <li>
+        <code>{m.folder}</code>
+        <div class={`poster ${m.tone}`}>
+          <span class="mode">{m.mode}</span>
+          <span class="big">{m.big}</span>
+          <b>{m.name}</b>
+          <span>{m.now}</span>
+        </div>
+      </li>
+    ))}
+  </ul>
+
+  <section class="fast">
+    <div>
+      <h2>Insanely fast.</h2>
+      <p>It feels like a desktop app that happens to run in a browser. Built with Solid, so a change redraws only what changed.</p>
+    </div>
+    <div id="speed"><noscript>Turn on JavaScript to try it here.</noscript></div>
+  </section>
+
+  <section class="tech">
+    <div class="sleep">
+      <h2>The database sleeps when you do.</h2>
+      <p>Pivot is 100% serverless. Stop working and the database switches itself off. It takes about 15 seconds to wake.</p>
+      <figure>
+        <svg viewBox="0 0 480 84" role="img" aria-label="An example day: the database is off except for three short stretches of work">
+          {DAY.map((v, i) => (
+            <rect x={i * 10 + 1} y={v ? 78 - v * 12 : 76} width="8" height={v ? v * 12 + 2 : 2} rx="1" class={v ? "awake" : "asleep"} />
+          ))}
+        </svg>
+        <figcaption>
+          <span>Midnight</span>
+          <span>An example day. Flat means off.</span>
+          <span>Midnight</span>
+        </figcaption>
+      </figure>
+    </div>
+    <div class="rust">
+      <h2>Rust at the back.</h2>
+      <p>Every request is answered by a small Rust program that starts in milliseconds and stops when it's done.</p>
     </div>
   </section>
 
-  <section class="section" aria-labelledby="next-title">
-    <h2 id="next-title">See why it feels lighter</h2>
-    <p class="lede">The short version: keyboard first, fewer fields, no schemes, and an AI that does the filing.</p>
-    <div class="row cta">
-      <a class="btn secondary" href="/about/">Read about the approach</a>
+  <section class="drive">
+    <div>
+      <h2>MCP so your agent can drive.</h2>
+      <ol>
+        <li><code>checkin</code> reads the brief and your rules</li>
+        <li><code>start</code> takes a task</li>
+        <li><code>needs_you</code> hands you the step it can't do</li>
+        <li><code>verify</code> closes it with evidence</li>
+      </ol>
+    </div>
+    <div>
+      <h2>Skills so you can.</h2>
+      <p class="say">“Run my standup.”</p>
+      <p class="say">“Pause the synth until March.”</p>
+      <p class="say">“What do you need from me?”</p>
+      <pre>npx skills add {SITE_URL}</pre>
     </div>
   </section>
+
+  <section class="style">
+    <h2>Tell Pivot how you work. Your agents read it.</h2>
+    <blockquote>Small PRs. One question at a time. Ask before touching CI. No calls before ten.</blockquote>
+    <p>Write it once in Settings. Every agent gets it when it checks in, whichever project it's on.</p>
+  </section>
+
+  <section class="price">
+    <h2>Less than a Starbucks a month.</h2>
+    <p>
+      Pivot only wakes when you look at your projects or an agent has something to tell it. The rest of the time it's
+      asleep and out of your way.
+    </p>
+    <p>Industrial-strength, on your own AWS account. That's the whole bill for light use, and it goes to AWS.</p>
+  </section>
+  <script src="../scripts/speed.tsx"></script>
 </Base>

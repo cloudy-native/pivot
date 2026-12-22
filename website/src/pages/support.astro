@@ -1,34 +1,24 @@
 ---
 import Base from "../layouts/Base.astro";
-import { PRODUCT } from "../config";
+import { REPO_URL } from "../site";
 ---
-<Base title="Support" description={`Get help with ${PRODUCT}.`}>
-  <section class="section" aria-labelledby="page-title">
-    <p class="overline">Support</p>
-    <h1 id="page-title" class="display">Support</h1>
-    <div class="notice cta" role="status">
-      <p class="notice-title">Placeholder</p>
-      <p>Support opens with early access. Contact details will be listed here.</p>
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="faq-title">
-    <div class="section-head">
-      <h2 id="faq-title">Common questions</h2>
-    </div>
-    <div class="accordion">
-      <details>
-        <summary>Does the Jira import change anything in Jira?</summary>
-        <p>No. The import only reads. It never creates, edits or deletes anything in your Jira site.</p>
-      </details>
-      <details>
-        <summary>Can I undo something the AI did?</summary>
-        <p>Yes. Every AI change is an ordinary edit with a receipt, and you can undo it like any other.</p>
-      </details>
-      <details>
-        <summary>Where is the keyboard reference?</summary>
-        <p>Press <kbd>?</kbd> anywhere in the app. A full reference is planned for the <a href="/docs/">docs</a>.</p>
-      </details>
-    </div>
-  </section>
+<Base title="Support" description="Common questions about Pivot, and where to ask.">
+  <h1>Support</h1>
+  <details>
+    <summary>Does the Jira import change anything in Jira?</summary>
+    <p>No. It only reads, and never creates, edits or deletes anything in your Jira site.</p>
+  </details>
+  <details>
+    <summary>How do I archive a project?</summary>
+    <p>Open the project, then its Project tab, and choose Archive (retire) or Abandon at the bottom. Both keep everything and can be undone.</p>
+  </details>
+  <details>
+    <summary>Where are the keyboard shortcuts?</summary>
+    <p>Press <kbd>?</kbd> anywhere in the app.</p>
+  </details>
+  <details>
+    <summary>My agent can't find the project.</summary>
+    <p>Add the repo's git remote or local path as a place on the project, or pass the project key to <code>checkin</code>. More fixes are in <a href="/docs/agents/#troubleshooting">Troubleshooting</a>.</p>
+  </details>
+  <p>Still stuck? Read the <a href="/docs/">docs</a> or <a href={`${REPO_URL}/issues`}>open an issue</a>.</p>
 </Base>

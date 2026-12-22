@@ -1,7 +1,8 @@
 import type { APIRoute } from "astro";
+import { DOCS } from "../lib/docs";
 
 // Every page except 404. Add new pages here.
-const PAGES = ["/", "/about/", "/docs/", "/support/", "/privacy/"];
+const PAGES = ["/", ...DOCS.map((d) => d.href), "/skills/", "/about/", "/support/", "/privacy/"];
 
 export const GET: APIRoute = ({ site }) => {
   const urls = PAGES.map((p) => `<url><loc>${new URL(p, site).href}</loc></url>`).join("");

@@ -1,12 +1,12 @@
 # Pivot
 
-A tracker for one person's AI-agent projects, with MCP front and center. New here? Start with the [guide, with screenshots](docs/guide.md); to connect an agent, see [docs/agents.md](docs/agents.md).
+A tracker for one person's AI-agent projects, with MCP front and center. New here? Read the docs at [pivot.dinsor.org](https://pivot.dinsor.org/docs/), or here: [using Pivot](docs/guide.md), [installing it](docs/install.md), [connecting an agent](docs/agents.md).
 
-![Home: standup, Today, Needs you and projects](web/public/docs/home-light.webp)
+![Home: standup, Today, Needs you and projects](docs/images/home-light.webp)
 
 Serverless AWS; idle cost is ~$0: everything bills per request.
 
-(The repo and crates keep the old name, Relay. The CDK stacks are `Pivot-<stage>` and `PivotSite-<stage>`; the old `Relay-*` stacks can be destroyed once Pivot is up.)
+(The repo and crates keep the old name, Relay. The app's CDK stacks are `Pivot-<stage>`; the old `Relay-*` stacks can be destroyed once Pivot is up.)
 
 ## The model
 
@@ -38,6 +38,9 @@ Tools: `checkin` (find the project by repo, start a session, get brief, rules, p
 | `services/jira` | Read-only Jira Cloud client: GET-only transport, endpoint allowlist, ADF to Markdown, mapping rules, token sealing |
 | `services/importer` | Jira import jobs (shared with the API) and the importer Lambda (SQS, resumable steps) |
 | `infra` | AWS CDK (TypeScript): one `Pivot-<stage>` stack per stage, `dev` and `prod` |
+| `website` | The public website, [pivot.dinsor.org](https://pivot.dinsor.org): home page, docs, skills. Static Astro, no sign-in, its own stack (`PivotWebsite`) |
+| `docs` | The docs, written once as Markdown and published by `website` |
+| `skills` | Agent skills, published by `website` |
 | `web` | SolidJS 2 SPA (Vite, Amplify Auth): sign-in, MFA, passkeys, and Pivot (Home, projects, board, Ideas, Shelf, task panel, command bar, agent tokens) on the API, or offline on IndexedDB |
 
 ## Per stage (`Pivot-dev`, `Pivot-prod`)
@@ -74,7 +77,7 @@ cd web && cp .env.example .env.local && bun run dev   # with sign-in: fill in po
 cd infra && bun run diff:dev
 ```
 
-Ship to a stage with `bun run deploy:dev` / `deploy:prod` from `infra`. First time per account/region: `bunx cdk bootstrap`. Region is `RELAY_REGION` (default us-east-1); account-global names (CloudFront OAC and Functions) carry stage and region, so one stage can live in several regions of one account.
+Ship to a stage with `bun run deploy:dev` / `deploy:prod` from `infra`. The website ships on its own with `bun run deploy:website` ([website](website/README.md)). First time per account/region: `bunx cdk bootstrap`. Region is `RELAY_REGION` (default us-east-1); account-global names (CloudFront OAC and Functions) carry stage and region, so one stage can live in several regions of one account.
 
 Database ops (from `infra`, same `RELAY_REGION`). Migrations also run on every stack update.
 

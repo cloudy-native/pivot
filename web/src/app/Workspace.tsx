@@ -2,7 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { createSignal, For, lazy, Loading, Match, onSettled, Show, Switch } from "solid-js";
 import { canReset } from "../data/backend";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
-import { SITE_NAV, SitePages, type SitePage } from "../site/Site";
+import { HELP_LINKS } from "../links";
 import { Avatar, Icon, type IconName, isMac, Kbd, Modal, MOD, ProjBadge } from "./bits";
 import { isRedoKey, isUndoKey } from "./history";
 import { CommandBar } from "./CommandBar";
@@ -110,14 +110,13 @@ export function Workspace(props: WorkspaceProps) {
           <NavLink icon="plus" label="New project" hint="⇧ P" muted onClick={() => setOverlay({ kind: "newProject", stage: "exploring" })} />
           <span class="spacer" />
           <div class="navsep">Help</div>
-          <For each={SITE_NAV}>
+          <For each={HELP_LINKS}>
             {(n) => (
-              <NavLink
-                icon={SITE_ICON[n.page]}
-                label={n.label}
-                on={route().view === "site" && (route() as { page: SitePage }).page === n.page}
-                onClick={() => go({ view: "site", page: n.page })}
-              />
+              <a class="navlink" href={n.href} target="_blank" rel="noopener" title={`${n.label} (opens in a new tab)`} aria-label={`${n.label} (opens in a new tab)`}>
+                <Icon name={n.icon} />
+                <span class="label">{n.label}</span>
+                <span class="navcount">↗</span>
+              </a>
             )}
           </For>
           <div class="navsep" />
@@ -175,13 +174,6 @@ export function Workspace(props: WorkspaceProps) {
             <Match when={route().view === "import"}>
               <Import />
             </Match>
-            <Match when={route().view === "site" && (route() as { page: SitePage })}>
-              {(r) => (
-                <div class="sitewrap">
-                  <SitePages page={r().page} go={(page) => go({ view: "site", page })} signedIn />
-                </div>
-              )}
-            </Match>
             <Match when={route().view === "security" && props.security}>
               <div class="secwrap">{props.security!()}</div>
             </Match>
@@ -221,8 +213,6 @@ export function Workspace(props: WorkspaceProps) {
   );
 }
 
-const SITE_ICON: Record<SitePage, IconName> = { overview: "home", docs: "book", about: "info", support: "lifebuoy", privacy: "info" };
-
 /** A sidebar entry; closed, only its icon shows and the label becomes the tooltip. */
 function NavLink(props: { icon: IconName; label: string; hint?: string; on?: boolean; muted?: boolean; onClick: () => void; children?: JSX.Element }) {
   return (
@@ -247,7 +237,6 @@ const TITLES: Record<string, string> = {
   settings: "Settings",
   import: "Import from Jira",
   security: "Security",
-  site: "",
 };
 
 function Overlays(props: { o: Overlay; hasAuth: boolean }) {

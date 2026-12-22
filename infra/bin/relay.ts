@@ -4,7 +4,6 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { STAGES } from "../lib/config";
 import { RelayStack } from "../lib/relay-stack";
-import { SiteStack } from "../lib/site-stack";
 
 const app = new App();
 const root = path.join(__dirname, "..", "..");
@@ -39,21 +38,4 @@ for (const cfg of Object.values(STAGES)) {
     terminationProtection: cfg.stage === "prod",
     description: `Pivot ${cfg.stage}: SPA, HTTP API, Rust Lambdas, Aurora Serverless v2, EventBridge, SQS`,
   });
-}
-
-// Marketing website: its own stack per stage, so the app ships without it and vice versa.
-// Skipped (with a note) when website/dist is missing, so app-only synths need no site build.
-const websiteDir = path.join(root, "website", "dist");
-if (existsSync(path.join(websiteDir, "index.html"))) {
-  for (const cfg of Object.values(STAGES)) {
-    new SiteStack(app, `PivotSite-${cfg.stage}`, {
-      env,
-      cfg,
-      siteDir: websiteDir,
-      terminationProtection: cfg.stage === "prod",
-      description: `Pivot website ${cfg.stage}: static Astro site on S3 + CloudFront`,
-    });
-  }
-} else {
-  console.error(`Note: ${websiteDir} not built; PivotSite-* stacks skipped. Run: bun run build:website`);
 }

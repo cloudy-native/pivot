@@ -2,7 +2,7 @@ import { Hub } from "aws-amplify/utils";
 import { getCurrentUser, signOut } from "aws-amplify/auth";
 import { createSignal, lazy, Loading, Match, onSettled, Switch } from "solid-js";
 import { AuthScreens } from "./auth/AuthScreens";
-import { SITE_NAV, SitePages, type SitePage } from "./site/Site";
+import { HELP_LINKS } from "./links";
 
 type Session = { state: "loading" } | { state: "signedOut" } | { state: "signedIn"; email: string };
 
@@ -32,7 +32,7 @@ export function App() {
   return (
     <Switch>
       <Match when={session().state === "signedOut"}>
-        <PublicShell />
+        <SignedOut />
       </Match>
       <Match when={email()}>
         {(email) => {
@@ -48,45 +48,19 @@ export function App() {
   );
 }
 
-/** Signed out: the home page first, with the site's nav and Sign in above it. */
-function PublicShell() {
-  const [page, setPage] = createSignal<SitePage | "signin">("overview");
-  const go = (p: SitePage | "signin") => {
-    setPage(p);
-    window.scrollTo(0, 0);
-  };
+/** Signed out: just the way in. What Pivot is lives on the public website. */
+function SignedOut() {
   return (
-    <div class="public">
-      <header>
-        <button class="link brand" onClick={() => go("overview")}>
-          Pivot
-        </button>
-        <nav aria-label="Site">
-          {SITE_NAV.map((n) => (
-            <button class={{ link: true, on: page() === n.page }} onClick={() => go(n.page)}>
-              {n.label}
-            </button>
-          ))}
-        </nav>
-        <span class="spacer" />
-        <button class={{ ghost: page() === "signin" }} onClick={() => go("signin")}>
-          Sign in
-        </button>
-      </header>
-      <Switch>
-        <Match when={page() === "signin"}>
-          <main class="auth">
-            <AuthScreens />
-          </main>
-        </Match>
-        <Match when={page() !== "signin" && (page() as SitePage)}>
-          {(p) => (
-            <main>
-              <SitePages page={p()} go={go} />
-            </main>
-          )}
-        </Match>
-      </Switch>
-    </div>
+    <main class="signedout">
+      <h1>Pivot</h1>
+      <AuthScreens />
+      <nav class="footer" aria-label="Help">
+        {HELP_LINKS.map((l) => (
+          <a href={l.href} target="_blank" rel="noopener">
+            {l.label}
+          </a>
+        ))}
+      </nav>
+    </main>
   );
 }

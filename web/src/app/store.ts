@@ -23,7 +23,6 @@ import type {
   User,
 } from "../data/types";
 import { isOpen } from "../data/types";
-import type { SitePage } from "../site/Site";
 import { createHistory, offScreen, type Gate, type HistoryAction, type HistoryEntry } from "./history";
 
 /**
@@ -101,13 +100,14 @@ export type Route =
   | { view: "shelf" }
   | { view: "settings" }
   | { view: "import" }
-  | { view: "security" }
-  | { view: "site"; page: SitePage };
+  | { view: "security" };
 
 const ROUTE_KEY = "pivot.route";
 const savedRoute = (() => {
   try {
-    return JSON.parse(localStorage.getItem(ROUTE_KEY) ?? "") as Route;
+    const r = JSON.parse(localStorage.getItem(ROUTE_KEY) ?? "") as Route | { view: "site" };
+    // Older versions had the docs inside the app; they are on the website now.
+    return r.view === "site" ? null : r;
   } catch {
     return null;
   }

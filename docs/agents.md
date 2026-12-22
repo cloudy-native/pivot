@@ -1,20 +1,11 @@
-# Pivot for agents: MCP, skills and a typical day
+# Connect your agents
 
-For the app itself, with screenshots, see [guide.md](guide.md).
+For the app itself, with screenshots, see [Using Pivot](guide.md). To set Pivot up, see [Install Pivot](install.md).
 
 Pivot is an organiser. It does no AI itself: your coding agents connect to it over MCP, check in to a project, log
-what they did, hand you the steps only you can do, and close work with evidence. This page covers:
+what they did, hand you the steps only you can do, and close work with evidence.
 
-1. [Access: tokens and the endpoint](#1-access-tokens-and-the-endpoint)
-2. [Install in your agent](#2-install-in-your-agent)
-3. [What the server offers](#3-what-the-server-offers)
-4. [Agent skills](#4-agent-skills)
-5. [A typical day](#5-a-typical-day)
-6. [Troubleshooting](#6-troubleshooting)
-
-The same content lives in the app under **Docs**.
-
-## 1. Access: tokens and the endpoint
+## Tokens and access
 
 - **Endpoint**: `https://<your-pivot>/mcp` (for the hosted instance, the app's own address plus `/mcp`). It speaks
   MCP Streamable HTTP: JSON-RPC over `POST`, one message per request, JSON replies, no server-sent stream (`GET`
@@ -23,7 +14,7 @@ The same content lives in the app under **Docs**.
   pick a scope, and **Create token**. It starts with `pvt_` and is shown once. Send it on every request as
   `Authorization: Bearer pvt_...`. Revoke it from the same list; the list shows when each token was last used.
 
-  <img src="../web/public/docs/connect-light.webp" width="480" alt="Settings: a new token with the Claude Code command and mcp.json to copy">
+  <img src="images/connect-light.webp" width="480" alt="Settings: a new token with the Claude Code command and mcp.json to copy">
 
 - **Scopes**:
   - **Read and write**: every tool. Use this for agents that do work.
@@ -46,7 +37,7 @@ an environment variable, prefer that to pasting the token into a file:
 export PIVOT_TOKEN=pvt_...   # in ~/.zshrc or ~/.bashrc
 ```
 
-## 2. Install in your agent
+## Connect an agent
 
 Name the server `pivot`: the skills and the server's own instructions refer to it by that name.
 
@@ -60,7 +51,7 @@ claude mcp add --transport http --scope user pivot https://<your-pivot>/mcp \
 `--scope user` makes it available in every repo on this machine (it is saved in `~/.claude.json`). Leave it out to
 add it to the current project only, or use `--scope project` to write a shared `.mcp.json` (don't commit a token;
 use `"Authorization": "Bearer ${PIVOT_TOKEN}"` in that file instead). Check with `claude mcp list` or `/mcp` inside a
-session. Then install the [skills](#4-agent-skills).
+session. Then install the [skills](#agent-skills).
 
 ### claude.ai (web, mobile, Claude Desktop)
 
@@ -272,7 +263,7 @@ curl -s -X DELETE "$P" -H "$AUTH" -H "Mcp-Session-Id: $SID"
 
 A read-only token gets no session id; that's expected.
 
-## 3. What the server offers
+## What the server offers
 
 ### Tools
 
@@ -316,7 +307,7 @@ that support resources (Claude Code's `@` mentions, for example) can attach them
 `standup`, `plan-my-day`, `wrap-up`, `triage-ideas` and `revive-project` (takes a project). In Claude Code they show
 up as `/mcp__pivot__standup` and so on. The skills below are fuller versions of the same routines.
 
-## 4. Agent skills
+## Agent skills
 
 The repo's [`skills/`](../skills) folder holds 12 skills in the open
 [Agent Skills](https://agentskills.io) format (`SKILL.md` per folder). Each teaches an agent one Pivot routine. The
@@ -343,33 +334,31 @@ never write secrets into Pivot.
 
 ### Install the skills
 
-Your Pivot serves them at the standard Agent Skills address, so the usual installer works (needs Node.js). It asks
+Pivot's website serves them at the standard Agent Skills address, so the usual installer works (needs Node.js). It asks
 which skills and which agents:
 
 ```sh
-npx skills add https://<your-pivot>
+npx skills add https://pivot.dinsor.org
 ```
 
 Every skill for Claude Code in every project, no questions:
 
 ```sh
-npx skills add https://<your-pivot> --skill '*' -a claude-code -g -y
+npx skills add https://pivot.dinsor.org --skill '*' -a claude-code -g -y
 ```
 
 Leave out `-g` to install into the current repo only. `npx skills update` fetches newer versions.
 
 | URL | What it is |
 | --- | --- |
-| `https://<your-pivot>/.well-known/agent-skills/index.json` | Every skill with its description, URL and digest ([discovery format 0.2.0](https://schemas.agentskills.io/discovery/0.2.0/schema.json)) |
-| `https://<your-pivot>/.well-known/agent-skills/<name>/SKILL.md` | One skill, as plain Markdown |
-
-These URLs are public, like the docs pages. They hold the skills only, none of your data.
+| `https://pivot.dinsor.org/.well-known/agent-skills/index.json` | Every skill with its description, URL and digest ([discovery format 0.2.0](https://schemas.agentskills.io/discovery/0.2.0/schema.json)) |
+| `https://pivot.dinsor.org/.well-known/agent-skills/<name>/SKILL.md` | One skill, as plain Markdown |
 
 Without Node.js, download one by hand:
 
 ```sh
 curl -fsSL --create-dirs -o ~/.claude/skills/pivot-standup/SKILL.md \
-  https://<your-pivot>/.well-known/agent-skills/pivot-standup/SKILL.md
+  https://pivot.dinsor.org/.well-known/agent-skills/pivot-standup/SKILL.md
 ```
 
 Codex CLI, Windsurf and most other [Agent Skills](https://agentskills.io) readers use `~/.agents/skills/` (or a
@@ -388,7 +377,7 @@ the checkin → start → log → verify → wrap_up loop, and the MCP prompts c
 `SKILL.md` body into the agent's rules file (`AGENTS.md`, `GEMINI.md`, `.cursor/rules`, `.windsurfrules`,
 `.clinerules`).
 
-## 5. A typical day
+## A typical day
 
 **Morning, in any agent.** "Run my standup." The agent calls `standup`, then asks you, one item at a time:
 the two steps waiting on you on the Mac, a task stuck in Verify, a project idle 16 days ("revive, pause or
@@ -419,7 +408,7 @@ everything it touched.
 **Weekly.** "Weekly review" goes project by project. "Triage ideas" clears the Spark inbox. Projects you stop
 caring about get shelved with a reason, so future you knows why.
 
-## 6. Troubleshooting
+## Troubleshooting
 
 | Symptom | Fix |
 | --- | --- |

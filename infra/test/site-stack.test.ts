@@ -4,7 +4,6 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { STAGES, Stage } from "../lib/config";
 import { SiteStack } from "../lib/site-stack";
 
 function fakeSite(): string {
@@ -16,33 +15,51 @@ function fakeSite(): string {
   return dir;
 }
 
-function synth(stage: Stage): Template {
-  const stack = new SiteStack(new App(), `PivotSite-${stage}`, {
-    env: { account: "111111111111", region: "us-east-1" },
-    cfg: STAGES[stage],
-    siteDir: fakeSite(),
-  });
-  return Template.fromStack(stack);
-}
-
 describe("SiteStack", () => {
-  const dev = synth("dev");
-  const prod = synth("prod");
+  const site = Template.fromStack(
+    new SiteStack(new App(), "PivotWebsite", {
+      env: { account: "111111111111", region: "us-east-1" },
+      siteDir: fakeSite(),
+      domainName: "pivot.example.org",
+    }),
+  );
+
+  it("answers at its own address, with a certificate and records in the given zone", () => {
+    const zone = { Ref: "HostedZoneId" };
+    site.hasResourceProperties("AWS::CloudFront::Distribution", {
+      DistributionConfig: Match.objectLike({ Aliases: ["pivot.example.org"] }),
+    });
+    site.hasResourceProperties("AWS::CertificateManager::Certificate", {
+      DomainName: "pivot.example.org",
+      DomainValidationOptions: [{ DomainName: "pivot.example.org", HostedZoneId: zone }],
+    });
+    for (const Type of ["A", "AAAA"]) {
+      site.hasResourceProperties("AWS::Route53::RecordSet", { Type, Name: "pivot.example.org.", HostedZoneId: zone });
+    }
+  });
 
   it("serves a private bucket through CloudFront with OAC", () => {
-    dev.resourceCountIs("AWS::CloudFront::OriginAccessControl", 1);
-    dev.hasResourceProperties("AWS::S3::Bucket", {
+    site.resourceCountIs("AWS::CloudFront::OriginAccessControl", 1);
+    site.hasResourceProperties("AWS::S3::Bucket", {
       PublicAccessBlockConfiguration: Match.objectLike({ BlockPublicAcls: true, RestrictPublicBuckets: true }),
     });
   });
 
+  it("publishes agent skills with CORS", () => {
+    site.hasResourceProperties("AWS::CloudFront::Distribution", {
+      DistributionConfig: Match.objectLike({
+        CacheBehaviors: [Match.objectLike({ PathPattern: "/.well-known/*", FunctionAssociations: Match.absent() })],
+      }),
+    });
+  });
+
   it("caches hashed assets for a year, immutable; pages revalidate", () => {
-    dev.hasResourceProperties("Custom::CDKBucketDeployment", {
+    site.hasResourceProperties("Custom::CDKBucketDeployment", {
       DestinationBucketKeyPrefix: "_astro/",
       Prune: false,
       SystemMetadata: { "cache-control": "public, max-age=31536000, immutable" },
     });
-    dev.hasResourceProperties("Custom::CDKBucketDeployment", {
+    site.hasResourceProperties("Custom::CDKBucketDeployment", {
       Exclude: ["_astro/*"],
       DistributionPaths: ["/*"],
       SystemMetadata: { "cache-control": "public, max-age=0, s-maxage=31536000, must-revalidate" },
@@ -50,7 +67,7 @@ describe("SiteStack", () => {
   });
 
   it("answers missing pages with 404.html, compresses, and sends a strict CSP", () => {
-    dev.hasResourceProperties("AWS::CloudFront::Distribution", {
+    site.hasResourceProperties("AWS::CloudFront::Distribution", {
       DistributionConfig: Match.objectLike({
         DefaultCacheBehavior: Match.objectLike({ Compress: true }),
         CustomErrorResponses: Match.arrayWith([
@@ -58,28 +75,14 @@ describe("SiteStack", () => {
         ]),
       }),
     });
-    dev.hasResourceProperties("AWS::CloudFront::ResponseHeadersPolicy", {
+    site.hasResourceProperties("AWS::CloudFront::ResponseHeadersPolicy", {
       ResponseHeadersPolicyConfig: Match.objectLike({
         SecurityHeadersConfig: Match.objectLike({
           ContentSecurityPolicy: Match.objectLike({
-            ContentSecurityPolicy: Match.stringLikeRegexp("script-src 'inline-speculation-rules'"),
+            ContentSecurityPolicy: Match.stringLikeRegexp("script-src 'self' 'inline-speculation-rules'"),
           }),
         }),
       }),
     });
-  });
-
-  it("names account-global CloudFront resources per stage and region", () => {
-    dev.hasResourceProperties("AWS::CloudFront::OriginAccessControl", {
-      OriginAccessControlConfig: Match.objectLike({ Name: "pivot-website-dev-us-east-1" }),
-    });
-    dev.hasResourceProperties("AWS::CloudFront::ResponseHeadersPolicy", {
-      ResponseHeadersPolicyConfig: Match.objectLike({ Name: "pivot-website-dev-us-east-1-headers" }),
-    });
-  });
-
-  it("keeps the prod bucket on stack deletion", () => {
-    prod.hasResource("AWS::S3::Bucket", { DeletionPolicy: "Retain" });
-    dev.hasResource("AWS::S3::Bucket", { DeletionPolicy: "Delete" });
   });
 });

@@ -4,7 +4,7 @@ Skills that teach an agent how to run common Pivot routines with the Pivot MCP s
 `SKILL.md` in the [Agent Skills](https://docs.claude.com/en/docs/claude-code/skills) format, so Claude Code (and
 other agents that read the format) loads it when the human's words match its description.
 
-They all need the Pivot MCP server connected as `pivot`. Setup for Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, Codex, Gemini CLI and Cline, plus a typical day, is in [docs/agents.md](../docs/agents.md) and the app's *Docs* page.
+They all need the Pivot MCP server connected as `pivot`. Setup for Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, Codex, Gemini CLI and Cline, plus a typical day, is in [docs/agents.md](../docs/agents.md) and on [the website](https://pivot.dinsor.org/docs/agents/).
 
 | Skill | Use it to |
 | --- | --- |
@@ -23,10 +23,10 @@ They all need the Pivot MCP server connected as `pivot`. Setup for Claude Code, 
 
 ## Install
 
-From your Pivot, which serves this folder at `/.well-known/agent-skills/`:
+From the website, which serves this folder at `/.well-known/agent-skills/`:
 
 ```sh
-npx skills add https://<your-pivot>
+npx skills add https://pivot.dinsor.org
 ```
 
 Or from a clone, for every project on this machine (Claude Code personal skills):
@@ -58,7 +58,7 @@ Start a new session after installing. Ask "run my standup" or type `/pivot-stand
 ## Writing a new one
 
 Keep the description to one sentence that says when to use it, with the phrases a human would say. Name only tools
-the server has (see *Docs → MCP tools*). Keep the body under about 80 lines.
+the server has (see [What the server offers](../docs/agents.md#what-the-server-offers)). Keep the body under about 80 lines.
 
-The web build publishes every folder here (`web/skillsPlugin.ts`), so a skill is live after the next deploy. Keep it
+The website build publishes every folder here (`website/src/lib/skills.ts`), so a skill is live after the next website deploy. Keep it
 to the one `SKILL.md`, with `name` matching the folder.

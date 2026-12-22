@@ -1,6 +1,6 @@
 {
   "extends": "astro/tsconfigs/strict",
-  "compilerOptions": { "types": ["bun"] },
+  "compilerOptions": { "types": ["bun"], "jsx": "preserve", "jsxImportSource": "@solidjs/web" },
   "include": [".astro/types.d.ts", "**/*"],
   "exclude": ["dist"]
 }

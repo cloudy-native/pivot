@@ -1,28 +1,16 @@
 ---
 import Base from "../layouts/Base.astro";
-import { PRODUCT } from "../config";
 ---
-<Base title="Privacy" description={`${PRODUCT} privacy policy. Placeholder.`}>
-  <section class="section" aria-labelledby="page-title">
-    <p class="overline">Privacy</p>
-    <h1 id="page-title" class="display">Privacy</h1>
-    <div class="notice cta" role="status">
-      <p class="notice-title">Placeholder, not legal text</p>
-      <p>This page outlines what the policy will cover. It is not a privacy policy and makes no commitments.</p>
-    </div>
-  </section>
-
-  <section class="section prose" aria-labelledby="site-title">
-    <h2 id="site-title">This website</h2>
-    <p>This site sets no cookies, runs no JavaScript and loads nothing from other domains.</p>
-
-    <h2>The policy will cover</h2>
-    <ul>
-      <li>What we store about you and your workspace, and where</li>
-      <li>How AI features use your content, and which model providers process it</li>
-      <li>What the Jira import reads, and that it never writes</li>
-      <li>How long we keep data, and how to export or delete it</li>
-      <li>Who to contact about your data</li>
-    </ul>
-  </section>
+<Base title="Privacy" description="What this website and your own Pivot store.">
+  <h1>Privacy</h1>
+  <p class="lede">Placeholder, not legal text.</p>
+  <h2>This website</h2>
+  <p>It sets no cookies, has no analytics and loads nothing from other domains.</p>
+  <h2>Your Pivot</h2>
+  <ul>
+    <li>Your projects, tasks and agent sessions are stored in your own AWS account's database.</li>
+    <li>A Jira API token is encrypted (AES-256-GCM) before it is stored, and only used to read.</li>
+    <li>Pivot runs no AI and sends your content to no model provider. Your agents do what you tell them.</li>
+    <li>Signing in sets the cookies and local storage it needs; nothing tracks you.</li>
+  </ul>
 </Base>

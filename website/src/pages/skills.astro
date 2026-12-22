@@ -1,0 +1,32 @@
+---
+import Base from "../layouts/Base.astro";
+import { SKILLS_BASE, skillFiles } from "../lib/skills";
+import { SITE_URL } from "../site";
+
+const { skills } = JSON.parse(skillFiles().get(`${SKILLS_BASE}/index.json`)!) as {
+  skills: { name: string; description: string; url: string }[];
+};
+---
+<Base title="Agent skills" description="Skills that teach your agent Pivot's routines: standup, plan my day, wrap up and more.">
+  <h1>Agent skills</h1>
+  <p class="lede">
+    {skills.length} skills in the open <a href="https://agentskills.io">Agent Skills</a> format teach an agent Pivot's
+    routines. It picks one up when your words match, or you call it by name, such as <code>/pivot-standup</code> in
+    Claude Code. They need <a href="/docs/agents/">Pivot connected</a> as <code>pivot</code>.
+  </p>
+  <pre>npx skills add {SITE_URL}</pre>
+  <p>
+    The installer asks which skills and which agents, and needs Node.js. For every skill in Claude Code, in every
+    project, add <code>--skill '*' -a claude-code -g</code>. Update later with <code>npx skills update</code>.
+    <a href="/docs/agents/#install-the-skills">Other ways to install</a>.
+  </p>
+  <dl class="skills">
+    {skills.map((s) => (
+      <div>
+        <dt><a href={s.url}>{s.name}</a></dt>
+        <dd>{s.description}</dd>
+      </div>
+    ))}
+  </dl>
+  <p>Agents can read the whole list at <a href={`/${SKILLS_BASE}/index.json`}>/{SKILLS_BASE}/index.json</a>.</p>
+</Base>

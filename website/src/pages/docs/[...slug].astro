@@ -1,0 +1,27 @@
+---
+import Base from "../../layouts/Base.astro";
+import { DOCS, renderDoc } from "../../lib/docs";
+
+export const getStaticPaths = () =>
+  DOCS.map((doc) => ({ params: { slug: doc.href.replace(/^\/docs\/|\/$/g, "") || undefined }, props: { doc } }));
+
+const { doc } = Astro.props;
+const { title, html, sections } = renderDoc(doc.file);
+---
+<Base title={title} description={doc.description} class="docs">
+  <nav class="toc" aria-label="Docs">
+    {DOCS.map((d) => (
+      <>
+        <a class="page" href={d.href} aria-current={d === doc ? "page" : undefined}>{d.label}</a>
+        {d === doc && (
+          <div class="sections">
+            {sections.map((s) => <a href={`#${s.id}`}>{s.label}</a>)}
+          </div>
+        )}
+      </>
+    ))}
+    <a class="page" href="/skills/">Agent skills</a>
+  </nav>
+  <article class="prose" set:html={html} />
+  <script src="../../scripts/toc.ts"></script>
+</Base>
