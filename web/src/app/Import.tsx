@@ -1,5 +1,6 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
 import { importApi } from "../data/backend";
+import { soleProject } from "../data/importApi";
 import type {
   ImportJob,
   ImportMode,
@@ -10,7 +11,7 @@ import type {
   RekeyProject,
 } from "../data/importApi";
 import { STATUS_LABEL, type Status } from "../data/types";
-import { load, openProject, toast } from "./store";
+import { go, load, openProject, toast } from "./store";
 
 /**
  * Import from Jira Cloud: connect, choose projects, preview (dry run), then
@@ -363,17 +364,24 @@ export function Import() {
                 </button>
               )}
             </Show>
-            <Show when={job()?.status === "done" && !job()!.dryRun && job()!.report?.projects?.[0]}>
-              {(p) => (
-                <button
-                  onClick={async () => {
-                    await load();
-                    openProject(p().relayId);
-                  }}
-                >
-                  Open {p().relayKey}
-                </button>
-              )}
+            <Show when={job()?.status === "done" && !job()!.dryRun && job()!.report}>
+              {(r) => {
+                const only = () => soleProject(r() as ImportReport);
+                return (
+                  <div class="row-actions">
+                    <button
+                      onClick={async () => {
+                        const p = only();
+                        await load();
+                        if (p) openProject(p.id);
+                        else go({ view: "home" });
+                      }}
+                    >
+                      {only() ? `Open ${only()!.key}` : "See your projects"}
+                    </button>
+                  </div>
+                );
+              }}
             </Show>
             <Show when={(job()?.status === "done" ? job() : preview())?.report}>
               {(r) => (
