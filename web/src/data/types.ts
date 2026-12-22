@@ -310,6 +310,8 @@ export interface Token {
   scope: "read" | "write";
   createdAt: string;
   lastUsedAt?: string | null;
+  /** Came from an app's sign-in (OAuth), not made here. */
+  signedIn?: boolean;
   /** Only in the response that created it. */
   token?: string;
 }

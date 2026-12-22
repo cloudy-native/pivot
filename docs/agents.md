@@ -27,8 +27,11 @@ what they did, hand you the steps only you can do, and close work with evidence.
   request, which ties work-log entries, links and artifacts to that session. `wrap_up` (or `DELETE /mcp` with the
   header) ends it. If you script the server by hand, you must copy that header yourself (see the
   [curl example](#generic-curl)).
-- **No OAuth yet**: Pivot is token-only, so a client has to be able to send a fixed header. claude.ai custom connectors
-  can where the **Request headers** option is available ([below](#claudeai-web-mobile-claude-desktop)). The REST API (`/api`) does not accept `pvt_` tokens; it is for the web app only.
+- **Sign-in (OAuth)**: apps that can open a browser, such as claude.ai, don't need a token. They send you to your Pivot
+  to sign in and choose **Read and write** or **Read only** ([below](#claudeai-web-mobile-claude-desktop)). The
+  connection reaches the workspace of the account you sign in with and no other, is listed in the same place as tokens,
+  and is revoked there. It lapses after 90 days without use.
+- The REST API (`/api`) accepts neither; it is for the web app only.
 
 Below, replace `https://<your-pivot>/mcp` with your address and `pvt_...` with your token. Where a client can read
 an environment variable, prefer that to pasting the token into a file:
@@ -55,19 +58,27 @@ session. Then install the [skills](#agent-skills).
 
 ### claude.ai (web, mobile, Claude Desktop)
 
-Pivot has no OAuth sign-in, so it needs the **Request headers** option, which is
-[in beta and not on every account](https://claude.com/docs/connectors/custom/add-unlisted#authenticate-with-request-headers).
-In **Customize → Connectors → Add custom connector**:
+No token needed: you sign in to Pivot and allow it. One connector covers claude.ai on the web, the mobile apps and
+Claude Desktop.
 
-1. URL: `https://<your-pivot>/mcp`. Authentication: **No sign-in**.
-2. Under **Request headers**, choose `authorization` and enter `Bearer pvt_...` (include the word `Bearer`).
+1. In claude.ai, open **Customize → Connectors → Add custom connector**. On a Team or Enterprise plan, an owner first
+   adds it under **Organization settings → Connectors → Add → Custom**, and each member then connects with their own
+   Pivot account.
+2. Name it `pivot` and enter the URL `https://<your-pivot>/mcp`. Leave the OAuth client ID and secret empty.
+3. If it asks for more, choose **Authentication: Sign in now** and **OAuth client: Register automatically**. (Pivot
+   doesn't support *Claude's published identity*.)
+4. **Add**, then **Connect**. Your Pivot opens: sign in, check that it says you'll be sent to **claude.ai**, choose the
+   access, and **Allow**.
 
-A claude.ai connector is one token shared by every chat, so give it its own. If you don't see **Request headers**, use
-Claude Code, or bridge Claude Desktop as below.
+In a chat, turn it on from **+ → Connectors**. To disconnect, press **Revoke** next to "Claude (claude.ai)" in Pivot's
+**Settings → Connect an agent (MCP)**, and remove the connector in claude.ai.
 
-### Claude Desktop without request headers
+Only allow a connection you just started yourself. An app can call itself anything, so go by the address the page says
+you'll be sent to.
 
-Bridge with
+### Claude Desktop with a token
+
+To use a token of its own instead of the claude.ai connector, bridge with
 [`mcp-remote`](https://github.com/geelen/mcp-remote) (needs Node.js). Edit
 `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) or
 `%APPDATA%\Claude\claude_desktop_config.json` (Windows), or open it from **Settings → Developer → Edit Config**:
@@ -417,5 +428,6 @@ caring about get shelved with a reason, so future you knows why.
 | Agent can't find the project | Add the repo's git remote or local path as a place on the project, or pass `project` to `checkin`. |
 | Work isn't attached to a session | Your client isn't sending `Mcp-Session-Id`, or you used a read-only token. |
 | Client says SSE / 405 on GET | Set the transport to Streamable HTTP (`type: "http"`, `httpUrl` in Gemini, `streamableHttp` in Cline). |
-| Client tries to sign in with OAuth | It doesn't support static headers; use the `mcp-remote` bridge. |
+| Client tries to sign in with OAuth though you gave it a token | The token is wrong, revoked or not being sent. Check the header, or let it sign in. |
+| claude.ai can't connect | Check the URL ends in `/mcp`, and that **OAuth client** is **Register automatically** if it shows. Then remove the connector and add it again. |
 | Skills don't appear | Start a new session; check the folder holds `pivot-*/SKILL.md` directly, not a nested `skills/` folder. |

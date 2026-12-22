@@ -49,7 +49,8 @@ export function appConfig(stack: string): AppConfig {
     logRetention: RetentionDays.THREE_MONTHS,
     apiThrottle: { rateLimit: 100, burstLimit: 200 },
     apiMemoryMb: 512,
-    apiTimeout: Duration.seconds(10),
+    // Long enough to wait out a database resume for agents (mcp.rs); API Gateway gives up at 30.
+    apiTimeout: Duration.seconds(29),
     db: { maxAcu: 4, autoPause: Duration.minutes(30), backupDays: 35 },
     exports: { keepDays: 365, noncurrentDays: 30 },
   };

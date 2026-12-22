@@ -20,11 +20,14 @@ use uuid::Uuid;
 
 mod import;
 mod mcp;
+mod oauth;
 mod routes;
 
 #[derive(Clone)]
 struct App {
     db: Db,
+    /// The address people and agents use, no trailing slash (PIVOT_URL).
+    url: Arc<str>,
     /// Jira import (queue, sealing key, Jira client); None where not configured.
     import: Option<importer::Services>,
     /// Cognito sub -> workspace context, so warm requests skip the lookup.
@@ -49,6 +52,7 @@ fn router(app: App) -> Router {
         .merge(import::routes())
         .merge(routes::routes())
         .merge(mcp::routes())
+        .merge(oauth::routes())
         .fallback(not_found)
         .with_state(app)
 }
@@ -240,6 +244,7 @@ async fn main() -> Result<(), lambda_http::Error> {
     };
     lambda_http::run(router(App {
         db,
+        url: std::env::var("PIVOT_URL")?.into(),
         import,
         ctx_cache: Default::default(),
     }))

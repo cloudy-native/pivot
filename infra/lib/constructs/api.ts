@@ -56,12 +56,22 @@ export class Api extends Construct {
       integration: this.integration,
     });
     // MCP (Streamable HTTP) for agents: no JWT authorizer here, because agents
-    // send a Pivot personal access token that the Lambda checks itself.
+    // send a Pivot token, personal or from OAuth sign-in, that the Lambda checks itself.
     this.httpApi.addRoutes({
       path: "/mcp",
       methods: [HttpMethod.GET, HttpMethod.POST, HttpMethod.DELETE],
       integration: this.integration,
     });
+    // OAuth for MCP clients: discovery, client registration and tokens. The
+    // consent page is the web app's, and its calls go through /api.
+    this.httpApi.addRoutes({
+      path: "/.well-known/{proxy+}",
+      methods: [HttpMethod.GET],
+      integration: this.integration,
+    });
+    for (const path of ["/oauth/register", "/oauth/token"]) {
+      this.httpApi.addRoutes({ path, methods: [HttpMethod.POST], integration: this.integration });
+    }
     const stage = this.httpApi.defaultStage!.node.defaultChild as CfnStage;
     stage.defaultRouteSettings = {
       throttlingRateLimit: cfg.apiThrottle.rateLimit,

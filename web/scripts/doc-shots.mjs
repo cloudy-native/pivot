@@ -65,7 +65,7 @@ const SHOTS = {
     await p.click('button:has-text("Create token")');
     await p.waitForSelector(".fresh");
     // The demo runs on localhost; show what a deployed address looks like.
-    await p.$$eval(".fresh pre", (els, from) => {
+    await p.$$eval("#agents pre", (els, from) => {
       for (const e of els) e.textContent = e.textContent.replaceAll(from, "https://<your-pivot>");
     }, new URL(URL_).origin);
     return p.locator(".settings > section", { has: p.locator('h2:has-text("Connect an agent")') });

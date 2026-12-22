@@ -115,7 +115,7 @@ ul.sessions p { font-size: 13px; }
 
 /* Settings: agents */
 .fresh { display: grid; gap: 6px; border: 1px solid var(--accent); border-radius: 8px; padding: 10px; }
-.fresh pre, .secret { font-size: 12px; background: var(--hover); padding: 8px; border-radius: 6px; white-space: pre-wrap; word-break: break-all; margin: 0; }
+#agents pre, .secret { font-size: 12px; background: var(--hover); padding: 8px; border-radius: 6px; white-space: pre-wrap; word-break: break-all; margin: 0; }
 
 @media (max-width: 900px) {
   .rows .row { grid-template-columns: 18px 64px minmax(0, 1fr) 90px; }

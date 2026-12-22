@@ -1,6 +1,6 @@
 //! Pivot's MCP server: Streamable HTTP at `POST /mcp`, JSON responses, no
 //! server-held state (each request is authenticated by a personal access
-//! token, so it fits one Lambda).
+//! token or one from OAuth sign-in, so it fits one Lambda).
 //!
 //! An agent session maps to a Pivot session: `initialize` opens one and
 //! returns its id as `Mcp-Session-Id`; tools attribute work-log entries,
@@ -17,6 +17,7 @@ use axum::{
 };
 use db::{Error, pivot, repo};
 use serde_json::{Map, Value, json};
+use std::time::Duration;
 use uuid::Uuid;
 
 /// Protocol revisions this server speaks, newest first.
@@ -38,17 +39,37 @@ struct Call {
     session: Option<Uuid>,
 }
 
-fn unauthorized(message: &str) -> Response {
+/// 401, pointing at the OAuth metadata: this is what makes claude.ai and
+/// others start signing in.
+fn unauthorized(app: &App, error: Option<&str>, message: &str) -> Response {
     let mut r = (
         StatusCode::UNAUTHORIZED,
         Json(json!({ "error": "unauthorized", "message": message })),
     )
         .into_response();
-    r.headers_mut().insert(
-        header::WWW_AUTHENTICATE,
-        HeaderValue::from_static("Bearer realm=\"pivot\""),
+    let error = error.map_or(String::new(), |e| format!("error=\"{e}\", "));
+    let challenge = format!(
+        "Bearer {error}resource_metadata=\"{}/.well-known/oauth-protected-resource/mcp\", scope=\"{}\"",
+        app.url,
+        crate::oauth::SCOPES
     );
+    if let Ok(v) = HeaderValue::from_str(&challenge) {
+        r.headers_mut().insert(header::WWW_AUTHENTICATE, v);
+    }
     r
+}
+
+/// Wait out a database resume (~15 s) instead of failing: unlike the web app,
+/// a connector takes an error on its first call or token refresh as final.
+/// Inside the Lambda's and API Gateway's 30 s.
+pub async fn awake<T, F: Future<Output = db::Result<T>>>(f: impl Fn() -> F) -> db::Result<T> {
+    for _ in 0..10 {
+        match f().await {
+            Err(Error::Resuming) => tokio::time::sleep(Duration::from_secs(2)).await,
+            r => return r,
+        }
+    }
+    f().await
 }
 
 async fn authenticate(app: &App, headers: &HeaderMap) -> Result<Call, Response> {
@@ -58,11 +79,21 @@ async fn authenticate(app: &App, headers: &HeaderMap) -> Result<Call, Response> 
         .and_then(|v| v.strip_prefix("Bearer "))
         .map(str::trim)
         .ok_or_else(|| {
-            unauthorized("send a Pivot access token as Authorization: Bearer pvt_...")
+            unauthorized(
+                app,
+                None,
+                "send a Pivot access token as Authorization: Bearer pvt_...",
+            )
         })?;
-    let (ctx, write) = match pivot::token_ctx(&app.db, token).await {
+    let (ctx, write) = match awake(|| pivot::token_ctx(&app.db, token)).await {
         Ok(Some(found)) => found,
-        Ok(None) => return Err(unauthorized("unknown or revoked access token")),
+        Ok(None) => {
+            return Err(unauthorized(
+                app,
+                Some("invalid_token"),
+                "unknown, expired or revoked access token",
+            ));
+        }
         Err(e) => return Err(crate::ApiError(e).into_response()),
     };
     let session = headers

@@ -11,11 +11,15 @@ use lambda_http::aws_lambda_events::apigw::{
 };
 use tower::ServiceExt;
 
+mod oauth;
 mod tenancy;
+
+const URL: &str = "https://pivot.example.com";
 
 fn app(url: &str) -> Router {
     router(App {
         db: Db(Arc::new(Pg::new(url))),
+        url: URL.into(),
         import: None,
         ctx_cache: Default::default(),
     })
@@ -922,6 +926,7 @@ async fn jira_connect_and_start_a_dry_run() {
     let sealer = jira::seal::Sealer::new("api-test-secret-api-test-secret-api-test").unwrap();
     c.app = router(App {
         db: Db(Arc::new(Pg::new(&url))),
+        url: URL.into(),
         import: Some(importer::Services {
             keys: Arc::new(importer::StaticKeys(Arc::new(sealer))),
             queue: queue.clone(),

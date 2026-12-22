@@ -15,6 +15,7 @@ use uuid::Uuid;
 pub mod backup;
 mod data_api;
 pub mod migrate;
+pub mod oauth;
 #[cfg(feature = "pg")]
 pub mod pg;
 pub mod pivot;

@@ -140,6 +140,10 @@ describe("PivotStack", () => {
     for (const m of ["GET", "POST", "DELETE"]) {
       t.hasResourceProperties("AWS::ApiGatewayV2::Route", { RouteKey: `${m} /mcp`, AuthorizationType: "NONE" });
     }
+    // So does OAuth for MCP clients, which have no token yet.
+    for (const r of ["GET /.well-known/{proxy+}", "POST /oauth/register", "POST /oauth/token"]) {
+      t.hasResourceProperties("AWS::ApiGatewayV2::Route", { RouteKey: r, AuthorizationType: "NONE" });
+    }
     t.hasResourceProperties("AWS::ApiGatewayV2::Authorizer", { AuthorizerType: "JWT" });
     t.hasResourceProperties("AWS::ApiGatewayV2::Stage", {
       DefaultRouteSettings: { ThrottlingRateLimit: 100, ThrottlingBurstLimit: 200 },
@@ -169,6 +173,9 @@ describe("PivotStack", () => {
         CacheBehaviors: [
           Match.objectLike({ PathPattern: "/api/*" }),
           Match.objectLike({ PathPattern: "/mcp" }),
+          Match.objectLike({ PathPattern: "/.well-known/*" }),
+          Match.objectLike({ PathPattern: "/oauth/register" }),
+          Match.objectLike({ PathPattern: "/oauth/token" }),
         ],
       }),
     });
@@ -220,6 +227,11 @@ describe("PivotStack", () => {
     t.hasResourceProperties("AWS::Cognito::UserPool", { WebAuthnRelyingPartyID: "pivot.example.com" });
     const urls = Object.entries(t.findOutputs("*")).filter(([k]) => k.includes("WebUrl"));
     assert.deepEqual(urls.map(([, o]) => o.Value), ["https://pivot.example.com"]);
+    // The address OAuth metadata names.
+    t.hasResourceProperties("AWS::Lambda::Function", {
+      Description: "Pivot API (pivot)",
+      Environment: { Variables: Match.objectLike({ PIVOT_URL: "https://pivot.example.com" }) },
+    });
   });
 
   it("makes the certificate in its own stack, validated in the given zone", () => {

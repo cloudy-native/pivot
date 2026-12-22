@@ -1,6 +1,7 @@
 import { Hub } from "aws-amplify/utils";
 import { getCurrentUser, signOut } from "aws-amplify/auth";
-import { createSignal, lazy, Loading, Match, onSettled, Switch } from "solid-js";
+import { createSignal, lazy, Loading, Match, onSettled, Show, Switch } from "solid-js";
+import { Authorize, isAuthorizePage } from "./auth/Authorize";
 import { AuthScreens } from "./auth/AuthScreens";
 import { HELP_LINKS } from "./links";
 import { ROUTE_KEY } from "./routeKey";
@@ -41,6 +42,9 @@ export function App() {
       <Match when={session().state === "signedOut"}>
         <SignedOut />
       </Match>
+      <Match when={isAuthorizePage() && email()}>
+        {(email) => <Authorize email={email()} onSignOut={() => signOut()} />}
+      </Match>
       <Match when={email()}>
         {(email) => {
           document.getElementById("root")!.classList.add("app");
@@ -60,6 +64,11 @@ function SignedOut() {
   return (
     <main class="signedout">
       <h1>Pivot</h1>
+      <Show when={isAuthorizePage()}>
+        <p class="lede">
+          <b>An app wants to connect to your Pivot.</b> Sign in to choose what it may do.
+        </p>
+      </Show>
       <p class="lede">
         One person's AI-agent projects, in one place. New here? Choose <b>Create account</b>: you get a workspace of your
         own, which no other account can see.

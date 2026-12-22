@@ -54,6 +54,7 @@ async fn attack() -> Option<Attack> {
     let sealer = jira::seal::Sealer::new("api-test-secret-api-test-secret-api-test").unwrap();
     a.app = router(App {
         db: Db(Arc::new(Pg::new(&url))),
+        url: URL.into(),
         import: Some(importer::Services {
             keys: Arc::new(importer::StaticKeys(Arc::new(sealer))),
             queue: Arc::new(Queued::default()),
@@ -212,6 +213,7 @@ fn id_routes() -> std::collections::BTreeSet<String> {
         include_str!("../main.rs"),
         include_str!("../routes.rs"),
         include_str!("../import.rs"),
+        include_str!("../oauth.rs"),
     ]
     .iter()
     .flat_map(|s| s.split('"'))
@@ -479,7 +481,6 @@ async fn rest_gives_nothing_across_workspaces() {
 #[tokio::test]
 async fn mcp_gives_nothing_across_workspaces() {
     let Some(x) = attack().await else { return };
-    let before = dump(&x.db, &x.a_ws).await;
     let id = |k: &str| x.ids[k].clone();
     let (task, own) = (format!("{KEY}-1"), "TIDE-1");
     // Tools that name something of A's: all refused.
@@ -586,16 +587,26 @@ async fn mcp_gives_nothing_across_workspaces() {
     let tried = refused.iter().chain(&open).map(|(n, _)| *n).collect();
     assert_eq!(tools, tried, "every tool is tried");
 
+    // B's token, and one B got by signing in from an app A also uses.
+    oauth::connect(&x.a, "write").await;
+    let (_, signed_in) = oauth::connect(&x.b, "write").await;
+    let signed_in = oauth::text(&signed_in, "access_token").to_owned();
+    let before = dump(&x.db, &x.a_ws).await;
     // With B's own session, and with A's session id stolen.
-    for session in [&x.b_session, &x.a_session] {
+    for (token, session) in [
+        (&x.b_token, &x.b_session),
+        (&x.b_token, &x.a_session),
+        (&signed_in, &x.b_session),
+        (&signed_in, &x.a_session),
+    ] {
         for (name, args) in &refused {
-            let (err, v) = tool(&x.b.app, &x.b_token, session, name, args.clone()).await;
+            let (err, v) = tool(&x.b.app, token, session, name, args.clone()).await;
             assert!(err, "{name} {args}: {v}");
             assert!(!v.to_string().contains(&x.marker), "{name} {args}: {v}");
             assert_ne!(v, json!("internal error"), "{name} {args}");
         }
         for (name, args) in &open {
-            let (err, v) = tool(&x.b.app, &x.b_token, session, name, args.clone()).await;
+            let (err, v) = tool(&x.b.app, token, session, name, args.clone()).await;
             assert!(!err, "{name} {args}: {v}");
             let v = v.to_string();
             assert!(

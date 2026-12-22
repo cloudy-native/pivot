@@ -1,5 +1,5 @@
 import { createIdbRepository } from "./idb";
-import { createApiCaller, createHttpRepository, type HttpOptions } from "./http";
+import { createApiCaller, createHttpRepository, type ApiCall, type HttpOptions } from "./http";
 import { createImportApi, type ImportApi } from "./importApi";
 import type { Repository } from "./repo";
 
@@ -35,6 +35,12 @@ export function createRepository(): Repository {
   return backend.kind === "api"
     ? createHttpRepository({ ...backend, onWaking: onCallWaking })
     : createIdbRepository();
+}
+
+/** Plain calls to the API, for pages outside the workspace. */
+export function apiCaller(onWaking?: (waking: boolean) => void): ApiCall {
+  if (backend.kind !== "api") throw new Error("This needs the online version of Pivot.");
+  return createApiCaller({ ...backend, onWaking });
 }
 
 /** Jira import client, or null offline (import runs on the server). */
