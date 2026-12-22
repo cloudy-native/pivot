@@ -1,6 +1,10 @@
 # Pivot
 
-A tracker for one person's AI-agent projects, with MCP front and center. Serverless AWS; idle cost is ~$0: everything bills per request.
+A tracker for one person's AI-agent projects, with MCP front and center. New here? Start with the [guide, with screenshots](docs/guide.md); to connect an agent, see [docs/agents.md](docs/agents.md).
+
+![Home: standup, Today, Needs you and projects](web/public/docs/home-light.webp)
+
+Serverless AWS; idle cost is ~$0: everything bills per request.
 
 (The repo and crates keep the old name, Relay. The CDK stacks are `Pivot-<stage>` and `PivotSite-<stage>`; the old `Relay-*` stacks can be destroyed once Pivot is up.)
 
@@ -109,7 +113,7 @@ Mapping. The import first lands Jira's hierarchy, then converts it to Pivot's mo
 
 | Jira | Pivot |
 |---|---|
-| Epic | **project** (stage Building; Retired if done). The epic's description and comments become the brief. Its tasks move in with it; Jira keys stay as they were |
+| Epic | **project** (stage Building; Retired if done). The epic's description and comments become the brief. Its tasks move in with it. Jira keys stay as they were, unless you tick *Give tasks their project's key* (old keys still resolve) |
 | Story with children | **track** in that project; its sub-tasks become its tasks |
 | Story without children, Task, any other standard type | task (Jira type kept on the issue) |
 | Bug, or a sub-task named bug | bug |
@@ -124,6 +128,6 @@ Mapping. The import first lands Jira's hierarchy, then converts it to Pivot's mo
 | Attachments | not imported; counted, and each issue links back to Jira |
 | Key `DIN-7` | `DIN-7` (`DINJ-7` if `DIN` is taken); Jira key and URL kept on the issue |
 
-Re-importing keeps converted epics and stories converted, and new children of a converted epic or story land in its project or track. Two projects that should be one: Project → About → Merge (or the `merge_projects` tool).
+Re-importing keeps converted epics and stories converted, and new children of a converted epic or story land in its project or track. Two projects that should be one: the *Project* tab → Merge (or the `merge_projects` tool).
 
 Tests use hand-written fixtures in the documented response shapes (`services/jira/fixtures`); CI never calls Jira. CSV import is a follow-up.

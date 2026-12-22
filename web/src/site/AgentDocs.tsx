@@ -66,9 +66,15 @@ function clients(url: string): Client[] {
       note: "Check with claude mcp list, or /mcp in a session. Then install the skills below.",
     },
     {
-      name: "Claude Desktop",
+      name: "claude.ai (web, mobile, Claude Desktop)",
       where:
-        "Built-in custom connectors need OAuth, which Pivot doesn't have yet, so bridge with mcp-remote (needs Node.js). Settings → Developer → Edit Config:",
+        "Customize → Connectors → Add custom connector. Use this URL, set Authentication to No sign-in, and under Request headers choose authorization with this value:",
+      code: `${url}\nBearer pvt_...`,
+      note: "Request headers is in beta and not on every account. If you don't see it, use Claude Code or the bridge below.",
+    },
+    {
+      name: "Claude Desktop without request headers",
+      where: "Bridge with mcp-remote (needs Node.js). Settings → Developer → Edit Config:",
       code: json({
         mcpServers: {
           pivot: {
@@ -195,8 +201,8 @@ export function AgentDocs(props: { url: string }) {
           artifacts to the session; <code>wrap_up</code> closes it. Scripts must copy the header themselves.
         </li>
         <li>
-          <b>Not yet</b>: claude.ai connectors (web, mobile and Claude Desktop's <i>Add custom connector</i>) need
-          OAuth, which Pivot doesn't offer yet. Use Claude Code, or Claude Desktop through <code>mcp-remote</code>.
+          <b>No OAuth yet</b>: a client has to be able to send a fixed header. claude.ai connectors can, where their{" "}
+          <i>Request headers</i> option is available (see below).
         </li>
       </ul>
 

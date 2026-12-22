@@ -87,6 +87,43 @@ function Overview(props: { go: (p: SitePage) => void }) {
   );
 }
 
+interface ShotProps {
+  /** File stem in public/docs; scripts/doc-shots.mjs makes the -light and -dark versions. */
+  name: string;
+  title: string;
+  text: string;
+  /** Pixel size of the image, so the page doesn't jump as it loads. */
+  size: [number, number];
+}
+
+/** The screens that matter, in the order you meet them. The same tour is docs/guide.md. */
+const TOUR: ShotProps[] = [
+  { name: "home", size: [2880, 1800], title: "Home", text: "Projects gone quiet, today's plan with what carried over (↻2 is two days), and the steps waiting on you, grouped by where they happen." },
+  { name: "tasks", size: [2880, 1800], title: "A project's tasks", text: "Grouped by track. Each row shows where a step needs you, Done-when evidence, milestone, Today star, priority and status. Drag to reorder or change track." },
+  { name: "board", size: [2880, 1800], title: "The board", text: "The same tasks by status, here with one lane per track. Later and dropped tasks are only in the task list." },
+  { name: "task", size: [2880, 1800], title: "A task", text: "Status and place at the top, then Done-when checks with their evidence, links, and the agent's work log." },
+  { name: "evidence", size: [1240, 478], title: "Closing without evidence", text: "Pivot asks first. Add the evidence, close anyway, or stop asking for this project." },
+  { name: "project", size: [2880, 1800], title: "The Project tab", text: "The brief and rules every agent session reads first, then milestones, places, artifacts, sessions, and the buttons to shelve, merge or delete." },
+  { name: "stage", size: [1240, 874], title: "Changing stage", text: "Pausing asks for a wake date or a condition; abandoning asks why. That note is what makes a project revivable." },
+  { name: "shelf", size: [2352, 624], title: "The Shelf", text: "Paused, abandoned and retired projects, each with its note and one button to bring it back." },
+  { name: "command", size: [1240, 418], title: "Find or run", text: "⌘K (Ctrl K) finds tasks and projects and runs any action." },
+];
+
+function Shot(props: ShotProps) {
+  const src = (scheme: "light" | "dark") => `/docs/${props.name}-${scheme}.webp`;
+  return (
+    <figure class="shot">
+      <picture>
+        <source srcset={src("dark")} media="(prefers-color-scheme: dark)" />
+        <img src={src("light")} alt={`${props.title}. ${props.text}`} width={props.size[0] / 2} height={props.size[1] / 2} loading="lazy" />
+      </picture>
+      <figcaption>
+        <b>{props.title}.</b> {props.text}
+      </figcaption>
+    </figure>
+  );
+}
+
 function Docs() {
   const url = typeof location === "undefined" ? "https://<your-pivot>/mcp" : `${location.origin}/mcp`;
   return (
@@ -94,6 +131,7 @@ function Docs() {
       <p class="overline">Docs</p>
       <h1>Using Pivot</h1>
       <nav class="toc" aria-label="On this page">
+        <a href="#d-tour">Tour</a>
         <a href="#d-model">The model</a>
         <a href="#d-stages">Stages</a>
         <a href="#d-tasks">Tasks</a>
@@ -101,6 +139,9 @@ function Docs() {
         <a href="#d-keys">Keyboard</a>
         <a href="#d-import">Import from Jira</a>
       </nav>
+
+      <h2 id="d-tour">Tour</h2>
+      <For each={TOUR}>{(s) => <Shot {...s} />}</For>
 
       <h2 id="d-model">The model</h2>
       <ul>
@@ -177,7 +218,8 @@ function Docs() {
       <p>
         Pivot only reads from Jira. Connect with a site, email and API token, choose projects, run the preview (it
         writes nothing), then import. Epics become projects; stories with children become tracks. Importing again
-        updates what earlier imports brought in, or starts fresh if you ask.
+        updates what earlier imports brought in, or starts fresh if you ask. Tasks keep their Jira keys unless you tick{" "}
+        <i>Give tasks their project's key</i>; the old key still finds the task.
       </p>
     </>
   );
