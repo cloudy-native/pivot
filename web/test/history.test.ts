@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createHistory, isRedoKey, isUndoKey } from "../src/app/history";
+import { createHistory, isRedoKey, isUndoKey, offScreen, type Gate } from "../src/app/history";
 
 /** A counter whose changes go through the history, like the store's mutations. */
 function setup() {
@@ -104,6 +104,35 @@ describe("history", () => {
     h.clear();
     expect(h.canUndo).toBe(false);
     expect(h.canRedo).toBe(false);
+  });
+});
+
+describe("off-screen changes", () => {
+  const at = { projectId: "p1", issueId: "i1" };
+  test("asks unless the project is open or the task shows", () => {
+    expect(offScreen(at, { projectId: "p1", shows: () => false })).toBe(false);
+    expect(offScreen(at, { projectId: "p2", shows: () => false })).toBe(true);
+    expect(offScreen(at, { projectId: undefined, shows: () => false })).toBe(true); // Home
+    expect(offScreen(at, { projectId: undefined, shows: () => true })).toBe(false);
+    expect(offScreen(undefined, { projectId: "p2", shows: () => false })).toBe(false);
+  });
+
+  test("nothing changes until the gate proceeds, and cancelling keeps the entry", () => {
+    let v = 1;
+    let asked: Parameters<Gate>[] = [];
+    const h = createHistory(() => {}, 50, (...a) => void asked.push(a));
+    const e = h.push({ label: "x", at, undo: () => (v = 0), redo: () => (v = 1) });
+    h.undo();
+    expect([v, h.canUndo]).toEqual([1, true]); // cancelled: never proceeds
+    h.undoEntry(e);
+    expect(asked.map(([a]) => a)).toEqual(["undo", "undo"]);
+    asked[1][2]();
+    asked[0][2](); // a stale dialog does nothing
+    expect([v, h.canUndo, h.canRedo]).toEqual([0, false, true]);
+    h.redo();
+    expect(v).toBe(0);
+    asked[2][2]();
+    expect([v, h.canUndo, h.canRedo]).toEqual([1, true, false]);
   });
 });
 

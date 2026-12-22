@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { applyIssue, applyStage, needsYouByPlace, projectKey, projectShort, pulse, refKind, todayIn, unmetChecks, withBadges, inkOn } from "../src/data/rules";
+import { applyIssue, applyStage, liveIssues, needsYouByPlace, projectKey, projectShort, pulse, refKind, todayIn, unmetChecks, withBadges, inkOn } from "../src/data/rules";
 import { seed } from "../src/data/seed";
 import type { Issue, Project } from "../src/data/types";
 
@@ -48,6 +48,14 @@ describe("home pulse", () => {
     expect(tide.stale).toBe(false);
     expect(tide.nextMilestone?.name).toBe("2.0.0");
     expect(h.alive.some((a) => a.project.stage === "spark" || a.project.stage === "paused")).toBe(false);
+  });
+  test("tasks of paused, abandoned and retired projects don't need you", () => {
+    for (const stage of ["paused", "abandoned", "retired"] as const) {
+      const t = task({ status: "needs_you", projectId: "gone" });
+      const live = task({ status: "needs_you", projectId: "live" });
+      const ps = [project({ id: "gone", stage }), project({ id: "live", stage: "building" })];
+      expect(liveIssues([t, live], ps)).toEqual([live]);
+    }
   });
   test("needs-you groups by place, Anywhere last", () => {
     const groups = needsYouByPlace(s.issues);
