@@ -21,6 +21,10 @@
 .site details p { margin: 6px 0 0; color: var(--muted); }
 .site .toc { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; margin: 0 0 8px; }
 .site .toc a { color: var(--accent); text-decoration: none; }
+.site .shot { margin: 0 0 24px; }
+.site .shot img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
+.site .shot figcaption { margin-top: 8px; font-size: 14px; color: var(--muted); }
+.site .shot figcaption b { color: var(--fg); }
 .sitefoot { display: flex; gap: 16px; margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; }
 
 /* Signed out: site header over the pages and the sign-in card. */

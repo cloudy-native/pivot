@@ -221,7 +221,7 @@ export function DoneWarning(props: { issueId: string; patch: IssuePatch; undo?: 
             Add evidence
           </button>
           <span class="spacer" />
-          <button type="button" class="ghost" title={`Stop asking for ${db.projects[issue()?.projectId ?? ""]?.name}; turn back on in About`} onClick={() => done(true)}>
+          <button type="button" class="ghost" title={`Stop asking for ${db.projects[issue()?.projectId ?? ""]?.name}; turn it back on in the Project tab`} onClick={() => done(true)}>
             Close, and don't ask again for this project
           </button>
           <button type="submit">Close anyway</button>

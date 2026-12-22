@@ -80,7 +80,7 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
           push({ id: `sg-${st}`, group: "This project", label: `Move ${cp.name} to ${STAGE_LABEL[st]}`, hint: "stage", run: () => setOverlay({ kind: "stage", projectId: cp.id, stage: st }) });
 
     push({ id: "new", group: "Actions", label: "New task", hint: "c", run: () => setOverlay({ kind: "create", projectId: cp?.id }) });
-    push({ id: "newp", group: "Actions", label: "New project", hint: "shift p", run: () => setOverlay({ kind: "newProject" }) });
+    push({ id: "newp", group: "Actions", label: "New project", hint: "shift p", run: () => setOverlay({ kind: "newProject", stage: "exploring" }) });
     push({ id: "idea", group: "Actions", label: "Capture an idea (Spark project)", run: () => setOverlay({ kind: "newProject", stage: "spark" }) });
     push({ id: "undo", group: "Actions", label: "Undo last change", hint: `${MOD} Z`, run: undoLast });
     push({ id: "redo", group: "Actions", label: "Redo last undone change", hint: isMac ? "⇧⌘ Z" : "Ctrl ⇧ Z", run: redoLast });

@@ -1,5 +1,7 @@
 # Pivot for agents: MCP, skills and a typical day
 
+For the app itself, with screenshots, see [guide.md](guide.md).
+
 Pivot is an organiser. It does no AI itself: your coding agents connect to it over MCP, check in to a project, log
 what they did, hand you the steps only you can do, and close work with evidence. This page covers:
 
@@ -20,6 +22,9 @@ The same content lives in the app under **Docs**.
 - **Token**: open **Settings → Connect an agent (MCP)**, name the token after the agent ("Claude Code on MacBook"),
   pick a scope, and **Create token**. It starts with `pvt_` and is shown once. Send it on every request as
   `Authorization: Bearer pvt_...`. Revoke it from the same list; the list shows when each token was last used.
+
+  <img src="../web/public/docs/connect-light.webp" width="480" alt="Settings: a new token with the Claude Code command and mcp.json to copy">
+
 - **Scopes**:
   - **Read and write**: every tool. Use this for agents that do work.
   - **Read only**: `whats_next`, `get`, `search`, `where`, `standup`, `projects`, plus all resources and prompts.
@@ -31,9 +36,8 @@ The same content lives in the app under **Docs**.
   request, which ties work-log entries, links and artifacts to that session. `wrap_up` (or `DELETE /mcp` with the
   header) ends it. If you script the server by hand, you must copy that header yourself (see the
   [curl example](#generic-curl)).
-- **Not supported yet**: claude.ai custom connectors (web, mobile, and Claude Desktop's *Add custom connector*)
-  need OAuth, which Pivot doesn't offer yet. Pivot is token-only for now, so use Claude Code, or Claude Desktop through
-  `mcp-remote`, as shown below. The REST API (`/api`) does not accept `pvt_` tokens; it is for the web app only.
+- **No OAuth yet**: Pivot is token-only, so a client has to be able to send a fixed header. claude.ai custom connectors
+  can where the **Request headers** option is available ([below](#claudeai-web-mobile-claude-desktop)). The REST API (`/api`) does not accept `pvt_` tokens; it is for the web app only.
 
 Below, replace `https://<your-pivot>/mcp` with your address and `pvt_...` with your token. Where a client can read
 an environment variable, prefer that to pasting the token into a file:
@@ -58,9 +62,21 @@ add it to the current project only, or use `--scope project` to write a shared `
 use `"Authorization": "Bearer ${PIVOT_TOKEN}"` in that file instead). Check with `claude mcp list` or `/mcp` inside a
 session. Then install the [skills](#4-agent-skills).
 
-### Claude Desktop
+### claude.ai (web, mobile, Claude Desktop)
 
-Claude Desktop's built-in custom connectors need OAuth, so bridge with
+Pivot has no OAuth sign-in, so it needs the **Request headers** option, which is
+[in beta and not on every account](https://claude.com/docs/connectors/custom/add-unlisted#authenticate-with-request-headers).
+In **Customize → Connectors → Add custom connector**:
+
+1. URL: `https://<your-pivot>/mcp`. Authentication: **No sign-in**.
+2. Under **Request headers**, choose `authorization` and enter `Bearer pvt_...` (include the word `Bearer`).
+
+A claude.ai connector is one token shared by every chat, so give it its own. If you don't see **Request headers**, use
+Claude Code, or bridge Claude Desktop as below.
+
+### Claude Desktop without request headers
+
+Bridge with
 [`mcp-remote`](https://github.com/geelen/mcp-remote) (needs Node.js). Edit
 `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) or
 `%APPDATA%\Claude\claude_desktop_config.json` (Windows), or open it from **Settings → Developer → Edit Config**:
