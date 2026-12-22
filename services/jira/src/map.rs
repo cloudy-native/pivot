@@ -1,12 +1,12 @@
-//! How a Jira issue becomes a Relay issue. Pure functions, no I/O.
+//! How a Jira issue becomes a Pivot issue. Pure functions, no I/O.
 //!
-//! Hierarchy (Relay: epic > story > task/bug, orphans allowed):
+//! Hierarchy (Pivot: epic > story > task/bug, orphans allowed):
 //! - Epic level (hierarchyLevel >= 1, so Premium initiatives too) -> epic.
 //! - Standard level: Bug -> bug; Story, Task and every other type -> story,
 //!   so a Jira Task keeps its epic and its sub-tasks. The Jira type name is
 //!   kept on the issue's external reference.
 //! - Sub-task level -> task (bug if its type name says bug), under its parent.
-//! - A parent link Relay can't hold (a bug under an epic, a sub-task of a bug,
+//! - A parent link Pivot can't hold (a bug under an epic, a sub-task of a bug,
 //!   an epic under an initiative) is dropped: the issue becomes an orphan and
 //!   the import report says so.
 //!
@@ -44,7 +44,7 @@ impl Kind {
         }
     }
 
-    /// The parent type Relay allows (same rule as migration 0002).
+    /// The parent type Pivot allows (same rule as migration 0002).
     pub fn parent(self) -> Option<Kind> {
         match self {
             Kind::Epic => None,
@@ -216,9 +216,9 @@ pub struct Mapped {
     pub sprint: Option<Sprint>,
     /// Every sprint the issue was ever in.
     pub sprints: Vec<Sprint>,
-    /// Jira id of the parent, when Relay can keep the link.
+    /// Jira id of the parent, when Pivot can keep the link.
     pub parent: Option<String>,
-    /// Jira had a parent Relay's hierarchy can't hold (see `warnings`).
+    /// Jira had a parent Pivot's hierarchy can't hold (see `warnings`).
     pub parent_dropped: bool,
     pub created: Option<String>,
     pub updated: Option<String>,
@@ -272,7 +272,7 @@ pub fn map_issue(issue: &Issue, ids: &FieldIds, site: &str) -> Mapped {
         } else {
             parent_dropped = true;
             warnings.push(format!(
-                "{}: parent {} dropped (a Relay {} can't sit under {})",
+                "{}: parent {} dropped (a Pivot {} can't sit under {})",
                 issue.key,
                 p.key.as_deref().unwrap_or(&p.id),
                 kind.as_str(),
@@ -372,7 +372,7 @@ fn current_sprint(sprints: &[Sprint]) -> Option<Sprint> {
         .cloned()
 }
 
-/// Comment body as Markdown, clipped; never empty (Relay requires a body).
+/// Comment body as Markdown, clipped; never empty (Pivot requires a body).
 pub fn comment_body(c: &Comment) -> String {
     let md = c.body.as_ref().map(adf::to_markdown).unwrap_or_default();
     let (md, _) = clip(&md, COMMENT_MAX);
@@ -448,7 +448,7 @@ mod tests {
     }
 
     #[test]
-    fn types_follow_relay_hierarchy() {
+    fn types_follow_pivot_hierarchy() {
         assert_eq!(kind(&t("Epic", 1)), Kind::Epic);
         assert_eq!(kind(&t("Initiative", 2)), Kind::Epic);
         assert_eq!(kind(&t("Story", 0)), Kind::Story);

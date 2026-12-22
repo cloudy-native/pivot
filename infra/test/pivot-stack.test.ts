@@ -7,17 +7,17 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { CertStack } from "../lib/cert-stack";
 import { appConfig, appDomain, stackName } from "../lib/config";
-import { RelayStack } from "../lib/relay-stack";
+import { PivotStack } from "../lib/pivot-stack";
 
 function fakeDir(file: string): string {
-  const dir = mkdtempSync(path.join(tmpdir(), "relay-"));
+  const dir = mkdtempSync(path.join(tmpdir(), "pivot-"));
   writeFileSync(path.join(dir, file), "x");
   return dir;
 }
 
 function synth(name = "Pivot", region = "us-east-1", domainName?: string): Template {
   const app = new App();
-  const stack = new RelayStack(app, name, {
+  const stack = new PivotStack(app, name, {
     env: { account: "111111111111", region },
     cfg: appConfig(name),
     apiCodeDir: fakeDir("bootstrap"),
@@ -30,7 +30,7 @@ function synth(name = "Pivot", region = "us-east-1", domainName?: string): Templ
   return Template.fromStack(stack);
 }
 
-describe("RelayStack", () => {
+describe("PivotStack", () => {
   const t = synth();
 
   it("names account-global CloudFront resources per stack and region", () => {

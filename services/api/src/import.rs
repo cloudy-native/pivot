@@ -1,4 +1,4 @@
-//! Jira import routes. Relay only ever reads from Jira (see the `jira` crate);
+//! Jira import routes. Pivot only ever reads from Jira (see the `jira` crate);
 //! these routes store a sealed connection, list projects, and start, show and
 //! resume import jobs that the importer Lambda runs.
 use super::{ApiError, ApiResult, App, Caller};
@@ -101,7 +101,7 @@ async fn connect(
     Ok(Json(store::connection_public(&app.db, ctx.ws).await?))
 }
 
-/// Forget the token. Relay side only: nothing is sent to Jira.
+/// Forget the token. Pivot side only: nothing is sent to Jira.
 async fn disconnect(State(app): State<App>, Caller(ctx): Caller) -> ApiResult<StatusCode> {
     store::delete_connection(&app.db, ctx.ws).await?;
     Ok(StatusCode::NO_CONTENT)
