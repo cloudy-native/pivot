@@ -216,14 +216,12 @@ pub async fn reset(tx: &mut dyn Tx, ws: Uuid, me: Uuid) -> Result<()> {
     insert(tx, ws, me).await
 }
 
-/// Is the demo reset allowed here? (`ALLOW_DEMO_RESET=true`, set by CDK for dev.)
+/// Is the demo reset allowed here? (`ALLOW_DEMO_RESET=true`; no deployment sets it.)
 pub fn reset_allowed() -> Result<()> {
     if std::env::var("ALLOW_DEMO_RESET").as_deref() == Ok("true") {
         Ok(())
     } else {
-        Err(Error::Forbidden(
-            "demo reset is disabled on this stage".into(),
-        ))
+        Err(Error::Forbidden("demo reset is disabled here".into()))
     }
 }
 

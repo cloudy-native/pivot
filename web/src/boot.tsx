@@ -10,7 +10,6 @@ interface RuntimeConfig {
   userPoolClientId: string;
   /** "api" (Aurora via /api) or "idb" (offline prototype). */
   data?: "api" | "idb";
-  stage?: string;
 }
 
 /** Deployed: /config.json from CDK. Local dev: VITE_* env vars. */
@@ -23,7 +22,6 @@ async function loadConfig(): Promise<RuntimeConfig> {
       userPoolClientId: env.VITE_USER_POOL_CLIENT_ID,
       // `bun run dev` proxies /api to VITE_API_PROXY when set.
       data: env.VITE_DATA ?? (env.VITE_API_PROXY ? "api" : "idb"),
-      stage: "dev",
     };
   }
   const res = await fetch("/config.json", { cache: "no-store" });
@@ -45,7 +43,6 @@ export async function boot(root: HTMLElement) {
   if ((import.meta.env.VITE_DATA ?? cfg.data) === "api") {
     useBackend({
       kind: "api",
-      canReset: cfg.stage !== "prod",
       token: async () => {
         const t = (await fetchAuthSession()).tokens?.idToken;
         if (!t) throw new Error("Not signed in");

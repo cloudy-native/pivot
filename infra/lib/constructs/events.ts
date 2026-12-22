@@ -3,7 +3,7 @@ import { EventBus, Match, Rule } from "aws-cdk-lib/aws-events";
 import { SqsQueue } from "aws-cdk-lib/aws-events-targets";
 import { Queue, QueueEncryption } from "aws-cdk-lib/aws-sqs";
 import { Construct } from "constructs";
-import { StageConfig } from "../config";
+import { AppConfig } from "../config";
 
 /**
  * Domain event backbone: a custom EventBridge bus, and an SQS work queue (with
@@ -14,11 +14,11 @@ export class Events extends Construct {
   readonly workQueue: Queue;
   readonly deadLetterQueue: Queue;
 
-  constructor(scope: Construct, id: string, cfg: StageConfig) {
+  constructor(scope: Construct, id: string, cfg: AppConfig) {
     super(scope, id);
     const removalPolicy = RemovalPolicy.DESTROY; // queues hold transient data only
 
-    this.bus = new EventBus(this, "Bus", { eventBusName: `pivot-${cfg.stage}` });
+    this.bus = new EventBus(this, "Bus", { eventBusName: cfg.name });
 
     this.deadLetterQueue = new Queue(this, "WorkDlq", {
       encryption: QueueEncryption.SQS_MANAGED,

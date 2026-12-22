@@ -2,11 +2,11 @@ import { Duration } from "aws-cdk-lib";
 import { SqsEventSource } from "aws-cdk-lib/aws-lambda-event-sources";
 import { IQueue } from "aws-cdk-lib/aws-sqs";
 import { Construct } from "constructs";
-import { StageConfig } from "../config";
+import { AppConfig } from "../config";
 import { RustFunction } from "./rust-function";
 
 export interface WorkerProps {
-  cfg: StageConfig;
+  cfg: AppConfig;
   codeDir: string;
   queue: IQueue;
 }
@@ -20,12 +20,10 @@ export class Worker extends Construct {
     const { cfg } = props;
     this.handler = new RustFunction(this, "Handler", {
       codeDir: props.codeDir,
-      description: `Pivot event worker (${cfg.stage})`,
+      description: `Pivot event worker (${cfg.name})`,
       memorySize: 256,
       timeout: Duration.seconds(30),
       logRetention: cfg.logRetention,
-      retainLogs: cfg.retainData,
-      environment: { RELAY_STAGE: cfg.stage },
     });
     this.handler.addEventSource(
       new SqsEventSource(props.queue, {

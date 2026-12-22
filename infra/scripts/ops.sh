@@ -1,24 +1,20 @@
 #!/usr/bin/env bash
-# Run a DB op on a stage via the pivot-<stage>-ops Lambda.
-#   scripts/ops.sh dev migrate
-#   scripts/ops.sh dev reset you@example.com   # wipe + reseed that user's workspace
-#   scripts/ops.sh dev reset                   # every workspace on the stage
-#   scripts/ops.sh dev export                  # JSON of all data to the backup bucket now
-#   scripts/ops.sh dev restore exports/2026/12/21/pivot-dev-20261221T190000Z.json
-#   scripts/ops.sh dev restore ./pivot-dev-20261221T190000Z.json   # local file: uploaded first
-# Reset is refused unless the stage allows it (dev only). Restore replaces ALL
-# data on the stage (after saving the current data under pre-restore/) and asks
-# you to type the stage name first.
+# Run a DB op via the stack's ops Lambda. PIVOT_STACK picks the stack (default Pivot).
+#   bun run ops migrate
+#   bun run ops export                  # JSON of all data to the backup bucket now
+#   bun run ops restore exports/2026/12/21/pivot-20261221T190000Z.json
+#   bun run ops restore ./pivot-20261221T190000Z.json   # local file: uploaded first
+# Restore replaces ALL data (after saving the current data under pre-restore/)
+# and asks you to type the stack's name first.
 set -euo pipefail
-stage=${1:?stage (dev|prod)}
-action=${2:?action (migrate|reset|export|restore)}
-arg=${3:-}
+action=${1:?action (migrate|export|restore)}
+arg=${2:-}
 region=${RELAY_REGION:-us-east-1}
-fn="pivot-$stage-ops"
+name=$(tr '[:upper:]' '[:lower:]' <<<"${PIVOT_STACK:-Pivot}")
+fn="$name-ops"
 case "$action" in
   migrate) payload='{"action":"migrate"}' ;;
   export) payload='{"action":"export"}' ;;
-  reset) payload=$(EMAIL="$arg" bun -e 'const e=process.env.EMAIL;console.log(JSON.stringify(e?{action:"reset",email:e}:{action:"reset"}))') ;;
   restore)
     [ -n "$arg" ] || { echo "restore needs an S3 key or a local export file" >&2; exit 2; }
     key=$arg
@@ -29,7 +25,7 @@ case "$action" in
       aws s3 cp --region "$region" "$arg" "s3://$bucket/$key" >/dev/null
       echo "uploaded to s3://$bucket/$key"
     fi
-    read -r -p "This replaces ALL Pivot data on $stage with $key. Type pivot-$stage to go on: " confirm
+    read -r -p "This replaces ALL Pivot data in $name with $key. Type $name to go on: " confirm
     payload=$(KEY="$key" CONFIRM="$confirm" bun -e 'console.log(JSON.stringify({action:"restore",key:process.env.KEY,confirm:process.env.CONFIRM}))')
     ;;
   *) echo "unknown action: $action" >&2; exit 2 ;;

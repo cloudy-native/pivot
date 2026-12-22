@@ -4,12 +4,12 @@ import { SqsEventSource } from "aws-cdk-lib/aws-lambda-event-sources";
 import { Secret } from "aws-cdk-lib/aws-secretsmanager";
 import { Queue, QueueEncryption } from "aws-cdk-lib/aws-sqs";
 import { Construct } from "constructs";
-import { StageConfig } from "../config";
+import { AppConfig } from "../config";
 import { Database } from "./database";
 import { RustFunction } from "./rust-function";
 
 export interface ImporterProps {
-  cfg: StageConfig;
+  cfg: AppConfig;
   codeDir: string;
   db: Database;
 }
@@ -33,9 +33,9 @@ export class Importer extends Construct {
     const timeout = Duration.minutes(5);
 
     this.sealKey = new Secret(this, "SealKey", {
-      description: `Pivot ${cfg.stage}: key material for sealing Jira API tokens`,
+      description: `${cfg.name}: key material for sealing Jira API tokens`,
       generateSecretString: { passwordLength: 64, excludePunctuation: true },
-      removalPolicy: cfg.retainData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
+      removalPolicy: RemovalPolicy.RETAIN,
     });
 
     const dlq = new Queue(this, "ImportDlq", {
@@ -55,12 +55,11 @@ export class Importer extends Construct {
 
     this.handler = new RustFunction(this, "Handler", {
       codeDir: props.codeDir,
-      description: `Pivot Jira importer, read-only against Jira (${cfg.stage})`,
+      description: `Pivot Jira importer, read-only against Jira (${cfg.name})`,
       memorySize: 512,
       timeout,
       logRetention: cfg.logRetention,
-      retainLogs: cfg.retainData,
-      environment: { RELAY_STAGE: cfg.stage, ...props.db.env(cfg), ...this.env() },
+      environment: { ...props.db.env(), ...this.env() },
     });
     props.db.grant(this.handler);
     this.grant(this.handler);

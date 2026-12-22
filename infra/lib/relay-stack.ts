@@ -3,7 +3,7 @@ import { Certificate } from "aws-cdk-lib/aws-certificatemanager";
 import { AaaaRecord, ARecord, HostedZone, RecordTarget } from "aws-cdk-lib/aws-route53";
 import { CloudFrontTarget } from "aws-cdk-lib/aws-route53-targets";
 import { Construct } from "constructs";
-import { StageConfig } from "./config";
+import { AppConfig } from "./config";
 import { Api } from "./constructs/api";
 import { Auth } from "./constructs/auth";
 import { Backups } from "./constructs/backups";
@@ -14,7 +14,7 @@ import { Web } from "./constructs/web";
 import { Worker } from "./constructs/worker";
 
 export interface RelayStackProps extends StackProps {
-  cfg: StageConfig;
+  cfg: AppConfig;
   apiCodeDir: string;
   workerCodeDir: string;
   opsCodeDir: string;
@@ -28,7 +28,7 @@ export interface RelayStackProps extends StackProps {
 }
 
 /**
- * Everything serverless for one stage, in one stack (no cross-stack exports to
+ * Everything serverless, in one stack (no cross-stack exports to
  * get stuck on). Every resource here bills per request: idle cost is ~$0.
  * Cognito (Essentials plan) is free up to 10k MAU. Aurora Serverless v2
  * pauses at 0 ACU: idle cost is storage plus one secret.
@@ -57,7 +57,6 @@ export class RelayStack extends Stack {
     super(scope, id, props);
     const { cfg, domainName } = props;
     Tags.of(this).add("app", "pivot");
-    Tags.of(this).add("stage", cfg.stage);
 
     this.events = new Events(this, "Events", cfg);
     this.db = new Database(this, "Db", { cfg, opsCodeDir: props.opsCodeDir });
@@ -102,7 +101,6 @@ export class RelayStack extends Stack {
     });
     this.api.protect(this.auth.userPool, this.auth.client);
     this.web.deploySite(props.siteDir, {
-      stage: cfg.stage,
       data: "api",
       region: this.region,
       userPoolId: this.auth.userPool.userPoolId,
