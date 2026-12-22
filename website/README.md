@@ -6,7 +6,7 @@ Content is written once, elsewhere in the repo:
 
 - **Docs**: the Markdown in [docs](../docs), listed in [src/lib/docs.ts](src/lib/docs.ts). Links between the files become links between the pages.
 - **Skills**: every folder in [skills](../skills), listed on `/skills/` and served at `/.well-known/agent-skills/` for `npx skills add`.
-- **Address**: [src/site.ts](src/site.ts), also read by the app's Docs links and the hosting stack.
+- **Address**: [site.ts](../site.ts), also read by the app's Docs links and the hosting stack.
 
 ```bash
 bun install

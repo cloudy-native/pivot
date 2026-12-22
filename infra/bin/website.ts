@@ -2,7 +2,7 @@
 import { App } from "aws-cdk-lib";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { SITE_URL } from "../../website/src/site";
+import { SITE_URL } from "../../site";
 import { SiteStack } from "../lib/site-stack";
 
 // The public website is its own CDK app: it ships without building the Lambdas

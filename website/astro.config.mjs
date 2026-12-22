@@ -1,7 +1,7 @@
 // @ts-check
 import solid from "@solidjs/vite-plugin";
 import { defineConfig } from "astro/config";
-import { SITE_URL } from "./src/site.ts";
+import { SITE_URL } from "../site.ts";
 
 // Static pages with their CSS inlined. The only scripts are small enhancements
 // (copy buttons, the docs section marker, the home page's speed grid); every

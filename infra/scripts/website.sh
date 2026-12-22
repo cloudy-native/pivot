@@ -2,14 +2,14 @@
 # Build the public website and diff or deploy its stack.
 #   scripts/website.sh diff
 #   scripts/website.sh deploy
-# The address comes from website/src/site.ts; its Route 53 zone must be in this AWS account.
+# The address comes from site.ts at the repo root; its Route 53 zone must be in this AWS account.
 set -euo pipefail
 action=${1:?action (diff|deploy)}
 case "$action" in diff | deploy) ;; *) echo "unknown action: $action" >&2; exit 2 ;; esac
 shift
 cd "$(dirname "$0")/.."
 
-domain=$(bun -e 'import { SITE_URL } from "../website/src/site"; console.log(new URL(SITE_URL).hostname)')
+domain=$(bun -e 'import { SITE_URL } from "../site"; console.log(new URL(SITE_URL).hostname)')
 # The closest parent domain with a public zone here: pivot.example.org, then example.org.
 name=$domain zone=
 while [[ $name == *.* ]]; do

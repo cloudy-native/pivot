@@ -1,4 +1,4 @@
-import { SITE_URL } from "../../website/src/site";
+import { SITE_URL } from "../../site";
 
 /** Docs and help are on the public website (website/), written once. The app only links there. */
 export const DOCS_URL = `${SITE_URL}/docs/`;

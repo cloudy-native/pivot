@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Marked } from "marked";
-import { REPO_URL } from "../site";
+import { REPO_URL } from "../../../site";
 
 /**
  * The docs are written once, as Markdown in the repo's docs/ folder that also

@@ -1,7 +1,7 @@
 ---
 import Base from "../layouts/Base.astro";
 import { SKILLS_BASE, skillFiles } from "../lib/skills";
-import { SITE_URL } from "../site";
+import { SITE_URL } from "../../../site";
 
 const { skills } = JSON.parse(skillFiles().get(`${SKILLS_BASE}/index.json`)!) as {
   skills: { name: string; description: string; url: string }[];
