@@ -6,8 +6,6 @@ A tracker for one person's AI-agent projects, with MCP front and center. New her
 
 Runs in your own AWS account: see [Deploy to AWS](#deploy-to-aws). Serverless; idle cost is ~$0: everything bills per request.
 
-(The Rust crates keep the old name, Relay. The app's CDK stack is `Pivot`; the old `Relay-*` stacks can be destroyed once Pivot is up.)
-
 ## The model
 
 - **Project**, with a lifecycle stage: Spark (idea) → Exploring → Building → Shipped, plus Paused (wake date or condition), Abandoned (with the reason, so it's revivable) and Retired. Each has a **brief** and **rules** that every agent session reads first, and its own **idle window** (default 14 days): Home and the agent's daily standup flag a live project idle past it and recommend pause, abandon or retire.
@@ -53,7 +51,7 @@ cp .env.example .env
 
 | Setting | What |
 |---|---|
-| `RELAY_REGION` | Region for the app, default `us-east-1`. Pick the one nearest you that has Aurora Serverless v2 and Cognito. A region that is off by default has to be enabled in the account first |
+| `PIVOT_REGION` | Region for the app, default `us-east-1`. Pick the one nearest you that has Aurora Serverless v2 and Cognito. A region that is off by default has to be enabled in the account first. `RELAY_REGION`, its old name, still works |
 | `PIVOT_DOMAIN` | Optional: [the app's own address](#use-your-own-domain). Without it, the app answers on its CloudFront address |
 | `PIVOT_STACK` | Optional: the stack's name, default `Pivot`. Another name, such as `Pivot-test`, is [a separate copy](#try-a-change-on-a-copy) |
 
@@ -107,7 +105,7 @@ About $1 a month when idle (storage and two secrets), plus roughly $0.09 for eac
 | You see | Do this |
 |---|---|
 | `cargo-lambda not found`, or a missing Rust target | Install what the message names (step 1) |
-| `Has the environment been bootstrapped?` | `bun run bootstrap`, with the same `RELAY_REGION` |
+| `Has the environment been bootstrapped?` | `bun run bootstrap`, with the same `PIVOT_REGION` |
 | `No public Route 53 zone for ...` | The zone is in another account, or the domain's DNS is hosted elsewhere |
 | The certificate stack waits for more than a few minutes | The domain's registrar doesn't point at the zone's name servers. Fix that and it finishes by itself |
 | "Waking the database" | Normal after a quiet spell; about 15 seconds |
@@ -117,7 +115,7 @@ About $1 a month when idle (storage and two secrets), plus roughly $0.09 for eac
 Take a last export first if you want the data (`bun run ops export`, then copy it from the backup bucket). The database refuses to be deleted until you say so:
 
 ```bash
-stack=Pivot region=us-east-1    # your RELAY_REGION
+stack=Pivot region=us-east-1    # your PIVOT_REGION
 cluster=$(aws cloudformation describe-stacks --region $region --stack-name $stack \
   --query "Stacks[0].Outputs[?contains(OutputKey,'ClusterArn')].OutputValue" --output text)
 aws rds modify-db-cluster --region $region --db-cluster-identifier "${cluster##*:}" --no-deletion-protection --apply-immediately
@@ -163,7 +161,7 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 - CloudFront + private S3 (OAC) for the SPA; `/api/*` proxied to the HTTP API (same origin, no CORS)
 - API Gateway HTTP API, throttled, to the API Lambda (arm64, `provided.al2023`). `GET /api/health` is public; the rest of `/api` needs a Cognito ID token (JWT authorizer)
 - Aurora Serverless v2 PostgreSQL 17 (pgvector), 0 ACU minimum with auto-pause after 30 min, Data API only: Lambdas stay out of the VPC (isolated subnets, no NAT). First request after a pause gets a 503 for ~15 s; the SPA shows "Waking the database" and retries
-- Row-level security: request traffic runs as role `relay_app` with `app.ws` set per transaction. An account's first API call creates its workspace and seeds the example projects
+- Row-level security: request traffic runs as role `relay_app` with `app.ws` set per transaction. An account's first API call creates its workspace and seeds the example projects (the role, the database name and the event prefix keep an early working name, because renaming them means migrating live stacks)
 - EventBridge bus `pivot`; rule `source: relay.*` to an SQS work queue + DLQ, drained by the worker
 - Cognito user pool (Essentials plan, free to 10k MAU): email sign-up, password or passkey sign-in, optional TOTP MFA. Passkey relying party is the app's own domain, or the CloudFront one without it. The SPA reads pool ids from `/config.json`, written by CDK
 - Jira importer: its own SQS queue (+ DLQ) feeding the importer Lambda (5 min, 2 at a time); a Secrets Manager secret holds the key that seals Jira API tokens

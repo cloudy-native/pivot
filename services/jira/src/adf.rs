@@ -1,5 +1,5 @@
 //! Atlassian Document Format (Jira v3 rich text) to Markdown, which is what
-//! Relay stores in descriptions and comments. Unknown nodes keep their text.
+//! Pivot stores in descriptions and comments. Unknown nodes keep their text.
 
 use serde_json::Value;
 

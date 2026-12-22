@@ -1,5 +1,5 @@
 {
-  "app": "bun bin/relay.ts",
+  "app": "bun bin/pivot.ts",
   "watch": {
     "include": [
       "bin/**",

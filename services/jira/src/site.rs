@@ -1,5 +1,5 @@
 //! Jira Cloud site URLs. Only `https://<name>.atlassian.net` is accepted, so a
-//! connection can't be pointed at an arbitrary host (no SSRF through Relay).
+//! connection can't be pointed at an arbitrary host (no SSRF through Pivot).
 
 use crate::{Error, Result};
 

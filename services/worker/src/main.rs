@@ -1,4 +1,4 @@
-//! Relay worker: drains the domain-event SQS queue. Failed records are
+//! Pivot worker: drains the domain-event SQS queue. Failed records are
 //! reported individually so only they are retried (then dead-lettered).
 use aws_lambda_events::event::sqs::{BatchItemFailure, SqsBatchResponse, SqsEvent, SqsMessage};
 use lambda_runtime::{Error, LambdaEvent, service_fn};

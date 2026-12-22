@@ -24,7 +24,7 @@ git clone https://github.com/cloudy-native/pivot.git
 cd pivot/infra && bun install
 ```
 
-Make your settings file, and in it set `RELAY_REGION` to the AWS region nearest you. It has to offer Aurora Serverless v2
+Make your settings file, and in it set `PIVOT_REGION` to the AWS region nearest you. It has to offer Aurora Serverless v2
 and Cognito:
 
 ```sh
