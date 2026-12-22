@@ -56,6 +56,9 @@ next task with the panel open.
 A task with Done-when checks closes cleanly once each has evidence: a link, a test run, a note. Without it, Pivot asks
 first. *Don't ask again* applies to that project; turn it back on in its **Project** tab.
 
+Dropping a task asks why, or which task replaces it. Deleting is for mistakes: undo (⌘Z) brings the task back whole,
+with its notes, work log, links, blocks and place on Today. Pivot keeps a deleted task for 30 days for this.
+
 ## Tell agents what they need to know
 
 <picture>

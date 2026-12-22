@@ -326,7 +326,45 @@ async fn issue_lifecycle() {
     assert_eq!(d["refs"].as_array().unwrap().len(), 1);
     assert_eq!(d["blockedBy"][0]["id"], oid);
 
-    // Delete and restore (undo).
+    // A link can be removed, once.
+    let (_, extra) = c
+        .call(
+            "POST",
+            &format!("/api/issues/{id}/refs"),
+            Some(json!({ "url": "https://example.com/wrong" })),
+        )
+        .await;
+    let path = format!("/api/issues/{id}/refs/{}", extra["id"].as_str().unwrap());
+    assert_eq!(
+        c.call("DELETE", &path, None).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(c.call("DELETE", &path, None).await.0, StatusCode::NOT_FOUND);
+
+    // Delete and restore (undo): everything on the task comes back.
+    c.call(
+        "POST",
+        &format!("/api/issues/{id}/comments"),
+        Some(json!({ "body": "Tried the other cable" })),
+    )
+    .await;
+    let (s, _) = c
+        .call(
+            "POST",
+            "/api/artifacts",
+            Some(json!({ "projectId": project, "issueId": id,
+                "name": "log.txt", "location": "/tmp/log.txt" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED);
+    let (s, plan) = c
+        .call(
+            "PUT",
+            "/api/today",
+            Some(json!({ "items": [{ "issueId": oid, "slot": "must" }, { "issueId": id, "slot": "must" }] })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{plan}");
     let (_, before) = c
         .call("GET", &format!("/api/issues/{id}/detail"), None)
         .await;
@@ -344,6 +382,19 @@ async fn issue_lifecycle() {
     assert_eq!(s, StatusCode::OK, "{restored}");
     assert_eq!(restored["key"], "TIDE-18");
     assert_eq!(restored["doneWhen"], plain["doneWhen"]);
+    let (_, after) = c
+        .call("GET", &format!("/api/issues/{id}/detail"), None)
+        .await;
+    assert_eq!(before["comments"].as_array().unwrap().len(), 1);
+    assert_eq!(before["artifacts"].as_array().unwrap().len(), 1);
+    for k in ["comments", "refs", "artifacts", "blocks", "blockedBy"] {
+        assert_eq!(after[k], before[k], "{k} came back");
+    }
+    assert_eq!(c.call("GET", "/api/today", None).await.1, plan);
+    let (_, successor) = c
+        .call("GET", &format!("/api/issues/{oid}/detail"), None)
+        .await;
+    assert_eq!(successor["supersededBy"], id);
     assert_eq!(
         c.call("PUT", &format!("/api/issues/{id}"), Some(plain))
             .await

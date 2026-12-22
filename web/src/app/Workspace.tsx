@@ -10,7 +10,7 @@ import { Home, ProjectShelf } from "./Home";
 import { Import } from "./Import";
 import { IssuePanel } from "./IssuePanel";
 import { ProjectView } from "./ProjectView";
-import { DoneWarning, NewProject, OffScreenWarning, QuickCreate, StageDialog } from "./QuickCreate";
+import { DoneWarning, DropDialog, NewProject, OffScreenWarning, QuickCreate, StageDialog } from "./QuickCreate";
 import { Settings } from "./Settings";
 import {
   current,
@@ -270,6 +270,9 @@ function Overlays(props: { o: Overlay; hasAuth: boolean }) {
       </Match>
       <Match when={props.o.kind === "doneWarn" && (props.o as Extract<Overlay, { kind: "doneWarn" }>)}>
         {(o) => <DoneWarning issueId={o().issueId} patch={o().patch} undo={o().undo} />}
+      </Match>
+      <Match when={props.o.kind === "drop" && (props.o as Extract<Overlay, { kind: "drop" }>)}>
+        {(o) => <DropDialog issueId={o().issueId} patch={o().patch} undo={o().undo} />}
       </Match>
       <Match when={props.o.kind === "offScreen" && (props.o as Extract<Overlay, { kind: "offScreen" }>)}>
         {(o) => <OffScreenWarning {...o()} />}

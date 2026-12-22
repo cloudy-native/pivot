@@ -12,7 +12,12 @@ export interface HistoryEntry {
   undo: () => void;
   redo?: () => void;
   /** What the entry changes, so the app can tell whether it is on screen. */
-  at?: { projectId: string; issueId?: string };
+  at?: {
+    projectId: string;
+    issueId?: string;
+    /** A deleted task that comes back on Today, so undoing on Home is in sight. */
+    onToday?: boolean;
+  };
 }
 
 export type HistoryAction = "undo" | "redo";

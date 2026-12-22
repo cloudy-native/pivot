@@ -95,6 +95,7 @@ export function createHttpRepository(opts: HttpOptions): Repository {
     issueDetail: (id) => call<IssueDetail>("GET", `/issues/${id}/detail`),
     addComment: (issueId, body) => call<Comment>("POST", `/issues/${issueId}/comments`, { body }),
     addRef: (issueId, ref) => call<Ref>("POST", `/issues/${issueId}/refs`, { kind: refKind(ref.url), ...ref }),
+    removeRef: (issueId, refId) => call<void>("DELETE", `/issues/${issueId}/refs/${refId}`),
     setBlock: (from, to, on) => call<void>(on ? "PUT" : "DELETE", `/issues/${from}/blocks/${to}`),
 
     today: () => call<DayPlan>("GET", "/today"),
