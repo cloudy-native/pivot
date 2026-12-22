@@ -1,0 +1,16 @@
+---
+import Base from "../../layouts/Base.astro";
+import { POSTS, longDate } from "../../lib/blog";
+---
+<Base title="Blog" description="Notes on how Pivot is designed and built.">
+  <h1>Blog</h1>
+  <ul class="posts">
+    {POSTS.map((p) => (
+      <li>
+        <time datetime={p.date}>{longDate(p.date)}</time>
+        <h2><a href={p.href}>{p.label}</a></h2>
+        <p>{p.description}</p>
+      </li>
+    ))}
+  </ul>
+</Base>
