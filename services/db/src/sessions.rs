@@ -13,7 +13,7 @@ use serde_json::Value;
 
 /// How much to read at once.
 #[derive(Debug, Clone, Copy)]
-pub struct Page {
+pub struct Page<'a> {
     pub limit: i64,
     /// Most changes with each session, the latest ones.
     pub changes: usize,
@@ -21,6 +21,9 @@ pub struct Page {
     pub clip: usize,
     /// Leave out what was done outside a session.
     pub only_sessions: bool,
+    /// Count from this moment (ISO) instead of when the person last looked:
+    /// a visit keeps the one it began with, however long it lasts.
+    pub looked: Option<&'a str>,
 }
 
 /// Changes outside a session (the person's, an import's) belong together
@@ -38,7 +41,7 @@ const WAITS: usize = 200;
 /// nothing to tell and is left out. `next` is the `before` of the next page.
 /// `summary`, on the first page, counts what happened since the person last
 /// looked, by the same rules as the filter `kind`.
-pub async fn list(db: &Db, ctx: Ctx, f: &Filter<'_>, page: Page) -> Result<Value> {
+pub async fn list(db: &Db, ctx: Ctx, f: &Filter<'_>, page: Page<'_>) -> Result<Value> {
     f.check()?;
     let mut page = Page {
         limit: page.limit.clamp(1, 200),
@@ -52,12 +55,12 @@ pub async fn list(db: &Db, ctx: Ctx, f: &Filter<'_>, page: Page) -> Result<Value
         }
     };
     if f.before.is_none() && !page.only_sessions {
-        out["summary"] = summary(db, ctx).await?;
+        out["summary"] = summary(db, ctx, page.looked).await?;
     }
     Ok(out)
 }
 
-async fn read(db: &Db, ctx: Ctx, f: &Filter<'_>, page: Page) -> Result<Value> {
+async fn read(db: &Db, ctx: Ctx, f: &Filter<'_>, page: Page<'_>) -> Result<Value> {
     // moved, asked: the next change of status after being asked is the answer.
     // loose, run, own: changes outside a session, in runs with no long gap, each named after its first change.
     const RUN: &str = "PARTITION BY project_id, member_id, via, agent";
@@ -157,11 +160,13 @@ async fn read(db: &Db, ctx: Ctx, f: &Filter<'_>, page: Page) -> Result<Value> {
 
 /// Counts since the person last looked (or in the last 7 days, if they never
 /// did). What waits for them counts however long ago they were asked.
-async fn summary(db: &Db, ctx: Ctx) -> Result<Value> {
+async fn summary(db: &Db, ctx: Ctx, looked: Option<&str>) -> Result<Value> {
     let mut tx = db.begin_as(ctx).await?;
     let r = tx
         .query(
-            "WITH t AS (SELECT date_trunc('milliseconds', COALESCE(last_looked(m), now() - interval '7 days')) AS since
+            "WITH t AS (SELECT date_trunc('milliseconds', COALESCE(
+                 CASE WHEN CAST(:looked AS text) IS NOT NULL THEN history_time(:looked, m.time_zone, false) END,
+                 last_looked(m), now() - interval '7 days')) AS since
                FROM members m WHERE id = CAST(:me AS uuid)),
                c AS (SELECT c AS c, c.issue_id, c.item_id, c.session_id FROM changes c, t WHERE c.at >= t.since)
              SELECT CAST(jsonb_build_object('since', (SELECT iso(since) FROM t),
@@ -170,7 +175,7 @@ async fn summary(db: &Db, ctx: Ctx) -> Result<Value> {
                'builds', (SELECT count(DISTINCT item_id) FROM c WHERE change_is(c, 'builds')),
                'stopped', (SELECT count(DISTINCT session_id) FROM c WHERE change_is(c, 'stopped')),
                'waiting', (SELECT count(*) FROM issues i WHERE is_waiting(i))) AS text)",
-            &[("me", p(ctx.me))],
+            &[("me", p(ctx.me)), ("looked", looked.map(str::to_owned))],
         )
         .await;
     json(finish(tx, r).await?)

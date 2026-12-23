@@ -57,14 +57,14 @@ const SINCE: [string, string][] = [
   ["30d", "Last 30 days"],
 ];
 
-const Offline = () => (
+export const Offline = () => (
   <p class="muted small">History needs the online version: the offline demo doesn't record who changed what.</p>
 );
 
-/** What changed and who did it: one project's (its History tab), or everything. */
-export function Changes(props: { project?: Project }) {
+/** What changed in a project and who did it: its History tab. River.tsx tells all projects by session. */
+export function Changes(props: { project: Project }) {
   const [since, setSince] = createSignal("");
-  const h = useChanges(() => ({ project: props.project?.id, since: since() || undefined }));
+  const h = useChanges(() => ({ project: props.project.id, since: since() || undefined }));
   const zone = () => me()?.timeZone || "UTC";
   const days = createMemo(() => byDay(h.page()?.changes ?? [], zone()));
   return (
@@ -75,7 +75,7 @@ export function Changes(props: { project?: Project }) {
             <For each={SINCE}>{([v, label]) => <option value={v}>{label}</option>}</For>
           </select>
           <span class="muted small">
-            Your agents can answer this too: “what changed{props.project ? ` on ${props.project.name}` : ""} since Monday?”
+            Your agents can answer this too: “what changed on {props.project.name} since Monday?”
           </span>
         </div>
         <Show when={h.error()}>{(e) => <p class="err small">Couldn't load the history: {e()}</p>}</Show>
@@ -88,7 +88,7 @@ export function Changes(props: { project?: Project }) {
                     {new Date(`${d().day}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}{" "}
                     <span class="muted small">{relDay(d().day, today())}</span>
                   </h3>
-                  <Entries changes={d().changes} zone={zone()} project={props.project?.id} />
+                  <Entries changes={d().changes} zone={zone()} project={props.project.id} />
                 </section>
               )}
             </For>
@@ -143,17 +143,17 @@ function TaskEntries(props: { id: string }) {
   );
 }
 
-function Entries(props: { changes: Change[]; zone: string; project?: string; issue?: string }) {
+export function Entries(props: { changes: Change[]; zone: string; project?: string; issue?: string; timeOnly?: boolean }) {
   return (
     <ul class="entries">
       <For each={props.changes} keyed={(c) => c.id}>
-        {(c) => <Entry change={c()} zone={props.zone} project={props.project} issue={props.issue} />}
+        {(c) => <Entry change={c()} zone={props.zone} project={props.project} issue={props.issue} timeOnly={props.timeOnly} />}
       </For>
     </ul>
   );
 }
 
-function Entry(props: { change: Change; zone: string; project?: string; issue?: string }) {
+function Entry(props: { change: Change; zone: string; project?: string; issue?: string; timeOnly?: boolean }) {
   const c = () => props.change;
   const who = () => by(c(), (id) => db.users[id]?.name);
   const when = () => new Date(c().at);
@@ -167,7 +167,7 @@ function Entry(props: { change: Change; zone: string; project?: string; issue?: 
   return (
     <li>
       <time class="muted small" datetime={c().at} title={when().toLocaleString(undefined, { timeZone: props.zone, dateStyle: "full", timeStyle: "medium" })}>
-        {props.issue
+        {props.issue && !props.timeOnly
           ? when().toLocaleString(undefined, { timeZone: props.zone, month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
           : when().toLocaleTimeString(undefined, { timeZone: props.zone, hour: "2-digit", minute: "2-digit" })}
       </time>

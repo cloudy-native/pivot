@@ -710,6 +710,9 @@ async fn sessions_tell_what_they_did() {
     let v = get("/api/history".into()).await;
     assert_eq!(v["lastLooked"], before);
     assert_eq!(v["summary"]["builds"], 0, "that was before: {v}");
+    // A visit that lasts keeps counting from where it began.
+    let v = get("/api/history?looked=2026-01-01T00:00:00.000Z".into()).await;
+    assert_eq!(v["summary"]["builds"], 1, "{v}");
     let r = call(&going, "changes", json!({ "since": "since I last looked" })).await;
     assert_eq!((&r["since"], count(&r, "sessions")), (&before, 2), "{r}");
 }
