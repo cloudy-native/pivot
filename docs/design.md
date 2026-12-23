@@ -61,7 +61,7 @@ start from 0 ACU, because any other minimum turns pausing off.
 
 The app is one page, so CloudFront answers any path without a file extension with `index.html`, and the app reads the
 path (`web/src/app/store.ts`, *Addresses*). `/t/KEY` opens a task on its project's Tasks tab; `/p/KEY`, `/p/KEY/board`,
-`/p/KEY/history` and `/p/KEY/project` open a project's tabs; `/history`, `/ideas`, `/shelf`, `/settings`, `/import` and
+`/p/KEY/history` and `/p/KEY/project` open a project's tabs; `/tasks`, `/history`, `/ideas`, `/shelf`, `/settings`, `/import` and
 `/security` the other screens. Keys match in any case, and a task's old Jira key still finds it. A bare `/` opens the
 screen last shown on this device.
 

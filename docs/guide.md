@@ -50,6 +50,10 @@ Home Screen first. Pivot fits a phone screen: the task opens full screen, so you
 Tasks are grouped by **track**, an optional line of work. Drag a row to reorder it or move it to another track. *Later*
 sits at the bottom; tick **Show later and closed** for the rest.
 
+Narrow the list with the menus on top: status, priority, milestone and label. Milestones and labels appear once a task has
+one; type labels in a task's panel, separated by commas. The board has the same filter, without status, since that's its
+columns.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/board-dark.webp">
   <img src="images/board-light.webp" alt="The board with one lane per track">
@@ -57,6 +61,9 @@ sits at the bottom; tick **Show later and closed** for the rest.
 
 **Board** shows the same tasks by status. Drag a card to change its status, or between lanes to change its track. Later and
 dropped tasks don't appear here.
+
+**Tasks** in the sidebar (`g t`) shows every project at once, with the same menus. It starts with what is in Doing.
+Projects on the Shelf are left out.
 
 ## Open a task
 
@@ -178,7 +185,7 @@ is for mistakes: it can't be undone.
   <img src="images/command-light.webp" alt="The command bar showing results for release">
 </picture>
 
-`⌘K` (`Ctrl K`) finds tasks and projects and runs actions. `c` makes a task, `⇧P` a project, `s` sets status, `p` priority,
+`⌘K` (`Ctrl K`) finds tasks (by key, title or label) and projects, and runs actions. `c` makes a task, `⇧P` a project, `s` sets status, `p` priority,
 and `?` lists every shortcut.
 
 **Settings → Appearance** switches between Light, Dark and System (follows your computer). It's saved per device.

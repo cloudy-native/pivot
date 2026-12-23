@@ -169,9 +169,9 @@ const TASKS: TaskRow[] = [
     touched: 0,
   },
   { project: "p1", track: "t1", summary: "Editor scales to fit low-resolution screens", status: "done", milestone: true, doneWhen: [{ text: "Checked at 1366x768 on Windows and macOS", evidence: "Screenshots attached to the PR" }], ageDays: 12, touched: 3 },
-  { project: "p1", track: "t1", summary: "Build signed release artifacts from the 2.0.0 tag", status: "doing", priority: "high", milestone: true, ageDays: 20, touched: 0 },
-  { project: "p1", track: "t1", type: "bug", summary: "Windows build copies the VST3 to Program Files (x86)", status: "ready", priority: "medium", ageDays: 12, touched: 4 },
-  { project: "p1", track: "t1", summary: "macOS regression check for the DLL fix", status: "needs_you", needsWhere: "Mac", needsStep: "Open the 2.0 build in Logic and Reaper on the Mac and play a preset.", milestone: true, ageDays: 10, touched: 1 },
+  { project: "p1", track: "t1", summary: "Build signed release artifacts from the 2.0.0 tag", status: "doing", labels: ["installer"], priority: "high", milestone: true, ageDays: 20, touched: 0 },
+  { project: "p1", track: "t1", type: "bug", summary: "Windows build copies the VST3 to Program Files (x86)", status: "ready", labels: ["windows", "installer"], priority: "medium", ageDays: 12, touched: 4 },
+  { project: "p1", track: "t1", summary: "macOS regression check for the DLL fix", status: "needs_you", labels: ["mac"], needsWhere: "Mac", needsStep: "Open the 2.0 build in Logic and Reaper on the Mac and play a preset.", milestone: true, ageDays: 10, touched: 1 },
   { project: "p1", track: "t1", summary: "Run the manual release test plan on the 2.0 builds", status: "ready", priority: "high", milestone: true, ageDays: 20, touched: 2 },
   { project: "p1", track: "t1", summary: "Add AUv3 format", status: "dropped", resolution: "Too few hosts use it; revisit after 2.0.", ageDays: 25, touched: 15 },
   // Tidepool: patch generator

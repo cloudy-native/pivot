@@ -94,6 +94,7 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
     if (canReset()) push({ id: "reset", group: "Actions", label: "Reset demo data", run: resetDemo });
     push({ id: "help", group: "Actions", label: "Keyboard shortcuts", hint: "?", run: () => setOverlay({ kind: "help" }) });
     push({ id: "gh", group: "Navigate", label: "Go Home: Today, Needs you, projects", hint: "g h", run: () => go({ view: "home" }) });
+    push({ id: "gt", group: "Navigate", label: "Go to Tasks: every project, by status, priority, milestone or label", hint: "g t", run: () => go({ view: "tasks" }) });
     push({ id: "gi", group: "Navigate", label: "Go to Ideas", hint: "g i", run: () => go({ view: "ideas" }) });
     push({ id: "gs", group: "Navigate", label: "Go to the Shelf: paused, abandoned, retired", hint: "g s", run: () => go({ view: "shelf" }) });
     push({ id: "gy", group: "Navigate", label: "Go to History: what changed and who did it", hint: "g y", run: () => go({ view: "history" }) });
@@ -115,7 +116,7 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
         // An earlier key (a re-keyed import's DIN-12) finds the task too.
         const was = keyish ? i.aliases?.find((a) => a.toLowerCase() === lq) : undefined;
         const exact = keyish && (i.key.toLowerCase() === lq || !!was);
-        const hay = `${i.key} ${i.summary}`.toLowerCase();
+        const hay = `${i.key} ${i.summary} ${i.labels.join(" ")}`.toLowerCase();
         if (exact || words.every((w) => hay.includes(w))) {
           found++;
           out.push({

@@ -374,6 +374,14 @@ async fn standup_stays_small_and_search_says_what_it_left_out() {
         (keys(&s["items"]), &s["total"]),
         (vec![key.as_str().unwrap().to_owned()], &json!(1))
     );
+    let id = call!(c, token, sid, "get", { "task": key })["id"].clone();
+    let path = format!("/api/issues/{}", id.as_str().unwrap());
+    let (status, _) = c
+        .call("PATCH", &path, Some(json!({ "labels": ["Audio"] })))
+        .await;
+    assert!(status.is_success());
+    let s = call!(c, token, sid, "search", { "text": "faster audio" });
+    assert_eq!(s["total"], 1, "a label is searched too: {s}");
     let s = call!(c, token, sid, "search", { "text": "zebra wavetables" });
     assert_eq!((&s["items"], &s["total"]), (&json!([]), &json!(0)));
 }

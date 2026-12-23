@@ -1163,7 +1163,7 @@ pub async fn search(
                        OR i.status IN (SELECT jsonb_array_elements_text(CAST(:statuses AS jsonb))))
                      AND (:text = '' OR upper(i.key) = upper(:text) OR i.aliases @> ARRAY[upper(:text)]
                        OR (SELECT bool_and(position(w IN said) > 0)
-                         FROM (SELECT lower(i.summary || ' ' || i.description || ' ' || COALESCE(
+                         FROM (SELECT lower(i.summary || ' ' || i.description || ' ' || array_to_string(i.labels, ' ') || ' ' || COALESCE(
                              (SELECT string_agg(c.body, ' ') FROM comments c WHERE c.issue_id = i.id), '')) AS said) s,
                            regexp_split_to_table(lower(:text), '\\s+') w)))
                  SELECT CAST(jsonb_build_object('total', (SELECT count(*) FROM m), 'items', COALESCE((

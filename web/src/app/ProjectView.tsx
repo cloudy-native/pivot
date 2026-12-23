@@ -1,5 +1,7 @@
 import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import type { Issue, IssuePatch, PlaceKind, Project, Status } from "../data/types";
+import { isFiltering, matches } from "../data/filter";
+import { FilterBar, projectFilter, setProjectFilter } from "./Filters";
 import { placeIn } from "./order";
 import { ARTIFACT_KINDS, FLOW, isOpen, PLACE_KINDS, PLACE_LABEL, STAGE_LABEL, STATUS_LABEL } from "../data/types";
 import { badgeError, BadgeEditor, Icon, PriorityIcon, ProjBadge, relDay, relTime, StagePill, StatusPill, TypeIcon } from "./bits";
@@ -160,20 +162,26 @@ function WorkList(props: { project: Project }) {
   });
   const [newTrack, setNewTrack] = createSignal("");
   const all = () => projectIssues(props.project.id);
+  const filter = () => projectFilter(props.project.id);
+  const filtering = () => isFiltering(filter());
   const groups = createMemo(() => {
     const tracks = projectTracks(props.project.id).filter((t) => t.state === "active" || all().some((i) => i.trackId === t.id && isOpen(i.status)));
-    const shown = (i: Issue) => (showClosed() ? true : isOpen(i.status) && i.status !== "later");
+    const f = filter();
+    // Asking for a status shows it, also when it is one that is folded away.
+    const shown = (i: Issue) => matches(i, f, db.milestones) && (showClosed() || !!f.status || (isOpen(i.status) && i.status !== "later"));
     const out = tracks.map((t) => ({ id: t.id as string | null, name: t.name, state: t.state, items: all().filter((i) => i.trackId === t.id && shown(i)) }));
     out.push({ id: null, name: tracks.length ? "No track" : "Tasks", state: "active", items: all().filter((i) => (!i.trackId || !tracks.some((t) => t.id === i.trackId)) && shown(i)) });
-    return out;
+    return filtering() ? out.filter((g) => g.items.length) : out;
   });
-  const later = () => all().filter((i) => i.status === "later");
+  const later = () => all().filter((i) => i.status === "later" && matches(i, filter(), db.milestones));
+  const foldLater = () => !showClosed() && !filter().status;
   const closed = () => all().filter((i) => !isOpen(i.status)).length;
   return (
     <div class="work">
       <div class="workbar">
+        <FilterBar items={all()} filter={filter()} onChange={(f) => setProjectFilter(props.project.id, f)} />
         <span class="muted small">
-          {all().filter((i) => isOpen(i.status)).length} open · {later().length} later · {closed()} closed
+          {all().filter((i) => isOpen(i.status)).length} open · {all().filter((i) => i.status === "later").length} later · {closed()} closed
         </span>
         <span class="spacer" />
         <label class="check small">
@@ -221,11 +229,17 @@ function WorkList(props: { project: Project }) {
             <ul class="rows">
               <For each={g().items}>{(i) => <TaskRow issue={i} dnd={dnd} items={() => g().items} />}</For>
             </ul>
-            <AddRow projectId={props.project.id} trackId={g().id} />
+            {/* A new task may not match, and would seem to vanish. */}
+            <Show when={!filtering()}>
+              <AddRow projectId={props.project.id} trackId={g().id} />
+            </Show>
           </section>
         )}
       </For>
-      <Show when={!showClosed() && later().length}>
+      <Show when={filtering() && !groups().length && !(foldLater() && later().length)}>
+        <p class="muted">No task matches.</p>
+      </Show>
+      <Show when={foldLater() && later().length}>
         <section class={{ trackgroup: true, dropzone: !!drag() && overGroup() === "later" }} {...zone("later", "later", later)}>
           <header>
             <b>Later</b>
@@ -240,7 +254,7 @@ function WorkList(props: { project: Project }) {
   );
 }
 
-function TaskRow(props: { issue: Issue; dnd?: RowDnd; items?: () => Issue[] }) {
+export function TaskRow(props: { issue: Issue; dnd?: RowDnd; items?: () => Issue[] }) {
   const i = () => props.issue;
   const ms = () => (i().milestoneId ? db.milestones[i().milestoneId!] : undefined);
   const d = () => props.dnd;
@@ -281,6 +295,7 @@ function TaskRow(props: { issue: Issue; dnd?: RowDnd; items?: () => Issue[] }) {
           </span>
         </Show>
         <Show when={ms()}>{(m) => <span class="mstone">{m().name}</span>}</Show>
+        <For each={i().labels}>{(l) => <span class="tasklabel">{l}</span>}</For>
         <Show when={inToday(i().id)}>
           <span class="todaymark" title="On Today">
             <Icon name="star" size={12} />
@@ -336,13 +351,16 @@ function Board(props: { project: Project }) {
   /** Drop goes before this card; null means the end of the cell. */
   const [before, setBefore] = createSignal<string | null>(null);
   const [folded, setFolded] = createSignal<ReadonlySet<string>>(new Set());
+  const filter = () => projectFilter(props.project.id);
   const emptyCells = () => Object.fromEntries(FLOW.map((s) => [s, [] as Issue[]])) as Record<Status, Issue[]>;
   const finish = (cells: Record<Status, Issue[]>) => {
     cells.done = cells.done.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 15);
     return cells;
   };
   const lanes = createMemo<Lane[]>(() => {
-    const all = projectIssues(props.project.id).filter((i) => FLOW.includes(i.status));
+    // The columns are the statuses, so that part of the filter is for the list.
+    const f = { ...filter(), status: "" as const };
+    const all = projectIssues(props.project.id).filter((i) => FLOW.includes(i.status) && matches(i, f, db.milestones));
     if (!groupByTrack()) {
       const cells = emptyCells();
       for (const i of all) cells[i.status].push(i);
@@ -436,6 +454,11 @@ function Board(props: { project: Project }) {
                     <Show when={i.status === "needs_you" && i.needsWhere}>
                       <span class="where small">@ {i.needsWhere}</span>
                     </Show>
+                    <Show when={i.labels.length}>
+                      <div class="tasklabels">
+                        <For each={i.labels}>{(l) => <span class="tasklabel">{l}</span>}</For>
+                      </div>
+                    </Show>
                     <footer>
                       <TypeIcon type={i.type} />
                       <span class="key">{i.key}</span>
@@ -455,6 +478,7 @@ function Board(props: { project: Project }) {
   return (
     <div class="boardwrap">
       <div class="boardbar">
+        <FilterBar items={projectIssues(props.project.id)} filter={filter()} onChange={(f) => setProjectFilter(props.project.id, f)} noStatus />
         <label class="check small">
           <input type="checkbox" checked={groupByTrack()} onChange={(e) => setGroupByTrack(e.currentTarget.checked)} /> Group by track
         </label>
