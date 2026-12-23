@@ -19,6 +19,7 @@ use std::{
 };
 use uuid::Uuid;
 
+mod github;
 mod import;
 mod live;
 mod mcp;
@@ -37,6 +38,8 @@ struct App {
     live: Option<::live::Live>,
     /// Notifications on the human's devices; None where not configured.
     push: Option<push::Push>,
+    /// Pull request status; None where not configured.
+    github: Option<github::GitHub>,
     /// Cognito sub -> workspace context, so warm requests skip the lookup.
     ctx_cache: Arc<Mutex<HashMap<String, repo::Ctx>>>,
 }
@@ -57,6 +60,7 @@ fn router(app: App) -> Router {
         .route("/api/me", patch(update_me))
         .route("/api/demo", post(add_demo).delete(remove_demo))
         .route("/api/admin/reset", post(reset))
+        .merge(github::routes())
         .merge(import::routes())
         .merge(live::routes())
         .merge(push::routes())
@@ -286,12 +290,21 @@ async fn main() -> Result<(), lambda_http::Error> {
         )),
         _ => None,
     };
+    let github = match (&live, &import) {
+        (Some(live), Some(import)) => Some(github::GitHub {
+            client: ::github::Client::new(Arc::new(::github::http::Http::new()?)),
+            keys: import.keys.clone(),
+            live: live.clone(),
+        }),
+        _ => None,
+    };
     lambda_http::run(router(App {
         db,
         url: std::env::var("PIVOT_URL")?.into(),
         import,
         live,
         push,
+        github,
         ctx_cache: Default::default(),
     }))
     .await

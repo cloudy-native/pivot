@@ -228,7 +228,8 @@ pub async fn snapshot(db: &Db, ctx: Ctx) -> Result<Value> {
                    'milestones', COALESCE((SELECT jsonb_agg(milestone_json(m) ORDER BY m.due NULLS LAST, m.name) FROM milestones m), '[]'),
                    'places', COALESCE((SELECT jsonb_agg(place_json(x) ORDER BY x.created_at) FROM places x), '[]'),
                    'artifacts', COALESCE((SELECT jsonb_agg(artifact_json(a) ORDER BY a.created_at DESC) FROM artifacts a), '[]'),
-                   'issues', COALESCE((SELECT jsonb_agg(issue_json(i) ORDER BY i.rank) FROM issues i), '[]')
+                   'issues', COALESCE((SELECT jsonb_agg(issue_json(i) ORDER BY i.rank) FROM issues i), '[]'),
+                   'reviews', COALESCE((SELECT jsonb_agg(review_json(g) ORDER BY g.ref) FROM github_prs g WHERE g.waits), '[]')
                  ) AS text)",
                 &[("me", p(ctx.me))],
             )

@@ -91,6 +91,12 @@ Keep your `infra/.env`: the update has to use the same settings. Database change
 If you installed Pivot when it had `dev` and `prod` stages, add `PIVOT_STACK=Pivot-prod` (or `Pivot-dev`) to `infra/.env` to
 keep updating that one, and rename `PIVOT_DOMAIN_PROD` to `PIVOT_DOMAIN`.
 
+## Connect GitHub
+
+Optional, and there is nothing to set up in AWS. Choose **Connect GitHub** in **Settings** to see
+[pull requests on your tasks](guide.md#connect-github). If you change `PIVOT_DOMAIN` later, disconnect and connect again:
+GitHub sends its news to the old address.
+
 ## What it costs
 
 Everything bills for use and the database switches off when idle. Expect about $1 a month in fixed costs (storage and two

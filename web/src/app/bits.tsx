@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web";
-import { createMemo, createSignal, For, onSettled } from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { inkOn, PROJECT_COLORS, SHORT_RE } from "../data/rules";
-import type { IssueType, Priority, Project, Stage, Status, User } from "../data/types";
+import type { Checks, IssueType, Priority, PrStatus, Project, Stage, Status, User } from "../data/types";
 import { STAGE_HINT, STAGE_LABEL, STATUS_LABEL } from "../data/types";
 
 export function Avatar(props: { user?: User; size?: number }) {
@@ -142,6 +142,27 @@ export function PriorityIcon(props: { priority: Priority }) {
 
 export function StatusPill(props: { status: Status }) {
   return <span class={`lozenge st-${props.status}`}>{STATUS_LABEL[props.status]}</span>;
+}
+
+const PR_LABEL: Record<PrStatus["state"], string> = { draft: "Draft", open: "Open", merged: "Merged", closed: "Closed" };
+const CHECKS_LABEL: Record<Checks, string> = { none: "", running: "checks running", passed: "checks passed", failed: "checks failed" };
+
+/** How a pull request stands on GitHub. */
+export function PrPill(props: { pr: PrStatus }) {
+  return (
+    <>
+      <ChecksNote checks={props.pr.checks} />
+      <span class={`lozenge pr-${props.pr.state}`}>{PR_LABEL[props.pr.state]}</span>
+    </>
+  );
+}
+
+export function ChecksNote(props: { checks: Checks }) {
+  return (
+    <Show when={CHECKS_LABEL[props.checks]}>
+      <span class={`checks small ck-${props.checks}`}>{CHECKS_LABEL[props.checks]}</span>
+    </Show>
+  );
 }
 
 export function StagePill(props: { stage: Stage }) {

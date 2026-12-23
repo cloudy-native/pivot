@@ -45,6 +45,7 @@
 .tlist li { display: flex; align-items: center; gap: 4px; border-radius: 6px; }
 .tlist li.done .ellipsis { text-decoration: line-through; color: var(--muted); }
 .trow { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; background: none; color: var(--fg); font-weight: 400; text-align: left; }
+a.trow { text-decoration: none; }
 .trow:hover { background: var(--hover); }
 .tlist li:has(> .step) { flex-wrap: wrap; }
 .step { flex-basis: 100%; min-width: 0; padding: 0 8px 8px 32px; }

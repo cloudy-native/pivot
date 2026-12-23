@@ -872,6 +872,7 @@ pub async fn home(db: &Db, ctx: Ctx, day: Option<&str>) -> Result<Value> {
                        'summary', i.summary, 'projectId', i.project_id, 'project', p.name) ORDER BY i.updated_at)
                      FROM issues i JOIN projects p ON p.id = i.project_id
                      WHERE i.status = 'verify' AND p.stage NOT IN {SHELVED}), '[]'),
+                   'reviews', COALESCE((SELECT jsonb_agg(review_json(g) ORDER BY g.ref) FROM github_prs g WHERE g.waits), '[]'),
                    'doing', COALESCE((SELECT jsonb_agg(doing_json(i) || jsonb_build_object('project', p.name)
                        ORDER BY i.updated_at)
                      FROM issues i JOIN projects p ON p.id = i.project_id
@@ -901,6 +902,16 @@ pub async fn home(db: &Db, ctx: Ctx, day: Option<&str>) -> Result<Value> {
         v["today"] = today;
         Ok(v)
     })
+}
+
+/// Pull requests as agents get them: without the title, which anyone who can
+/// open one writes.
+fn untitled(reviews: &mut Value) {
+    for r in reviews.as_array_mut().into_iter().flatten() {
+        if let Some(r) = r.as_object_mut() {
+            r.remove("title");
+        }
+    }
 }
 
 /// What the standup says about each project.
@@ -948,6 +959,7 @@ pub async fn standup(db: &Db, ctx: Ctx, day: Option<&str>) -> Result<Value> {
         }));
     }
     h["recommendations"] = Value::Array(recs);
+    untitled(&mut h["reviews"]);
     // Briefs and rules come with checkin; here they would grow with every project.
     for list in ["projects", "waking"] {
         for p in h[list].as_array_mut().into_iter().flatten() {
@@ -986,7 +998,9 @@ pub async fn brief(db: &Db, ctx: Ctx, project: Uuid) -> Result<Value> {
                      || i.answered ORDER BY i.answered->>'at')
                      FROM issues i WHERE i.project_id = p.id AND i.answered IS NOT NULL), '[]'),
                    'doing', COALESCE((SELECT jsonb_agg(doing_json(i) ORDER BY i.updated_at DESC)
-                     FROM issues i WHERE i.project_id = p.id AND i.status = 'doing'), '[]')
+                     FROM issues i WHERE i.project_id = p.id AND i.status = 'doing'), '[]'),
+                   'reviews', COALESCE((SELECT jsonb_agg(v ORDER BY v->>'url')
+                     FROM github_prs g, review_json(g) v WHERE g.waits AND v->>'projectId' = CAST(p.id AS text)), '[]')
                  ) AS text)
                  FROM projects p WHERE p.id = CAST(:id AS uuid)",
                 &[("id", p(project))],
@@ -994,6 +1008,7 @@ pub async fn brief(db: &Db, ctx: Ctx, project: Uuid) -> Result<Value> {
             .await?,
         )?;
         let next = ready(tx, ctx, Some(project), 5, true).await?;
+        untitled(&mut v["reviews"]);
         v["next"] = next["items"].clone();
         v["blocked"] = next["blocked"].clone();
         Ok(v)

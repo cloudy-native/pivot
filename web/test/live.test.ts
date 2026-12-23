@@ -8,6 +8,7 @@ let win: EventTarget;
 let sockets: FakeSocket[];
 let calls: string[];
 let versions: [number, string | null][];
+let news: number;
 let version: number;
 let up: boolean;
 let configured: boolean;
@@ -51,6 +52,7 @@ const start = async () => {
       return method === "GET" ? { version } : configured ? { url: "wss://x/live", ticket: `t${calls.length}`, version } : {};
     }) as never,
     onVersion: (v, from) => versions.push([v, from]),
+    onGitHub: () => news++,
     socket: (url) => new FakeSocket(url) as never,
   });
   await settle();
@@ -58,6 +60,7 @@ const start = async () => {
 
 beforeEach(() => {
   jest.useFakeTimers();
+  news = 0;
   [visibility, sockets, calls, versions, version, up, configured] = ["visible", [], [], [], 5, true, true];
   doc = Object.defineProperty(new EventTarget(), "visibilityState", { get: () => visibility });
   win = new EventTarget();
@@ -138,4 +141,20 @@ test("does nothing more on a server without live updates", async () => {
   await wait(3_600_000);
   expect(calls).toEqual(["POST /live"]);
   expect(sockets).toEqual([]);
+});
+
+test("GitHub's news is passed on, and asked for on coming back, never on a timer", async () => {
+  await start();
+  sockets[0].onopen?.();
+  sockets[0].onmessage?.({ data: '{"github":true}' });
+  expect(news).toBe(1);
+  expect(versions.filter(([v]) => v !== version)).toEqual([]);
+  // API Gateway ends a connection now and then, with nobody at the tab.
+  sockets[0].close();
+  await wait(60_000);
+  expect(sockets.length).toBeGreaterThan(1);
+  expect(news).toBe(1);
+  await show("hidden");
+  await show("visible");
+  expect(news).toBe(2);
 });

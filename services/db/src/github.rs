@@ -1,0 +1,221 @@
+//! The workspace's GitHub connection and its copy of how pull requests stand
+//! (0017_github.sql). What GitHub says is read elsewhere (services/github);
+//! this decides what it means for tasks.
+
+use crate::{Db, Result, changes, finish, json, p, pivot::SHELVED, repo::Ctx};
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+/// A new connection, replacing any the workspace has.
+pub struct Connection<'a> {
+    pub app: u64,
+    pub slug: &'a str,
+    pub owner: &'a str,
+    pub login: &'a str,
+    /// Sealed; the database never sees the keys.
+    pub secret: &'a str,
+    pub hook: Uuid,
+}
+
+pub async fn connect(db: &Db, ctx: Ctx, c: &Connection<'_>) -> Result<()> {
+    let mut tx = db.begin_as(ctx).await?;
+    let r = tx
+        .exec(
+            "INSERT INTO github_connections (app_id, slug, owner, login, secret, hook, created_by)
+             VALUES (CAST(:app AS bigint), :slug, :owner, :login, :secret, CAST(:hook AS uuid), CAST(:me AS uuid))
+             ON CONFLICT (workspace_id) DO UPDATE SET app_id = EXCLUDED.app_id, slug = EXCLUDED.slug,
+               owner = EXCLUDED.owner, login = EXCLUDED.login, secret = EXCLUDED.secret, hook = EXCLUDED.hook,
+               installed = false, read_at = NULL, error = NULL, created_by = EXCLUDED.created_by, created_at = now()",
+            &[
+                ("app", p(c.app)),
+                ("slug", p(c.slug)),
+                ("owner", p(c.owner)),
+                ("login", p(c.login)),
+                ("secret", p(c.secret)),
+                ("hook", p(c.hook)),
+                ("me", p(ctx.me)),
+            ],
+        )
+        .await;
+    finish(tx, r).await?;
+    Ok(())
+}
+
+/// What Settings shows, or null. Never the keys.
+pub async fn connection(db: &Db, ctx: Ctx) -> Result<Value> {
+    let mut tx = db.begin_as(ctx).await?;
+    let r = tx
+        .query(
+            &format!(
+                "SELECT CAST(COALESCE((SELECT jsonb_build_object('slug', c.slug, 'owner', c.owner, 'login', c.login,
+                   'hook', c.hook, 'installed', c.installed, 'error', c.error, 'readAt', iso(c.read_at),
+                   'connectedAt', iso(c.created_at),
+                   'repos', (SELECT count(DISTINCT lower(x.location)) FROM places x JOIN projects p ON p.id = x.project_id
+                     WHERE x.kind = 'git' AND lower(x.location) LIKE '%github.com%' AND p.stage NOT IN {SHELVED}))
+                 FROM github_connections c), 'null') AS text)"
+            ),
+            &[],
+        )
+        .await;
+    json(finish(tx, r).await?)
+}
+
+/// Forget the connection and what GitHub said. Links stay on their tasks.
+pub async fn disconnect(db: &Db, ctx: Ctx) -> Result<()> {
+    let mut tx = db.begin_as(ctx).await?;
+    let r = async {
+        tx.exec("DELETE FROM github_prs", &[]).await?;
+        tx.exec("DELETE FROM github_connections", &[]).await
+    }
+    .await;
+    finish(tx, r).await?;
+    Ok(())
+}
+
+/// What to read, or null without a connection:
+/// `{app, login, secret, hook, repos: [{location, key}], follow: [ref]}`.
+/// `follow` are single pull requests to look at even if they aren't among a
+/// repository's latest: linked ones not known yet, and those still open.
+pub async fn plan(db: &Db, ws: Uuid) -> Result<Value> {
+    let mut tx = db.begin_github(ws).await?;
+    let r = tx
+        .query(
+            &format!(
+                "SELECT CAST(COALESCE((SELECT jsonb_build_object('app', c.app_id, 'login', c.login,
+                   'secret', c.secret, 'hook', c.hook,
+                   'repos', COALESCE((SELECT jsonb_agg(jsonb_build_object('location', x.location, 'key', p.key)
+                       ORDER BY p.active_at DESC)
+                     FROM places x JOIN projects p ON p.id = x.project_id
+                     WHERE x.kind = 'git' AND lower(x.location) LIKE '%github.com%' AND p.stage NOT IN {SHELVED}), '[]'),
+                   'follow', COALESCE((SELECT jsonb_agg(f.ref ORDER BY f.known, f.ref) FROM (
+                     SELECT DISTINCT l.ref, g.ref IS NOT NULL AS known
+                     FROM (SELECT pr_ref(r.url) AS ref FROM issue_refs r JOIN issues i ON i.id = r.issue_id
+                         JOIN projects p ON p.id = i.project_id WHERE p.stage NOT IN {SHELVED}
+                       UNION SELECT ref FROM github_prs) l
+                       LEFT JOIN github_prs g ON g.ref = l.ref
+                     WHERE l.ref IS NOT NULL AND (g.ref IS NULL OR g.state IN ('open', 'draft')
+                       OR (g.state = 'unseen' AND g.read_at < now() - interval '1 day'))) f), '[]'))
+                 FROM github_connections c), 'null') AS text)"
+            ),
+            &[],
+        )
+        .await;
+    json(finish(tx, r).await?)
+}
+
+/// What a read found. `prs` are `{ref, url, title, state, checks, waits,
+/// mergedAt, keys}`: `checks` is null where they couldn't be read, `keys` are
+/// the tasks it names. `repos` are the ones read, as `owner/repo`.
+#[derive(Default)]
+pub struct Found {
+    pub installed: bool,
+    pub error: Option<String>,
+    pub prs: Vec<Value>,
+    pub repos: Vec<String>,
+}
+
+/// Save what GitHub said: link pull requests to the tasks they name, and move
+/// a task to Verify when its last open one has merged. True if anything
+/// changed that a person could see.
+///
+/// The first read after connecting fills in the past: it links, but leaves no
+/// history. A merge from before that, or from before the task, moves nothing.
+pub async fn save(db: &Db, ws: Uuid, f: &Found) -> Result<bool> {
+    let mut tx = db.begin_github(ws).await?;
+    let r = async {
+        let first: Value = json(
+            tx.query(
+                "SELECT CAST(COALESCE((SELECT to_jsonb(read_at IS NULL) FROM github_connections FOR UPDATE), 'null') AS text)",
+                &[],
+            )
+            .await?,
+        )?;
+        // Disconnected while GitHub was being read.
+        if first.is_null() {
+            return Ok(false);
+        }
+        if first == true {
+            changes::pause(&mut *tx).await?;
+        }
+        let prs = [("prs", p(json!(f.prs)))];
+        let mut n = 0;
+        if !f.prs.is_empty() {
+            n += tx
+                .exec(
+                    "INSERT INTO github_prs AS g (ref, url, title, state, checks, waits, merged_at)
+                     SELECT x.ref, x.url, x.title, x.state,
+                       COALESCE(x.checks, (SELECT o.checks FROM github_prs o WHERE o.ref = x.ref), 'none'), x.waits, x.\"mergedAt\"
+                     FROM jsonb_to_recordset(CAST(:prs AS jsonb)) AS x(ref text, url text, title text, state text,
+                       checks text, waits boolean, \"mergedAt\" timestamptz)
+                     ORDER BY x.ref
+                     ON CONFLICT (workspace_id, ref) DO UPDATE SET url = EXCLUDED.url, title = EXCLUDED.title,
+                       state = EXCLUDED.state, checks = EXCLUDED.checks, waits = EXCLUDED.waits,
+                       merged_at = EXCLUDED.merged_at, read_at = now()
+                     WHERE (g.title, g.state, g.checks, g.waits) IS DISTINCT FROM
+                       (EXCLUDED.title, EXCLUDED.state, EXCLUDED.checks, EXCLUDED.waits) OR g.state = 'unseen'",
+                    &prs,
+                )
+                .await?;
+            n += tx
+                .exec(
+                    "WITH named AS (
+                       SELECT DISTINCT i.id AS issue_id, x.ref, x.url
+                       FROM jsonb_to_recordset(CAST(:prs AS jsonb)) AS x(ref text, url text, keys jsonb),
+                         jsonb_array_elements_text(x.keys) k JOIN issues i ON i.key = k),
+                     fresh AS (INSERT INTO github_links (issue_id, ref) SELECT issue_id, ref FROM named
+                       ON CONFLICT DO NOTHING RETURNING issue_id, ref)
+                     INSERT INTO issue_refs (issue_id, kind, url)
+                     SELECT n.issue_id, 'pr', n.url FROM fresh JOIN named n USING (issue_id, ref)
+                     WHERE NOT EXISTS (SELECT 1 FROM issue_refs r WHERE r.issue_id = n.issue_id AND pr_ref(r.url) = n.ref)
+                     ON CONFLICT DO NOTHING",
+                    &prs,
+                )
+                .await?;
+        }
+        n += tx
+            .exec(
+                "UPDATE issues i SET status = 'verify', updated_at = now()
+                 WHERE i.status IN ('ready', 'doing')
+                   AND EXISTS (SELECT 1 FROM issue_refs r JOIN github_prs g ON g.ref = pr_ref(r.url), github_connections c
+                     WHERE r.issue_id = i.id AND g.state = 'merged' AND NOT g.applied
+                       AND g.merged_at > GREATEST(c.created_at, i.created_at))
+                   AND NOT EXISTS (SELECT 1 FROM issue_refs r JOIN github_prs g ON g.ref = pr_ref(r.url)
+                     WHERE r.issue_id = i.id AND g.state IN ('open', 'draft'))",
+                &[],
+            )
+            .await?;
+        // Not before it is on a task: agents often link one after merging it.
+        tx.exec(
+            "UPDATE github_prs g SET applied = true
+             WHERE g.state = 'merged' AND NOT g.applied AND EXISTS (SELECT 1 FROM issue_refs r WHERE pr_ref(r.url) = g.ref)",
+            &[],
+        )
+        .await?;
+        // Keep what is on a task, and what waits for the human in a repository of theirs.
+        if f.error.is_none() && f.installed {
+            n += tx
+                .exec(
+                    "DELETE FROM github_prs g
+                     WHERE NOT EXISTS (SELECT 1 FROM issue_refs r WHERE pr_ref(r.url) = g.ref)
+                       AND NOT (g.waits AND split_part(g.ref, '/pull/', 1) IN
+                         (SELECT jsonb_array_elements_text(CAST(:repos AS jsonb))))",
+                    &[("repos", p(json!(f.repos)))],
+                )
+                .await?;
+        }
+        let state = [("installed", p(f.installed)), ("error", f.error.clone())];
+        n += tx
+            .exec(
+                "UPDATE github_connections SET installed = CAST(:installed AS boolean), error = :error
+                 WHERE installed <> CAST(:installed AS boolean) OR error IS DISTINCT FROM CAST(:error AS text)",
+                &state,
+            )
+            .await?;
+        if f.error.is_none() && f.installed {
+            tx.exec("UPDATE github_connections SET read_at = now()", &[]).await?;
+        }
+        Ok(n > 0)
+    }
+    .await;
+    finish(tx, r).await
+}
