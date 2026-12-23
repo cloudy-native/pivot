@@ -46,8 +46,8 @@ Tell the human in six lines at most:
 Then ask: **"Pick one of these, continue the Doing task, or something else?"**
 
 - If they pick a task: `get` it, read its Done-when checks, then `start` it.
-  If `start` returns a `warning`, another agent may be on it: tell the human who, and since when, and ask before going on. If
-  it returns `answered`, follow the answer.
+  If `start` fails because another agent's session holds the task, tell the human who, and since when, and ask. Only if
+  they say to take it over, call `start` again with `takeOver: true`. If it returns `answered`, follow the answer.
 - If they describe new work: `capture` it first (with Done-when checks if they gave any), then `start` it.
 
 ## 4. While working

@@ -292,7 +292,7 @@ key or name. ✎ marks tools that need a write token.
 | `changes` | What changed since a moment (`since`: "monday", "yesterday", "3d", a date, or "last looked", when you last had History open), on one project or all: what each session did, unfinished ones too, the net effect on each task with who did it, other changes, and what waited for you and how long. [Narrow it](#ask-what-changed) with `by` and `kind`. With `task`, that task's full history, before and after, even if it was deleted. |
 | `where` | Where a project's work lives, and whether this device can reach it. |
 | `capture` ✎ | A task or bug from one sentence (with optional Done-when checks, track, milestone, `priority`, `links` to attach and the task keys it is `blockedBy`), or a new idea (`kind: "spark"`). It files everything or nothing. |
-| `start` ✎ | Move a task to Doing and tie it to this session. Returns your answer if you gave one, and a `warning` if another open session is on it. |
+| `start` ✎ | Move a task to Doing and claim it for this session. Returns your answer if you gave one. Fails, naming who, if another agent's session holds it; `takeOver: true` takes it, only when you say so. A claim lapses when its session wraps up or goes an hour without touching the task. |
 | `log` ✎ | Work-log entry: `did`, `found`, `next`. |
 | `link` ✎ / `unlink` ✎ | Attach or remove a PR, commit, branch, doc, deploy or URL. |
 | `needs_you` ✎ | Hand a step to the human, with `where` it happens (a device, an account, or "Decide"). For a decision, 2 to 4 `choices` become buttons on Home. You get a [notification](guide.md#get-a-notification-when-an-agent-needs-you) if you turned them on. |

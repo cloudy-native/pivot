@@ -217,13 +217,17 @@ async fn doing_tasks_say_where_they_stopped_and_who_has_them() {
     assert_eq!(doing["next"], "Merge PR 5");
     assert_eq!(doing["prs"], json!(["https://github.com/o/r/pull/5"]));
     assert_eq!(doing["quietDays"], 0);
-    let r = call!(c, token, other, "start", { "task": key });
-    let w = r["warning"].as_str().unwrap();
+    // Another session is refused, and told who has it.
+    let (err, w) = tool(&c.app, &token, &other, "start", json!({ "task": key })).await;
+    assert!(err, "{w}");
+    let w = w.as_str().unwrap();
     assert!(
-        w.contains("test 1") && w.contains("MacBook") && w.contains("feat/x"),
+        w.contains("test 1")
+            && w.contains("MacBook")
+            && w.contains("feat/x")
+            && w.contains("takeOver"),
         "{w}"
     );
-    assert!(r["heldBy"]["lastActivity"].is_string());
 
     // The demo has a task quiet for longer; the standup shows both.
     let st = call!(c, token, other, "standup", {});
@@ -238,10 +242,64 @@ async fn doing_tasks_say_where_they_stopped_and_who_has_them() {
         st["doing"]
     );
 
+    // Told to by the human, it takes the task over; the log says from whom.
+    let r = call!(c, token, other, "start", { "task": key, "takeOver": true });
+    assert_eq!(r["claimed"], true, "{r}");
+    assert_eq!(r["tookOverFrom"]["branch"], "feat/x", "{r}");
+    let d = call!(c, token, other, "get", { "task": key });
+    let last = d["comments"].as_array().unwrap().last().unwrap();
+    assert!(
+        last["body"]
+            .as_str()
+            .unwrap()
+            .contains("taking it over from test 1"),
+        "{last}"
+    );
+    // Now the first session is the one refused.
+    let (err, _) = tool(&c.app, &token, &sid, "start", json!({ "task": key })).await;
+    assert!(err);
+
     // Once the session with it wraps up, it is free.
     call!(c, token, other, "wrap_up", { "summary": "Left it" });
     let r = call!(c, token, sid, "start", { "task": key });
-    assert!(r.get("warning").is_none(), "{r}");
+    assert!(
+        r.get("warning").is_none() && r.get("tookOverFrom").is_none(),
+        "{r}"
+    );
+}
+
+#[tokio::test]
+async fn of_two_sessions_starting_at_once_one_wins() {
+    let Some((c, token, sid)) = mcp_client().await else {
+        return;
+    };
+    call!(c, token, sid, "checkin", { "project": "RECIPE" });
+    let other = session(&c, &token, "codex").await;
+    call!(c, token, other, "checkin", { "project": "RECIPE" });
+    for n in 0..5 {
+        let key = call!(c, token, sid, "capture", { "project": "RECIPE", "text": format!("Race {n}") })["key"].clone();
+        let (a, b) = tokio::join!(
+            tool(&c.app, &token, &sid, "start", json!({ "task": key })),
+            tool(&c.app, &token, &other, "start", json!({ "task": key })),
+        );
+        assert!(a.0 != b.0, "exactly one start wins: {a:?} {b:?}");
+    }
+}
+
+#[tokio::test]
+async fn leaving_doing_lets_go_of_the_claim() {
+    let Some((c, token, sid)) = mcp_client().await else {
+        return;
+    };
+    call!(c, token, sid, "checkin", { "project": "RECIPE" });
+    let key = call!(c, token, sid, "capture", { "project": "RECIPE", "text": "Hand back" })["key"]
+        .clone();
+    call!(c, token, sid, "start", { "task": key });
+    call!(c, token, sid, "update", { "task": key, "status": "ready" });
+    let other = session(&c, &token, "codex").await;
+    call!(c, token, other, "checkin", { "project": "RECIPE" });
+    let r = call!(c, token, other, "start", { "task": key });
+    assert!(r.get("tookOverFrom").is_none(), "{r}");
 }
 
 #[tokio::test]
@@ -318,4 +376,35 @@ async fn standup_stays_small_and_search_says_what_it_left_out() {
     );
     let s = call!(c, token, sid, "search", { "text": "zebra wavetables" });
     assert_eq!((&s["items"], &s["total"]), (&json!([]), &json!(0)));
+}
+
+#[tokio::test]
+async fn a_claim_lapses_after_an_hour_with_nothing_on_the_task() {
+    let Some((c, token, sid)) = mcp_client().await else {
+        return;
+    };
+    call!(c, token, sid, "checkin", { "project": "RECIPE" });
+    let key = call!(c, token, sid, "capture", { "project": "RECIPE", "text": "Gone quiet" })["key"]
+        .clone();
+    call!(c, token, sid, "start", { "task": key });
+    let id = call!(c, token, sid, "get", { "task": key })["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    // Two hours pass with nothing from the session on this task.
+    let admin = Db(Arc::new(Pg::new(std::env::var("PIVOT_TEST_PG").unwrap())));
+    for sql in [
+        "UPDATE issues SET claimed_at = claimed_at - interval '2 hours' WHERE id = CAST(:id AS uuid)",
+        "UPDATE changes SET at = at - interval '2 hours' WHERE issue_id = CAST(:id AS uuid)",
+    ] {
+        admin.query(sql, &[("id", Some(id.clone()))]).await.unwrap();
+    }
+    let other = session(&c, &token, "codex").await;
+    call!(c, token, other, "checkin", { "project": "RECIPE" });
+    let r = call!(c, token, other, "start", { "task": key });
+    assert_eq!(r["claimed"], true, "{r}");
+    assert!(
+        r.get("tookOverFrom").is_none(),
+        "a lapsed claim needs no takeover: {r}"
+    );
 }

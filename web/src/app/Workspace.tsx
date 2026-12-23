@@ -19,6 +19,7 @@ import {
   db,
   dismissToast,
   followChanges,
+  followAddress,
   followNotifications,
   go,
   home,
@@ -64,12 +65,11 @@ export function Workspace(props: WorkspaceProps) {
     load().then(
       () => {
         if (left) return;
-        const stops = [followChanges(), followNotifications()];
+        const stops = [followChanges(), followAddress(), followNotifications()];
         stop = () => stops.forEach((f) => f());
       },
       (e) => setError(e instanceof Error ? e.message : String(e)),
     );
-    document.title = "Pivot";
     return () => {
       left = true;
       stop?.();
@@ -169,14 +169,16 @@ export function Workspace(props: WorkspaceProps) {
             >
               {waking() ? "Waking database…" : pending() ? "Saving…" : "Saved"}
             </span>
-            <button class="ghost" onClick={() => setOverlay({ kind: "cmdk" })}>
-              Find or run… <Kbd>{MOD} K</Kbd>
+            <button class="ghost find" aria-label="Find or run" onClick={() => setOverlay({ kind: "cmdk" })}>
+              <Icon name="search" size={18} />
+              <span class="wide">Find or run…</span> <Kbd>{MOD} K</Kbd>
             </button>
-            <button class="ghost iconbtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onClick={() => setOverlay({ kind: "help" })}>
+            <button class="ghost iconbtn help" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onClick={() => setOverlay({ kind: "help" })}>
               <Icon name="help" size={18} />
             </button>
-            <button onClick={() => setOverlay({ kind: "create", projectId: current()?.id })}>
-              Create <Kbd>C</Kbd>
+            <button class="create" onClick={() => setOverlay({ kind: "create", projectId: current()?.id })}>
+              <Icon name="plus" size={18} />
+              <span class="wide">Create</span> <Kbd>C</Kbd>
             </button>
           </header>
           <Switch>
@@ -443,7 +445,7 @@ function useShortcuts() {
       const next = ids[Math.min(ids.length - 1, Math.max(0, i < 0 ? 0 : i + d))];
       setCursor(next);
       document.querySelector(`[data-nav="${CSS.escape(next)}"]`)?.scrollIntoView({ block: "nearest" });
-      if (openId() && db.issues[next]) setOpenId(next);
+      if (openId() && db.issues[next]) setOpenId(next, "replace");
     };
     const pick = (field: "status" | "priority") => target && setOverlay({ kind: "pick", field, issueId: target });
 

@@ -1,5 +1,5 @@
 //! The workspace's GitHub connection and its copy of how pull requests stand
-//! (0017_github.sql). What GitHub says is read elsewhere (services/github);
+//! (0018_github.sql). What GitHub says is read elsewhere (services/github);
 //! this decides what it means for tasks.
 
 use crate::{Db, Result, changes, finish, json, p, pivot::SHELVED, repo::Ctx};

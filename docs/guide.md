@@ -39,7 +39,7 @@ What your agents do shows up here, and everywhere else in the app, within a few 
 
 In **Settings**, under **Notifications**, choose **Turn on here** on each computer or phone you use. You then hear about
 each new step, with its text, even when Pivot is closed. Click it to open the task. On iPhone and iPad, add Pivot to your
-Home Screen first. To mute a project, clear **Notify me when an agent needs me here** in its **Project** tab.
+Home Screen first. Pivot fits a phone screen: the task opens full screen, so you can answer from there. To mute a project, clear **Notify me when an agent needs me here** in its **Project** tab.
 
 ## Connect GitHub
 
@@ -85,6 +85,10 @@ dropped tasks don't appear here.
 The panel holds the status (and the step and *where*, when it needs you), **Done when** checks with their evidence, links to PRs and
 commits, what blocks what, and the activity: your notes and each agent's *did / found / next* log. `j` and `k` move to the
 next task with the panel open.
+
+Every task has its own address, such as `/t/TIDE-12`, and so does every screen (`/p/TIDE/board`, `/history`). Paste one
+into a message or a PR, bookmark it, or reload: Pivot opens the same place, after sign-in if needed. Back and Forward move
+between screens and the tasks you opened. An old Jira key in the address still finds its task.
 
 ## Close work with evidence
 

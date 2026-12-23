@@ -6,6 +6,9 @@ import { repo, toast } from "./store";
 
 type State = "loading" | "unavailable" | "off" | "busy" | GitHubConnection;
 
+/** What GitHub sent back, read before the address changes to that of Settings. Used once. */
+let back = isGitHubPage() ? new URLSearchParams(location.search) : null;
+
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Settings: connect GitHub, so tasks show how their pull requests stand. */
@@ -32,11 +35,9 @@ export function GitHub() {
 
   onSettled(() => {
     if (!api) return;
-    if (!isGitHubPage()) return void show();
-    const q = new URLSearchParams(location.search);
-    const [code, state] = [q.get("code"), q.get("state")];
-    // The code works once: a reload must not send it again.
-    history.replaceState(null, "", "/");
+    if (!back) return void show();
+    const [code, state] = [back.get("code"), back.get("state")];
+    back = null;
     section.scrollIntoView({ block: "start" });
     if (code && state) run("connect GitHub", async () => location.assign((await api.registered(code, state)).install));
     else run("read GitHub", () => api.refresh("now"));

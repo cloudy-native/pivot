@@ -670,28 +670,6 @@ pub async fn live_session(db: &Db, ctx: Ctx, connection: Uuid) -> Result<Option<
     })
 }
 
-/// Another session that has this Doing task: it wrote the task's newest log
-/// entry from a session, in the last day, and hasn't wrapped up.
-pub async fn held_by(db: &Db, ctx: Ctx, issue: Uuid, mine: Option<Uuid>) -> Result<Value> {
-    in_ws!(db, ctx, |tx| async {
-        json(
-            tx.query(
-                "SELECT CAST(COALESCE((SELECT jsonb_build_object('agent', s.agent, 'model', s.model,
-                     'branch', s.branch, 'device', s.device, 'startedAt', iso(s.started_at), 'lastActivity', iso(c.created_at))
-                   FROM (SELECT session_id, created_at FROM comments
-                     WHERE issue_id = CAST(:issue AS uuid) AND kind = 'log' AND session_id IS NOT NULL
-                     ORDER BY created_at DESC LIMIT 1) c
-                     JOIN sessions s ON s.id = c.session_id
-                     JOIN issues i ON i.id = CAST(:issue AS uuid)
-                   WHERE i.status = 'doing' AND s.ended_at IS NULL AND s.id IS DISTINCT FROM CAST(:mine AS uuid)
-                     AND c.created_at > now() - interval '24 hours'), 'null') AS text)",
-                &[("issue", p(issue)), ("mine", mine.map(|s| s.to_string()))],
-            )
-            .await?,
-        )
-    })
-}
-
 /// `{agent, model, repo, branch, device, projectId, connection}` (all optional).
 /// On a connection's later sessions the agent is the first one's.
 pub async fn start_session(db: &Db, ctx: Ctx, body: &Value) -> Result<Value> {
