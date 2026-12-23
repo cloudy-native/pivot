@@ -17,6 +17,7 @@ describe("notes from a pull request", () => {
   test("can be none", () => {
     expect(notes("## Release notes\n\nNone\n")).toEqual([]);
     expect(notes("## Release notes\n- None.")).toEqual([]);
+    expect(notes("## Release notes\nNone. Only tests.")).toEqual([]);
   });
   test("fall back to the title, without task keys", () => {
     expect(notes(null)).toEqual(["Add a thing"]);

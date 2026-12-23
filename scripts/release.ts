@@ -35,7 +35,7 @@ export function pullNotes({ title, body }: Pull): string[] {
     const rest = lines.slice(start + 1);
     const end = rest.findIndex((l) => /^(#+\s|---\s*$)/.test(l));
     const section = (end < 0 ? rest : rest.slice(0, end)).map((l) => l.trim()).filter(Boolean);
-    if (/^([-*]\s+)?(none|n\/a)\.?$/i.test(section[0] ?? "")) return [];
+    if (/^([-*]\s+)?(none|n\/a)(\.|$)/i.test(section[0] ?? "")) return [];
     const notes: string[] = [];
     for (const line of section) {
       const bullet = /^[-*]\s+(.+)$/.exec(line)?.[1];
