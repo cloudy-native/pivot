@@ -7,7 +7,7 @@ use axum::{
     http::StatusCode,
     routing::{get, patch, post, put},
 };
-use db::pivot;
+use db::{changes, pivot};
 use serde::Deserialize;
 use serde_json::Value;
 use uuid::Uuid;
@@ -46,6 +46,8 @@ pub fn routes() -> Router<App> {
             "/api/issues/{id}/blocks/{to}",
             put(add_block).delete(remove_block),
         )
+        .route("/api/changes", get(list_changes))
+        .route("/api/export", get(export))
         .route("/api/tokens", get(list_tokens).post(create_token))
         .route("/api/tokens/{id}", axum::routing::delete(revoke_token))
 }
@@ -259,6 +261,52 @@ async fn remove_block(
 ) -> ApiResult<StatusCode> {
     pivot::set_block(&app.db, ctx, id, to, false).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct ChangesQ {
+    project: Option<Uuid>,
+    issue: Option<Uuid>,
+    since: Option<String>,
+    until: Option<String>,
+    before: Option<Uuid>,
+    limit: Option<i64>,
+}
+
+/// The history, newest first, a page at a time.
+async fn list_changes(
+    State(app): State<App>,
+    Caller(ctx): Caller,
+    Query(q): Query<ChangesQ>,
+) -> ApiResult<Json<Value>> {
+    let f = changes::Filter {
+        project: q.project,
+        issue: q.issue,
+        since: q.since.as_deref(),
+        until: q.until.as_deref(),
+        before: q.before,
+    };
+    Ok(Json(
+        changes::list(&app.db, ctx, &f, q.limit.unwrap_or(50), 2000).await?,
+    ))
+}
+
+#[derive(Deserialize)]
+struct ExportQ {
+    part: String,
+    project: Option<Uuid>,
+    after: Option<Uuid>,
+}
+
+/// A page of one part of an export; the app puts the file together.
+async fn export(
+    State(app): State<App>,
+    Caller(ctx): Caller,
+    Query(q): Query<ExportQ>,
+) -> ApiResult<Json<Value>> {
+    Ok(Json(
+        changes::export(&app.db, ctx, &q.part, q.project, q.after).await?,
+    ))
 }
 
 async fn list_tokens(State(app): State<App>, Caller(ctx): Caller) -> ApiResult<Json<Value>> {

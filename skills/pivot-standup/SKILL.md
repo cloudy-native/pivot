@@ -22,11 +22,13 @@ Needs the Pivot MCP server (`pivot`). If its tools are missing, say so and stop.
 2. Call `plan_day` with no items to read today's plan and its carry-over counts (`carried`).
 3. Call `search` with `status: ["doing"]`. For each Doing task, call `get` and note the date of the newest entry in its
    work log (`comments`). A task in Doing with no log for 3 days or more is **stalled**.
+4. Call `changes` with `since: "yesterday"` for what was finished since the last standup.
 
 ## 2. Report, then ask
 
 Write one compact report, grouped like this, skipping empty groups:
 
+- **Since yesterday**: what was finished, in a line or two.
 - **Needs you** (grouped by `where`): the step and the task key. One line each.
 - **Waiting to verify**: key and title.
 - **Today**: Must, then Stretch. Mark carried items with how many days they have carried.

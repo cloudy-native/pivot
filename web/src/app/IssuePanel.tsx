@@ -2,6 +2,7 @@ import { createEffect, createSignal, For, Show } from "solid-js";
 import type { DoneCheck, Issue, IssuePatch } from "../data/types";
 import { webUrl } from "../data/rules";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
+import { TaskHistory } from "./Changes";
 import { Avatar, Icon, relTime, StatusPill, TypeIcon } from "./bits";
 import {
   addComment,
@@ -280,6 +281,7 @@ export function IssuePanel(props: { id: string }) {
               if (e.key === "Escape") e.currentTarget.blur();
             }}
           />
+          <TaskHistory id={i().id} />
           <p class="muted small">
             Created {relTime(i().createdAt)} · Updated {relTime(i().updatedAt)}
           </p>

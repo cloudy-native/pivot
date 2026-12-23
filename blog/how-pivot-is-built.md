@@ -48,6 +48,10 @@ can't give itself more access.
 **Deleting takes intent.** An agent has to repeat the key of the task or project it wants to delete. A project also has to be an idea,
 abandoned or retired first.
 
+**Every change is on the record.** The database itself notes what changed, when, and which person or agent did it, in the same
+step as the change. The app and the agents can add to that record and read it. They have no permission to edit or erase it, so an agent can't
+tidy away its own tracks. The record stays when a task is deleted, along with the text that was in it.
+
 **The Jira import can only read.** Its HTTP client can send one kind of request, a `GET`, to a short list of addresses on
 `atlassian.net`. It follows no redirects. [A test](../services/jira/tests/read_only.rs) fails if anyone adds another verb. Your Jira token is encrypted
 with AES-256-GCM before it's stored, and the key is kept outside the database.

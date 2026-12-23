@@ -3,6 +3,7 @@ import { PERSONAS, type PersonaId } from "../data/personas";
 import type { Token } from "../data/types";
 import { setTheme, theme, THEMES } from "../theme";
 import { CopyBlock } from "./bits";
+import { ExportButtons } from "./Export";
 import { me, pending, repo, toast, updateProfile } from "./store";
 
 /**
@@ -106,6 +107,14 @@ export function Settings() {
         </Show>
       </section>
       <Agents />
+      <section>
+        <h2>Export</h2>
+        <p class="muted">
+          Every project, task, note, link, place, artifact, session and history entry. JSON has everything, CSV opens
+          in a spreadsheet. Tokens and Jira credentials are never included. One project exports from its Project tab.
+        </p>
+        <ExportButtons />
+      </section>
     </div>
   );
 }

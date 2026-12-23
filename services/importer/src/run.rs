@@ -173,7 +173,7 @@ async fn run_claimed(
                 if !run.dry {
                     links(db, &run, &mut rep).await?;
                     // Epics become projects, stories tracks or tasks.
-                    let mut tx = db.begin_ws(run.ws).await?;
+                    let mut tx = db.begin_bulk(run.ws).await?;
                     let r = db::pivot::convert(&mut *tx, run.ws).await;
                     let n = db::finish(tx, r).await?;
                     tracing::info!(job = %run.job, converted = n, "converted to Pivot's model");
@@ -182,7 +182,7 @@ async fn run_claimed(
                     rekey(db, &run, &cur, &mut rep).await?;
                 }
                 cur.phase = Phase::Done;
-                save_only(db, &run, &cur, &rep).await?;
+                finished(db, &run, &cur, &rep).await?;
             }
             Phase::Done => return Ok(Outcome::Done),
         }
@@ -190,7 +190,7 @@ async fn run_claimed(
 }
 
 async fn member_emails(db: &Db, ws: Uuid) -> Result<HashMap<String, (Uuid, bool)>> {
-    let mut tx = db.begin_ws(ws).await?;
+    let mut tx = db.begin_bulk(ws).await?;
     let r = tx
         .query(
             "SELECT CAST(COALESCE(json_object_agg(m.e, json_build_array(m.id, m.placeholder)), '{}') AS text) FROM (
@@ -205,8 +205,22 @@ async fn member_emails(db: &Db, ws: Uuid) -> Result<HashMap<String, (Uuid, bool)
 }
 
 async fn save_only(db: &Db, run: &Run, cur: &Cursor, rep: &Report) -> Result<()> {
-    let mut tx = db.begin_ws(run.ws).await?;
+    let mut tx = db.begin_bulk(run.ws).await?;
     let r = store::save(&mut *tx, run.job, &to_value(cur), &to_value(rep)).await;
+    commit(tx, r).await
+}
+
+/// Save the last step and, unless it was a preview, the import's entry in the history.
+async fn finished(db: &Db, run: &Run, cur: &Cursor, rep: &Report) -> Result<()> {
+    let mut tx = db.begin_bulk(run.ws).await?;
+    let r = async {
+        if !run.dry {
+            let title = format!("{} issues from Jira ({})", rep.issues, run.keys.join(", "));
+            db::changes::imported(&mut *tx, run.me, run.job, &title).await?;
+        }
+        store::save(&mut *tx, run.job, &to_value(cur), &to_value(rep)).await
+    }
+    .await;
     commit(tx, r).await
 }
 
@@ -237,7 +251,7 @@ async fn setup(
     if cur.fields.sprint.is_none() {
         rep.warn("No sprint field on this Jira site; sprints are skipped");
     }
-    let mut tx = db.begin_ws(run.ws).await?;
+    let mut tx = db.begin_bulk(run.ws).await?;
     if run.fresh {
         // Before the keys are read, so a deleted project's key is free again.
         if let Err(e) = remove_imported(&mut *tx, run, keys, rep).await {
@@ -581,7 +595,7 @@ async fn page(db: &Db, run: &mut Run, cur: &mut Cursor, rep: &mut Report) -> Res
         }
     }
 
-    let mut tx = db.begin_ws(run.ws).await?;
+    let mut tx = db.begin_bulk(run.ws).await?;
     let r = async {
         if !run.dry {
             upsert(&mut *tx, MEMBERS_SQL, members).await?;
@@ -765,7 +779,7 @@ async fn upsert(tx: &mut dyn Tx, sql: &str, rows: Vec<Value>) -> Result<()> {
 /// A preview simulates the conversion from what it read; the real run plans
 /// from the database after converting, and applies the plan.
 async fn rekey(db: &Db, run: &Run, cur: &Cursor, rep: &mut Report) -> Result<()> {
-    let mut tx = db.begin_ws(run.ws).await?;
+    let mut tx = db.begin_bulk(run.ws).await?;
     let r = async {
         let mut now = existing(&mut *tx, run).await?;
         let (projects, tasks) = if run.dry {
@@ -845,7 +859,7 @@ async fn existing(tx: &mut dyn Tx, run: &Run) -> Result<Existing> {
 async fn links(db: &Db, run: &Run, rep: &mut Report) -> Result<()> {
     let projects = json!(rep.projects.iter().map(|p| p.relay_id).collect::<Vec<_>>());
     let params = [("site", p(&run.site)), ("projects", p(&projects))];
-    let mut tx = db.begin_ws(run.ws).await?;
+    let mut tx = db.begin_bulk(run.ws).await?;
     let r = async {
         tx.exec(
             "UPDATE issues c SET parent_id = par.id

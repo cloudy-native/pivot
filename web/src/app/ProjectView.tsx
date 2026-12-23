@@ -3,6 +3,8 @@ import type { Issue, IssuePatch, PlaceKind, Project, Status } from "../data/type
 import { placeIn } from "./order";
 import { ARTIFACT_KINDS, FLOW, isOpen, PLACE_KINDS, PLACE_LABEL, STAGE_LABEL, STATUS_LABEL } from "../data/types";
 import { badgeError, BadgeEditor, Icon, PriorityIcon, ProjBadge, relDay, relTime, StagePill, StatusPill, TypeIcon } from "./bits";
+import { Changes } from "./Changes";
+import { ExportButtons } from "./Export";
 import {
   createArtifact,
   createIssue,
@@ -56,7 +58,7 @@ export function ProjectView(props: { project: Project }) {
         </button>
         <span class="spacer" />
         <nav class="seg" aria-label="Project view">
-          <For each={[["work", "Tasks"], ["board", "Board"], ["about", "Project"]] as const}>
+          <For each={[["work", "Tasks"], ["board", "Board"], ["history", "History"], ["about", "Project"]] as const}>
             {([t, label]) => (
               <button class={{ on: tab() === t }} onClick={() => openProject(p().id, t)}>
                 {label}
@@ -77,6 +79,9 @@ export function ProjectView(props: { project: Project }) {
         </Match>
         <Match when={tab() === "board"}>
           <Board project={p()} />
+        </Match>
+        <Match when={tab() === "history"}>
+          <Changes project={p()} />
         </Match>
         <Match when={tab() === "about"}>
           <About project={p()} />
@@ -708,6 +713,12 @@ function About(props: { project: Project }) {
             </For>
           </ul>
         </Show>
+      </section>
+
+      <section class="box">
+        <h2>Export</h2>
+        <p class="muted small">Take this project with you: JSON has everything in it, CSV opens in a spreadsheet.</p>
+        <ExportButtons project={p()} />
       </section>
 
       <section class="box">

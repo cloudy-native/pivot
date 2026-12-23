@@ -18,7 +18,7 @@ what they did, hand you the steps only you can do, and close work with evidence.
 
 - **Scopes**:
   - **Read and write**: every tool. Use this for agents that do work.
-  - **Read only**: `whats_next`, `get`, `search`, `where`, `standup`, `projects`, plus all resources and prompts.
+  - **Read only**: `whats_next`, `get`, `search`, `where`, `standup`, `projects`, `changes`, plus all resources and prompts.
     Any other tool (including `checkin`, which records a session) returns "this access token is read-only". Use it
     for dashboards, reporting agents or anything you don't fully trust.
 - **One token per agent and machine**, so a leaked or retired one can be revoked alone.
@@ -220,7 +220,7 @@ Check with `/mcp` in a session.
       "url": "https://<your-pivot>/mcp",
       "headers": { "Authorization": "Bearer pvt_..." },
       "disabled": false,
-      "autoApprove": ["whats_next", "get", "search", "standup", "projects", "where"]
+      "autoApprove": ["whats_next", "get", "search", "standup", "projects", "where", "changes"]
     }
   }
 }
@@ -289,6 +289,7 @@ key or name. ✎ marks tools that need a write token.
 | `search` | Find tasks by text, project, status. |
 | `projects` | Projects, filtered by stage. |
 | `standup` | Needs-you steps by place, tasks to verify, active projects with idle days, waking projects, and a recommendation for each stale one. |
+| `changes` | What changed since a moment (`since`: "monday", "yesterday", "3d", a date), on one project or all: the net effect on each task with who did it, other changes, and session summaries. With `task`, that task's full history, before and after, even if it was deleted. |
 | `where` | Where a project's work lives, and whether this device can reach it. |
 | `capture` ✎ | A task or bug from one sentence (with optional Done-when checks, track, milestone, `priority`, `links` to attach and the task keys it is `blockedBy`), or a new idea (`kind: "spark"`). It files everything or nothing. |
 | `start` ✎ | Move a task to Doing and tie it to this session. |
@@ -320,7 +321,7 @@ up as `/mcp__pivot__standup` and so on. The skills below are fuller versions of 
 
 ## Agent skills
 
-The repo's [`skills/`](../skills) folder holds 12 skills in the open
+The repo's [`skills/`](../skills) folder holds 13 skills in the open
 [Agent Skills](https://agentskills.io) format (`SKILL.md` per folder). Each teaches an agent one Pivot routine. The
 agent loads a skill when your words match its description, or you can call it by name.
 
@@ -333,6 +334,7 @@ agent loads a skill when your words match its description, or you can call it by
 | `pivot-triage-ideas` | "triage ideas" | One spark at a time: explore, fold into a project, keep, or let go. |
 | `pivot-plan-day` | "plan my day" | Proposes at most 3 Must and 3 Stretch from carry-overs, needs-you and ready work; saves what you agree to. |
 | `pivot-weekly-review` | "weekly review" | Every project once: shipped, stalled, milestones, and next week's focus. |
+| `pivot-whats-changed` | "what changed since Monday", "who changed this" | Reads the history and retells it: finished, moved, new, decisions, and what waits on you. |
 | `pivot-needs-you` | "what do you need from me" | Walks the needs-you queue one place at a time and records what you did. |
 | `pivot-verify-task` | "verify PIVO-12", "is it done" | Checks each Done-when against evidence it actually saw, then closes or reports what's missing. |
 | `pivot-shelve-project` | "pause X", "kill X", "X is done" | Pause, abandon, retire or ship with a reason and a handoff note. |
@@ -415,6 +417,9 @@ at. "Done" without evidence comes back with a warning that the agent passes on.
 **End of session.** "Wrap up." The agent logs what's left, links everything, lists needs-you steps, proposes
 tomorrow's Must and Stretch, and calls `wrap_up` with a summary and cost. The session shows on the project page with
 everything it touched.
+
+**After a break.** "What changed on this project since Monday?" The agent calls `changes` and tells you what was finished,
+added and decided, and by whom.
 
 **Weekly.** "Weekly review" goes project by project. "Triage ideas" clears the Spark inbox. Projects you stop
 caring about get shelved with a reason, so future you knows why.

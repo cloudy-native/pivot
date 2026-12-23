@@ -2,8 +2,10 @@ import type { Repository } from "./repo";
 import { refKind } from "./rules";
 import type {
   Artifact,
+  ChangePage,
   Comment,
   DayPlan,
+  ExportPage,
   Issue,
   IssueDetail,
   Milestone,
@@ -31,6 +33,12 @@ export const TAB = crypto.randomUUID();
 
 const RESUME_BUDGET_MS = 60_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** "?a=1&b=2", leaving out what isn't set. */
+const query = (q: object) => {
+  const set = Object.entries(q).filter(([, v]) => v !== undefined && v !== "");
+  return set.length ? `?${new URLSearchParams(set.map(([k, v]) => [k, String(v)]))}` : "";
+};
 
 export type ApiCall = <T>(method: string, path: string, body?: unknown) => Promise<T>;
 
@@ -111,6 +119,8 @@ export function createHttpRepository(opts: HttpOptions): Repository {
       create: (name, scope) => call<Token>("POST", "/tokens", { name, scope }),
       revoke: (id) => call<void>("DELETE", `/tokens/${id}`),
     },
+    history: { list: (q) => call<ChangePage>("GET", `/changes${query(q)}`) },
+    exportPart: (part, project, after) => call<ExportPage>("GET", `/export${query({ part, project, after })}`),
     addDemo: () => call<void>("POST", "/demo"),
     removeDemo: () => call<void>("DELETE", "/demo"),
     reset: () => call<void>("POST", "/admin/reset"),

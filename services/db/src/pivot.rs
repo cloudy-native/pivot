@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 macro_rules! in_ws {
     ($db:expr, $ctx:expr, |$tx:ident| $body:expr) => {{
-        let mut tx = $db.begin_ws($ctx.ws).await?;
+        let mut tx = $db.begin_as($ctx).await?;
         let r = {
             let $tx: &mut dyn Tx = &mut *tx;
             $body.await
@@ -238,6 +238,12 @@ pub async fn merge_projects(db: &Db, ctx: Ctx, src: Uuid, dst: Uuid) -> Result<V
             )
             .await?,
         )?;
+        // The history says "merged into", not "deleted".
+        tx.query(
+            "SELECT set_config('app.merge_into', :dst, true)",
+            &[("dst", p(dst))],
+        )
+        .await?;
         tx.query(
             "SELECT CAST(pivot_merge(app_ws(), CAST(:src AS uuid), CAST(:dst AS uuid)) AS text)",
             &[("src", p(src)), ("dst", p(dst))],
@@ -1131,7 +1137,8 @@ pub async fn token_ctx(db: &Db, token: &str) -> Result<Option<(Ctx, bool)>> {
                 "UPDATE api_tokens SET last_used_at = now()
              WHERE (token_hash = {HASH} OR (prev_token_hash = {HASH} AND refreshed_at > now() - interval '{} seconds'))
                AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())
-             RETURNING CAST(json_build_object('ws', workspace_id, 'me', member_id, 'write', scope = 'write') AS text)",
+             RETURNING CAST(json_build_object('ws', workspace_id, 'me', member_id, 'agent', json_build_object('token', id),
+               'write', scope = 'write') AS text)",
                 oauth::GRACE_SECS
             ),
             &[("token", p(token))],

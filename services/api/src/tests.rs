@@ -11,6 +11,7 @@ use lambda_http::aws_lambda_events::apigw::{
 };
 use tower::ServiceExt;
 
+mod history;
 mod live;
 mod oauth;
 mod tenancy;

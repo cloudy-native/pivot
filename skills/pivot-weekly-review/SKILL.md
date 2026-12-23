@@ -13,8 +13,7 @@ Wider and slower than the standup: once a week, look at every project and set ne
 2. `standup`, for needs-you, verify, stale and waking.
 3. For each project in Exploring, Building or Shipped: `checkin` with `project` set and `ephemeral: true` to read
    its brief, milestones, tracks and Doing.
-4. `search` with `status: ["done"]` per active project for work finished this week, and
-   `status: ["dropped"]` for work let go. If dates aren't shown, `get` the few most recent to check.
+4. `changes` with `since: "7d"` for what was finished, added, dropped and decided this week, and by whom.
 
 ## 2. Report
 

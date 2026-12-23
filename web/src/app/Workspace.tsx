@@ -5,6 +5,7 @@ import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
 import { HELP_LINKS } from "../links";
 import { Avatar, Icon, type IconName, isMac, Kbd, Modal, MOD, ProjBadge } from "./bits";
 import { isRedoKey, isUndoKey } from "./history";
+import { Changes } from "./Changes";
 import { CommandBar } from "./CommandBar";
 import { Home, ProjectShelf } from "./Home";
 import { Import } from "./Import";
@@ -112,6 +113,7 @@ export function Workspace(props: WorkspaceProps) {
             <span class="navcount">{projects().filter((p) => p.stage === "spark").length}</span>
           </NavLink>
           <NavLink icon="shelf" label="Shelf" hint="g s" on={route().view === "shelf"} onClick={() => go({ view: "shelf" })} />
+          <NavLink icon="history" label="History" hint="g y" on={route().view === "history"} onClick={() => go({ view: "history" })} />
           <div class="navsep">Projects</div>
           <div class="navprojects">
             <For each={home().alive}>
@@ -191,6 +193,9 @@ export function Workspace(props: WorkspaceProps) {
             <Match when={route().view === "shelf"}>
               <ProjectShelf kind="shelf" />
             </Match>
+            <Match when={route().view === "history"}>
+              <Changes />
+            </Match>
             <Match when={route().view === "settings"}>
               <Settings />
             </Match>
@@ -257,6 +262,7 @@ const TITLES: Record<string, string> = {
   project: "",
   ideas: "Ideas",
   shelf: "Shelf",
+  history: "History",
   settings: "Settings",
   import: "Import from Jira",
   security: "Security",
@@ -357,6 +363,7 @@ const SHORTCUTS: [string, string][] = [
   ["g h", "Home: Today, Needs you, projects"],
   ["g i", "Ideas"],
   ["g s", "Shelf"],
+  ["g y", "History: what changed and who did it"],
   ["g j", "Import from Jira (read-only)"],
   ["g ,", "Settings and agent tokens"],
   [`${MOD} Z`, "Undo"],
@@ -440,6 +447,7 @@ function useShortcuts() {
       if (e.key === "h") return go({ view: "home" });
       if (e.key === "i") return go({ view: "ideas" });
       if (e.key === "s") return go({ view: "shelf" });
+      if (e.key === "y") return go({ view: "history" });
       if (e.key === "j") return go({ view: "import" });
       if (e.key === ",") return go({ view: "settings" });
     }

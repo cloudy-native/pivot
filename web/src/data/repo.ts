@@ -1,7 +1,11 @@
 import type {
   Artifact,
+  ChangePage,
+  ChangeQuery,
   Comment,
   DayPlan,
+  ExportPage,
+  ExportPart,
   Issue,
   IssueDetail,
   IssuePatch,
@@ -81,6 +85,10 @@ export interface Repository {
     create(name: string, scope: Token["scope"]): Promise<Token>;
     revoke(id: string): Promise<void>;
   } | null;
+  /** What changed and who did it, newest first; null offline, where nothing records it. */
+  history: { list(q: ChangeQuery): Promise<ChangePage> } | null;
+  /** A page of one part of an export (see data/export.ts). */
+  exportPart(part: ExportPart, project?: string, after?: string): Promise<ExportPage>;
   /** Add the demo projects (refused unless there are no projects). */
   addDemo(): Promise<void>;
   /** Delete the demo projects with everything in them; the rest stays. */

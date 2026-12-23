@@ -1,5 +1,5 @@
 //! Connection and job rows. Everything runs in a transaction confined to one
-//! workspace by row-level security (`Db::begin_ws`).
+//! workspace by row-level security (`Db::begin_ws`; `Db::begin_bulk` where the runner writes).
 
 use crate::{Error, Result, rekey::Options};
 use db::{Db, Tx, finish, json, p};

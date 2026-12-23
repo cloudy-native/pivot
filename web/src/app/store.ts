@@ -103,6 +103,9 @@ export async function load() {
 let seen: number | null = null;
 /** Writes started so far. A fetch that overlaps one may lack it. */
 let writes = 0;
+/** Goes up when something was saved, here or elsewhere: an open history reads itself again. */
+export const [savedAt, setSavedAt] = createSignal(0);
+const noteSaved = () => setSavedAt((n) => n + 1);
 let refreshing: Promise<void> | null = null;
 let stale = false;
 /** Agents write in bursts: gather them, and leave a gap between fetches. */
@@ -189,6 +192,7 @@ async function refreshOnce(): Promise<boolean> {
     }),
   );
   seen = s.version ?? null;
+  noteSaved();
   const id = openId();
   if (id && !db.issues[id]) {
     setOpenId(null);
@@ -205,7 +209,8 @@ const extras = ({ comments, refs, artifacts, blocks, blockedBy }: IssueDetail): 
 
 export type Route =
   | { view: "home" }
-  | { view: "project"; id: string; tab: "work" | "board" | "about" }
+  | { view: "project"; id: string; tab: ProjectTab }
+  | { view: "history" }
   | { view: "ideas" }
   | { view: "shelf" }
   | { view: "settings" }
@@ -234,7 +239,7 @@ export function openAgentSettings() {
   // Let the view render first.
   setTimeout(() => document.getElementById("agents")?.scrollIntoView({ block: "start" }));
 }
-export type ProjectTab = "work" | "board" | "about";
+export type ProjectTab = "work" | "board" | "history" | "about";
 /** The project tab last shown; switching projects keeps it. */
 let lastTab: ProjectTab = savedRoute?.view === "project" ? savedRoute.tab : "work";
 export const openProject = (id: string, tab?: ProjectTab) => {
@@ -358,8 +363,8 @@ const gate: Gate = (action, entry, proceed) => {
     issueId,
     proceed: () => {
       setOpenId(null);
-      // Tasks don't show on the Project tab.
-      openProject(projectId, issueId && lastTab === "about" ? "work" : undefined);
+      // Tasks show on the Tasks and Board tabs only.
+      openProject(projectId, issueId && lastTab !== "board" ? "work" : undefined);
       run();
     },
   });
@@ -377,6 +382,7 @@ function sync<T>(p: Promise<T>, revert: () => void, what: string): Promise<T | u
   writes++;
   setPending((n) => n + 1);
   return p
+    .then((v) => (noteSaved(), v))
     .catch((e) => {
       revert();
       toast(`Couldn't ${what}: ${errText(e)}. Reverted.`, undefined, true);
@@ -386,11 +392,13 @@ function sync<T>(p: Promise<T>, revert: () => void, what: string): Promise<T | u
 }
 
 /** Not optimistic: wait for the repository, then apply. */
-async function call<T>(p: Promise<T>, what: string): Promise<T | undefined> {
+async function call<T>(p: Promise<T>, what: string, read = false): Promise<T | undefined> {
   writes++;
   setPending((n) => n + 1);
   try {
-    return await p;
+    const v = await p;
+    if (!read) noteSaved();
+    return v;
   } catch (e) {
     toast(`Couldn't ${what}: ${errText(e)}`, undefined, true);
     return undefined;
@@ -549,7 +557,7 @@ const restoring = new Map<string, Promise<unknown>>();
 
 export async function loadDetail(id: string) {
   await restoring.get(id);
-  const d = await call(repo.issueDetail(id), "load the task");
+  const d = await call(repo.issueDetail(id), "load the task", true);
   if (!d) return;
   setDb((s) => void (s.details[id] = extras(d)));
 }
@@ -638,7 +646,7 @@ export async function mergeProject(src: string, dst: string) {
 }
 
 export async function loadSessions(projectId: string) {
-  const list = await call(repo.sessions(projectId), "load sessions");
+  const list = await call(repo.sessions(projectId), "load sessions", true);
   if (list) setDb((d) => void (d.sessions[projectId] = list));
 }
 

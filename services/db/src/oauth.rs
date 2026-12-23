@@ -47,7 +47,7 @@ pub struct Approval<'a> {
 /// The caller lets an app in: returns the one-time code for it.
 pub async fn approve(db: &Db, ctx: Ctx, a: &Approval<'_>) -> Result<String> {
     let code = secret(CODE_PREFIX);
-    let mut tx = db.begin_ws(ctx.ws).await?;
+    let mut tx = db.begin_as(ctx).await?;
     let r = async {
         // Approvals nobody came back for.
         tx.exec(

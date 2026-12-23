@@ -69,6 +69,8 @@ const AT: &str =
 
 /// Insert the demo data into `ws`, which has no projects yet.
 pub async fn insert(tx: &mut dyn Tx, ws: Uuid, me: Uuid) -> Result<()> {
+    // Made up, so not part of the workspace's history.
+    crate::changes::pause(tx).await?;
     let d = demo(me);
     let part = |k: &str| p(d[k].to_string());
     let ws = p(ws);
@@ -201,6 +203,7 @@ pub async fn insert(tx: &mut dyn Tx, ws: Uuid, me: Uuid) -> Result<()> {
 /// Delete everything in `ws` except the workspace and its real members, then
 /// reseed. Owner transaction. Callers must check the stage allows it.
 pub async fn reset(tx: &mut dyn Tx, ws: Uuid, me: Uuid) -> Result<()> {
+    crate::changes::pause(tx).await?;
     for table in ["sessions", "projects"] {
         tx.exec(
             &format!("DELETE FROM {table} WHERE workspace_id = CAST(:ws AS uuid)"),
