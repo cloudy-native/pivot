@@ -1,10 +1,11 @@
 import { For, Show } from "solid-js";
-import { liveIssues, needsYouByPlace } from "../data/rules";
+import { liveIssues, needsYouByPlace, stuckTasks } from "../data/rules";
 import type { Issue, PlanItem } from "../data/types";
 import { STAGE_LABEL } from "../data/types";
 import { Icon, ProjBadge, relDay, StagePill, StatusPill, TypeIcon } from "./bits";
 import { DemoNote, DemoOffer } from "./DemoProjects";
 import { GetStarted } from "./GetStarted";
+import { Step } from "./Step";
 import { db, go, home, issues, openIssue, openProject, planToggle, projects, setOverlay, setToday, today } from "./store";
 
 /**
@@ -14,6 +15,7 @@ import { db, go, home, issues, openIssue, openProject, planToggle, projects, set
 export function Home() {
   const live = () => liveIssues(issues(), projects());
   const needs = () => needsYouByPlace(live());
+  const stuck = () => stuckTasks(live());
   const verify = () => live().filter((i) => i.status === "verify");
   const ideas = () => projects().filter((p) => p.stage === "spark").length;
   const shelf = () => projects().filter((p) => ["paused", "abandoned", "retired"].includes(p.stage)).length;
@@ -84,7 +86,7 @@ export function Home() {
                   <h3>
                     <Icon name="folder" size={14} /> {where}
                   </h3>
-                  <TaskList items={list} />
+                  <TaskList items={list} steps />
                 </div>
               )}
             </For>
@@ -92,6 +94,10 @@ export function Home() {
           <Show when={verify().length}>
             <h3 class="sub">Verify</h3>
             <TaskList items={verify()} />
+          </Show>
+          <Show when={stuck().length}>
+            <h3 class="sub">Stuck in Doing</h3>
+            <TaskList items={stuck().map((x) => x.issue)} note={(i) => `quiet ${stuck().find((x) => x.issue.id === i.id)?.days ?? 0}d`} />
           </Show>
         </section>
       </div>
@@ -186,7 +192,7 @@ function PlanList(props: { title: string; items: PlanItem[] }) {
   );
 }
 
-export function TaskList(props: { items: Issue[]; showProject?: boolean }) {
+export function TaskList(props: { items: Issue[]; showProject?: boolean; steps?: boolean; note?: (i: Issue) => string }) {
   return (
     <ul class="tlist">
       <For each={props.items}>
@@ -197,10 +203,14 @@ export function TaskList(props: { items: Issue[]; showProject?: boolean }) {
               <span class="key">{i.key}</span>
               <span class="ellipsis">{i.summary}</span>
               <span class="spacer" />
+              <Show when={props.note}>{(n) => <span class="muted small quiet">{n()(i)}</span>}</Show>
               <Show when={props.showProject !== false}>
                 <span class="muted small ellipsis pname">{db.projects[i.projectId]?.name}</span>
               </Show>
             </button>
+            <Show when={props.steps}>
+              <Step issue={i} />
+            </Show>
           </li>
         )}
       </For>

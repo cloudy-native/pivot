@@ -46,6 +46,15 @@
 .tlist li.done .ellipsis { text-decoration: line-through; color: var(--muted); }
 .trow { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; background: none; color: var(--fg); font-weight: 400; text-align: left; }
 .trow:hover { background: var(--hover); }
+.tlist li:has(> .step) { flex-wrap: wrap; }
+.step { flex-basis: 100%; min-width: 0; padding: 0 8px 8px 32px; }
+.step p { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.answers { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.answers button.ghost { padding: 4px 10px; max-width: 100%; white-space: normal; text-align: left; }
+.answers input { flex: 1; min-width: 160px; }
+.panel .step { padding: 0; margin: 6px 0; }
+.panel .stepedit { width: 100%; margin-top: 6px; }
+.trow .quiet { flex: none; }
 .trow .pname { max-width: 120px; flex: 0 1 auto; min-width: 40px; }
 ul.plain code { font-size: 12px; }
 .projicon { overflow: hidden; }

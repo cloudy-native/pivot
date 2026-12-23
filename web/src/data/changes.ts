@@ -24,6 +24,7 @@ const FIELD: Record<string, string> = {
   idleDays: "idle window",
   checkWarnings: "evidence warnings",
   needsWhere: "where it needs you",
+  needsStep: "the step it needs from you",
   doneWhen: "Done when",
   supersededBy: "superseded by",
   expiresAt: "expiry",

@@ -25,7 +25,7 @@ what they did, hand you the steps only you can do, and close work with evidence.
 - **Sessions**: with a write token, `initialize` opens a Pivot session and returns its id in the
   `Mcp-Session-Id` response header. Clients that follow the spec (all the ones below) send it back on every later
   request, which ties work-log entries, links and artifacts to that session. `wrap_up` (or `DELETE /mcp` with the
-  header) ends it. If you script the server by hand, you must copy that header yourself (see the
+  header) ends it. The next `checkin` starts a new session, even though the client keeps sending the same id. If you script the server by hand, you must copy that header yourself (see the
   [curl example](#generic-curl)).
 - **Sign-in (OAuth)**: apps that can open a browser, such as claude.ai, don't need a token. They send you to your Pivot
   to sign in and choose **Read and write** or **Read only** ([below](#claudeai-web-mobile-claude-desktop)). The
@@ -283,19 +283,20 @@ key or name. ✎ marks tools that need a write token.
 
 | Tool | What it does |
 | --- | --- |
-| `checkin` ✎ | Start of every session. Finds the project by git remote, then path (or `project`), and returns its brief, rules, places, how you work (`human`: your work style, priorities and persona from Settings), what needs you, Doing tasks, the next ready ones and today's plan. Pass `ephemeral: true` in a cloud sandbox or CI so the throwaway path isn't saved. |
-| `whats_next` | Ready tasks, ranked: today's plan first, then priority and your order. |
+| `checkin` ✎ | Start of every session. Finds the project by git remote, then path (or `project`), and returns its brief, rules, places, how you work (`human`: your work style, priorities and persona from Settings), what needs you, what you answered (`answered`), where the last session stopped (`lastSession`), Doing tasks with their latest `next`, quiet days and PRs, the next ready ones and today's plan. Pass `ephemeral: true` in a cloud sandbox or CI so the throwaway path isn't saved. |
+| `whats_next` | Ready tasks, ranked: today's plan first, then priority and your order. Tasks waiting on another task are left out; `blocked` counts them. |
 | `get` | One task with description, Done-when checks, work log, links, blocks and artifacts. |
-| `search` | Find tasks by text, project, status. |
+| `search` | Find tasks by key or by words in the title, description, notes or work log, by project and status. `total` counts every match; `limit` (20, at most 50) sets how many come back. |
 | `projects` | Projects, filtered by stage. |
-| `standup` | Needs-you steps by place and since when each has waited, tasks to verify, active projects with idle days, waking projects, and a recommendation for each stale one. |
+| `standup` | Needs-you steps by place and since when each has waited, tasks to verify, Doing tasks with quiet days and PRs, active projects with idle days (no briefs or rules; `checkin` has those), waking projects, and a recommendation for each stale one. |
 | `changes` | What changed since a moment (`since`: "monday", "yesterday", "3d", a date, or "last looked", when you last had History open), on one project or all: what each session did, unfinished ones too, the net effect on each task with who did it, other changes, and what waited for you and how long. [Narrow it](#ask-what-changed) with `by` and `kind`. With `task`, that task's full history, before and after, even if it was deleted. |
 | `where` | Where a project's work lives, and whether this device can reach it. |
 | `capture` ✎ | A task or bug from one sentence (with optional Done-when checks, track, milestone, `priority`, `links` to attach and the task keys it is `blockedBy`), or a new idea (`kind: "spark"`). It files everything or nothing. |
-| `start` ✎ | Move a task to Doing and tie it to this session. |
+| `start` ✎ | Move a task to Doing and tie it to this session. Returns your answer if you gave one, and a `warning` if another open session is on it. |
 | `log` ✎ | Work-log entry: `did`, `found`, `next`. |
 | `link` ✎ / `unlink` ✎ | Attach or remove a PR, commit, branch, doc, deploy or URL. |
-| `needs_you` ✎ | Hand a step to the human, with `where` it happens (a device, an account, or "Decide"). |
+| `needs_you` ✎ | Hand a step to the human, with `where` it happens (a device, an account, or "Decide"). For a decision, 2 to 4 `choices` become buttons on Home. |
+| `answer` ✎ | Record what you told the agent about a step: done, or what you decided. The task goes back to Ready with your answer. |
 | `verify` ✎ | Record evidence for Done-when checks; moves the task to Verify, or closes it with `close: true` once every check has evidence. |
 | `done` ✎ / `drop` ✎ | Close a task (warns if checks lack evidence), or let it go with a reason or the task that supersedes it. |
 | `update` ✎ / `block` ✎ | Edit a task (title, priority, track, milestone, checks, status, rank); record that one task blocks another. |
@@ -417,7 +418,7 @@ Must and Stretch (yesterday's unfinished items first, with how many days they've
 to with `plan_day`.
 
 **Start a session in a repo.** The agent runs `checkin` with the git remote, path, branch and device. Pivot answers
-with the project's brief and rules (which the agent follows), what needs you there, and ready work. You agree on a
+with the project's brief and rules (which the agent follows), what needs you there, where the last session stopped, and ready work. You agree on a
 task; the agent calls `start`.
 
 **While it works.** The agent calls `log` at milestones (did, found, next), `link` for each PR or commit,
@@ -426,7 +427,8 @@ A step only you can do ("sign the build in Xcode on the Mac", "approve in the Ap
 Postgres?") goes to `needs_you` with where it happens, and the agent moves on to something else.
 
 **Clearing your queue.** On the Mac later, "what do you need from me here?" walks only the Mac steps. Say done,
-skip or not needed for each; the agent records it so the next session can continue.
+skip or not needed for each; the agent records it so the next session can continue. Or answer on Home yourself, with one
+click: the next session sees what you said.
 
 **Closing work.** The agent calls `verify` with evidence for each Done-when check: the passing test run, the merged
 PR, the page it opened. If every check has evidence it closes the task; otherwise it stays in Verify for you to look

@@ -11,12 +11,12 @@ Leave Pivot so that the next session, yours or another agent's, can pick up cold
 
 For each task you started, changed or discussed this session:
 
-1. `log` with `did` (what changed), `found` (surprises, dead ends), `next` (the very next step).
+1. `log` with `did` (what changed), `found` (surprises, dead ends), `next` (the very next step: the next check-in opens with it).
 2. `link` each PR, commit, branch and deploy that isn't linked yet.
 3. `artifact` for builds, docs, videos or sites made this session, with `status` and `expiresAt` for CI artifacts.
 4. Status:
    - Work done and checks met: use the pivot-verify-task skill.
-   - Waiting on the human: `needs_you` with the step and `where`.
+   - Waiting on the human: `needs_you` with the step, `where`, and `choices` if it is a decision.
    - Unfinished: leave it in Doing if you will be back tomorrow; otherwise `update` `status: "ready"`.
 
 Do these without asking; they only record what happened.

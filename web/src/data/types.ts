@@ -189,6 +189,12 @@ export interface Issue {
   milestoneId: string | null;
   /** For needs_you: where the human step happens ("Windows laptop"). */
   needsWhere: string | null;
+  /** For needs_you: what the human must do, or the question to decide. */
+  needsStep: string;
+  /** Answers an agent offered for a decision. */
+  needsChoices: string[];
+  /** The human's reply to the step, until an agent picks the task up again. */
+  answered: { step: string; answer: string; at: string } | null;
   doneWhen: DoneCheck[];
   /** Why it was dropped, or why it closed with unmet checks. */
   resolution: string;
@@ -270,6 +276,9 @@ export type IssuePatch = Partial<
     | "trackId"
     | "milestoneId"
     | "needsWhere"
+    | "needsStep"
+    | "needsChoices"
+    | "answered"
     | "doneWhen"
     | "resolution"
     | "supersededBy"

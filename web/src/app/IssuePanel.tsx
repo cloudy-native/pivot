@@ -3,6 +3,7 @@ import type { DoneCheck, Issue, IssuePatch } from "../data/types";
 import { webUrl } from "../data/rules";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
 import { TaskHistory } from "./Changes";
+import { Step } from "./Step";
 import { Avatar, Icon, relTime, StatusPill, TypeIcon } from "./bits";
 import {
   addComment,
@@ -161,6 +162,24 @@ export function IssuePanel(props: { id: string }) {
               />
             </Show>
           </div>
+          <Show when={i().status === "needs_you"}>
+            <textarea
+              class="stepedit"
+              rows={2}
+              placeholder="What do you need to do or decide?"
+              aria-label="The step it needs from you"
+              value={i().needsStep ?? ""}
+              onBlur={(e) => e.currentTarget.value.trim() !== (i().needsStep ?? "") && set({ needsStep: e.currentTarget.value.trim() }, `${i().key} step changed`)}
+            />
+            <Step issue={{ ...i(), needsStep: "" }} />
+          </Show>
+          <Show when={i().answered}>
+            {(a) => (
+              <p class="small answered">
+                <b>You answered:</b> {a().answer}
+              </p>
+            )}
+          </Show>
 
           <DoneWhen issue={i()} set={set} />
 

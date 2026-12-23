@@ -59,7 +59,7 @@ export async function buildExport(
     const names = new Map([...tracks, ...milestones].map((x) => [x.id, x.name]));
     tasks.sort((a, b) => a.key.localeCompare(b.key, "en", { numeric: true }));
     return csv("-tasks", [
-      ["Key", "Project", "Title", "Type", "Status", "Needs you at", "Priority", "Track", "Milestone", "Labels", "Done when", "Checks", "Checks with evidence", "Blocked by", "Resolution", "Created", "Updated", "Description"],
+      ["Key", "Project", "Title", "Type", "Status", "Needs you at", "Step", "Priority", "Track", "Milestone", "Labels", "Done when", "Checks", "Checks with evidence", "Blocked by", "Resolution", "Created", "Updated", "Description"],
       ...tasks.map((t) => [
         t.key,
         projects.get(t.projectId),
@@ -67,6 +67,7 @@ export async function buildExport(
         t.type,
         t.status,
         t.needsWhere,
+        t.needsStep,
         t.priority,
         t.trackId && names.get(t.trackId),
         t.milestoneId && names.get(t.milestoneId),

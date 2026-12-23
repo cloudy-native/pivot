@@ -29,8 +29,10 @@ What your agents do shows up here, and everywhere else in the app, within a few 
   come, each with a suggested move.
 - **Today** holds a short *Must* and *Stretch* list. Unfinished items carry over: `↻2` means two days late. Press `t` on
   any task to add it.
-- **Needs you** groups the steps only you can do by where they happen: a device, an account, or *Decide*. Tasks waiting
-  for you to check the evidence sit under **Verify**.
+- **Needs you** groups the steps only you can do by where they happen: a device, an account, or *Decide*. Click a
+  choice or **Done my part**, or write a **Reply**. The task goes back to Ready and the next agent session sees your answer.
+  Tasks waiting for you to check the evidence sit under **Verify**.
+- **Stuck in Doing** lists tasks nobody has touched for 3 days.
 
 ## Work through a project
 
@@ -57,7 +59,7 @@ dropped tasks don't appear here.
   <img src="images/task-light.webp" alt="A task open beside the list, with Done-when checks and fields">
 </picture>
 
-The panel holds the status (and *where*, when it needs you), **Done when** checks with their evidence, links to PRs and
+The panel holds the status (and the step and *where*, when it needs you), **Done when** checks with their evidence, links to PRs and
 commits, what blocks what, and the activity: your notes and each agent's *did / found / next* log. `j` and `k` move to the
 next task with the panel open.
 

@@ -34,11 +34,11 @@ const HERO_SPOTS = {
   standup: [0, ".recs"],
   today: [0, ".homegrid > .box:first-child"],
   needs: [12, ".homegrid > .box:last-child > header", ".homegrid .place:last-of-type"],
-  verify: [12, ".homegrid > .box:last-child > h3.sub", ".homegrid > .box:last-child > h3.sub + .tlist"],
+  verify: [12, '.homegrid h3.sub:text-is("Verify")', '.homegrid h3.sub:text-is("Verify") + .tlist'],
   projects: [8, ".pgrid"],
 };
 /** Sizes other than the default window. */
-const VIEWPORTS = { hero: { width: 1060, height: 748 } };
+const VIEWPORTS = { hero: { width: 1060, height: 860 } };
 
 /** name -> steps, returning what to capture (default: the window). */
 const SHOTS = {
@@ -46,7 +46,13 @@ const SHOTS = {
   hero: async (p) => {
     await p.click('.start button:has-text("Hide")');
     await p.click(".navtoggle");
-    await p.waitForTimeout(300);
+    // Two steps fit beside the rest: answer the others, and let their messages go.
+    for (const key of ["TIDE-5", "TIDE-1"]) await p.click(`.homegrid li:has(.key:text-is("${key}")) button:has-text("Done my part")`);
+    await p.waitForSelector(".toast", { state: "detached", timeout: 10000 });
+    await p.evaluate(() => {
+      scrollTo(0, 0);
+      for (const el of document.querySelectorAll("main, main *")) el.scrollTop = 0;
+    });
     const { width, height } = VIEWPORTS.hero;
     const spots = {};
     for (const [name, [pad, ...selectors]] of Object.entries(HERO_SPOTS)) {

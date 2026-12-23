@@ -36,6 +36,10 @@ pub const MIGRATIONS: &[(&str, &str)] = &[
         include_str!("../migrations/0013_changes.sql"),
     ),
     (
+        "0014_handoffs",
+        include_str!("../migrations/0014_handoffs.sql"),
+    ),
+    (
         "0015_sessions",
         include_str!("../migrations/0015_sessions.sql"),
     ),

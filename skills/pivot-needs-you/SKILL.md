@@ -15,7 +15,7 @@ put that group first and offer only that group. Within a group, start with what 
 
 ## 2. Walk the group
 
-For each step, show the task key, the step, and anything that helps them do it fast: the link, the command, the
+For each step, show the task key, the step, its `choices` if it has any, and anything that helps them do it fast: the link, the command, the
 path from `where` for this device. Then ask: **"Done, skip for now, or no longer needed?"**
 
 Accept batch answers ("1 and 3 done, 2 skip").
@@ -24,8 +24,8 @@ Accept batch answers ("1 and 3 done, 2 skip").
 
 | Answer | Call |
 | --- | --- |
-| Done | `log` with `did`: what the human did (and any value they gave you, such as a version number, but never a secret), then `update` `status: "ready"` so an agent can pick it up, or `verify` if that step was the last check |
-| Done, and it was a decision | `log` the decision in `found` so the next agent follows it; add it to project rules with `project_update` if it applies beyond this task (ask first) |
+| Done | `answer` with what the human said (and any value they gave you, such as a version number, but never a secret); the task is Ready for an agent to pick up. If that step was the last check, `verify` it as well |
+| Done, and it was a decision | `answer` with the decision, so the next agent follows it; add it to project rules with `project_update` if it applies beyond this task (ask first) |
 | Skip | nothing |
 | No longer needed | `log` why, then `update` `status: "ready"` or `drop` if the whole task is moot (ask which) |
 

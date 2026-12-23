@@ -582,6 +582,7 @@ async fn mcp_gives_nothing_across_workspaces() {
             ("log", json!({ "task": t, "did": "x" })),
             ("link", json!({ "task": t, "url": "https://example.com" })),
             ("needs_you", json!({ "task": t, "step": "x", "where": "x" })),
+            ("answer", json!({ "task": t, "answer": "x" })),
             ("verify", json!({ "task": t })),
             ("done", json!({ "task": t })),
             ("drop", json!({ "task": t, "reason": "x" })),
