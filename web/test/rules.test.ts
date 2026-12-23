@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { applyIssue, applyStage, liveIssues, needsYouByPlace, projectKey, projectShort, pulse, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
+import { applyIssue, applyStage, liveIssues, needsYouByPlace, projectKey, projectShort, pulse, readyToClose, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
 import { seed } from "../src/data/seed";
 import type { Issue, Project } from "../src/data/types";
 
@@ -12,6 +12,13 @@ describe("Done-when checks", () => {
     const t = task({ doneWhen: [{ text: "loads in Reaper", evidence: null }, { text: "signed", evidence: "notarized" }] });
     expect("next" in applyIssue(t, { status: "done" })).toBe(true);
     expect(unmetChecks(t).map((c) => c.text)).toEqual(["loads in Reaper"]);
+  });
+  test("a task is ready to close once every check has evidence", () => {
+    const met = { text: "signed", evidence: "notarized" };
+    expect(readyToClose(task({ status: "verify", doneWhen: [met] }))).toBe(true);
+    expect(readyToClose(task({ status: "verify", doneWhen: [met, { text: "loads in Reaper", evidence: " " }] }))).toBe(false);
+    expect(readyToClose(task({ status: "verify", doneWhen: [] }))).toBe(false);
+    expect(readyToClose(task({ status: "done", doneWhen: [met] }))).toBe(false);
   });
   test("dropping needs a reason or a successor", () => {
     expect("error" in applyIssue(task(), { status: "dropped" })).toBe(true);

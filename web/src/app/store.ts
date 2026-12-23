@@ -652,6 +652,9 @@ export function answerStep(id: string, answer: string) {
   return updateIssue(id, { status: "ready", answered: { step: i.needsStep ?? "", answer, at: now() } }, { undo: `Answered ${i.key}` });
 }
 
+/** Mark a task done whose checks all have evidence. */
+export const closeTask = (i: Issue) => updateIssue(i.id, { status: "done" }, { undo: `Closed ${i.key}` });
+
 /** Optimistic create; the key is provisional until the repository answers. */
 export function createIssue(input: NewIssue, opts: { undo?: boolean } = {}): Issue | null {
   const project = db.projects[input.projectId];

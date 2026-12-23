@@ -1,12 +1,12 @@
 import { For, Show } from "solid-js";
-import { liveIssues, needsYouByPlace, stuckTasks } from "../data/rules";
+import { liveIssues, needsYouByPlace, readyToClose, stuckTasks } from "../data/rules";
 import type { Issue, PlanItem } from "../data/types";
 import { STAGE_LABEL } from "../data/types";
 import { Icon, ProjBadge, relDay, StagePill, StatusPill, TypeIcon } from "./bits";
 import { DemoNote, DemoOffer } from "./DemoProjects";
 import { GetStarted } from "./GetStarted";
 import { Step } from "./Step";
-import { db, go, home, issues, openIssue, openProject, planToggle, projects, setOverlay, setToday, today } from "./store";
+import { closeTask, db, go, home, issues, openIssue, openProject, planToggle, projects, setOverlay, setToday, today } from "./store";
 
 /**
  * Home: what needs you, today's plan, and the pulse of every live project.
@@ -93,7 +93,7 @@ export function Home() {
           </Show>
           <Show when={verify().length}>
             <h3 class="sub">Verify</h3>
-            <TaskList items={verify()} />
+            <TaskList items={verify()} close />
           </Show>
           <Show when={stuck().length}>
             <h3 class="sub">Stuck in Doing</h3>
@@ -192,7 +192,7 @@ function PlanList(props: { title: string; items: PlanItem[] }) {
   );
 }
 
-export function TaskList(props: { items: Issue[]; showProject?: boolean; steps?: boolean; note?: (i: Issue) => string }) {
+export function TaskList(props: { items: Issue[]; showProject?: boolean; steps?: boolean; close?: boolean; note?: (i: Issue) => string }) {
   return (
     <ul class="tlist">
       <For each={props.items}>
@@ -208,6 +208,11 @@ export function TaskList(props: { items: Issue[]; showProject?: boolean; steps?:
                 <span class="muted small ellipsis pname">{db.projects[i.projectId]?.name}</span>
               </Show>
             </button>
+            <Show when={props.close && readyToClose(i)}>
+              <button class="ghost small" title="Every check has evidence: mark it Done" aria-label={`Close ${i.key}`} onClick={() => closeTask(i)}>
+                Close
+              </button>
+            </Show>
             <Show when={props.steps}>
               <Step issue={i} />
             </Show>
