@@ -94,8 +94,12 @@ the app and every agent get the same answer.
   if you told an agent). Agents see it in `checkin` and `start`; it clears once work starts.
 - **Ready work** has one order everywhere: today's plan, priority, then rank. Tasks with an open blocker are left out and
   counted.
-- **Two agents, one task.** `start` warns if another open session worked on the task in the last 24 hours. It warns rather
-  than refuses, because clients often vanish without ending their session.
+- **Two agents, one task.** `start` claims the task for its session (`issues.claimed_by`, 0017_claims.sql) in the same
+  transaction that moves it to Doing, after locking the row, so of two sessions starting it at once exactly one wins. The
+  other gets an error naming the holder's agent, device and branch. A claim lapses when its session ends or does nothing
+  on the task for an hour (nothing in `changes` for that session and task), because clients often vanish without ending
+  their session. `takeOver: true` replaces a live claim, for when the human says so; the work log records whom it was taken
+  from. Leaving Doing by any path drops the claim (a trigger), and a person moving a task in the app claims nothing.
 
 Pivot doesn't ask GitHub whether a PR was merged. The agent checks with its own access and proposes Verify.
 

@@ -299,8 +299,104 @@ pub async fn update_issue(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Result<
     if !patch.is_object() {
         return Err(bad("patch must be an object"));
     }
+    in_ws!(db, ctx, |tx| update_in(tx, ctx, id, patch))
+}
+
+/// Who holds a task in Doing, when `start` can't have it (0017_claims.sql).
+pub struct Held(pub Value);
+
+/// A task `start_issue` moved to Doing.
+pub struct Started {
+    pub task: Value,
+    /// False without a known session: nothing was claimed.
+    pub claimed: bool,
+    /// The holder it was taken over from, if the claim was live.
+    pub took: Option<Value>,
+}
+
+/// How long a claim lasts with nothing from its session on the task: History calls such a session stopped.
+const CLAIM_QUIET: &str = "1 hour";
+
+/// Move a task to Doing for an agent session, claiming it in the same transaction, so of two sessions starting it at
+/// once exactly one wins. The other gets `Err(Held)` naming the holder, unless the claim is stale (its session ended or
+/// went quiet on this task) or `take_over` is set, when the holder's claim is replaced. Without a known session (a person,
+/// or an agent that didn't check in) nothing is claimed.
+pub async fn start_issue(
+    db: &Db,
+    ctx: Ctx,
+    id: Uuid,
+    take_over: bool,
+) -> Result<std::result::Result<Started, Held>> {
+    let session = ctx.agent.and_then(|a| a.session);
     in_ws!(db, ctx, |tx| async {
-        let saved: Value = json(
+        let mut took = None;
+        // A session id is only the client's word until found in this workspace.
+        let session = match session {
+            Some(sid) => {
+                let known: Value = json(
+                    tx.query(
+                        "SELECT CAST(to_jsonb(EXISTS (SELECT 1 FROM sessions WHERE id = CAST(:sid AS uuid))) AS text)",
+                        &[("sid", p(sid))],
+                    )
+                    .await?,
+                )?;
+                (known == true).then_some(sid)
+            }
+            None => None,
+        };
+        if let Some(sid) = session {
+            // The row lock taken here is held until commit: a second start waits, then sees this claim.
+            let r: Value = json(
+                tx.query(
+                    "WITH h AS (SELECT i.id, i.claimed_by AS prev,
+                         COALESCE(i.status = 'doing' AND i.claimed_by IS NOT NULL AND i.claimed_by <> CAST(:sid AS uuid)
+                          AND EXISTS (SELECT 1 FROM sessions s WHERE s.id = i.claimed_by AND s.ended_at IS NULL)
+                          AND GREATEST(i.claimed_at, (SELECT max(c.at) FROM changes c
+                                 WHERE c.workspace_id = i.workspace_id AND c.issue_id = i.id AND c.session_id = i.claimed_by))
+                              > now() - CAST(:quiet AS interval), false) AS live
+                       FROM issues i WHERE i.id = CAST(:id AS uuid) FOR UPDATE),
+                     u AS (UPDATE issues i SET claimed_by = CAST(:sid AS uuid), claimed_at = now()
+                       FROM h WHERE i.id = h.id AND (NOT h.live OR CAST(:force AS boolean))
+                       RETURNING i.id)
+                     SELECT CAST(COALESCE((SELECT jsonb_build_object(
+                         'claimed', EXISTS (SELECT 1 FROM u),
+                         'live', h.live,
+                         'holder', (SELECT jsonb_build_object('session', s.id, 'agent', s.agent, 'model', s.model,
+                             'branch', s.branch, 'device', s.device, 'startedAt', iso(s.started_at),
+                             'lastActivity', iso(GREATEST(i.claimed_at, (SELECT max(c.at) FROM changes c
+                               WHERE c.workspace_id = i.workspace_id AND c.issue_id = i.id AND c.session_id = s.id))))
+                           FROM issues i JOIN sessions s ON s.id = h.prev WHERE i.id = h.id AND s.id <> CAST(:sid AS uuid)))
+                       FROM h), 'null') AS text)",
+                    &[
+                        ("id", p(id)),
+                        ("sid", p(sid)),
+                        ("force", p(take_over)),
+                        ("quiet", p(CLAIM_QUIET)),
+                    ],
+                )
+                .await?,
+            )?;
+            if r.is_null() {
+                return Err(Error::NotFound);
+            }
+            if r["claimed"] != true {
+                return Ok(Err(Held(r["holder"].clone())));
+            }
+            if r["live"] == true {
+                took = Some(r["holder"].clone());
+            }
+        }
+        let task = update_in(tx, ctx, id, &serde_json::json!({ "status": "doing" })).await?;
+        Ok(Ok(Started {
+            task,
+            claimed: session.is_some(),
+            took,
+        }))
+    })
+}
+
+async fn update_in(tx: &mut dyn Tx, ctx: Ctx, id: Uuid, patch: &Value) -> Result<Value> {
+    let saved: Value = json(
             tx.query(
                 "WITH j AS (SELECT CAST(:patch AS jsonb) AS b)
                  UPDATE issues SET
@@ -333,11 +429,10 @@ pub async fn update_issue(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Result<
             )
             .await?,
         )?;
-        if patch["answered"].is_object() {
-            log_answer(tx, ctx, id, &patch["answered"]).await?;
-        }
-        Ok(saved)
-    })
+    if patch["answered"].is_object() {
+        log_answer(tx, ctx, id, &patch["answered"]).await?;
+    }
+    Ok(saved)
 }
 
 /// Keep the human's answer to a Needs you step with the task: a note if they
