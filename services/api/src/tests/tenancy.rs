@@ -50,7 +50,7 @@ const KEY: &str = "ZSEC";
 
 async fn attack() -> Option<Attack> {
     let mut a = signed_in().await?;
-    let url = std::env::var("RELAY_TEST_PG").unwrap();
+    let url = std::env::var("PIVOT_TEST_PG").unwrap();
     let sealer = jira::seal::Sealer::new("api-test-secret-api-test-secret-api-test").unwrap();
     a.app = router(App {
         db: Db(Arc::new(Pg::new(&url))),

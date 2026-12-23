@@ -353,14 +353,14 @@ async fn setup_projects(
                 &[("id", p(id))],
             )
             .await?;
-        let relay_key = match &existing {
+        let pivot_key = match &existing {
             Some(k) => k.clone(),
             None => pick_key(&jp.key, &taken),
         };
-        taken.push(relay_key.clone());
-        if existing.is_none() && relay_key != jp.key {
+        taken.push(pivot_key.clone());
+        if existing.is_none() && pivot_key != jp.key {
             rep.warn(format!(
-                "Jira project {} becomes Pivot project {relay_key} ({} is taken or not a valid Pivot key)",
+                "Jira project {} becomes Pivot project {pivot_key} ({} is taken or not a valid Pivot key)",
                 jp.key, jp.key
             ));
         }
@@ -368,8 +368,8 @@ async fn setup_projects(
             jira_id: jp.id.clone(),
             jira_key: jp.key.clone(),
             name: jp.name.clone(),
-            relay_key,
-            relay_id: id,
+            pivot_key,
+            pivot_id: id,
             existing: existing.is_some(),
             issues: 0,
         };
@@ -380,7 +380,7 @@ async fn setup_projects(
                  ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, external = EXCLUDED.external",
                 &[
                     ("id", p(id)),
-                    ("key", p(&plan.relay_key)),
+                    ("key", p(&plan.pivot_key)),
                     ("name", p(map::clip(&jp.name, 200).0)),
                     (
                         "external",
@@ -471,7 +471,7 @@ fn sprint_row(run: &Run, plan: &ProjectPlan, s: &Sprint) -> Value {
     };
     json!({
         "id": sprint_id(run, plan, s),
-        "project_id": plan.relay_id,
+        "project_id": plan.pivot_id,
         "name": map::clip(if s.name.is_empty() { "Sprint" } else { &s.name }, 200).0,
         "goal": map::clip(s.goal.as_deref().unwrap_or(""), 2000).0,
         "state": state,
@@ -661,8 +661,8 @@ fn issue_row(
     let number = m.key.rsplit('-').next().unwrap_or("0");
     json!({
         "id": id,
-        "project_id": plan.relay_id,
-        "key": format!("{}-{number}", plan.relay_key),
+        "project_id": plan.pivot_id,
+        "key": format!("{}-{number}", plan.pivot_key),
         "type": m.kind.as_str(),
         "summary": m.summary,
         "description": m.description,
@@ -857,7 +857,7 @@ async fn existing(tx: &mut dyn Tx, run: &Run) -> Result<Existing> {
 // ---------- links ----------
 
 async fn links(db: &Db, run: &Run, rep: &mut Report) -> Result<()> {
-    let projects = json!(rep.projects.iter().map(|p| p.relay_id).collect::<Vec<_>>());
+    let projects = json!(rep.projects.iter().map(|p| p.pivot_id).collect::<Vec<_>>());
     let params = [("site", p(&run.site)), ("projects", p(&projects))];
     let mut tx = db.begin_bulk(run.ws).await?;
     let r = async {

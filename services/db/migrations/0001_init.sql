@@ -1,5 +1,5 @@
 -- Core issue model. Every row carries workspace_id; row-level security keeps
--- request traffic (role relay_app) inside the workspace named by the
+-- request traffic (role pivot_app) inside the workspace named by the
 -- transaction-local setting app.ws. Composite foreign keys keep references
 -- inside one workspace too.
 --
@@ -139,15 +139,15 @@ $$;
 -- migrations, sign-up provisioning and demo seeding.
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'relay_app') THEN
-    CREATE ROLE relay_app NOLOGIN;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pivot_app') THEN
+    CREATE ROLE pivot_app NOLOGIN;
   END IF;
 END
 $$;
-GRANT relay_app TO CURRENT_USER;
-GRANT USAGE ON SCHEMA public TO relay_app;
-GRANT SELECT ON workspaces TO relay_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON members, projects, sprints, issues, comments TO relay_app;
+GRANT pivot_app TO CURRENT_USER;
+GRANT USAGE ON SCHEMA public TO pivot_app;
+GRANT SELECT ON workspaces TO pivot_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON members, projects, sprints, issues, comments TO pivot_app;
 
 ALTER TABLE workspaces ENABLE ROW LEVEL SECURITY;
 CREATE POLICY ws ON workspaces USING (id = app_ws());

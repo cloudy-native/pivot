@@ -13,7 +13,7 @@ CREATE TABLE issue_trash (
   PRIMARY KEY (workspace_id, issue_id),
   FOREIGN KEY (workspace_id, project_id) REFERENCES projects (workspace_id, id) ON DELETE CASCADE
 );
-GRANT SELECT, INSERT, UPDATE, DELETE ON issue_trash TO relay_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON issue_trash TO pivot_app;
 ALTER TABLE issue_trash ENABLE ROW LEVEL SECURITY;
 CREATE POLICY ws ON issue_trash USING (workspace_id = app_ws()) WITH CHECK (workspace_id = app_ws());
 

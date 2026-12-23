@@ -3,6 +3,17 @@ import { RetentionDays } from "aws-cdk-lib/aws-logs";
 
 type Env = Record<string, string | undefined>;
 
+/** Fixed when the cluster is created: a different value makes CloudFormation replace it with an empty one. */
+export interface DbNames {
+  name: string;
+  admin: string;
+}
+
+/** The names a live stack's database has, which scripts/app.sh looks up, or those of a new one. */
+export function dbNames(env: Env = process.env): DbNames {
+  return { name: env.PIVOT_DB_NAME || "pivot", admin: env.PIVOT_DB_ADMIN || "pivot_admin" };
+}
+
 /** One configuration for every deployment: a copy to try things on is the same app under another stack name. */
 export interface AppConfig {
   /** The stack's name in lower case: prefixes the names AWS wants unique per region or account. */
@@ -16,7 +27,7 @@ export interface AppConfig {
    * Aurora Serverless v2: 0 ACU min pauses compute when idle (~15 s resume).
    * backupDays: automated snapshots and point-in-time restore (35 is the max).
    */
-  db: { maxAcu: number; autoPause: Duration; backupDays: number };
+  db: { maxAcu: number; autoPause: Duration; backupDays: number } & DbNames;
   /** Nightly JSON exports: days kept, and days a replaced or deleted version is kept. */
   exports: { keepDays: number; noncurrentDays: number };
 }
@@ -43,7 +54,7 @@ export function appDomain(env: Env = process.env): string | undefined {
   return domain;
 }
 
-export function appConfig(stack: string): AppConfig {
+export function appConfig(stack: string, env: Env = process.env): AppConfig {
   return {
     name: stack.toLowerCase(),
     logRetention: RetentionDays.THREE_MONTHS,
@@ -51,7 +62,7 @@ export function appConfig(stack: string): AppConfig {
     apiMemoryMb: 512,
     // Long enough to wait out a database resume for agents (mcp.rs); API Gateway gives up at 30.
     apiTimeout: Duration.seconds(29),
-    db: { maxAcu: 4, autoPause: Duration.minutes(30), backupDays: 35 },
+    db: { maxAcu: 4, autoPause: Duration.minutes(30), backupDays: 35, ...dbNames(env) },
     exports: { keepDays: 365, noncurrentDays: 30 },
   };
 }

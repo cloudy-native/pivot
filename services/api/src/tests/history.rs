@@ -345,7 +345,7 @@ async fn times_are_read_as_people_say_them() {
     let Some(_) = signed_in_empty().await else {
         return;
     };
-    let url = std::env::var("RELAY_TEST_PG").unwrap();
+    let url = std::env::var("PIVOT_TEST_PG").unwrap();
     let db = Db(Arc::new(Pg::new(&url)));
     for tz in ["Asia/Bangkok", "America/Los_Angeles", "UTC"] {
         let wrong = db

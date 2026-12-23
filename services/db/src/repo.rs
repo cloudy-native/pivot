@@ -544,7 +544,7 @@ mod tests {
     fn names_from_email() {
         let who = Identity {
             sub: "s".into(),
-            email: "jane.doe+relay@example.com".into(),
+            email: "jane.doe+pivot@example.com".into(),
             email_verified: true,
         };
         assert_eq!(who.display_name(), "Jane Doe");

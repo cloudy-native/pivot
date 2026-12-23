@@ -1,6 +1,6 @@
 //! Tenancy guarantees, checked against the live schema so that a new table,
 //! foreign key or function can't quietly weaken them. Runs on its own
-//! database next to `RELAY_TEST_PG` (skipped without it).
+//! database next to `PIVOT_TEST_PG` (skipped without it).
 #![cfg(feature = "pg")]
 
 use db::{Db, Error, json, p, pg::Pg, repo};
@@ -20,9 +20,9 @@ struct Env {
 
 /// Two workspaces with the demo projects, each with at least one row in every table.
 async fn env() -> Option<Env> {
-    let url = std::env::var("RELAY_TEST_PG").ok()?;
+    let url = std::env::var("PIVOT_TEST_PG").ok()?;
     let name = format!(
-        "relay_tenancy_{}",
+        "pivot_tenancy_{}",
         &Uuid::new_v4().simple().to_string()[..8]
     );
     db::Backend::query(&Pg::new(&url), &format!("CREATE DATABASE {name}"), &[])
@@ -170,11 +170,11 @@ async fn schema_confines_every_table() {
             "SELECT CAST(json_build_object(
                'views', (SELECT count(*) FROM pg_class WHERE relnamespace = CAST('public' AS regnamespace) AND relkind IN ('v', 'm')),
                'definers', (SELECT count(*) FROM pg_proc WHERE pronamespace = CAST('public' AS regnamespace) AND prosecdef),
-               'role', (SELECT json_build_array(rolsuper, rolbypassrls, rolcanlogin) FROM pg_roles WHERE rolname = 'relay_app'),
-               'owns', (SELECT count(*) FROM pg_class c JOIN pg_roles r ON r.oid = c.relowner WHERE r.rolname = 'relay_app'),
-               'memberOf', (SELECT count(*) FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member WHERE r.rolname = 'relay_app'),
-               'writesWorkspaces', has_table_privilege('relay_app', 'workspaces', 'INSERT, UPDATE, DELETE, TRUNCATE'),
-               'readsMigrations', has_table_privilege('relay_app', 'schema_migrations', 'SELECT')) AS text)",
+               'role', (SELECT json_build_array(rolsuper, rolbypassrls, rolcanlogin) FROM pg_roles WHERE rolname = 'pivot_app'),
+               'owns', (SELECT count(*) FROM pg_class c JOIN pg_roles r ON r.oid = c.relowner WHERE r.rolname = 'pivot_app'),
+               'memberOf', (SELECT count(*) FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member WHERE r.rolname = 'pivot_app'),
+               'writesWorkspaces', has_table_privilege('pivot_app', 'workspaces', 'INSERT, UPDATE, DELETE, TRUNCATE'),
+               'readsMigrations', has_table_privilege('pivot_app', 'schema_migrations', 'SELECT')) AS text)",
         )
         .await;
     assert_eq!(
@@ -267,7 +267,7 @@ async fn rows_never_cross_workspaces() {
 
         // No workspace set: nothing, not everything.
         let mut tx = e.db.begin_admin().await.unwrap();
-        tx.query("SELECT set_config('role', 'relay_app', true)", &[])
+        tx.query("SELECT set_config('role', 'pivot_app', true)", &[])
             .await
             .unwrap();
         let n = tx

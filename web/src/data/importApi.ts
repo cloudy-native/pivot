@@ -26,7 +26,7 @@ export interface Mapping {
 }
 
 export interface ImportReport {
-  projects: { jiraKey: string; name: string; relayKey: string; relayId: string; existing: boolean; issues: number }[];
+  projects: { jiraKey: string; name: string; pivotKey: string; pivotId: string; existing: boolean; issues: number }[];
   issues: number;
   kinds: Record<string, number>;
   comments: number;
@@ -57,7 +57,7 @@ export interface ImportReport {
 export function soleProject(r: Partial<ImportReport>): { id: string; key: string } | undefined {
   const [p, ...rest] = r.projects ?? [];
   if (!p || rest.length || r.kinds?.epic) return undefined;
-  return { id: p.relayId, key: r.rekey?.find((x) => x.id === p.relayId)?.key ?? p.relayKey };
+  return { id: p.pivotId, key: r.rekey?.find((x) => x.id === p.pivotId)?.key ?? p.pivotKey };
 }
 
 export interface RekeyProject {

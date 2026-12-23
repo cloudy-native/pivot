@@ -1,5 +1,5 @@
 //! Export, damage, restore, export again: the two exports must match.
-//! Runs on a fresh database next to `RELAY_TEST_PG` (restore truncates every
+//! Runs on a fresh database next to `PIVOT_TEST_PG` (restore truncates every
 //! table, so it must not share the API tests' database). Skipped without it.
 #![cfg(feature = "pg")]
 
@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 /// Create `<db>_backup_<rand>` beside the test database; returns its URL.
 async fn fresh_db(url: &str) -> Option<(String, String)> {
-    let name = format!("relay_backup_{}", &Uuid::new_v4().simple().to_string()[..8]);
+    let name = format!("pivot_backup_{}", &Uuid::new_v4().simple().to_string()[..8]);
     let admin = Pg::new(url);
     db::Backend::query(&admin, &format!("CREATE DATABASE {name}"), &[])
         .await
@@ -20,7 +20,7 @@ async fn fresh_db(url: &str) -> Option<(String, String)> {
 
 #[tokio::test(flavor = "current_thread")]
 async fn export_restore_round_trip() {
-    let Ok(url) = std::env::var("RELAY_TEST_PG") else {
+    let Ok(url) = std::env::var("PIVOT_TEST_PG") else {
         return;
     };
     let (test_url, name) = fresh_db(&url).await.unwrap();
@@ -78,7 +78,7 @@ async fn export_restore_round_trip() {
 /// account after the operator releases it (a restore into a fresh stack).
 #[tokio::test(flavor = "current_thread")]
 async fn each_account_owns_one_workspace() {
-    let Ok(url) = std::env::var("RELAY_TEST_PG") else {
+    let Ok(url) = std::env::var("PIVOT_TEST_PG") else {
         return;
     };
     let (test_url, name) = fresh_db(&url).await.unwrap();

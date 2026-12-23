@@ -32,10 +32,9 @@ describe("infra/.env", () => {
     assert.deepEqual(load("PIVOT_REGION=us-east-1\nPIVOT_DOMAIN=pivot.example.com\n", { PIVOT_DOMAIN: "none" }), ["us-east-1", "none"]);
   });
 
-  it("still takes the region under its old name", () => {
-    assert.deepEqual(load("RELAY_REGION=ap-southeast-7\n"), ["ap-southeast-7", "unset"]);
-    assert.deepEqual(load("PIVOT_REGION=us-east-1\n", { RELAY_REGION: "eu-west-1" }), ["eu-west-1", "unset"]);
-    assert.deepEqual(load("RELAY_REGION=us-east-1\n", { PIVOT_REGION: "eu-west-1" }), ["eu-west-1", "unset"]);
+  it("stops at a region under another name, which would deploy to the default region", () => {
+    assert.throws(() => load("OLD_REGION=ap-southeast-7\n"), /OLD_REGION is not a setting/);
+    assert.deepEqual(load("AWS_REGION=eu-west-1\nPIVOT_REGION=us-east-1\n"), ["us-east-1", "unset"]);
   });
 
   it("is loaded by every script that reads settings", () => {

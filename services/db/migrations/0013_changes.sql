@@ -39,7 +39,7 @@ CREATE INDEX changes_project ON changes (workspace_id, project_id, at DESC);
 CREATE INDEX changes_issue ON changes (workspace_id, issue_id, at DESC);
 
 -- Append only: requests can add and read, never edit or remove.
-GRANT SELECT, INSERT ON changes TO relay_app;
+GRANT SELECT, INSERT ON changes TO pivot_app;
 ALTER TABLE changes ENABLE ROW LEVEL SECURITY;
 CREATE POLICY ws ON changes USING (workspace_id = app_ws()) WITH CHECK (workspace_id = app_ws());
 

@@ -71,6 +71,8 @@ export class PivotStack extends Stack {
     this.live = new Live(this, "Live", { cfg, codeDir: props.liveCodeDir });
     this.live.connect(this.api.handler);
     this.live.connect(this.importer.handler);
+    // New code never meets an old schema.
+    this.db.migrate.executeBefore(this.api.handler, this.importer.handler);
     this.worker = new Worker(this, "Worker", {
       cfg,
       codeDir: props.workerCodeDir,
