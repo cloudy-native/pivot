@@ -11,7 +11,7 @@ at a time.
 ## 1. Load and group
 
 Call `standup` and take `needsYou`. Group by `where`. If the human said where they are ("I'm on the Windows laptop"),
-put that group first and offer only that group.
+put that group first and offer only that group. Within a group, start with what has waited longest (`since`).
 
 ## 2. Walk the group
 

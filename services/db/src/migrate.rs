@@ -40,6 +40,10 @@ pub const MIGRATIONS: &[(&str, &str)] = &[
         include_str!("../migrations/0014_handoffs.sql"),
     ),
     ("0015_notify", include_str!("../migrations/0015_notify.sql")),
+    (
+        "0015_sessions",
+        include_str!("../migrations/0015_sessions.sql"),
+    ),
 ];
 
 /// Apply pending migrations; returns the versions applied.

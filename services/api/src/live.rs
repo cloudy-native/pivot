@@ -62,10 +62,15 @@ fn failed(e: ::live::Error) -> ApiError {
 /// After a successful write over REST, tell the workspace's other tabs. MCP does its own (mcp.rs).
 pub async fn announce(State(app): State<App>, req: Request, next: Next) -> Response {
     let path = req.uri().path();
-    let write = req.method() != Method::GET
-        && path.starts_with("/api/")
-        && path != "/api/live"
-        && !path.starts_with("/api/push");
+    // None of these is a change anyone else would see.
+    let quiet = [
+        "/api/live",
+        "/api/history/seen",
+        "/api/push",
+        "/api/push/test",
+    ]
+    .contains(&path);
+    let write = req.method() != Method::GET && path.starts_with("/api/") && !quiet;
     let who = identity(req.extensions()).filter(|_| write);
     let tab = req
         .headers()

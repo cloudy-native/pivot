@@ -285,7 +285,13 @@ async fn an_agent_can_ask_what_changed() {
     assert_eq!(task["created"], true, "{r}");
     assert_eq!(task["status"]["to"], "done", "{r}");
     assert_eq!(task["by"], json!(["test 1"]), "the agent's own name");
-    assert!(task["log"].to_string().contains("red seal"), "{r}");
+    assert!(
+        task["log"].is_null(),
+        "said once, in the session that wrote it: {r}"
+    );
+    let did = &r["sessions"][0]["tasks"][0];
+    assert_eq!(did["key"], key.as_str(), "{r}");
+    assert!(did["log"].to_string().contains("red seal"), "{r}");
     assert_eq!(r["totals"]["done"], 1);
     assert!(
         !r["tasks"].to_string().contains("Old idea"),
@@ -432,4 +438,278 @@ async fn everything_can_be_exported() {
     assert_eq!(v["items"], json!([]));
     let (s, v) = c.call("GET", "/api/export?part=api_tokens", None).await;
     assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+}
+
+/// Another connection by an agent: its session id.
+async fn connect(c: &Client, token: &str, name: &str, version: &str) -> String {
+    let req = Request::builder()
+        .method("POST")
+        .uri("/mcp")
+        .header("authorization", format!("Bearer {token}"))
+        .header("content-type", "application/json")
+        .body(Body::from(
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+                "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": name, "version": version } } })
+            .to_string(),
+        ))
+        .unwrap();
+    let res = c.app.clone().oneshot(req).await.unwrap();
+    res.headers()["mcp-session-id"].to_str().unwrap().to_owned()
+}
+
+/// Move a session and all it did into the past.
+async fn age(sid: &str, hours: i32) {
+    let db = Db(Arc::new(Pg::new(&std::env::var("RELAY_TEST_PG").unwrap())));
+    for sql in [
+        "WITH x AS (UPDATE sessions SET started_at = started_at - CAST(:h AS integer) * interval '1 hour',
+           ended_at = ended_at - CAST(:h AS integer) * interval '1 hour' WHERE id = CAST(:s AS uuid) RETURNING 1)
+         SELECT CAST(count(*) AS text) FROM x",
+        "WITH x AS (UPDATE changes SET at = at - CAST(:h AS integer) * interval '1 hour'
+           WHERE session_id = CAST(:s AS uuid) RETURNING 1) SELECT CAST(count(*) AS text) FROM x",
+    ] {
+        db.query(
+            sql,
+            &[("h", Some(hours.to_string())), ("s", Some(sid.to_owned()))],
+        )
+        .await
+        .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn sessions_tell_what_they_did() {
+    let Some((c, token, idle)) = mcp_client().await else {
+        return;
+    };
+    let call = |sid: &str, name: &'static str, args: Value| {
+        let (app, token, sid) = (c.app.clone(), token.clone(), sid.to_owned());
+        async move {
+            let (err, r) = tool(&app, &token, &sid, name, args).await;
+            assert!(!err, "{name}: {r}");
+            r
+        }
+    };
+    let get = |path: String| {
+        let c = &c;
+        async move {
+            let (s, v) = c.call("GET", &path, None).await;
+            assert_eq!(s, StatusCode::OK, "{path}: {v}");
+            v
+        }
+    };
+    ok(&c, "DELETE", "/api/demo", None).await;
+    let p = made(&c, "/api/projects", json!({ "name": "Hull", "key": "HU" })).await;
+    let q = made(&c, "/api/projects", json!({ "name": "Mast", "key": "MA" })).await;
+    let task =
+        |text: &'static str, project: &'static str| json!({ "text": text, "project": project });
+
+    // One that wrapped up, five hours ago.
+    let first = connect(&c, &token, "claude-code", "2.1.357-ccs.sha.0a1b2c").await;
+    call(&first, "checkin", json!({ "project": "HU" })).await;
+    let a = call(&first, "capture", task("Seal the pump", "HU")).await["key"].clone();
+    call(
+        &first,
+        "log",
+        json!({ "task": a, "did": "Tried the red seal" }),
+    )
+    .await;
+    call(&first, "done", json!({ "task": a })).await;
+    call(
+        &first,
+        "artifact",
+        json!({ "task": a, "name": "rc1", "location": "s3://b/rc1", "kind": "build" }),
+    )
+    .await;
+    call(
+        &first,
+        "artifact",
+        json!({ "task": a, "name": "Notes", "location": "notes.md", "kind": "doc" }),
+    )
+    .await;
+    call(&first, "wrap_up", json!({ "summary": "Pump sealed" })).await;
+    age(&first, 5).await;
+    // One that went quiet three hours ago, waiting for the person.
+    let quiet = connect(&c, &token, "claude-code", "2.1.357").await;
+    call(&quiet, "checkin", json!({ "project": "HU" })).await;
+    let b = call(&quiet, "capture", task("Pick a colour", "HU")).await["key"].clone();
+    call(
+        &quiet,
+        "needs_you",
+        json!({ "task": b, "step": "Red or blue?", "where": "Decide" }),
+    )
+    .await;
+    age(&quiet, 3).await;
+    // One still going, on another project, and one that only connected.
+    let going = connect(&c, &token, "some-robot", "7").await;
+    call(&going, "checkin", json!({ "project": "MA" })).await;
+    let m = call(&going, "capture", task("Step the mast", "MA")).await["key"].clone();
+
+    // One call answers "what did each session do?".
+    let r = call(&going, "changes", json!({ "since": "yesterday" })).await;
+    let told: Vec<_> = r["sessions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| {
+            (
+                s["agent"].as_str().unwrap(),
+                s["project"].as_str().unwrap(),
+                s["state"].as_str().unwrap(),
+                &s["tasks"][0]["key"],
+            )
+        })
+        .collect();
+    assert_eq!(
+        told,
+        [
+            ("some-robot 7", "MA", "running", &m),
+            ("Claude Code", "HU", "stopped", &b),
+            ("Claude Code", "HU", "wrapped", &a),
+        ],
+        "{r}"
+    );
+    assert_eq!(r["sessions"][2]["summary"], "Pump sealed");
+    assert_eq!(
+        r["sessions"][2]["other"].as_array().unwrap().len(),
+        2,
+        "{r}"
+    );
+    assert!(!r.to_string().contains(&idle), "it did nothing");
+    let w = &r["waits"][0];
+    assert_eq!((&w["key"], &w["until"]), (&b, &Value::Null), "{r}");
+
+    // Page by page, the same sessions and no repeats.
+    let one = call(
+        &going,
+        "changes",
+        json!({ "since": "yesterday", "limit": 1 }),
+    )
+    .await;
+    let two = call(
+        &going,
+        "changes",
+        json!({ "since": "yesterday", "limit": 1, "before": one["next"] }),
+    )
+    .await;
+    let three = call(
+        &going,
+        "changes",
+        json!({ "since": "yesterday", "limit": 1, "before": two["next"] }),
+    )
+    .await;
+    let paged: Vec<_> = [&one, &two, &three]
+        .iter()
+        .map(|r| &r["sessions"][0]["tasks"][0]["key"])
+        .collect();
+    assert_eq!(paged, [&m, &b, &a]);
+    assert!(three["next"].is_null() && two["tasks"].is_null(), "{two}");
+
+    // By whom, and what kind.
+    let count = |r: &Value, k: &str| r[k].as_array().unwrap().len();
+    let r = call(&going, "changes", json!({ "by": "claude code" })).await;
+    assert_eq!((count(&r, "sessions"), count(&r, "tasks")), (2, 2), "{r}");
+    let r = call(&going, "changes", json!({ "by": "human" })).await;
+    assert_eq!((count(&r, "sessions"), count(&r, "tasks")), (0, 0), "{r}");
+    assert!(r["other"].to_string().contains("Mast"), "{r}");
+    let r = call(&going, "changes", json!({ "kind": "builds" })).await;
+    assert_eq!((count(&r, "sessions"), count(&r, "other")), (1, 0), "{r}");
+    assert_eq!(r["sessions"][0]["other"][0]["title"], "rc1");
+    assert_eq!(r["totals"]["other"], 1);
+    let (err, r) = tool(
+        &c.app,
+        &token,
+        &going,
+        "changes",
+        json!({ "kind": "nonsense" }),
+    )
+    .await;
+    assert!(err && r.to_string().contains("finished"), "{r}");
+
+    // Each number in the summary is what its filter finds.
+    let v = get("/api/history".into()).await;
+    let s = &v["summary"];
+    assert_eq!(v["lastLooked"], Value::Null);
+    assert_eq!(
+        (&s["finished"], &s["builds"], &s["stopped"]),
+        (&json!(1), &json!(1), &json!(1)),
+        "{s}"
+    );
+    for (kind, sid) in [
+        ("finished", &first),
+        ("builds", &first),
+        ("stopped", &quiet),
+        ("waiting", &quiet),
+    ] {
+        let since = s["since"].as_str().unwrap();
+        let f = get(format!("/api/history?kind={kind}&since={since}")).await;
+        assert_eq!(
+            (count(&f, "items"), &f["items"][0]["id"]),
+            (1, &json!(sid)),
+            "{kind}: {f}"
+        );
+    }
+    // The person's own doings stand between the sessions, one run for each project.
+    let mine: Vec<_> = v["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|i| i["type"] == "human")
+        .collect();
+    let on = |id: &String| mine.iter().any(|i| i["projectId"] == id.as_str());
+    assert!(on(&p) && on(&q), "{v}");
+
+    // Standup says since when, and so does the wait once it is over.
+    let since = |v: &Value| {
+        v["needsYou"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|n| n["key"] == b)
+            .unwrap()["since"]
+            .clone()
+    };
+    let r = call(&going, "standup", json!({})).await;
+    assert!(
+        r["needsYou"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|n| n["since"].is_string()),
+        "{r}"
+    );
+    assert_eq!(since(&r), w["since"]);
+    call(&going, "done", json!({ "task": b })).await;
+    let r = call(&going, "changes", json!({ "project": "HU" })).await;
+    assert_eq!(r["waits"][0]["since"], w["since"], "{r}");
+    assert!(r["waits"][0]["until"].is_string(), "{r}");
+
+    // "Last looked" is the visit before this one, and coming straight back is the same visit.
+    let r = call(&going, "changes", json!({ "since": "last looked" })).await;
+    assert!(
+        r["note"]
+            .as_str()
+            .unwrap()
+            .contains("hasn't opened History"),
+        "{r}"
+    );
+    ok(&c, "POST", "/api/history/seen", None).await;
+    ok(&c, "POST", "/api/history/seen", None).await;
+    assert_eq!(get("/api/history".into()).await["lastLooked"], Value::Null);
+    let db = Db(Arc::new(Pg::new(&std::env::var("RELAY_TEST_PG").unwrap())));
+    db.query(
+        "WITH x AS (UPDATE members SET history_open_at = now() - interval '4 hours'
+           WHERE workspace_id = (SELECT workspace_id FROM projects WHERE id = CAST(:p AS uuid)) RETURNING 1)
+         SELECT CAST(count(*) AS text) FROM x",
+        &[("p", Some(p.clone()))],
+    )
+    .await
+    .unwrap();
+    let before = get("/api/history".into()).await["lastLooked"].clone();
+    assert!(before.is_string());
+    ok(&c, "POST", "/api/history/seen", None).await;
+    let v = get("/api/history".into()).await;
+    assert_eq!(v["lastLooked"], before);
+    assert_eq!(v["summary"]["builds"], 0, "that was before: {v}");
+    let r = call(&going, "changes", json!({ "since": "since I last looked" })).await;
+    assert_eq!((&r["since"], count(&r, "sessions")), (&before, 2), "{r}");
 }
