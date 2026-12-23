@@ -236,7 +236,13 @@ async fn rows_never_cross_workspaces() {
                 format!("DELETE FROM {t} WHERE {col} = CAST(:a AS uuid)"),
                 format!("UPDATE {t} SET {col} = {col} WHERE {col} = CAST(:a AS uuid)"),
             ] {
-                assert_eq!(as_b(sql).await.unwrap(), 0, "{t}");
+                let r = as_b(sql).await;
+                // The history can't be edited or removed at all, not even one's own.
+                if t == "changes" {
+                    refused(r, "append only");
+                } else {
+                    assert_eq!(r.unwrap(), 0, "{t}");
+                }
             }
             refused(
                 as_b(format!("UPDATE {t} SET {col} = CAST(:a AS uuid)")).await,

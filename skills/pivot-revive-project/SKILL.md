@@ -10,7 +10,8 @@ description: Catch the human up on a paused, abandoned or retired Pivot project 
 1. Resolve the project from `projects`.
 2. `checkin` with `project` set and `ephemeral: true`: brief, rules, stage note, places, tracks, milestones.
 3. `search` with the project and `status: ["ready", "later", "needs_you", "verify"]` for open work.
-4. `get` the most recently dropped or logged tasks to find where it stopped.
+4. `changes` with the project and a `since` a week or two before it was shelved, to find where it stopped. If the history
+   doesn't go back that far, `get` the most recently dropped or logged tasks.
 5. `where` with this device's name, to say if the work is reachable from here.
 
 ## 2. Brief the human

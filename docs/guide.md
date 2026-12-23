@@ -72,7 +72,8 @@ A task with Done-when checks closes cleanly once each has evidence: a link, a te
 first. *Don't ask again* applies to that project; turn it back on in its **Project** tab.
 
 Dropping a task asks why, or which task replaces it. Deleting is for mistakes: undo (⌘Z) brings the task back whole,
-with its notes, work log, links, blocks and place on Today. Pivot keeps a deleted task for 30 days for this.
+with its notes, work log, links, blocks and place on Today. Pivot keeps a deleted task for 30 days for this, and its
+[history](#see-what-changed) for good.
 
 ## Tell agents what they need to know
 
@@ -87,6 +88,28 @@ past agent sessions.
 
 **Settings → How you work** holds what's true for every project: your priorities, your work style ("small PRs, ask before
 touching CI") and an optional persona. Agents get all three from `checkin` and `standup`.
+
+## See what changed
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/history-dark.webp">
+  <img src="images/history-light.webp" alt="The History tab: changes by Claude Code and by you, under the day they happened">
+</picture>
+
+A project's **History** tab lists every change under its day: who made it (you, or which agent), and what it was before.
+**History** in the sidebar (`g y`) shows all projects together, and a task's own history folds out at the end of its panel.
+Or ask an agent: "what changed on this project since Monday?"
+
+- History starts when your Pivot is updated to a version that has it. Earlier changes weren't recorded.
+- Nobody can edit it. It stays after a task or project is deleted, including the text that was in it, so don't put secrets
+  in a task.
+- An import from Jira is one line. Reordering and Today aren't recorded.
+
+## Take your data with you
+
+**Export** is in a project's **Project** tab, and in **Settings** for everything. JSON holds it all: projects, tasks, notes,
+links, places, artifacts, sessions and history. CSV gives you the tasks, or the history, for a spreadsheet. The file is made in
+your browser. Agent tokens and Jira credentials are never in it.
 
 ## Shelve and revive
 

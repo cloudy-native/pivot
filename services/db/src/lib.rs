@@ -13,6 +13,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 pub mod backup;
+pub mod changes;
 mod data_api;
 pub mod migrate;
 pub mod oauth;
@@ -24,6 +25,7 @@ pub mod seed;
 pub mod sqlsplit;
 
 pub use data_api::DataApi;
+use repo::{Agent, Ctx};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -145,13 +147,56 @@ impl Db {
         self.0.begin().await
     }
 
-    /// Transaction confined to one workspace by row-level security.
+    /// Transaction confined to one workspace by row-level security. What it
+    /// changes is recorded in the history as done by the system; use
+    /// `begin_as` where someone is asking.
     pub async fn begin_ws(&self, ws: Uuid) -> Result<Box<dyn Tx>> {
+        self.confined(ws, None, "system", None).await
+    }
+
+    /// `begin_ws` for a caller, whose name goes on the history of what it changes.
+    pub async fn begin_as(&self, ctx: Ctx) -> Result<Box<dyn Tx>> {
+        let via = match ctx.agent {
+            Some(_) => "agent",
+            None => "app",
+        };
+        self.confined(ctx.ws, Some(ctx.me), via, ctx.agent).await
+    }
+
+    /// `begin_ws` for an import's bulk writes: they stay out of the history,
+    /// which gets one entry for the whole import (`changes::imported`).
+    pub async fn begin_bulk(&self, ws: Uuid) -> Result<Box<dyn Tx>> {
+        let mut tx = self.confined(ws, None, "import", None).await?;
+        match changes::pause(&mut *tx).await {
+            Ok(()) => Ok(tx),
+            Err(e) => {
+                let _ = tx.rollback().await;
+                Err(e)
+            }
+        }
+    }
+
+    async fn confined(
+        &self,
+        ws: Uuid,
+        me: Option<Uuid>,
+        via: &str,
+        agent: Option<Agent>,
+    ) -> Result<Box<dyn Tx>> {
         let mut tx = self.0.begin().await?;
+        let id = |u: Option<Uuid>| p(u.map(|u| u.to_string()).unwrap_or_default());
         let set = tx
             .query(
-                "SELECT set_config('role', 'relay_app', true) || set_config('app.ws', :ws, true)",
-                &[("ws", p(ws))],
+                "SELECT set_config('role', 'relay_app', true) || set_config('app.ws', :ws, true)
+                   || set_config('app.me', :me, true) || set_config('app.via', :via, true)
+                   || set_config('app.token', :token, true) || set_config('app.session', :session, true)",
+                &[
+                    ("ws", p(ws)),
+                    ("me", id(me)),
+                    ("via", p(via)),
+                    ("token", id(agent.map(|a| a.token))),
+                    ("session", id(agent.and_then(|a| a.session))),
+                ],
             )
             .await;
         match set {

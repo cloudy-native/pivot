@@ -1,7 +1,7 @@
 import type { Repository } from "./repo";
 import { applyIssue, applyStage, PROJECT_COLORS, projectKey, projectShort, refKind, SHORT_RE, todayIn, withBadges } from "./rules";
 import { seed } from "./seed";
-import type { Artifact, Comment, DayPlan, Issue, IssueDetail, Milestone, Place, PlanItem, Project, Ref, Session, Track, User } from "./types";
+import type { Artifact, Comment, DayPlan, ExportPart, Issue, IssueDetail, Milestone, Place, PlanItem, Project, Ref, Session, Track, User } from "./types";
 
 /**
  * IndexedDB-backed Repository: the offline demo. Seeds itself on first run
@@ -453,6 +453,35 @@ export function createIdbRepository(): Repository {
     },
 
     tokens: null,
+    history: null,
+
+    exportPart: (part, project) =>
+      tx(STORES, "readonly", async (s) => {
+        const issues = await all<Issue>(s.issues);
+        const mine = new Set(issues.filter((i) => !project || i.projectId === project).map((i) => i.id));
+        const owned = async (n: StoreName) => (await all<{ projectId: string | null }>(s[n])).filter((x) => !project || x.projectId === project);
+        const onTask = async (n: StoreName) => (await all<{ issueId: string }>(s[n])).filter((x) => mine.has(x.issueId));
+        const read: Record<ExportPart, () => Promise<unknown[]>> = {
+          projects: async () => (await all<Project>(s.projects)).filter((p) => !project || p.id === project),
+          tracks: () => owned("tracks"),
+          milestones: () => owned("milestones"),
+          tasks: async () => {
+            const links = await all<Link>(s.links);
+            const key = new Map(issues.map((i) => [i.id, i.key]));
+            return issues
+              .filter((i) => mine.has(i.id))
+              .map((i) => ({ ...i, blockedBy: links.filter((l) => l.to === i.id && key.has(l.from)).map((l) => key.get(l.from)!).sort() }));
+          },
+          notes: () => onTask("comments"),
+          links: () => onTask("refs"),
+          places: () => owned("places"),
+          artifacts: () => owned("artifacts"),
+          sessions: () => owned("sessions"),
+          history: async () => [],
+        };
+        return { items: await read[part](), next: null };
+      }),
+
     async addDemo() {
       const any = await tx(["projects"], "readonly", (s) => all<Project>(s.projects));
       if (any.length) fail("Demo projects can only be added while there are no projects");

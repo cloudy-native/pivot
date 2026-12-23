@@ -426,6 +426,11 @@ async fn rest_gives_nothing_across_workspaces() {
 
     // Allowed to succeed, because they say nothing: lists come back empty
     // and deletes find nothing.
+    let history = [
+        format!("/api/changes?project={}", id("project")),
+        format!("/api/changes?issue={}", id("issue")),
+        format!("/api/changes?issue={}", id("trashed")),
+    ];
     let quiet: Vec<(&str, &str, Vec<String>, Option<Value>)> = vec![
         ("GET", "/api/issues/{id}/comments", vec![id("issue")], None),
         (
@@ -447,6 +452,10 @@ async fn rest_gives_nothing_across_workspaces() {
         ("GET", "/api/today", vec![], None),
         ("GET", "/api/tokens", vec![], None),
         ("GET", "/api/import/jira", vec![], None),
+        ("GET", "/api/changes", vec![], None),
+        ("GET", &history[0], vec![], None),
+        ("GET", &history[1], vec![], None),
+        ("GET", &history[2], vec![], None),
         ("DELETE", "/api/import/jira/connection", vec![], None),
     ];
 
@@ -471,6 +480,29 @@ async fn rest_gives_nothing_across_workspaces() {
         }
     }
     assert_eq!(tried, id_routes(), "every route with an id is tried");
+    // Every part of an export, whole and by A's project.
+    for part in [
+        "projects",
+        "tracks",
+        "milestones",
+        "tasks",
+        "notes",
+        "links",
+        "places",
+        "artifacts",
+        "sessions",
+        "history",
+    ] {
+        for only in [String::new(), format!("&project={}", id("project"))] {
+            let path = format!("/api/export?part={part}{only}");
+            let (s, v) = x.b.call("GET", &path, None).await;
+            assert!(s.is_success(), "{path}: {s} {v}");
+            assert!(!v.to_string().contains(&x.marker), "leaked: {path}");
+            if !only.is_empty() {
+                assert_eq!(v["items"], json!([]), "{path}");
+            }
+        }
+    }
     assert_eq!(dump(&x.db, &x.a_ws).await, before, "A's rows are untouched");
     // And A still sees them.
     let (_, d) =
@@ -505,6 +537,8 @@ async fn mcp_gives_nothing_across_workspaces() {
         ("track_add", json!({ "project": KEY, "name": "x" })),
         ("milestone_add", json!({ "project": KEY, "name": "x" })),
         ("search", json!({ "project": KEY, "text": "" })),
+        ("changes", json!({ "project": KEY })),
+        ("changes", json!({ "task": task })),
         (
             "place_add",
             json!({ "project": KEY, "kind": "git", "location": "github.com/zsec/vault" }),
@@ -557,10 +591,9 @@ async fn mcp_gives_nothing_across_workspaces() {
             ),
         ]);
     }
-    refused.push((
-        "get",
-        json!({ "task": Value::String(x.ids["trashed"].clone()) }),
-    ));
+    for name in ["get", "changes"] {
+        refused.push((name, json!({ "task": id("trashed") })));
+    }
     // Tools that range over everything: B's everything.
     let open = [
         // By A's git remote: not found, and B's own projects offered.
@@ -574,6 +607,7 @@ async fn mcp_gives_nothing_across_workspaces() {
         ("plan_day", json!({})),
         ("standup", json!({})),
         ("projects", json!({})),
+        ("changes", json!({})),
     ];
 
     let (_, _, listed) = mcp(

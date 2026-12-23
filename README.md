@@ -14,6 +14,7 @@ Runs in your own AWS account: see [Deploy to AWS](#deploy-to-aws). Serverless; i
 - **Places**: where a project's work lives (local folder per device, git remote, iCloud/OneDrive folder, S3, live site), each with a description. Agents check in by git remote, then by path.
 - **Artifacts**: outputs worth finding again (builds, docs, videos, sites), tied to a task, milestone and session, with status and expiry.
 - **Sessions** and the **work log**: each agent session, what it did, on which device and branch, and what it cost. **Today**: a must/stretch plan; unfinished items carry over.
+- **History**: what changed, when, and which person or agent did it, with the values before and after. A project or the whole workspace **exports** as JSON or CSV.
 
 ## Connect an agent (MCP)
 
@@ -25,7 +26,7 @@ claude mcp add --transport http pivot https://<your Pivot>/mcp --header "Authori
 
 claude.ai and other clients that sign in through a browser use OAuth instead: add `https://<your Pivot>/mcp` as a custom connector, sign in, and allow it ([steps](docs/agents.md#claudeai-web-mobile-claude-desktop)). Pivot is its own authorization server (`services/api/src/oauth.rs`), because Cognito has no dynamic client registration; people still sign in with Cognito, on the app's `/oauth/authorize` page. Access tokens last an hour, refresh tokens rotate, and only hashes are stored.
 
-Tools: `checkin` (find the project by repo, start a session, get brief, rules, places and what's next), `whats_next`, `capture`, `get`, `start`, `log`, `link`, `needs_you`, `verify`, `done`, `drop`, `update`, `block`, `plan_day`, `project_stage`, `project_update`, `track_add`, `milestone_add`, `search`, `place_add`, `where`, `artifact`, `projects`, `standup`, `merge_projects`, `wrap_up`, and clean-up tools marked destructive: `delete_task`, `delete_project` (spark, abandoned or retired only; both need the key typed back), `unlink`, `place_remove`, `artifact_remove`. Tasks from paused, abandoned and retired projects stay out of Needs you, Verify and Today. Resources: `pivot://today`, `pivot://needs-you`, `pivot://project/{key}/brief|rules|places`. Prompts: `standup`, `plan-my-day`, `wrap-up`, `triage-ideas`, `revive-project`. Read-only tokens see only the read tools.
+Tools: `checkin` (find the project by repo, start a session, get brief, rules, places and what's next), `whats_next`, `capture`, `get`, `start`, `log`, `link`, `needs_you`, `verify`, `done`, `drop`, `update`, `block`, `plan_day`, `project_stage`, `project_update`, `track_add`, `milestone_add`, `search`, `place_add`, `where`, `artifact`, `projects`, `standup`, `changes` (what changed since "monday", or one task's whole history), `merge_projects`, `wrap_up`, and clean-up tools marked destructive: `delete_task`, `delete_project` (spark, abandoned or retired only; both need the key typed back), `unlink`, `place_remove`, `artifact_remove`. Tasks from paused, abandoned and retired projects stay out of Needs you, Verify and Today. Resources: `pivot://today`, `pivot://needs-you`, `pivot://project/{key}/brief|rules|places`. Prompts: `standup`, `plan-my-day`, `wrap-up`, `triage-ideas`, `revive-project`. Read-only tokens see only the read tools.
 
 ## Deploy to AWS
 
@@ -133,6 +134,7 @@ Pivot is multitenant. Anyone who signs up with an email they can verify gets a w
 
 - **The workspace comes from who is calling**, never from the request: the Cognito `sub` in the ID token for the app, the token's own row for MCP (`pvt_…`, or `pvto_…` from OAuth sign-in, stored as a SHA-256). An OAuth connection is written into the workspace of whoever pressed Allow; nothing the client sends names one.
 - **Postgres enforces it.** Every tenant table has row-level security on its workspace. Requests and import jobs run as the role `relay_app`, with the workspace set for one transaction; with none set, they see nothing.
+- **The history can only grow.** The `changes` table has the same policy, and `relay_app` may add and read rows but not change or delete them.
 - **References can't cross.** Every foreign key between tenant tables includes `workspace_id`.
 - **The owner role, which bypasses those policies, is used in a short list of places**: finding the workspace for a sign-in, token or OAuth code, creating or [releasing](#commands) one, migrations, backups and the demo reset (off unless `ALLOW_DEMO_RESET` is set). A test fails if that list grows.
 - **Jira tokens** are sealed with the workspace id, so one copied to another workspace doesn't open. Import queue messages name a workspace and a job, and a job only runs in its own.

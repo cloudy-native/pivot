@@ -304,6 +304,17 @@ async fn imports_idempotently_and_resumes() {
     );
     assert_eq!(before["next"], 9);
 
+    // One line in the history for the lot, by whoever started it.
+    let history = "SELECT CAST(jsonb_agg(jsonb_build_array(via, kind, action, title, member_id IS NOT NULL)) AS text) FROM changes";
+    let entry = json!([
+        "import",
+        "import",
+        "imported",
+        "8 issues from Jira (DIN)",
+        true
+    ]);
+    assert_eq!(e.q(history).await, json!([entry]));
+
     // Run it again: same rows, nothing duplicated.
     let again = e.start(false).await;
     assert_eq!(

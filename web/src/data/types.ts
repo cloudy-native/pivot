@@ -319,3 +319,50 @@ export interface Token {
   /** Only in the response that created it. */
   token?: string;
 }
+
+/** One entry in the history: what changed, when, and who did it. */
+export interface Change {
+  id: string;
+  at: string;
+  memberId: string | null;
+  /** app: a person here. agent: over MCP. import: a Jira import. system: Pivot itself. */
+  via: "app" | "agent" | "import" | "system";
+  agent: string;
+  sessionId: string | null;
+  kind: "project" | "task" | "track" | "milestone" | "place" | "artifact" | "note" | "log" | "link" | "block" | "token" | "import";
+  action: "created" | "changed" | "deleted" | "restored" | "merged" | "revoked" | "imported";
+  projectId: string | null;
+  fromProjectId: string | null;
+  issueId: string | null;
+  itemId: string | null;
+  /** The task's or project's key at the time. */
+  key: string;
+  title: string;
+  /** Names, not ids; long texts are cut in lists and whole in an export. */
+  fields: { field: string; from: unknown; to: unknown }[];
+}
+
+export interface ChangeQuery {
+  project?: string;
+  issue?: string;
+  /** "monday", "yesterday", "7d", a date or an ISO time. */
+  since?: string;
+  before?: string;
+  limit?: number;
+}
+
+export interface ChangePage {
+  changes: Change[];
+  /** The next page's `before`, or null at the end. */
+  next: string | null;
+  /** When the history starts, or null while it is empty. */
+  recordedFrom: string | null;
+}
+
+export const EXPORT_PARTS = ["projects", "tracks", "milestones", "tasks", "notes", "links", "places", "artifacts", "sessions", "history"] as const;
+export type ExportPart = (typeof EXPORT_PARTS)[number];
+export interface ExportPage {
+  items: unknown[];
+  /** The next page's `after`, or null at the end. */
+  next: string | null;
+}

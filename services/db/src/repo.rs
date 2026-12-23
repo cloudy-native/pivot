@@ -11,6 +11,18 @@ use uuid::Uuid;
 pub struct Ctx {
     pub ws: Uuid,
     pub me: Uuid,
+    /// Set when an agent is acting for `me`: goes on the history of what it changes.
+    #[serde(default)]
+    pub agent: Option<Agent>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub struct Agent {
+    /// The access token it came in with (`api_tokens.id`).
+    pub token: Uuid,
+    /// The session it says it is in. Only a claim until it is looked up in the workspace.
+    #[serde(default)]
+    pub session: Option<Uuid>,
 }
 
 /// Signed-in identity from the Cognito ID token.
@@ -184,13 +196,17 @@ async fn provision(tx: &mut dyn Tx, who: &Identity) -> Result<Ctx> {
         .await?,
     )?;
     tracing::info!(%ws, "provisioned workspace");
-    Ok(Ctx { ws, me })
+    Ok(Ctx {
+        ws,
+        me,
+        agent: None,
+    })
 }
 
 /// Run `f` in a transaction confined to the caller's workspace.
 macro_rules! in_ws {
     ($db:expr, $ctx:expr, |$tx:ident| $body:expr) => {{
-        let mut tx = $db.begin_ws($ctx.ws).await?;
+        let mut tx = $db.begin_as($ctx).await?;
         let r = {
             let $tx: &mut dyn Tx = &mut *tx;
             $body.await
@@ -336,6 +352,9 @@ pub async fn restore_issue(db: &Db, ctx: Ctx, id: Uuid, issue: &Value) -> Result
         return Err(bad("id in body does not match the URL"));
     }
     in_ws!(db, ctx, |tx| async {
+        // One "restored" entry in the history, not one for each row that comes back.
+        tx.query("SELECT set_config('app.restoring', 'on', true)", &[])
+            .await?;
         let whole: bool = json(
             tx.query(
                 "SELECT CAST(restore_issue_trash(CAST(:id AS uuid)) AS text)",

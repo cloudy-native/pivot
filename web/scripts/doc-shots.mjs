@@ -77,6 +77,10 @@ const SHOTS = {
     return p.locator(".modal");
   },
   project: (p) => project(p, "Tidepool", "Project"),
+  history: async (p) => {
+    await project(p, "Tidepool", "History");
+    await p.waitForSelector(".entries li");
+  },
   stage: async (p) => {
     await p.click('.recs button:has-text("Pause")');
     await p.fill(".modal textarea", "Waiting for the holiday photos from the family.");
@@ -111,6 +115,35 @@ const FAKE_TOKENS = `{
   revoke: async () => {},
 }`;
 
+/** Nor does it keep a history: an example day and a half, for the "history" shot (Change in src/data/types.ts). */
+const FAKE_HISTORY = `{
+  list: async (q) => {
+    const issues = await tx(["issues"], "readonly", (s) => all(s.issues));
+    const start = new Date(new Date().toISOString().slice(0, 10) + "T09:00:00Z").getTime();
+    const claude = { via: "agent", agent: "Claude Code" };
+    const field = (field, from, to) => ({ field, from, to });
+    const mine = issues.filter((i) => i.projectId === (q.project ?? "p1"));
+    const on = (n) => (n === 1 ? mine.find((i) => i.summary.includes("Reaper")) : mine[n]);
+    const rows = [
+      [0.7, { ...claude, kind: "task", action: "changed", fields: [field("status", "doing", "verify")] }, 1],
+      [0.6, { ...claude, kind: "link", action: "created", title: "PR 42: Delay-load the core", fields: [field("url", null, "https://github.com/tidepool/tidepool/pull/42")] }, 1],
+      [0.5, { ...claude, kind: "log", action: "created", title: "Loader tests pass in CI. Built rc1 for the check in Reaper." }, 1],
+      [0.1, { kind: "task", action: "changed", fields: [field("priority", "medium", "high"), field("milestone", null, "2.0.0")] }, 2],
+      [-15, { kind: "block", action: "created", title: on(4).key + " " + on(4).summary }, 3],
+      [-16, { kind: "project", action: "changed", title: "Tidepool", itemId: q.project, fields: [field("rules", "Never push tags.", "Never push tags. Batch CI runs.")] }],
+      [-17, { kind: "task", action: "created", fields: [field("status", null, "ready")] }, 5],
+    ];
+    return {
+      changes: rows.map(([h, c, n], id) => ({
+        id: String(id), at: new Date(start + h * 3600000).toISOString(), memberId: "u1", via: "app", agent: "", sessionId: null,
+        projectId: q.project ?? "p1", fromProjectId: null, itemId: null, issueId: n ? on(n).id : null, key: n ? on(n).key : "",
+        title: n ? on(n).summary : "", fields: [], ...c,
+      })),
+      next: null, recordedFrom: null,
+    };
+  },
+}`;
+
 /** Playwright writes PNG or JPEG only; Chrome's canvas encodes WebP. */
 async function toWebp(p, png) {
   const url = await p.evaluate(async (b64) => {
@@ -137,8 +170,9 @@ await Promise.all(
       await p.route("**/src/data/idb.ts*", async (route) => {
         const res = await route.fetch();
         const body = await res.text();
-        if (!body.includes("tokens: null")) throw new Error("idb.ts changed: update the example-token stub");
-        await route.fulfill({ response: res, body: body.replace("tokens: null", `tokens: ${FAKE_TOKENS}`) });
+        if (!body.includes("tokens: null") || !body.includes("history: null")) throw new Error("idb.ts changed: update the example stubs");
+        const stubbed = body.replace("tokens: null", () => `tokens: ${FAKE_TOKENS}`).replace("history: null", () => `history: ${FAKE_HISTORY}`);
+        await route.fulfill({ response: res, body: stubbed });
       });
       await p.goto(URL_);
       await p.waitForSelector(".ws");

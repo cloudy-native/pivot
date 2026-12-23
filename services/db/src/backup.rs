@@ -109,7 +109,7 @@ async fn read_table(tx: &mut dyn Tx, name: &str) -> Result<Vec<Value>> {
 }
 
 /// The Data API refuses responses over 1 MiB.
-fn too_big(e: &Error) -> bool {
+pub(crate) fn too_big(e: &Error) -> bool {
     matches!(e, Error::Other(m) if m.to_ascii_lowercase().contains("size"))
 }
 

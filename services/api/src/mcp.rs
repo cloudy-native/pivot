@@ -15,7 +15,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::post,
 };
-use db::{Error, pivot, repo};
+use db::{Error, changes, pivot, repo};
 use serde_json::{Map, Value, json};
 use std::time::Duration;
 use uuid::Uuid;
@@ -85,7 +85,7 @@ async fn authenticate(app: &App, headers: &HeaderMap) -> Result<Call, Response> 
                 "send a Pivot access token as Authorization: Bearer pvt_...",
             )
         })?;
-    let (ctx, write) = match awake(|| pivot::token_ctx(&app.db, token)).await {
+    let (mut ctx, write) = match awake(|| pivot::token_ctx(&app.db, token)).await {
         Ok(Some(found)) => found,
         Ok(None) => {
             return Err(unauthorized(
@@ -100,6 +100,10 @@ async fn authenticate(app: &App, headers: &HeaderMap) -> Result<Call, Response> 
         .get(SESSION_HEADER)
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.parse().ok());
+    // So the history can say which agent did it.
+    if let Some(agent) = &mut ctx.agent {
+        agent.session = session;
+    }
     Ok(Call {
         ctx,
         write,
@@ -208,7 +212,8 @@ it), what needs the human, and the next ready tasks. Then: `start` a task before
 working on it, `log` what you did and found, `link` PRs and commits, `artifact` for outputs worth \
 finding again. When a step needs the human (a device, an account, a decision), call `needs_you` with \
 where it happens. Close with `verify` (evidence for each Done-when check) or `done`. Capture stray \
-ideas with `capture` (kind spark). End with `wrap_up`.";
+ideas with `capture` (kind spark). End with `wrap_up`. When the human asks what changed or who changed \
+something, call `changes` with since (\"monday\", \"3d\", a date).";
 
 async fn initialize(app: &App, call: &Call, params: &Value) -> db::Result<(Value, Option<Uuid>)> {
     let asked = params["protocolVersion"].as_str().unwrap_or(VERSIONS[0]);
@@ -558,6 +563,21 @@ fn tools() -> Vec<Value> {
             true,
         ),
         tool(
+            "changes",
+            "What changed",
+            "What changed since a moment, on one project or all: the net effect on each task (created, status from and to, edits, log, links), then project, track, milestone, place, artifact and token changes, and session summaries. With task, that task's full history, newest first. Answers \"what changed since Monday?\" and \"who changed this?\".",
+            json!({
+                "project": project.clone(),
+                "task": s("Task key or id: its full history instead (a deleted task's key works too)"),
+                "since": s("A weekday (monday: the last one before today), today, yesterday, 3d, 12h, YYYY-MM-DD or an ISO time, in the human's time zone. Default 7d; with task, everything"),
+                "until": s("Same forms; a day counts whole. Default now"),
+                "limit": { "type": "integer", "minimum": 1, "maximum": 200, "description": "Most tasks and other changes to list (default 50); the totals count everything" },
+                "before": s("With task: the next value from the last reply, for older entries"),
+            }),
+            &[],
+            true,
+        ),
+        tool(
             "merge_projects",
             "Merge projects",
             "Fold one project into another; its loose tasks become a track named after it.",
@@ -623,6 +643,7 @@ const READ_ONLY: &[&str] = &[
     "where",
     "standup",
     "projects",
+    "changes",
 ];
 
 fn text_result(v: &Value) -> Value {
@@ -1235,6 +1256,34 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
                 .filter_map(Value::as_str)
                 .collect();
             pivot::project_list(db, ctx, &stages).await
+        }
+        "changes" => {
+            let project = match arg(a, "project") {
+                Some(p) => Some(pivot::resolve_project(db, ctx, p).await?),
+                None => None,
+            };
+            let limit = a["limit"].as_i64().unwrap_or(50).clamp(1, 200);
+            let mut f = changes::Filter {
+                project,
+                since: arg(a, "since"),
+                until: arg(a, "until"),
+                ..Default::default()
+            };
+            let Some(t) = arg(a, "task") else {
+                f.since = f.since.or(Some("7d"));
+                return changes::digest(db, ctx, &f, limit as usize).await;
+            };
+            f.issue = Some(match pivot::resolve_issue(db, ctx, t).await {
+                Ok(id) => id,
+                Err(e) => changes::deleted_issue(db, ctx, t).await.map_err(|_| e)?,
+            });
+            if let Some(b) = arg(a, "before") {
+                f.before = Some(
+                    b.parse()
+                        .map_err(|_| Error::BadRequest("before must be a next value".into()))?,
+                );
+            }
+            changes::list(db, ctx, &f, limit, 1000).await
         }
         "merge_projects" => {
             let from = pivot::resolve_project(db, ctx, need(a, "from")?).await?;
