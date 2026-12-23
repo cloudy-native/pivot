@@ -10,7 +10,16 @@
 .site.landing p { font-size: 17px; margin: 0; max-width: 46ch; }
 .site.landing section { margin-top: 88px; }
 
-.hero { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 40px; align-items: end; }
+.hero { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 40px; align-items: center; }
+.site.landing .hero > div:first-child > p { font-size: 20px; margin-top: 22px; }
+/* What Pivot isn't. Period grey in both themes: it's a relic, not part of the page. */
+.nineties { justify-self: center; width: 100%; max-width: 320px; rotate: 3deg; padding: 3px; font: 14px/1.4 Tahoma, "MS Sans Serif", Geneva, sans-serif; color: #000; background: #c0c0c0; border: 2px solid; border-color: #fff #404040 #404040 #fff; box-shadow: 0 24px 40px -20px rgb(10 14 40 / .5); }
+.nineties .bar { display: flex; justify-content: space-between; align-items: center; padding: 3px 4px 3px 7px; font-weight: 700; color: #fff; background: #000080; }
+.nineties .bar i, .nineties .ok { color: #000; background: #c0c0c0; border: 2px solid; border-color: #fff #404040 #404040 #fff; }
+.nineties .bar i { width: 20px; height: 18px; display: grid; place-items: center; font-style: normal; line-height: 1; }
+.site.landing .nineties p { display: flex; align-items: center; gap: 14px; margin: 0; padding: 22px 14px 18px; font-size: 15px; }
+.nineties p i { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 700 22px/1 Georgia, serif; color: #fff; background: #c00000; }
+.nineties .ok { display: block; width: 84px; margin: 0 auto 14px; padding: 4px 0; text-align: center; outline: 1px solid #000; }
 /* The app, with callouts. Pointing at one, on either side, lights its part of the picture and draws the arrow. */
 .site.landing .shot { --mark: var(--due); position: relative; margin: 44px 0 0; display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 52px; align-items: center; }
 .shot .view { border-radius: 14px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); box-shadow: 0 24px 60px -24px rgb(10 14 40 / .4); }
@@ -39,7 +48,8 @@
 .free .row { display: flex; flex-wrap: wrap; gap: 10px; flex: none; }
 
 /* Three look-alike folders, each opening into its own mood. */
-.site.landing .modes { list-style: none; margin: 56px 0 0; padding: 0; display: flex; gap: 14px; }
+.site.landing .serious { margin: 88px 0 0; }
+.site.landing .modes { list-style: none; margin: 28px 0 0; padding: 0; display: flex; gap: 14px; }
 .site.landing .modes li { margin: 0; flex: 1 1 0; min-width: 0; display: grid; grid-template-rows: auto 1fr; gap: 10px; }
 .site.landing .modes code { background: none; font-size: 13px; color: var(--muted); border: 1px dashed color-mix(in srgb, var(--fg) 30%, transparent); border-radius: 6px; padding: 7px 10px; justify-self: start; }
 .poster { position: relative; overflow: hidden; border-radius: 18px; padding: 20px 22px 22px; min-height: 320px; display: flex; flex-direction: column; }
@@ -110,7 +120,8 @@
   .site.landing section { margin-top: 60px; }
   .hero, .fast, .tech, .drive { grid-template-columns: minmax(0, 1fr); }
   .hero, .fast, .drive { gap: 28px; }
-  .site.landing .modes { flex-direction: column; gap: 22px; margin-top: 36px; }
+  .site.landing .modes { flex-direction: column; gap: 22px; }
+  .site.landing .serious { margin-top: 60px; }
   .free { flex-direction: column; align-items: flex-start; margin-top: 28px; }
   .poster { min-height: 210px; }
   .poster .big { font-size: 60px; }
