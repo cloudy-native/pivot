@@ -31,7 +31,8 @@ What your agents do shows up here, and everywhere else in the app, within a few 
   any task to add it.
 - **Needs you** groups the steps only you can do by where they happen: a device, an account, or *Decide*. Click a
   choice or **Done my part**, or write a **Reply**. The task goes back to Ready and the next agent session sees your answer.
-  Tasks waiting for you to check the evidence sit under **Verify**.
+  Tasks waiting for you to check the evidence sit under **Verify**. Once every check has evidence, **Close** marks the
+  task Done from there.
 - **Pull requests to review or merge** shows up there too once [GitHub is connected](#connect-github).
 - **Stuck in Doing** lists tasks nobody has touched for 3 days.
 
@@ -97,7 +98,8 @@ between screens and the tasks you opened. An old Jira key in the address still f
   <img src="images/evidence-light.webp" alt="Dialog: close TIDE-1 without evidence for 2 checks?">
 </picture>
 
-A task with Done-when checks closes cleanly once each has evidence: a link, a test run, a note. Without it, Pivot asks
+A task with Done-when checks closes cleanly once each has evidence: a link, a test run, a note. Pivot
+then offers to close it, on Home and in the task's panel. Without evidence, Pivot asks
 first. *Don't ask again* applies to that project; turn it back on in its **Project** tab.
 
 Dropping a task asks why, or which task replaces it. Deleting is for mistakes: undo (⌘Z) brings the task back whole,

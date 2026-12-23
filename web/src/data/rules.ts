@@ -25,6 +25,9 @@ export function applyIssue(cur: Issue | null, patch: IssuePatch): { next: Partia
 /** Done-when checks without evidence. Closing with these is allowed, with a warning. */
 export const unmetChecks = (i: Pick<Issue, "doneWhen">) => i.doneWhen.filter((c) => !c.evidence?.trim());
 
+/** Open, with evidence for every check: nothing is left but to close it. */
+export const readyToClose = (i: Pick<Issue, "doneWhen" | "status">) => isOpen(i.status) && i.doneWhen.length > 0 && !unmetChecks(i).length;
+
 /** Check a stage change as the server's check_stage trigger does. */
 export function applyStage(cur: Project, patch: ProjectPatch): { next: Project } | { error: string } {
   const next = { ...cur, ...patch };
