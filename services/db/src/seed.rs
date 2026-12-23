@@ -140,16 +140,17 @@ pub async fn insert(tx: &mut dyn Tx, ws: Uuid, me: Uuid) -> Result<()> {
         run(
             format!(
                 r#"INSERT INTO issues (id, workspace_id, project_id, key, type, summary, description, status, priority,
-                   assignee_id, reporter_id, track_id, milestone_id, needs_where, done_when, resolution,
+                   assignee_id, reporter_id, track_id, milestone_id, needs_where, needs_step, needs_choices, done_when, resolution,
                    labels, rank, created_at, updated_at)
                  SELECT r.id, CAST(:ws AS uuid), r."projectId", r.key, r.type, r.summary, r.description, r.status,
                    r.priority, r."assigneeId", r."reporterId", r."trackId", r."milestoneId", r."needsWhere",
+                   r."needsStep", r."needsChoices",
                    r."doneWhen", r.resolution, ARRAY(SELECT jsonb_array_elements_text(r.labels)), r.rank,
                    {AT}"createdAt" / 1000.0), {AT}"updatedAt" / 1000.0)
                  FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS r(
                    id uuid, "projectId" uuid, key text, type text, summary text, description text, status text,
                    priority text, "assigneeId" uuid, "reporterId" uuid, "trackId" uuid, "milestoneId" uuid,
-                   "needsWhere" text, "doneWhen" jsonb, resolution text, labels jsonb, rank float8,
+                   "needsWhere" text, "needsStep" text, "needsChoices" jsonb, "doneWhen" jsonb, resolution text, labels jsonb, rank float8,
                    "createdAt" bigint, "updatedAt" bigint)"#
             ),
             "issues",

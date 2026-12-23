@@ -454,7 +454,16 @@ export function updateIssue(
       !opts.silent,
       () => updateIssue(id, patch, { undo: false, confirmed: true }),
     );
-  return sync(repo.updateIssue(id, patch), revert, `update ${cur.key}`);
+  // An answer also leaves a note: show it if the task is open.
+  const saved = repo.updateIssue(id, patch).then((v) => (patch.answered && openId() === id && void loadDetail(id), v));
+  return sync(saved, revert, `update ${cur.key}`);
+}
+
+/** Answer a step an agent handed over: the task is ready again, and the next session sees the answer. */
+export function answerStep(id: string, answer: string) {
+  const i = db.issues[id];
+  if (!i) return;
+  return updateIssue(id, { status: "ready", answered: { step: i.needsStep ?? "", answer, at: now() } }, { undo: `Answered ${i.key}` });
 }
 
 /** Optimistic create; the key is provisional until the repository answers. */
@@ -474,6 +483,9 @@ export function createIssue(input: NewIssue, opts: { undo?: boolean } = {}): Iss
     trackId: null,
     milestoneId: null,
     needsWhere: null,
+    needsStep: "",
+    needsChoices: [],
+    answered: null,
     doneWhen: [],
     resolution: "",
     supersededBy: null,
@@ -567,6 +579,7 @@ export function addComment(issueId: string, body: string) {
   const list = (f: (c: Comment[]) => Comment[]) =>
     setDb((d) => void (d.details[issueId] && (d.details[issueId].comments = f(d.details[issueId].comments))));
   list((c) => [...c, tmp]);
+  setDb((d) => void (d.issues[issueId] && (d.issues[issueId].updatedAt = tmp.createdAt)));
   return sync(
     repo.addComment(issueId, body).then((saved) => list((c) => c.map((x) => (x.id === tmp.id ? saved : x)))),
     () => list((c) => c.filter((x) => x.id !== tmp.id)),

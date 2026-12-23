@@ -56,8 +56,31 @@ wait up to about 20 seconds instead, because agents don't retry well.
 anything else, and refuses every tool outside `READ_ONLY` (`services/api/src/mcp.rs`) for a read-only one. `initialize` with a
 write token opens a session, whose id comes back in `Mcp-Session-Id`; log entries, links and artifacts are tied to it, and so is the [history](#history) of what it changed.
 
+Clients keep that id for as long as they are connected, which can be days. So it names the connection, and
+`pivot::live_session` finds the session that is live on it. `checkin` after `wrap_up` starts a new session on the same
+connection (`sessions.connection`), so each keeps its own summary, log and links. `DELETE /mcp` ends the live one and never
+wipes a summary.
+
 `capture` can set the priority, Done-when checks, links and blockers of a new task in the same call. They are saved in one
 transaction, so a bad link or blocker leaves no half-filed task.
+
+## Handoffs
+
+Work passes from one session to the next, and between agents and you. These rules live in the database and `pivot.rs`, so
+the app and every agent get the same answer.
+
+- **Where work stopped.** `checkin` returns the last ended session's summary, and for each Doing task its latest `next`, days
+  without activity and linked PRs. A change, note, log entry or link counts as activity (`issues.updated_at`).
+- **A step for you** is stored on the task: `needs_step`, `needs_where` and up to 4 `needs_choices`. `normalize_issue()` clears
+  them when the task leaves Needs you.
+- **Your answer** goes in `answered` and sends the task back to Ready in the same write. It is kept as a note too (a log entry
+  if you told an agent). Agents see it in `checkin` and `start`; it clears once work starts.
+- **Ready work** has one order everywhere: today's plan, priority, then rank. Tasks with an open blocker are left out and
+  counted.
+- **Two agents, one task.** `start` warns if another open session worked on the task in the last 24 hours. It warns rather
+  than refuses, because clients often vanish without ending their session.
+
+Pivot doesn't ask GitHub whether a PR was merged. The agent checks with its own access and proposes Verify.
 
 ## Sign-in and tokens
 

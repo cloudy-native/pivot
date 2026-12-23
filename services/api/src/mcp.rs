@@ -36,7 +36,29 @@ async fn no_stream() -> StatusCode {
 struct Call {
     ctx: repo::Ctx,
     write: bool,
+    /// The id the client sends as Mcp-Session-Id. It stays the same for the
+    /// whole connection.
+    connection: Option<Uuid>,
+    /// The Pivot session that is live on it: a check-in after a wrap-up opens a new one.
     session: Option<Uuid>,
+}
+
+impl Call {
+    /// Find the live session. An id that has none is kept, and refused where it is used.
+    async fn find_session(&mut self, app: &App) -> db::Result<()> {
+        if let Some(c) = self.connection {
+            self.session = Some(
+                pivot::live_session(&app.db, self.ctx, c)
+                    .await?
+                    .unwrap_or(c),
+            );
+            // So the history can say which agent did it.
+            if let Some(agent) = &mut self.ctx.agent {
+                agent.session = self.session;
+            }
+        }
+        Ok(())
+    }
 }
 
 /// 401, pointing at the OAuth metadata: this is what makes claude.ai and
@@ -85,7 +107,7 @@ async fn authenticate(app: &App, headers: &HeaderMap) -> Result<Call, Response> 
                 "send a Pivot access token as Authorization: Bearer pvt_...",
             )
         })?;
-    let (mut ctx, write) = match awake(|| pivot::token_ctx(&app.db, token)).await {
+    let (ctx, write) = match awake(|| pivot::token_ctx(&app.db, token)).await {
         Ok(Some(found)) => found,
         Ok(None) => {
             return Err(unauthorized(
@@ -96,34 +118,33 @@ async fn authenticate(app: &App, headers: &HeaderMap) -> Result<Call, Response> 
         }
         Err(e) => return Err(crate::ApiError(e).into_response()),
     };
-    let session = headers
+    let connection = headers
         .get(SESSION_HEADER)
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.parse().ok());
-    // So the history can say which agent did it.
-    if let Some(agent) = &mut ctx.agent {
-        agent.session = session;
-    }
     Ok(Call {
         ctx,
         write,
-        session,
+        connection,
+        session: None,
     })
 }
 
 async fn end_session(State(app): State<App>, headers: HeaderMap) -> Response {
-    let call = match authenticate(&app, &headers).await {
+    let mut call = match authenticate(&app, &headers).await {
         Ok(c) => c,
         Err(r) => return r,
     };
-    if let Some(id) = call.session {
+    if call.find_session(&app).await.is_ok()
+        && let Some(id) = call.session
+    {
         let _ = pivot::end_session(&app.db, call.ctx, id, "", None).await;
     }
     StatusCode::NO_CONTENT.into_response()
 }
 
 async fn handle(State(app): State<App>, headers: HeaderMap, body: String) -> Response {
-    let call = match authenticate(&app, &headers).await {
+    let mut call = match authenticate(&app, &headers).await {
         Ok(c) => c,
         Err(r) => return r,
     };
@@ -164,7 +185,7 @@ async fn handle(State(app): State<App>, headers: HeaderMap, body: String) -> Res
         }
         "ping" => Ok(json!({})),
         "tools/list" => Ok(json!({ "tools": tools() })),
-        "tools/call" => Ok(call_tool(&app, &call, &params).await),
+        "tools/call" => Ok(call_tool(&app, &mut call, &params).await),
         "resources/list" => resources_list(&app, &call).await,
         "resources/templates/list" => Ok(json!({ "resourceTemplates": templates() })),
         "resources/read" => resources_read(&app, &call, &params).await,
@@ -208,10 +229,11 @@ const INSTRUCTIONS: &str = "Pivot tracks your human's AI-agent projects. Start e
 `checkin` (pass the git remote and path of the repo you are in, and ephemeral true in a throwaway \
 container or CI): it returns the project's brief, its \
 rules (follow them), how the human likes to work (`human`: fit your pace, updates and suggestions to \
-it), what needs the human, and the next ready tasks. Then: `start` a task before \
-working on it, `log` what you did and found, `link` PRs and commits, `artifact` for outputs worth \
+it), where the last session stopped (tell the human first), what needs the human, what they answered, \
+and the next ready tasks. Then: `start` a task before \
+working on it (if it warns that another session has it, ask first), `log` what you did and found, `link` PRs and commits, `artifact` for outputs worth \
 finding again. When a step needs the human (a device, an account, a decision), call `needs_you` with \
-where it happens. Close with `verify` (evidence for each Done-when check) or `done`. Capture stray \
+the step, where it happens, and choices for a decision; record a reply given to you with `answer`. Close with `verify` (evidence for each Done-when check) or `done`. Capture stray \
 ideas with `capture` (kind spark). End with `wrap_up`. When the human asks what changed or who changed \
 something, call `changes` with since (\"monday\", \"3d\", a date).";
 
@@ -293,7 +315,7 @@ fn tools() -> Vec<Value> {
         tool(
             "checkin",
             "Check in",
-            "Start of every session. Finds the project for this repo (by git remote, then path) and returns its brief, rules, places, how the human likes to work, what needs the human, and the next ready tasks.",
+            "Start of every session. Finds the project for this repo (by git remote, then path) and returns its brief, rules, places, where the last session stopped (lastSession), how the human likes to work, what needs them, what they answered, the Doing tasks with their next step, quiet days and PRs, and the next ready tasks that nothing blocks.",
             json!({
                 "remote": s("git remote URL of the repo you are in"),
                 "path": s("absolute path of the working directory"),
@@ -309,7 +331,7 @@ fn tools() -> Vec<Value> {
         tool(
             "whats_next",
             "What's next",
-            "Ready tasks, ranked: today's plan first, then priority and rank. One project or all active ones.",
+            "Ready tasks, ranked: today's plan first, then priority and rank. One project or all active ones. Blocked tasks are left out; blocked counts them.",
             json!({ "project": project.clone(), "limit": { "type": "integer", "minimum": 1, "maximum": 50 } }),
             &[],
             true,
@@ -345,7 +367,7 @@ fn tools() -> Vec<Value> {
         tool(
             "start",
             "Start task",
-            "Move a task to Doing and tie it to this session.",
+            "Move a task to Doing and tie it to this session. Returns the human's answer if they gave one, and a warning if another open session is on it: ask the human before going on.",
             json!({ "task": task.clone() }),
             &["task"],
             false,
@@ -374,9 +396,22 @@ fn tools() -> Vec<Value> {
         tool(
             "needs_you",
             "Needs you",
-            "Hand a step to the human: name the step and where it happens (a device, an account, or Decide).",
-            json!({ "task": task.clone(), "step": s("What the human must do"), "where": s("Where: Windows laptop, Mac, App Store console, Decide...") }),
+            "Hand a step to the human: name the step and where it happens (a device, an account, or Decide). They see the step's text, so make it enough to act on. For a decision, offer 2 to 4 choices: they answer with one click.",
+            json!({
+                "task": task.clone(),
+                "step": s("What the human must do, or the question to decide"),
+                "where": s("Where: Windows laptop, Mac, App Store console, Decide..."),
+                "choices": { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 4, "description": "For a decision: short answers to pick from" },
+            }),
             &["task", "step", "where"],
+            false,
+        ),
+        tool(
+            "answer",
+            "Answer a step",
+            "Record what the human told you about a step in Needs you: that it is done, or what they decided. The task goes back to Ready and the next session sees the answer. Only with their own words, never your guess.",
+            json!({ "task": task.clone(), "answer": s("What they said, e.g. Done, version 1.4.2 (never a secret)") }),
+            &["task", "answer"],
             false,
         ),
         tool(
@@ -496,8 +531,9 @@ fn tools() -> Vec<Value> {
         tool(
             "search",
             "Search",
-            "Find tasks by key or words, optionally in one project and some statuses.",
+            "Find tasks by key, or by words in the title, description, notes or work log, optionally in one project and some statuses. total counts every match; items holds the first ones.",
             json!({
+                "limit": { "type": "integer", "minimum": 1, "maximum": 50, "description": "Default 20" },
                 "text": s("Words or a key"),
                 "project": project.clone(),
                 "status": { "type": "array", "items": { "type": "string", "enum": pivot::STATUSES } },
@@ -557,7 +593,7 @@ fn tools() -> Vec<Value> {
         tool(
             "standup",
             "Standup",
-            "The daily standup: how the human likes to work, what needs them, today's plan, active projects, and a recommendation for each project idle past its own window or due to wake.",
+            "The daily standup: how the human likes to work, what needs them, today's plan, the Doing tasks with their quiet days and PRs, active projects (checkin has their briefs), and a recommendation for each project idle past its own window or due to wake.",
             json!({ "day": s("YYYY-MM-DD") }),
             &[],
             true,
@@ -657,13 +693,19 @@ fn tool_error(message: &str) -> Value {
     json!({ "content": [{ "type": "text", "text": message }], "isError": true })
 }
 
-async fn call_tool(app: &App, call: &Call, params: &Value) -> Value {
+async fn call_tool(app: &App, call: &mut Call, params: &Value) -> Value {
     let name = params["name"].as_str().unwrap_or("");
     let args = params.get("arguments").cloned().unwrap_or(json!({}));
     if !call.write && !READ_ONLY.contains(&name) {
         return tool_error("this access token is read-only");
     }
-    match run_tool(app, call, name, &args).await {
+    let ran = async {
+        if !READ_ONLY.contains(&name) {
+            call.find_session(app).await?;
+        }
+        run_tool(app, call, name, &args).await
+    };
+    match ran.await {
         Ok(v) => {
             if let Some(live) = &app.live
                 && !READ_ONLY.contains(&name)
@@ -707,11 +749,13 @@ fn short(i: &Value) -> Value {
         "summary",
         "status",
         "needsWhere",
+        "needsStep",
         "doneWhen",
         "resolution",
     ] {
         if let Some(v) = i.get(k)
             && !v.is_null()
+            && !(k == "needsStep" && v == "")
         {
             m.insert(k.into(), v.clone());
         }
@@ -805,12 +849,17 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
                     )
                 })
                 .unwrap_or_default();
+            // Refused for a session that has wrapped up: this check-in starts the next one.
             if let Some(id) = session
                 && pivot::update_session(db, ctx, id, &info).await.is_err()
             {
                 session = None;
             }
             if session.is_none() {
+                let mut info = info;
+                if let Some(c) = call.connection {
+                    info["connection"] = json!(c);
+                }
                 let s = pivot::start_session(db, ctx, &info).await?;
                 session = s["id"].as_str().and_then(|s| s.parse().ok());
             }
@@ -887,7 +936,17 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
         }
         "start" => {
             let id = task_of(app, call, a).await?;
-            let r = patch(app, call, id, json!({ "status": "doing" })).await?;
+            // Both are gone once this session has it.
+            let held = pivot::held_by(db, ctx, id, call.session).await?;
+            let answered = pivot::issue_detail(db, ctx, id).await?["answered"].clone();
+            let mut r = patch(app, call, id, json!({ "status": "doing" })).await?;
+            if answered.is_object() {
+                r["answered"] = answered;
+            }
+            if held.is_object() {
+                r["warning"] = json!(taken(&held));
+                r["heldBy"] = held;
+            }
             if let Some(sid) = call.session {
                 let _ = pivot::add_log(db, ctx, id, "Started.", Some(sid)).await;
             }
@@ -924,15 +983,37 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
         "needs_you" => {
             let id = task_of(app, call, a).await?;
             let step = need(a, "step")?;
+            let choices = strings(a, "choices")?;
+            if choices.len() > 4 {
+                return Err(Error::BadRequest("offer at most 4 choices".into()));
+            }
             let r = patch(
                 app,
                 call,
                 id,
-                json!({ "status": "needs_you", "needsWhere": need(a, "where")? }),
+                json!({ "status": "needs_you", "needsWhere": need(a, "where")?, "needsStep": step, "needsChoices": choices }),
             )
             .await?;
             pivot::add_log(db, ctx, id, &format!("**Needs you** {step}"), call.session).await?;
             Ok(r)
+        }
+        "answer" => {
+            let id = task_of(app, call, a).await?;
+            let answer = need(a, "answer")?;
+            let cur = pivot::issue_detail(db, ctx, id).await?;
+            if cur["status"] != "needs_you" {
+                return Err(Error::BadRequest(format!(
+                    "{} is not waiting on the human; use log",
+                    cur["key"].as_str().unwrap_or("that task")
+                )));
+            }
+            patch(
+                app,
+                call,
+                id,
+                json!({ "status": "ready", "answered": { "step": cur["needsStep"], "answer": answer } }),
+            )
+            .await
         }
         "verify" => {
             let id = task_of(app, call, a).await?;
@@ -1136,7 +1217,7 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
                 arg(a, "text").unwrap_or(""),
                 project,
                 &statuses,
-                20,
+                a["limit"].as_i64().unwrap_or(20),
             )
             .await
         }
@@ -1310,6 +1391,26 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
         }
         _ => Err(Error::BadRequest(format!("unknown tool {name}"))),
     }
+}
+
+/// The warning `start` gives when another open session has the task.
+fn taken(held: &Value) -> String {
+    let text = |k: &str| held[k].as_str().filter(|v| !v.is_empty());
+    let who = text("agent").unwrap_or("Another agent");
+    let mut on = Vec::new();
+    for (word, k) in [("on", "device"), ("branch", "branch")] {
+        if let Some(v) = text(k) {
+            on.push(format!("{word} {v}"));
+        }
+    }
+    let on = match on.is_empty() {
+        true => String::new(),
+        false => format!(" ({})", on.join(", ")),
+    };
+    format!(
+        "{who}{on} started this task in a session that is still open; its last log entry was at {}. Ask the human whether to carry on.",
+        text("lastActivity").unwrap_or("an unknown time")
+    )
 }
 
 /// `["text", ...]` to Done-when checks, keeping evidence where the text is unchanged.
@@ -1503,7 +1604,7 @@ fn prompts() -> Vec<Value> {
 fn prompt_get(params: &Value) -> db::Result<Value> {
     let name = params["name"].as_str().unwrap_or("");
     let text = match name {
-        "standup" => "Run my daily standup. Call `standup`, then tell me in a few lines: what needs me (grouped by where), today's Must items (say which were carried and for how long), and for each recommendation, the project, how long it has been idle against its window, and whether you recommend keep going, pause or abandon and why. Ask me to confirm before changing any project's stage.".to_owned(),
+        "standup" => "Run my daily standup. Call `standup`, then tell me in a few lines: what needs me (the step, grouped by where), today's Must items (say which were carried and for how long), Doing tasks quiet for 3 days or more, Doing tasks whose linked PRs have all merged (check with your GitHub access; propose Verify), and for each recommendation, the project, how long it has been idle against its window, and whether you recommend keep going, pause or abandon and why. Ask me to confirm before changing any project's stage.".to_owned(),
         "plan-my-day" => "Plan my day. Call `plan_day` to see today's plan and carry-overs, and `whats_next` for ready work. Propose at most 3 Must and 3 Stretch items, carried items first unless they should be dropped, then save it with `plan_day` once I agree.".to_owned(),
         "wrap-up" => "Wrap up this session. For each task you touched: `log` what you did, found and what is next; `link` PRs and commits; record outputs with `artifact`; hand anything only I can do to `needs_you` with where it happens. Then call `wrap_up` with a two-line summary, the session cost if you know it, and a proposed plan for tomorrow.".to_owned(),
         "triage-ideas" => "Triage my ideas. Call `projects` with stage spark and ask me about each one: start exploring (`project_stage` exploring), fold into another project (`merge_projects`), or let it go (`project_stage` abandoned with a one-line reason).".to_owned(),

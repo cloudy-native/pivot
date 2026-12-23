@@ -540,7 +540,7 @@ async fn rekeys_tasks_to_their_project() {
     let hits = db::pivot::search(&e.db, e.ctx, "DIN-3", None, &[], 5)
         .await
         .unwrap();
-    assert_eq!(hits[0]["key"], "GC-1");
+    assert_eq!(hits["items"][0]["key"], "GC-1");
 
     // Again: nothing more to rename.
     let before = keys.clone();
