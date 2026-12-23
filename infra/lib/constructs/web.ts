@@ -91,8 +91,8 @@ export class Web extends Construct {
       additionalBehaviors: {
         ...Object.fromEntries(
           // /mcp: agents reach Pivot's MCP server at the same origin as the app.
-          // The rest is OAuth for it; /oauth/authorize itself is a page of the app.
-          ["/api/*", "/mcp", "/.well-known/*", "/oauth/register", "/oauth/token"].map((path) => [
+          // Then OAuth for it; /oauth/authorize itself is a page of the app. /hooks: GitHub's webhooks.
+          ["/api/*", "/mcp", "/.well-known/*", "/oauth/register", "/oauth/token", "/hooks/*"].map((path) => [
             path,
             {
               origin: apiOrigin,

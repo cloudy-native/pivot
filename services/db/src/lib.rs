@@ -15,6 +15,7 @@ use uuid::Uuid;
 pub mod backup;
 pub mod changes;
 mod data_api;
+pub mod github;
 pub mod migrate;
 pub mod oauth;
 #[cfg(feature = "pg")]
@@ -162,6 +163,11 @@ impl Db {
             None => "app",
         };
         self.confined(ctx.ws, Some(ctx.me), via, ctx.agent).await
+    }
+
+    /// `begin_ws` for what GitHub said, which the history puts down to GitHub.
+    pub(crate) async fn begin_github(&self, ws: Uuid) -> Result<Box<dyn Tx>> {
+        self.confined(ws, None, "github", None).await
     }
 
     /// `begin_ws` for an import's bulk writes: they stay out of the history,

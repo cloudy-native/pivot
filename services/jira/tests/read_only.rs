@@ -2,9 +2,11 @@
 //! fail if any code could send Jira anything but a GET to an allowlisted
 //! read endpoint:
 //! - only `jira/src/http.rs` may use an HTTP client crate, and only `jira`
-//!   may depend on one. The one exception is `push` (notifications), whose
-//!   transport posts to browsers' push services and refuses every other host;
-//!   it knows nothing of Jira, and neither Jira crate can use it;
+//!   may depend on one. The exceptions are `push` (notifications), whose
+//!   transport posts to browsers' push services and refuses every other host,
+//!   and `github` (pull request status), whose transport can only reach
+//!   api.github.com (github/tests/read_only.rs). They know nothing of Jira,
+//!   and neither Jira crate can use them;
 //! - that file calls the client exactly once, with `.get(`, never another verb
 //!   or a custom method, and does not follow redirects;
 //! - the `Transport` trait has exactly one operation, `get`, taking a
@@ -69,6 +71,7 @@ fn only_the_jira_transport_uses_an_http_client() {
     for f in &files {
         if *f == transport
             || *f == root.join("push/src/http.rs")
+            || *f == root.join("github/src/http.rs")
             || f.ends_with("jira/tests/read_only.rs")
         {
             continue;
@@ -89,7 +92,10 @@ fn only_the_jira_crate_depends_on_an_http_client() {
     let root = services();
     for e in fs::read_dir(&root).unwrap().flatten() {
         let toml = e.path().join("Cargo.toml");
-        if !toml.exists() || e.file_name() == "jira" || e.file_name() == "push" {
+        let allowed = ["jira", "push", "github"]
+            .iter()
+            .any(|c| e.file_name() == *c);
+        if !toml.exists() || allowed {
             continue;
         }
         let src = fs::read_to_string(&toml).unwrap();
@@ -107,7 +113,7 @@ fn only_the_jira_crate_depends_on_an_http_client() {
     let ws = fs::read_to_string(root.join("Cargo.toml")).unwrap();
     assert!(
         !ws.contains("reqwest"),
-        "reqwest stays a jira-only dependency"
+        "reqwest stays with the crates that need it"
     );
 }
 
@@ -129,6 +135,18 @@ fn notifications_cannot_reach_jira() {
     assert!(!toml("push").contains("\njira"));
     for c in ["jira", "importer"] {
         assert!(!toml(c).contains("\npush"), "{c}");
+    }
+}
+
+#[test]
+fn github_cannot_reach_jira() {
+    let root = services();
+    let src = squash(&fs::read_to_string(root.join("github/src/http.rs")).unwrap());
+    assert!(!src.contains("atlassian"));
+    let toml = |c: &str| fs::read_to_string(root.join(c).join("Cargo.toml")).unwrap();
+    assert!(!toml("github").contains("\njira"));
+    for c in ["jira", "importer"] {
+        assert!(!toml(c).contains("\ngithub"), "{c}");
     }
 }
 

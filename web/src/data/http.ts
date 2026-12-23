@@ -127,6 +127,13 @@ export function createHttpRepository(opts: HttpOptions): Repository {
       remove: (endpoint) => call<void>("DELETE", "/push", { endpoint }),
       test: () => call<{ sent: number }>("POST", "/push/test"),
     },
+    github: {
+      status: () => call("GET", "/github"),
+      connect: (who) => call("POST", "/github/connect", who),
+      registered: (code, state) => call("POST", "/github/registered", { code, state }),
+      refresh: (when) => call("POST", "/github/refresh", { when }),
+      disconnect: () => call<void>("DELETE", "/github"),
+    },
     history: {
       list: (q) => call<ChangePage>("GET", `/changes${query(q)}`),
       sessions: (q) => call<HistoryPage>("GET", `/history${query(q)}`),

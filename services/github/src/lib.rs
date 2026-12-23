@@ -1,0 +1,611 @@
+//! What Pivot knows of GitHub: which pull requests a workspace's repositories
+//! have, how each stands, and how its checks went. It only reads (guard.rs).
+//!
+//! Each workspace registers a GitHub App of its own, private to its owner, so
+//! deployments and workspaces share no key. The app signs a short-lived token
+//! with its private key, trades it for one that lasts an hour, and reads with
+//! that. No Pivot types here, and nothing of Jira.
+
+#[cfg(feature = "fixtures")]
+pub mod fixtures;
+pub mod guard;
+pub mod http;
+
+use aws_lc_rs::{
+    hmac,
+    rand::SystemRandom,
+    signature::{RSA_PKCS1_SHA256, RsaKeyPair},
+};
+use base64::{
+    Engine,
+    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD as B64},
+};
+use futures_util::future::join_all;
+pub use guard::Request;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// A request that isn't listed. Never sent.
+    #[error("not a listed GitHub request: {0}")]
+    NotAllowed(String),
+    #[error("GitHub refused the app's key")]
+    Auth,
+    #[error("not found on GitHub, or the app can't see it")]
+    NotFound,
+    #[error("GitHub is limiting requests")]
+    Limited,
+    #[error("GitHub request failed: {0}")]
+    Http(String),
+    #[error("{0}")]
+    Invalid(&'static str),
+}
+pub type Result<T> = std::result::Result<T, Error>;
+
+pub struct Reply {
+    pub status: u16,
+    /// Refused for asking too often.
+    pub limited: bool,
+    pub body: String,
+}
+
+#[async_trait::async_trait]
+pub trait Transport: Send + Sync {
+    async fn send(&self, req: &Request, bearer: Option<&str>) -> Result<Reply>;
+}
+
+/// The app GitHub made from our registration form. The keys are shown once.
+#[derive(Deserialize)]
+pub struct Registered {
+    pub id: u64,
+    pub slug: String,
+    pub name: String,
+    pub html_url: String,
+    pub owner: Login,
+    pub pem: String,
+    pub webhook_secret: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Login {
+    pub login: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Pull {
+    pub number: u64,
+    pub html_url: String,
+    pub title: String,
+    state: String,
+    #[serde(default)]
+    pub draft: bool,
+    pub merged_at: Option<String>,
+    pub updated_at: String,
+    user: Option<Login>,
+    #[serde(default)]
+    assignees: Vec<Login>,
+    #[serde(default)]
+    requested_reviewers: Vec<Login>,
+    head: Side,
+    base: Side,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct Side {
+    #[serde(rename = "ref")]
+    name: String,
+    sha: String,
+    /// None once a fork is deleted.
+    repo: Option<Repo>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct Repo {
+    id: u64,
+}
+
+impl Pull {
+    pub fn state(&self) -> &'static str {
+        match (&self.merged_at, self.state.as_str()) {
+            (Some(_), _) => "merged",
+            (_, "open") => "open",
+            _ => "closed",
+        }
+    }
+
+    pub fn commit(&self) -> &str {
+        &self.head.sha
+    }
+
+    /// Its branch is in the repository itself, so someone with write access
+    /// made it. Anyone can open one from a fork.
+    pub fn from_inside(&self) -> bool {
+        matches!((&self.head.repo, &self.base.repo), (Some(h), Some(b)) if h.id == b.id)
+    }
+
+    /// Whether it is `login`'s turn: asked to review it or assigned to it, or
+    /// it was opened in their name (as agents do) and nobody else was asked.
+    pub fn waits_for(&self, login: &str) -> bool {
+        let me = |l: &Login| l.login.eq_ignore_ascii_case(login);
+        self.state() == "open"
+            && !self.draft
+            && (self.requested_reviewers.iter().any(me)
+                || self.assignees.iter().any(me)
+                || (self.requested_reviewers.is_empty() && self.user.as_ref().is_some_and(me)))
+    }
+
+    /// Task keys in its title and branch, for projects with these keys. Not in
+    /// the description, which often mentions other tasks.
+    pub fn keys(&self, projects: &[String]) -> Vec<String> {
+        let mut out = Vec::new();
+        for text in [&self.title, &self.head.name] {
+            // "PIVO-79", "pivo-79-github", "feat/PIVO-79_x"
+            let words: Vec<&str> = text.split(|c: char| !c.is_ascii_alphanumeric()).collect();
+            for w in words.windows(2) {
+                let (p, n) = (w[0].to_ascii_uppercase(), w[1]);
+                let number = !n.is_empty() && n.len() < 10 && n.bytes().all(|b| b.is_ascii_digit());
+                let key = format!("{p}-{n}");
+                if number
+                    && projects.contains(&p)
+                    && text.to_ascii_uppercase().contains(&key)
+                    && !out.contains(&key)
+                {
+                    out.push(key);
+                }
+            }
+        }
+        out
+    }
+}
+
+/// How the checks on a commit stand, together.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Checks {
+    None,
+    Running,
+    Passed,
+    Failed,
+}
+
+impl Checks {
+    pub fn name(self) -> &'static str {
+        match self {
+            Checks::None => "none",
+            Checks::Running => "running",
+            Checks::Passed => "passed",
+            Checks::Failed => "failed",
+        }
+    }
+
+    fn of(runs: &[Run]) -> Self {
+        let bad = |r: &Run| {
+            matches!(
+                r.conclusion.as_deref(),
+                Some(
+                    "failure"
+                        | "timed_out"
+                        | "cancelled"
+                        | "action_required"
+                        | "startup_failure"
+                        | "stale"
+                )
+            )
+        };
+        if runs.is_empty() {
+            Checks::None
+        } else if runs.iter().any(bad) {
+            Checks::Failed
+        } else if runs.iter().any(|r| r.status != "completed") {
+            Checks::Running
+        } else {
+            Checks::Passed
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct Run {
+    status: String,
+    conclusion: Option<String>,
+}
+#[derive(Deserialize)]
+struct Runs {
+    total_count: usize,
+    check_runs: Vec<Run>,
+}
+
+#[derive(Clone)]
+pub struct Client(Arc<dyn Transport>);
+
+/// Reads as the app, where it is installed.
+pub struct Reader {
+    client: Client,
+    token: String,
+}
+
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+impl Client {
+    pub fn new(t: Arc<dyn Transport>) -> Self {
+        Self(t)
+    }
+
+    async fn call<T: serde::de::DeserializeOwned>(
+        &self,
+        req: Request,
+        bearer: Option<&str>,
+    ) -> Result<T> {
+        let r = self.0.send(&req, bearer).await?;
+        match r.status {
+            _ if r.limited => Err(Error::Limited),
+            200..=299 => serde_json::from_str(&r.body)
+                .map_err(|e| Error::Http(format!("unexpected answer from {}: {e}", req.path()))),
+            401 => Err(Error::Auth),
+            403 | 404 => Err(Error::NotFound),
+            s => Err(Error::Http(format!("HTTP {s} from {}", req.path()))),
+        }
+    }
+
+    /// Trade the code GitHub sent back for the app and its keys. Works once, within an hour.
+    pub async fn register(&self, code: &str) -> Result<Registered> {
+        self.call(
+            Request::post(format!("/app-manifests/{code}/conversions"))?,
+            None,
+        )
+        .await
+    }
+
+    /// Sign in where the app is installed; None if it isn't yet.
+    pub async fn sign_in(&self, app: u64, pem: &str) -> Result<Option<Reader>> {
+        #[derive(Deserialize)]
+        struct Installation {
+            id: u64,
+            suspended_at: Option<String>,
+        }
+        #[derive(Deserialize)]
+        struct Token {
+            token: String,
+        }
+        let jwt = signed(app, pem, now())?;
+        // The app's own list, not the id in the address GitHub sends people
+        // back to: anyone can type that. A private app has one at most.
+        let all: Vec<Installation> = self
+            .call(Request::read("/app/installations")?, Some(&jwt))
+            .await?;
+        let Some(at) = all.iter().find(|i| i.suspended_at.is_none()) else {
+            return Ok(None);
+        };
+        let path = format!("/app/installations/{}/access_tokens", at.id);
+        let t: Token = self.call(Request::post(path)?, Some(&jwt)).await?;
+        Ok(Some(Reader {
+            client: self.clone(),
+            token: t.token,
+        }))
+    }
+}
+
+impl Reader {
+    async fn read<T: serde::de::DeserializeOwned>(&self, req: Request) -> Result<T> {
+        self.client.call(req, Some(&self.token)).await
+    }
+
+    /// The pull requests of `owner/repo` that changed last.
+    pub async fn pulls(&self, repo: &str) -> Result<Vec<Pull>> {
+        self.read(
+            Request::read(format!("/repos/{repo}/pulls"))?
+                .param("state", "all")
+                .param("sort", "updated")
+                .param("direction", "desc")
+                .param("per_page", 50),
+        )
+        .await
+    }
+
+    pub async fn pull(&self, repo: &str, number: u64) -> Result<Pull> {
+        self.read(Request::read(format!("/repos/{repo}/pulls/{number}"))?)
+            .await
+    }
+
+    pub async fn checks(&self, repo: &str, commit: &str) -> Result<Checks> {
+        let r: Runs = self
+            .read(
+                Request::read(format!("/repos/{repo}/commits/{commit}/check-runs"))?
+                    .param("per_page", 100),
+            )
+            .await?;
+        let all = Checks::of(&r.check_runs);
+        // More than a page: what wasn't read may still be running or have failed.
+        Ok(
+            if all == Checks::Passed && r.total_count > r.check_runs.len() {
+                Checks::Running
+            } else {
+                all
+            },
+        )
+    }
+
+    /// `checks` for several commits at once, in order; None where it can't be read.
+    pub async fn checks_of(&self, commits: &[(String, String)]) -> Vec<Option<Checks>> {
+        join_all(
+            commits
+                .iter()
+                .map(async |(repo, sha)| self.checks(repo, sha).await.ok()),
+        )
+        .await
+    }
+}
+
+/// `owner/repo` (lower case) and number of a pull request's address.
+pub fn parse_url(url: &str) -> Option<(String, u64)> {
+    let rest = url
+        .strip_prefix("https://github.com/")
+        .or_else(|| url.strip_prefix("http://github.com/"))?;
+    let mut parts = rest.split(['/', '?', '#']);
+    let (owner, repo, kind, n) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
+    (kind == "pull").then_some(())?;
+    Some((
+        format!("{owner}/{repo}").to_ascii_lowercase(),
+        n.parse().ok()?,
+    ))
+}
+
+// ---------- Registration, keys, webhooks ----------
+
+/// The form that registers a read-only app. GitHub shows it filled in.
+pub fn manifest(home: &str, hook: &str, name: &str) -> Value {
+    json!({
+        "name": name,
+        "url": home,
+        "description": "Shows pull requests on Pivot tasks. It only reads.",
+        "public": false,
+        "redirect_url": format!("{home}/github/registered"),
+        "setup_url": format!("{home}/github/installed"),
+        "hook_attributes": { "url": format!("{home}/hooks/github/{hook}"), "active": true },
+        "default_permissions": { "metadata": "read", "pull_requests": "read", "checks": "read" },
+        "default_events": ["pull_request", "check_suite"],
+    })
+}
+
+/// The key's DER bytes, from the PEM GitHub gives (PKCS#1) or PKCS#8.
+fn key(pem: &str) -> Result<RsaKeyPair> {
+    let body: String = pem
+        .lines()
+        .filter(|l| !l.starts_with("-----"))
+        .map(str::trim)
+        .collect();
+    let der = STANDARD
+        .decode(body)
+        .map_err(|_| Error::Invalid("the app's private key can't be read"))?;
+    RsaKeyPair::from_der(&der)
+        .or_else(|_| RsaKeyPair::from_pkcs8(&der))
+        .map_err(|_| Error::Invalid("the app's private key can't be read"))
+}
+
+/// A token that says "I am this app", good for nine minutes.
+fn signed(app: u64, pem: &str, now: u64) -> Result<String> {
+    let part = |v: Value| B64.encode(v.to_string());
+    let text = format!(
+        "{}.{}",
+        part(json!({ "alg": "RS256", "typ": "JWT" })),
+        // A minute back, for clocks that differ.
+        part(json!({ "iat": now - 60, "exp": now + 540, "iss": app.to_string() }))
+    );
+    let key = key(pem)?;
+    let mut sig = vec![0; key.public_modulus_len()];
+    key.sign(
+        &RSA_PKCS1_SHA256,
+        &SystemRandom::new(),
+        text.as_bytes(),
+        &mut sig,
+    )
+    .map_err(|_| Error::Invalid("signing failed"))?;
+    Ok(format!("{text}.{}", B64.encode(sig)))
+}
+
+/// Whether GitHub sent `body`: `X-Hub-Signature-256` is made with the webhook secret.
+pub fn genuine(secret: &str, signature: &str, body: &[u8]) -> bool {
+    let Some(tag) = signature.strip_prefix("sha256=").and_then(unhex) else {
+        return false;
+    };
+    // An empty secret would let anyone sign.
+    !secret.is_empty()
+        && hmac::verify(
+            &hmac::Key::new(hmac::HMAC_SHA256, secret.as_bytes()),
+            body,
+            &tag,
+        )
+        .is_ok()
+}
+
+fn unhex(s: &str) -> Option<Vec<u8>> {
+    if !s.len().is_multiple_of(2) || !s.is_ascii() {
+        return None;
+    }
+    (0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).ok())
+        .collect()
+}
+
+/// Whether an event can change what Pivot shows. Strangers' pull requests
+/// (from forks) can't, so they make nobody's Pivot do any work.
+pub fn matters(event: &str, body: &Value) -> bool {
+    match event {
+        "pull_request" => {
+            let repo = |side: &str| body["pull_request"][side]["repo"]["id"].as_u64();
+            repo("head").is_some() && repo("head") == repo("base")
+        }
+        "check_suite" => {
+            body["action"] == "completed"
+                && body["check_suite"]["pull_requests"]
+                    .as_array()
+                    .is_some_and(|p| !p.is_empty())
+        }
+        "installation" | "installation_repositories" => true,
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use aws_lc_rs::{
+        encoding::AsDer,
+        rsa::KeySize,
+        signature::{KeyPair, RSA_PKCS1_2048_8192_SHA256, UnparsedPublicKey},
+    };
+
+    fn pull(title: &str, branch: &str) -> Pull {
+        serde_json::from_value(fixtures::pull(1, title, branch)).unwrap()
+    }
+
+    #[test]
+    fn signs_in_with_githubs_key_format() {
+        // Made here, so that no key sits in the source.
+        let pair = RsaKeyPair::generate(KeySize::Rsa2048).unwrap();
+        let der: aws_lc_rs::encoding::Pkcs8V1Der = pair.as_der().unwrap();
+        // PKCS#8 is a 26-byte header around the PKCS#1 that GitHub gives.
+        for bytes in [&der.as_ref()[26..], der.as_ref()] {
+            let pem = format!(
+                "-----BEGIN X-----\n{}\n-----END X-----\n",
+                STANDARD.encode(bytes)
+            );
+            let jwt = signed(7, &pem, 1_000).unwrap();
+            let (text, sig) = jwt.rsplit_once('.').unwrap();
+            UnparsedPublicKey::new(&RSA_PKCS1_2048_8192_SHA256, pair.public_key())
+                .verify(text.as_bytes(), &B64.decode(sig).unwrap())
+                .unwrap();
+            let claims: Value =
+                serde_json::from_slice(&B64.decode(text.split_once('.').unwrap().1).unwrap())
+                    .unwrap();
+            assert_eq!(claims, json!({ "iat": 940, "exp": 1540, "iss": "7" }));
+        }
+        assert!(signed(7, "nonsense", 1_000).is_err());
+    }
+
+    #[test]
+    fn webhooks_need_the_secret() {
+        let sign = |k: &str| fixtures::sign(k, b"{}");
+        assert!(genuine("s3cret", &sign("s3cret"), b"{}"));
+        assert!(!genuine("s3cret", &sign("s3cret"), b"{ }"));
+        assert!(!genuine("s3cret", &sign("other"), b"{}"));
+        assert!(!genuine("", &sign(""), b"{}"));
+        for junk in ["", "sha256=", "sha256=zz", "sha256=é", "sha1=00"] {
+            assert!(!genuine("s3cret", junk, b"{}"), "{junk}");
+        }
+    }
+
+    #[test]
+    fn keys_come_from_the_title_and_the_branch() {
+        let ours = ["PIVO".to_owned(), "LA".to_owned()];
+        for (title, branch, want) in [
+            ("Fix it (PIVO-79)", "feat/x", vec!["PIVO-79"]),
+            ("Fix it", "feat/pivo-79-github", vec!["PIVO-79"]),
+            ("PIVO-1, PIVO-2", "la-3", vec!["PIVO-1", "PIVO-2", "LA-3"]),
+            ("PIVO-1 again", "PIVO-1", vec!["PIVO-1"]),
+            // Another project's key, a longer word, no number, not joined by a dash.
+            ("UTF-8 and XPIVO-7", "PIVO-x", vec![]),
+            ("PIVO 79", "pivo/79", vec![]),
+        ] {
+            assert_eq!(pull(title, branch).keys(&ours), want, "{title} {branch}");
+        }
+    }
+
+    #[test]
+    fn whose_turn_it_is() {
+        let with = |k: &str, v: Value| {
+            let mut p = fixtures::pull(1, "t", "b");
+            p["user"] = json!({ "login": "agent" });
+            p[k] = v;
+            serde_json::from_value::<Pull>(p).unwrap()
+        };
+        let me = json!([{ "login": "Me" }]);
+        assert!(with("requested_reviewers", me.clone()).waits_for("me"));
+        assert!(with("assignees", me).waits_for("me"));
+        assert!(with("user", json!({ "login": "me" })).waits_for("me"));
+        assert!(!with("title", json!("x")).waits_for("me"));
+        // Mine, but someone else was asked, or it isn't ready.
+        for (k, v) in [
+            ("requested_reviewers", json!([{ "login": "you" }])),
+            ("draft", json!(true)),
+            ("state", json!("closed")),
+        ] {
+            let mut p = fixtures::pull(1, "t", "b");
+            p["user"] = json!({ "login": "me" });
+            p[k] = v;
+            let p: Pull = serde_json::from_value(p).unwrap();
+            assert!(!p.waits_for("me"), "{k}");
+        }
+    }
+
+    #[test]
+    fn checks_together() {
+        let runs = |list: &[(&str, Option<&str>)]| {
+            let r: Vec<Run> = list
+                .iter()
+                .map(|(s, c)| Run {
+                    status: s.to_string(),
+                    conclusion: c.map(str::to_owned),
+                })
+                .collect();
+            Checks::of(&r)
+        };
+        let ok = ("completed", Some("success"));
+        assert_eq!(runs(&[]), Checks::None);
+        assert_eq!(runs(&[ok, ("completed", Some("skipped"))]), Checks::Passed);
+        assert_eq!(runs(&[ok, ("in_progress", None)]), Checks::Running);
+        assert_eq!(
+            runs(&[("queued", None), ("completed", Some("failure"))]),
+            Checks::Failed
+        );
+    }
+
+    #[test]
+    fn addresses() {
+        assert_eq!(
+            parse_url("https://github.com/Me/App/pull/12/files#x"),
+            Some(("me/app".into(), 12))
+        );
+        for no in [
+            "https://github.com/me/app/issues/12",
+            "https://gitlab.com/me/app/pull/12",
+            "https://github.com/me/app/pull/new",
+            "https://github.com.evil.example/me/app/pull/1",
+        ] {
+            assert_eq!(parse_url(no), None, "{no}");
+        }
+    }
+
+    #[test]
+    fn the_app_asks_only_to_read() {
+        let m = manifest("https://pivot.example.com", "h", "Pivot");
+        assert_eq!(m["public"], false);
+        for (k, v) in m["default_permissions"].as_object().unwrap() {
+            assert_eq!(v, "read", "{k}");
+        }
+        assert!(
+            m["default_permissions"].get("contents").is_none(),
+            "no code"
+        );
+    }
+
+    #[test]
+    fn strangers_make_no_work() {
+        let pr = |head: u64| json!({ "pull_request": { "head": { "repo": { "id": head } }, "base": { "repo": { "id": 1 } } } });
+        assert!(matters("pull_request", &pr(1)));
+        assert!(!matters("pull_request", &pr(2)));
+        assert!(!matters("pull_request", &json!({})));
+        let suite = |action: &str, prs: Value| json!({ "action": action, "check_suite": { "pull_requests": prs } });
+        assert!(matters("check_suite", &suite("completed", json!([{}]))));
+        assert!(!matters("check_suite", &suite("completed", json!([]))));
+        assert!(!matters("check_suite", &suite("requested", json!([{}]))));
+        assert!(!matters("ping", &json!({})));
+    }
+}

@@ -21,12 +21,13 @@ import type {
   Project,
   ProjectPatch,
   Ref,
+  Review,
   Session,
   Track,
   User,
 } from "../data/types";
 import { isOpen } from "../data/types";
-import { ROUTE_KEY } from "../routeKey";
+import { isGitHubPage, ROUTE_KEY } from "../routeKey";
 import { animateChanges } from "./motion";
 import { keepTyping, trackTyping } from "./typing";
 import { createHistory, offScreen, type Gate, type HistoryAction, type HistoryEntry } from "./history";
@@ -59,6 +60,8 @@ interface DB {
   details: Record<string, Extras>;
   sessions: Record<string, Session[]>;
   plan: DayPlan | null;
+  /** Pull requests that wait for you. */
+  reviews: Review[];
 }
 
 export const [db, setDb] = createStore<DB>({
@@ -74,6 +77,7 @@ export const [db, setDb] = createStore<DB>({
   details: {},
   sessions: {},
   plan: null,
+  reviews: [],
 });
 
 const byId = <T extends { id: string }>(xs: T[]) => Object.fromEntries(xs.map((x) => [x.id, x]));
@@ -94,6 +98,7 @@ export async function load() {
     d.details = {};
     d.sessions = {};
     d.plan = plan;
+    d.reviews = s.reviews ?? [];
     d.ready = true;
   });
 }
@@ -119,8 +124,12 @@ export function followChanges(): () => void {
   const call = liveCaller();
   if (!call) return () => {};
   const untrack = trackTyping();
+  // What it finds comes back as a change, like anyone else's.
+  const readGitHub = (when?: "news") => void quietRepository().github?.refresh(when).catch(() => {});
+  readGitHub();
   const stop = startLive({
     call,
+    onGitHub: () => readGitHub("news"),
     onVersion(v, from) {
       // This tab's own change, already on screen, with nothing missed before it.
       if (from === TAB && seen !== null && v === seen + 1) seen = v;
@@ -185,6 +194,7 @@ async function refreshOnce(): Promise<boolean> {
     details: detail && open ? { ...old.details, [open]: extras(detail) } : old.details,
     sessions: sessions && about ? { ...old.sessions, [about]: sessions } : old.sessions,
     plan,
+    reviews: s.reviews ?? [],
   };
   animateChanges(old, next, () =>
     keepTyping(() => {
@@ -221,6 +231,8 @@ export type Route =
   | { view: "security" };
 
 const savedRoute = (() => {
+  // Back from GitHub: Settings takes it from here.
+  if (isGitHubPage()) return { view: "settings" } as Route;
   try {
     const r = JSON.parse(localStorage.getItem(ROUTE_KEY) ?? "") as Route | { view: "site" };
     // Older versions had the docs inside the app; they are on the website now.
@@ -364,6 +376,8 @@ export function parsePath(path: string): Spot | null {
   });
   if (!parts.length) return { route: { view: "home" }, open: null };
   const [head, key, tab = ""] = parts;
+  // Back from GitHub: app/GitHub.tsx has read the rest of the address.
+  if (head === "github") return { route: { view: "settings" }, open: null };
   if (parts.length === 1 && (VIEWS as readonly string[]).includes(head)) return { route: { view: head as (typeof VIEWS)[number] }, open: null };
   if (head === "p" && key && parts.length <= 3 && tab in PATH_TAB) {
     const p = Object.values(db.projects).find((x) => sameKey(x.key, key));

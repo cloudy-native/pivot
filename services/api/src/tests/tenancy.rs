@@ -48,20 +48,39 @@ struct Attack {
 
 const KEY: &str = "ZSEC";
 
+async fn a_workspace(url: &str, project: &str) -> Uuid {
+    Db(Arc::new(Pg::new(url)))
+        .query(
+            "SELECT CAST(workspace_id AS text) FROM projects WHERE id = CAST(:p AS uuid)",
+            &[("p", db::p(project))],
+        )
+        .await
+        .unwrap()
+        .unwrap()
+        .parse()
+        .unwrap()
+}
+
 async fn attack() -> Option<Attack> {
     let mut a = signed_in().await?;
     let url = std::env::var("PIVOT_TEST_PG").unwrap();
     let sealer = jira::seal::Sealer::new("api-test-secret-api-test-secret-api-test").unwrap();
+    let keys = Arc::new(importer::StaticKeys(Arc::new(sealer)));
     a.app = router(App {
         db: Db(Arc::new(Pg::new(&url))),
         url: URL.into(),
         import: Some(importer::Services {
-            keys: Arc::new(importer::StaticKeys(Arc::new(sealer))),
+            keys: keys.clone(),
             queue: Arc::new(Queued::default()),
             connect: importer::fixtures::Fixtures::new().connector(),
         }),
         live: None,
         push: None,
+        github: Some(crate::github::GitHub {
+            client: ::github::Client::new(Arc::new(::github::fixtures::Fake::default())),
+            keys,
+            live: ::live::fixtures::live().0,
+        }),
         ctx_cache: Default::default(),
     });
     // B shares A's Lambda instance, and so its workspace cache.
@@ -158,6 +177,34 @@ async fn attack() -> Option<Attack> {
         json!({ "projects": ["DIN"] }),
     )
     .await);
+    // A connected GitHub, in an organization, so the person's own name is A's text too.
+    let asked = json!({ "org": "zsec", "login": m });
+    let form = make(&a, "POST", "/api/github/connect".into(), asked.clone()).await;
+    let state = |form: &Value| {
+        let url = form["url"].as_str().unwrap();
+        url.split_once("state=").unwrap().1.to_owned()
+    };
+    make(
+        &a,
+        "POST",
+        "/api/github/registered".into(),
+        json!({ "code": "good-code", "state": state(&form) }),
+    )
+    .await;
+    let mut tx = Db(Arc::new(Pg::new(&url)))
+        .begin_ws(a_workspace(&url, &p).await)
+        .await
+        .unwrap();
+    for sql in [
+        "INSERT INTO github_prs (ref, url, title, state, waits)
+         VALUES ('zsec/vault/pull/1', 'https://github.com/zsec/vault/pull/1', :m, 'open', true)",
+        "INSERT INTO github_links (issue_id, ref) SELECT id, :m FROM issues WHERE key = 'ZSEC-1'",
+    ] {
+        tx.exec(sql, &[("m", db::p(m))]).await.unwrap();
+    }
+    tx.commit().await.unwrap();
+    // And a second one A has started and not finished.
+    let form = make(&a, "POST", "/api/github/connect".into(), asked).await;
     let init = json!({ "jsonrpc": "2.0", "id": 0, "method": "initialize", "params": { "clientInfo": { "name": m } } });
     let ta = make(&a, "POST", "/api/tokens".into(), json!({ "name": m })).await;
     let (_, sa, _) = mcp(&a.app, ta["token"].as_str().unwrap(), None, init).await;
@@ -182,18 +229,12 @@ async fn attack() -> Option<Attack> {
         ("token", id(&ta)),
         ("member", sna["me"].as_str().unwrap().to_owned()),
         ("session", sa.clone().unwrap()),
+        ("github", state(&form)),
     ] {
         ids.insert(k, v);
     }
     let db = Db(Arc::new(Pg::new(&url)));
-    let a_ws = db
-        .query(
-            "SELECT CAST(workspace_id AS text) FROM projects WHERE id = CAST(:p AS uuid)",
-            &[("p", db::p(&p))],
-        )
-        .await
-        .unwrap()
-        .unwrap();
+    let a_ws = a_workspace(&url, &p).await.to_string();
     Some(Attack {
         own_project: own["projectId"].as_str().unwrap().into(),
         own_issue: own["id"].as_str().unwrap().into(),
@@ -213,6 +254,7 @@ async fn attack() -> Option<Attack> {
 fn id_routes() -> std::collections::BTreeSet<String> {
     [
         include_str!("../main.rs"),
+        include_str!("../github.rs"),
         include_str!("../routes.rs"),
         include_str!("../import.rs"),
         include_str!("../oauth.rs"),
@@ -361,6 +403,13 @@ async fn rest_gives_nothing_across_workspaces() {
             vec![id("job")],
             None,
         ),
+        // The end of a GitHub sign-up that A started.
+        (
+            "POST",
+            "/api/github/registered",
+            vec![],
+            Some(json!({ "code": "good-code", "state": id("github") })),
+        ),
         // B has no Jira connection of its own, and doesn't get A's.
         ("GET", "/api/import/jira/projects", vec![], None),
     ];
@@ -462,6 +511,14 @@ async fn rest_gives_nothing_across_workspaces() {
         ("GET", &history[2], vec![], None),
         ("GET", &history[3], vec![], None),
         ("DELETE", "/api/import/jira/connection", vec![], None),
+        ("GET", "/api/github", vec![], None),
+        (
+            "POST",
+            "/api/github/refresh",
+            vec![],
+            Some(json!({ "when": "now" })),
+        ),
+        ("DELETE", "/api/github", vec![], None),
     ];
 
     let mut tried = std::collections::BTreeSet::new();

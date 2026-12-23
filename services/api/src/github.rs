@@ -1,0 +1,524 @@
+//! Pull request status from GitHub (the `github` crate reads, db/src/github.rs
+//! decides what it means).
+//!
+//! Nothing runs on a timer. GitHub is read when the app opens, when an agent
+//! checks in or runs the standup, and when a webhook says there is news and
+//! someone has Pivot open; at most once a minute otherwise. A webhook never
+//! touches Aurora: it leaves a mark in the live-updates table and tells open
+//! tabs, and one of them asks for the read. With none open, whoever comes next
+//! finds the mark.
+//!
+//! | pk | sk | holds |
+//! | --- | --- | --- |
+//! | `w#<workspace>` | `g#news` | GitHub said something since the last read |
+//! | `w#<workspace>` | `g#read` | it was read within the minute |
+//! | `g#<state>` | `s` | who is registering an app; one use, an hour |
+//! | `g#<hook>` | `h` | a webhook's workspace and secret, sealed |
+use super::*;
+use ::github::{Client, Error as Refused, Pull, Reader, genuine, manifest, matters, parse_url};
+use ::live::Live;
+use axum::{body::Bytes, http::HeaderMap, routing::post};
+use db::github as store;
+use futures_util::future::join_all;
+use std::collections::BTreeMap;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+#[derive(Clone)]
+pub struct GitHub {
+    pub client: Client,
+    pub keys: Arc<dyn importer::Keys>,
+    pub live: Live,
+}
+
+const MINUTE: u64 = 60;
+const HOUR: u64 = 60 * MINUTE;
+const DAY: u64 = 24 * HOUR;
+/// An agent's check-in waits this long for GitHub, and then goes on without.
+const PATIENCE: Duration = Duration::from_secs(3);
+/// The app waits in the background.
+const APP_PATIENCE: Duration = Duration::from_secs(15);
+const MAX_REPOS: usize = 20;
+/// Pull requests asked for one by one, and commits whose checks are read.
+const MAX_SINGLE: usize = 30;
+
+pub fn routes() -> Router<App> {
+    Router::new()
+        .route("/api/github", get(status).delete(disconnect))
+        .route("/api/github/connect", post(connect))
+        .route("/api/github/registered", post(registered))
+        .route("/api/github/refresh", post(refresh))
+        .route("/hooks/github/{hook}", post(webhook))
+}
+
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+fn other(e: impl std::fmt::Display) -> Error {
+    Error::Other(format!("github: {e}"))
+}
+
+fn service(app: &App) -> Result<&GitHub, Error> {
+    app.github
+        .as_ref()
+        .ok_or_else(|| Error::BadRequest("GitHub isn't set up on this server".into()))
+}
+
+/// The app's private key and webhook secret, as they are sealed.
+#[derive(serde::Serialize, Deserialize)]
+struct Keys {
+    pem: String,
+    hook: String,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum When {
+    /// Not in the last minute: the app opened, or an agent asks.
+    #[default]
+    Stale,
+    /// Only if a webhook said so: this mustn't wake the database for nothing.
+    News,
+    /// Someone pressed a button, or just installed the app.
+    Now,
+}
+
+impl GitHub {
+    async fn seal(&self, plain: &str, aad: &str) -> Result<String, Error> {
+        let sealer = self.keys.sealer().await.map_err(other)?;
+        sealer.seal(plain, aad).map_err(other)
+    }
+
+    async fn open(&self, sealed: &str, aad: &str) -> Result<String, Error> {
+        let sealer = self.keys.sealer().await.map_err(other)?;
+        sealer.open(sealed, aad).map_err(other)
+    }
+
+    /// Let the webhook in. The table can be lost, so each read writes it again.
+    async fn expect(&self, ws: Uuid, hook: &str, secret: &str) -> Result<(), Error> {
+        let plain = json!({ "ws": ws, "secret": secret }).to_string();
+        let sealed = self.seal(&plain, &format!("webhook {hook}")).await?;
+        self.live
+            .store
+            .put(&format!("g#{hook}"), "h", &sealed, now() + 90 * DAY)
+            .await
+            .map_err(other)
+    }
+
+    async fn mark(&self, ws: Uuid, what: &str, seconds: u64) -> Result<(), Error> {
+        self.live
+            .store
+            .put(&format!("w#{ws}"), what, "", now() + seconds)
+            .await
+            .map_err(other)
+    }
+
+    /// Whether to read. Of several tabs that heard the same news, one is told yes.
+    async fn due(&self, ws: Uuid, when: When) -> Result<bool, Error> {
+        let pk = format!("w#{ws}");
+        let news = self.live.store.take(&pk, "g#news").await.map_err(other)?;
+        let read = self.live.store.get(&pk, "g#read").await.map_err(other)?;
+        let fresh = |r: Option<::live::Row>| r.is_some_and(|r| r.expires > now());
+        Ok(match when {
+            _ if fresh(news) => true,
+            When::Now => true,
+            When::News => false,
+            When::Stale => !fresh(read),
+        })
+    }
+
+    /// Read GitHub if it is time to. True if anything changed.
+    async fn read(&self, db: &Db, ws: Uuid, limit: Duration, when: When) -> Result<bool, Error> {
+        if !self.due(ws, when).await? {
+            return Ok(false);
+        }
+        // First, so that two at once don't both read.
+        self.mark(ws, "g#read", MINUTE).await?;
+        let r = self.read_now(db, ws, limit).await;
+        if r.is_err() {
+            self.mark(ws, "g#news", 7 * DAY).await?;
+        }
+        r
+    }
+
+    async fn read_now(&self, db: &Db, ws: Uuid, limit: Duration) -> Result<bool, Error> {
+        let plan: Value = store::plan(db, ws).await?;
+        let Some(sealed) = plan["secret"].as_str() else {
+            return Ok(false);
+        };
+        let keys: Keys =
+            serde_json::from_str(&self.open(sealed, &ws.to_string()).await?).map_err(other)?;
+        if let Some(hook) = plan["hook"].as_str() {
+            self.expect(ws, hook, &keys.hook).await?;
+        }
+        // The limit is on GitHub alone: cutting off a save would leave the database to clean up.
+        let found = tokio::time::timeout(limit, look(&self.client, &plan, &keys.pem))
+            .await
+            .map_err(|_| other("GitHub took too long"))?;
+        let found = match found {
+            Ok(f) => f,
+            Err(Refused::Auth) => store::Found {
+                error: Some(
+                    "GitHub no longer accepts this app. Disconnect and connect again.".into(),
+                ),
+                ..Default::default()
+            },
+            Err(e) => return Err(other(e)),
+        };
+        store::save(db, ws, &found).await
+    }
+}
+
+/// Everything there is to know: each repository's latest pull requests, those
+/// to follow besides, and the checks of the open ones that matter here.
+async fn look(client: &Client, plan: &Value, pem: &str) -> ::github::Result<store::Found> {
+    let app = plan["app"].as_u64().unwrap_or(0);
+    let Some(reader) = client.sign_in(app, pem).await? else {
+        return Ok(store::Found::default());
+    };
+    let login = plan["login"].as_str().unwrap_or("");
+    // Repository -> the keys of the projects that have it.
+    let mut repos: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for r in plan["repos"].as_array().into_iter().flatten() {
+        let at = db::pivot::normalize_remote(r["location"].as_str().unwrap_or(""));
+        if let Some(name) = at.strip_prefix("github.com/")
+            && name.split('/').count() == 2
+            && (repos.contains_key(name) || repos.len() < MAX_REPOS)
+        {
+            repos
+                .entry(name.to_owned())
+                .or_default()
+                .extend(r["key"].as_str().map(str::to_owned));
+        }
+    }
+    let follow: Vec<&str> = plan["follow"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+
+    let listed = join_all(repos.keys().map(async |r| (r, reader.pulls(r).await))).await;
+    let mut pulls: BTreeMap<String, (String, Pull)> = BTreeMap::new();
+    let mut read = Vec::new();
+    for (repo, list) in listed {
+        match list {
+            Ok(list) => {
+                read.push(repo.clone());
+                for p in list {
+                    pulls.insert(format!("{repo}/pull/{}", p.number), (repo.clone(), p));
+                }
+            }
+            // Not one the app was given: its pull requests just stay unknown.
+            Err(Refused::NotFound | Refused::NotAllowed(_)) => {}
+            Err(e) => return Err(e),
+        }
+    }
+    pulls.retain(|at, (repo, p)| {
+        follow.contains(&at.as_str())
+            || p.waits_for(login)
+            || (p.from_inside() && !p.keys(&repos[repo]).is_empty())
+    });
+    let (mut prs, more) = single(&reader, &follow, &pulls).await?;
+    pulls.extend(more);
+
+    let open: Vec<(&String, (String, String))> = pulls
+        .iter()
+        .filter(|(_, (_, p))| p.state() == "open")
+        .take(MAX_SINGLE)
+        .map(|(at, (repo, p))| (at, (repo.clone(), p.commit().to_owned())))
+        .collect();
+    let commits: Vec<_> = open.iter().map(|(_, c)| c.clone()).collect();
+    let checks: BTreeMap<&String, Option<::github::Checks>> = open
+        .iter()
+        .map(|(at, _)| *at)
+        .zip(reader.checks_of(&commits).await)
+        .collect();
+    prs.extend(pulls.iter().map(|(at, (repo, p))| {
+        let keys = match repos.get(repo) {
+            // Anyone can open one from a fork and name a task in it.
+            Some(ours) if p.from_inside() => p.keys(ours),
+            _ => Vec::new(),
+        };
+        let checks = match checks.get(at) {
+            Some(c) => c.map(|c| c.name()),
+            None if p.state() == "open" => None,
+            None => Some("none"),
+        };
+        json!({
+            "ref": at, "url": p.html_url, "title": p.title, "checks": checks, "keys": keys,
+            "state": if p.state() == "open" && p.draft { "draft" } else { p.state() },
+            "waits": p.waits_for(login), "mergedAt": p.merged_at,
+        })
+    }));
+    Ok(store::Found {
+        installed: true,
+        error: None,
+        prs,
+        repos: read,
+    })
+}
+
+/// Those to follow that no list had: the ones the app can't see, and the rest.
+async fn single(
+    reader: &Reader,
+    follow: &[&str],
+    have: &BTreeMap<String, (String, Pull)>,
+) -> ::github::Result<(Vec<Value>, Vec<(String, (String, Pull))>)> {
+    let missing: Vec<(&str, String, u64)> = follow
+        .iter()
+        .filter(|at| !have.contains_key(**at))
+        .filter_map(|at| {
+            let (repo, n) = parse_url(&format!("https://github.com/{at}"))?;
+            Some((*at, repo, n))
+        })
+        .take(MAX_SINGLE)
+        .collect();
+    let got = join_all(missing.iter().map(|(_, repo, n)| reader.pull(repo, *n))).await;
+    let (mut unseen, mut seen) = (Vec::new(), Vec::new());
+    for ((at, repo, _), r) in missing.into_iter().zip(got) {
+        match r {
+            Ok(p) => seen.push((at.to_owned(), (repo, p))),
+            Err(Refused::NotFound | Refused::NotAllowed(_)) => unseen.push(json!({
+                "ref": at, "url": format!("https://github.com/{at}"), "title": "", "state": "unseen",
+                "checks": "none", "waits": false, "mergedAt": null, "keys": [],
+            })),
+            Err(e) => return Err(e),
+        }
+    }
+    Ok((unseen, seen))
+}
+
+/// Bring pull requests up to date before an agent reads about them. Never
+/// fails: without GitHub, it gets what was known.
+pub async fn catch_up(app: &App, ws: Uuid) {
+    let Some(gh) = &app.github else { return };
+    match gh.read(&app.db, ws, PATIENCE, When::Stale).await {
+        Ok(true) => gh.live.changed(ws, None).await,
+        Ok(false) => {}
+        Err(e) => tracing::warn!(error = %e, "GitHub not read"),
+    }
+}
+
+// ---------- Routes ----------
+
+/// `{available, connection}`: see `store::connection`.
+async fn status(State(app): State<App>, Caller(ctx): Caller) -> ApiResult<Json<Value>> {
+    if app.github.is_none() {
+        return Ok(Json(json!({ "available": false, "connection": null })));
+    }
+    let mut c = store::connection(&app.db, ctx).await?;
+    if let Some(c) = c.as_object_mut() {
+        c.remove("hook");
+    }
+    Ok(Json(json!({ "available": true, "connection": c })))
+}
+
+#[derive(Deserialize, Default)]
+struct Connect {
+    /// An organization to register the app in, instead of the person's own account.
+    #[serde(default)]
+    org: String,
+    /// The person's own GitHub name, needed with `org`.
+    #[serde(default)]
+    login: String,
+}
+
+/// A GitHub account name: letters, digits and single dashes.
+fn account(s: &str) -> bool {
+    (1..=39).contains(&s.len())
+        && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        && !s.starts_with('-')
+}
+
+/// The form that registers a read-only app, for the browser to post to GitHub.
+async fn connect(
+    State(app): State<App>,
+    Caller(ctx): Caller,
+    Json(c): Json<Connect>,
+) -> ApiResult<Json<Value>> {
+    let gh = service(&app)?;
+    let (org, login) = (c.org.trim(), c.login.trim());
+    let url = if org.is_empty() {
+        "https://github.com/settings/apps/new".to_owned()
+    } else if account(org) && account(login) {
+        format!("https://github.com/organizations/{org}/settings/apps/new")
+    } else {
+        return Err(ApiError(Error::BadRequest(
+            "Enter the organization's GitHub name and your own".into(),
+        )));
+    };
+    let state = Uuid::new_v4();
+    let hook = Uuid::new_v4();
+    let asked = json!({ "ws": ctx.ws, "login": login, "hook": hook }).to_string();
+    gh.live
+        .store
+        .put(&format!("g#{state}"), "s", &asked, now() + HOUR)
+        .await
+        .map_err(other)?;
+    // App names are unique across GitHub. The person can change it on the form.
+    let name = format!("Pivot {}", &state.simple().to_string()[..8]);
+    Ok(Json(json!({
+        "url": format!("{url}?state={state}"),
+        "manifest": manifest(&app.url, &hook.to_string(), &name),
+    })))
+}
+
+#[derive(Deserialize)]
+struct Registered {
+    code: String,
+    state: String,
+}
+
+/// GitHub made the app: fetch its keys, keep them sealed, and say where to install it.
+async fn registered(
+    State(app): State<App>,
+    Caller(ctx): Caller,
+    Json(r): Json<Registered>,
+) -> ApiResult<Json<Value>> {
+    let gh = service(&app)?;
+    let expired = || Error::BadRequest("That took too long. Connect GitHub again.".into());
+    let state: Uuid = r.state.parse().map_err(|_| expired())?;
+    let asked = gh
+        .live
+        .store
+        .take(&format!("g#{state}"), "s")
+        .await
+        .map_err(other)?
+        .filter(|a| a.expires > now())
+        .and_then(|a| serde_json::from_str::<Value>(&a.value).ok())
+        // Someone else's link would put their app on this workspace.
+        .filter(|a| a["ws"] == json!(ctx.ws))
+        .ok_or_else(expired)?;
+    let made = gh.client.register(&r.code).await.map_err(|e| match e {
+        Refused::NotFound | Refused::NotAllowed(_) => expired(),
+        e => other(e),
+    })?;
+    let keys = Keys {
+        pem: made.pem,
+        hook: made
+            .webhook_secret
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| other("no webhook secret"))?,
+    };
+    let sealed = gh
+        .seal(
+            &serde_json::to_string(&keys).map_err(other)?,
+            &ctx.ws.to_string(),
+        )
+        .await?;
+    let hook: Uuid = serde_json::from_value(asked["hook"].clone()).map_err(other)?;
+    forget(&app, gh, ctx).await?;
+    let login = asked["login"].as_str().filter(|l| !l.is_empty());
+    store::connect(
+        &app.db,
+        ctx,
+        &store::Connection {
+            app: made.id,
+            slug: &made.slug,
+            owner: &made.owner.login,
+            login: login.unwrap_or(&made.owner.login),
+            secret: &sealed,
+            hook,
+        },
+    )
+    .await?;
+    gh.expect(ctx.ws, &hook.to_string(), &keys.hook).await?;
+    Ok(Json(json!({
+        "install": format!("https://github.com/apps/{}/installations/new", made.slug),
+    })))
+}
+
+/// Stop answering the connection's webhook.
+async fn forget(app: &App, gh: &GitHub, ctx: repo::Ctx) -> Result<(), Error> {
+    if let Some(hook) = store::connection(&app.db, ctx).await?["hook"].as_str() {
+        gh.live
+            .store
+            .take(&format!("g#{hook}"), "h")
+            .await
+            .map_err(other)?;
+    }
+    Ok(())
+}
+
+/// Forget the keys and what GitHub said. The app stays on GitHub until its owner deletes it there.
+async fn disconnect(State(app): State<App>, Caller(ctx): Caller) -> ApiResult<StatusCode> {
+    forget(&app, service(&app)?, ctx).await?;
+    store::disconnect(&app.db, ctx).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct Refresh {
+    #[serde(default)]
+    when: When,
+}
+
+/// `{changed}`. A tab calls this when it opens, and when GitHub may have news.
+async fn refresh(
+    State(app): State<App>,
+    ws: live::Workspace,
+    Json(r): Json<Refresh>,
+) -> ApiResult<Json<Value>> {
+    let Some(gh) = &app.github else {
+        return Ok(Json(json!({ "changed": false })));
+    };
+    let changed = match gh.read(&app.db, ws.0, APP_PATIENCE, r.when).await {
+        Ok(c) => c,
+        Err(Error::Resuming) => return Err(ApiError(Error::Resuming)),
+        // GitHub's trouble isn't Pivot's: say it only to someone who asked.
+        Err(e) => {
+            tracing::warn!(error = %e, "GitHub not read");
+            if r.when == When::Now {
+                return Err(ApiError(Error::Conflict(
+                    "GitHub didn't answer. Try again in a minute.".into(),
+                )));
+            }
+            false
+        }
+    };
+    if changed {
+        gh.live.changed(ws.0, None).await;
+    }
+    Ok(Json(json!({ "changed": changed })))
+}
+
+/// GitHub has news. The address and the signature say whose; nothing in the
+/// message is kept. No sign-in, so it answers the same whatever is wrong.
+async fn webhook(
+    State(app): State<App>,
+    Path(hook): Path<Uuid>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> ApiResult<StatusCode> {
+    let gh = app.github.as_ref().ok_or(Error::NotFound)?;
+    let row = gh
+        .live
+        .store
+        .get(&format!("g#{hook}"), "h")
+        .await
+        .map_err(other)?
+        .filter(|r| r.expires > now())
+        .ok_or(Error::NotFound)?;
+    #[derive(Deserialize)]
+    struct Known {
+        ws: Uuid,
+        secret: String,
+    }
+    let known = gh.open(&row.value, &format!("webhook {hook}")).await?;
+    let known: Known = serde_json::from_str(&known).map_err(other)?;
+    let header = |k: &str| headers.get(k).and_then(|v| v.to_str().ok()).unwrap_or("");
+    if !genuine(&known.secret, header("x-hub-signature-256"), &body) {
+        return Err(ApiError(Error::NotFound));
+    }
+    let said: Value = serde_json::from_slice(&body).unwrap_or_default();
+    if matters(header("x-github-event"), &said) {
+        gh.mark(known.ws, "g#news", 7 * DAY).await?;
+        if let Err(e) = gh.live.github(known.ws).await {
+            tracing::warn!(error = %e, "open tabs not told about GitHub");
+        }
+    }
+    Ok(StatusCode::NO_CONTENT)
+}

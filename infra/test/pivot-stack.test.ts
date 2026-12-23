@@ -163,8 +163,8 @@ describe("PivotStack", () => {
     for (const m of ["GET", "POST", "DELETE"]) {
       t.hasResourceProperties("AWS::ApiGatewayV2::Route", { RouteKey: `${m} /mcp`, AuthorizationType: "NONE" });
     }
-    // So does OAuth for MCP clients, which have no token yet.
-    for (const r of ["GET /.well-known/{proxy+}", "POST /oauth/register", "POST /oauth/token"]) {
+    // So does OAuth for MCP clients, which have no token yet, and webhooks, which are signed.
+    for (const r of ["GET /.well-known/{proxy+}", "POST /oauth/register", "POST /oauth/token", "POST /hooks/{proxy+}"]) {
       t.hasResourceProperties("AWS::ApiGatewayV2::Route", { RouteKey: r, AuthorizationType: "NONE" });
     }
     t.hasResourceProperties("AWS::ApiGatewayV2::Authorizer", { AuthorizerType: "JWT" });
@@ -213,6 +213,7 @@ describe("PivotStack", () => {
           Match.objectLike({ PathPattern: "/.well-known/*" }),
           Match.objectLike({ PathPattern: "/oauth/register" }),
           Match.objectLike({ PathPattern: "/oauth/token" }),
+          Match.objectLike({ PathPattern: "/hooks/*" }),
         ],
       }),
     });
