@@ -235,7 +235,7 @@ working on it (if it warns that another session has it, ask first), `log` what y
 finding again. When a step needs the human (a device, an account, a decision), call `needs_you` with \
 the step, where it happens, and choices for a decision; record a reply given to you with `answer`. Close with `verify` (evidence for each Done-when check) or `done`. Capture stray \
 ideas with `capture` (kind spark). End with `wrap_up`. When the human asks what changed or who changed \
-something, call `changes` with since (\"monday\", \"3d\", a date).";
+something, call `changes` with since (\"monday\", \"3d\", \"last looked\", a date).";
 
 async fn initialize(app: &App, call: &Call, params: &Value) -> db::Result<(Value, Option<Uuid>)> {
     let asked = params["protocolVersion"].as_str().unwrap_or(VERSIONS[0]);
@@ -601,14 +601,16 @@ fn tools() -> Vec<Value> {
         tool(
             "changes",
             "What changed",
-            "What changed since a moment, on one project or all: the net effect on each task (created, status from and to, edits, log, links), then project, track, milestone, place, artifact and token changes, and session summaries. With task, that task's full history, newest first. Answers \"what changed since Monday?\" and \"who changed this?\".",
+            "What changed since a moment, on one project or all. sessions: what each agent session did, task by task, with its summary, unfinished ones too (state running or stopped). tasks: the net effect on each task. other: project, track, milestone, place, artifact and token changes. waits: what was or is in Needs you, since when and until when. With task, that task's full history, newest first. Answers \"what did each session do since Monday?\", \"what waits for me?\" and \"who changed this?\".",
             json!({
                 "project": project.clone(),
                 "task": s("Task key or id: its full history instead (a deleted task's key works too)"),
-                "since": s("A weekday (monday: the last one before today), today, yesterday, 3d, 12h, YYYY-MM-DD or an ISO time, in the human's time zone. Default 7d; with task, everything"),
+                "since": s("A weekday (monday: the last one before today), today, yesterday, 3d, 12h, YYYY-MM-DD or an ISO time, in the human's time zone; or \"last looked\", when the human last had History open. Default 7d; with task, everything"),
                 "until": s("Same forms; a day counts whole. Default now"),
-                "limit": { "type": "integer", "minimum": 1, "maximum": 200, "description": "Most tasks and other changes to list (default 50); the totals count everything" },
-                "before": s("With task: the next value from the last reply, for older entries"),
+                "limit": { "type": "integer", "minimum": 1, "maximum": 200, "description": "Most sessions, tasks and other changes to list (default 50); the totals count everything" },
+                "by": s("Only what one side did: human, agents, or an agent's name, e.g. Claude Code"),
+                "kind": { "type": "string", "enum": changes::KINDS, "description": "Only one kind of change. deletes: also drops, merges and revoked tokens. rules: a project's brief, rules or stage. waiting: what waits for the human now. stopped: by sessions that never wrapped up" },
+                "before": s("The next value from the last reply: older sessions only; with task, older entries"),
             }),
             &[],
             true,
@@ -1348,8 +1350,16 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
                 project,
                 since: arg(a, "since"),
                 until: arg(a, "until"),
+                by: arg(a, "by"),
+                kind: arg(a, "kind"),
                 ..Default::default()
             };
+            if let Some(b) = arg(a, "before") {
+                f.before = Some(
+                    b.parse()
+                        .map_err(|_| Error::BadRequest("before must be a next value".into()))?,
+                );
+            }
             let Some(t) = arg(a, "task") else {
                 f.since = f.since.or(Some("7d"));
                 return changes::digest(db, ctx, &f, limit as usize).await;
@@ -1358,12 +1368,6 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
                 Ok(id) => id,
                 Err(e) => changes::deleted_issue(db, ctx, t).await.map_err(|_| e)?,
             });
-            if let Some(b) = arg(a, "before") {
-                f.before = Some(
-                    b.parse()
-                        .map_err(|_| Error::BadRequest("before must be a next value".into()))?,
-                );
-            }
             changes::list(db, ctx, &f, limit, 1000).await
         }
         "merge_projects" => {

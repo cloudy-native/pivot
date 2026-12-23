@@ -845,7 +845,7 @@ pub async fn home(db: &Db, ctx: Ctx, day: Option<&str>) -> Result<Value> {
                  SELECT CAST(jsonb_build_object(
                    'needsYou', COALESCE((SELECT jsonb_agg(jsonb_build_object('issueId', i.id, 'key', i.key,
                        'summary', i.summary, 'step', i.needs_step, 'choices', i.needs_choices,
-                       'where', COALESCE(i.needs_where, ''), 'projectId', i.project_id,
+                       'where', COALESCE(i.needs_where, ''), 'since', iso(waiting_since(i)), 'projectId', i.project_id,
                        'project', p.name) ORDER BY COALESCE(i.needs_where, ''), i.rank)
                      FROM issues i JOIN projects p ON p.id = i.project_id
                      WHERE i.status = 'needs_you' AND p.stage NOT IN {SHELVED}), '[]'),
@@ -960,7 +960,8 @@ pub async fn brief(db: &Db, ctx: Ctx, project: Uuid) -> Result<Value> {
                      FROM sessions s WHERE s.project_id = p.id AND s.ended_at IS NOT NULL AND s.summary <> ''
                      ORDER BY s.ended_at DESC LIMIT 1),
                    'needsYou', COALESCE((SELECT jsonb_agg(jsonb_build_object('key', i.key, 'summary', i.summary,
-                     'step', i.needs_step, 'choices', i.needs_choices, 'where', i.needs_where) ORDER BY i.rank)
+                     'step', i.needs_step, 'choices', i.needs_choices, 'where', i.needs_where,
+                     'since', iso(waiting_since(i))) ORDER BY i.rank)
                      FROM issues i WHERE i.project_id = p.id AND i.status = 'needs_you'), '[]'),
                    'answered', COALESCE((SELECT jsonb_agg(jsonb_build_object('key', i.key, 'summary', i.summary)
                      || i.answered ORDER BY i.answered->>'at')
