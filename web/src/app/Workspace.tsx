@@ -19,6 +19,7 @@ import {
   db,
   dismissToast,
   followChanges,
+  followAddress,
   followNotifications,
   go,
   home,
@@ -64,12 +65,11 @@ export function Workspace(props: WorkspaceProps) {
     load().then(
       () => {
         if (left) return;
-        const stops = [followChanges(), followNotifications()];
+        const stops = [followChanges(), followAddress(), followNotifications()];
         stop = () => stops.forEach((f) => f());
       },
       (e) => setError(e instanceof Error ? e.message : String(e)),
     );
-    document.title = "Pivot";
     return () => {
       left = true;
       stop?.();
@@ -443,7 +443,7 @@ function useShortcuts() {
       const next = ids[Math.min(ids.length - 1, Math.max(0, i < 0 ? 0 : i + d))];
       setCursor(next);
       document.querySelector(`[data-nav="${CSS.escape(next)}"]`)?.scrollIntoView({ block: "nearest" });
-      if (openId() && db.issues[next]) setOpenId(next);
+      if (openId() && db.issues[next]) setOpenId(next, "replace");
     };
     const pick = (field: "status" | "priority") => target && setOverlay({ kind: "pick", field, issueId: target });
 

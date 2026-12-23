@@ -57,6 +57,19 @@ An EventBridge bus, a queue and a worker Lambda are deployed for domain events, 
 A size changes nothing else about the cluster, so CloudFormation updates it in place, and a test holds that. All of them
 start from 0 ACU, because any other minimum turns pausing off.
 
+## Addresses in the app
+
+The app is one page, so CloudFront answers any path without a file extension with `index.html`, and the app reads the
+path (`web/src/app/store.ts`, *Addresses*). `/t/KEY` opens a task on its project's Tasks tab; `/p/KEY`, `/p/KEY/board`,
+`/p/KEY/history` and `/p/KEY/project` open a project's tabs; `/history`, `/ideas`, `/shelf`, `/settings`, `/import` and
+`/security` the other screens. Keys match in any case, and a task's old Jira key still finds it. A bare `/` opens the
+screen last shown on this device.
+
+Moving to another screen or opening a task adds a browser history entry, which also holds the exact screen, so Back
+returns to where a task was opened from. Stepping through tasks with `j` and `k`, and changes that arrive from elsewhere
+(a deleted task or project), replace the entry instead. Before sign-in the address stays as it is, so the app opens it
+once signed in.
+
 ## A change from the app
 
 1. The app applies the change on screen and calls `/api` with the Cognito ID token.
