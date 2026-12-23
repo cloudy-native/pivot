@@ -31,7 +31,8 @@ What your agents do shows up here, and everywhere else in the app, within a few 
   any task to add it.
 - **Needs you** groups the steps only you can do by where they happen: a device, an account, or *Decide*. Click a
   choice or **Done my part**, or write a **Reply**. The task goes back to Ready and the next agent session sees your answer.
-  Tasks waiting for you to check the evidence sit under **Verify**.
+  Tasks waiting for you to check the evidence sit under **Verify**. Once every check has evidence, **Close** marks the
+  task Done from there.
 - **Pull requests to review or merge** shows up there too once [GitHub is connected](#connect-github).
 - **Stuck in Doing** lists tasks nobody has touched for 3 days.
 - **Since yesterday** lists each agent session since yesterday morning: its summary, how long it ran, the tasks it touched
@@ -69,6 +70,10 @@ Pivot only reads: it can't merge, comment or change anything on GitHub. News sho
 Tasks are grouped by **track**, an optional line of work. Drag a row to reorder it or move it to another track. *Later*
 sits at the bottom; tick **Show later and closed** for the rest.
 
+Narrow the list with the menus on top: status, priority, milestone and label. Milestones and labels appear once a task has
+one; type labels in a task's panel, separated by commas. The board has the same filter, without status, since that's its
+columns.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/board-dark.webp">
   <img src="images/board-light.webp" alt="The board with one lane per track">
@@ -76,6 +81,9 @@ sits at the bottom; tick **Show later and closed** for the rest.
 
 **Board** shows the same tasks by status. Drag a card to change its status, or between lanes to change its track. Later and
 dropped tasks don't appear here.
+
+**Tasks** in the sidebar (`g t`) shows every project at once, with the same menus. It starts with what is in Doing.
+Projects on the Shelf are left out.
 
 ## Open a task
 
@@ -99,7 +107,8 @@ between screens and the tasks you opened. An old Jira key in the address still f
   <img src="images/evidence-light.webp" alt="Dialog: close TIDE-1 without evidence for 2 checks?">
 </picture>
 
-A task with Done-when checks closes cleanly once each has evidence: a link, a test run, a note. Without it, Pivot asks
+A task with Done-when checks closes cleanly once each has evidence: a link, a test run, a note. Pivot
+then offers to close it, on Home and in the task's panel. Without evidence, Pivot asks
 first. *Don't ask again* applies to that project; turn it back on in its **Project** tab.
 
 Dropping a task asks why, or which task replaces it. Deleting is for mistakes: undo (⌘Z) brings the task back whole,
@@ -203,7 +212,7 @@ is for mistakes: it can't be undone.
   <img src="images/command-light.webp" alt="The command bar showing results for release">
 </picture>
 
-`⌘K` (`Ctrl K`) finds tasks and projects and runs actions. `c` makes a task, `⇧P` a project, `s` sets status, `p` priority,
+`⌘K` (`Ctrl K`) finds tasks (by key, title or label) and projects, and runs actions. `c` makes a task, `⇧P` a project, `s` sets status, `p` priority,
 and `?` lists every shortcut.
 
 **Settings → Appearance** switches between Light, Dark and System (follows your computer). It's saved per device.

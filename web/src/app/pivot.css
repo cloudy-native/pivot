@@ -96,6 +96,12 @@ ul.plain code { font-size: 12px; }
 .rows .row.closed .summary { color: var(--muted); text-decoration: line-through; }
 .row .meta { display: inline-flex; gap: 8px; align-items: center; }
 .where { font-size: 12px; color: light-dark(#a35200, #ffc27a); }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.filters select { font-size: 13px; padding: 4px 6px; max-width: 170px; }
+.filters select.on { border-color: var(--accent); color: var(--accent); }
+.tasklabel { font-size: 11px; padding: 1px 6px; border-radius: 10px; background: var(--hover); color: var(--muted); white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+.tasklabels { display: flex; flex-wrap: wrap; gap: 4px; }
+.projlink { display: inline-flex; align-items: center; gap: 6px; color: var(--fg); }
 .mstone { font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); }
 .todaymark { color: #e8890c; display: inline-flex; }
 .addrowform input { width: 100%; border: 0; background: transparent; padding: 7px 10px; color: var(--muted); }
@@ -124,6 +130,7 @@ ul.sessions p { font-size: 13px; }
 .donewhen .tick { width: 16px; color: var(--muted); }
 .donewhen li.met .tick { color: var(--st-done); font-weight: 800; }
 .donewhen .grow { flex: 1; min-width: 0; font-size: 14px; }
+.donewhen .offer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; }
 .donewhen .evidence { width: 45%; font-size: 12px; padding: 4px 6px; }
 .links .keyin { width: 90px; flex: none !important; min-width: 0 !important; }
 .comments li.log { background: var(--hover); border-radius: 6px; padding: 6px; }

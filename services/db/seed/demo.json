@@ -397,7 +397,9 @@
    "doneWhen": [],
    "resolution": "",
    "supersededBy": null,
-   "labels": [],
+   "labels": [
+    "installer"
+   ],
    "rank": 3000,
    "createdAt": -1728000000,
    "updatedAt": 32400000
@@ -422,7 +424,10 @@
    "doneWhen": [],
    "resolution": "",
    "supersededBy": null,
-   "labels": [],
+   "labels": [
+    "windows",
+    "installer"
+   ],
    "rank": 4000,
    "createdAt": -1036800000,
    "updatedAt": -313200000
@@ -447,7 +452,9 @@
    "doneWhen": [],
    "resolution": "",
    "supersededBy": null,
-   "labels": [],
+   "labels": [
+    "mac"
+   ],
    "rank": 5000,
    "createdAt": -864000000,
    "updatedAt": -54000000

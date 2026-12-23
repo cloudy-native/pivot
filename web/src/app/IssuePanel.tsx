@@ -1,6 +1,6 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
 import type { DoneCheck, Issue, IssuePatch } from "../data/types";
-import { prName, webUrl } from "../data/rules";
+import { prName, readyToClose, webUrl } from "../data/rules";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
 import { TaskHistory } from "./Changes";
 import { Step } from "./Step";
@@ -8,6 +8,7 @@ import { Avatar, Icon, PrPill, relTime, StatusPill, TypeIcon } from "./bits";
 import {
   addComment,
   addRef,
+  closeTask,
   db,
   deleteIssue,
   inToday,
@@ -347,6 +348,12 @@ function DoneWhen(props: { issue: Issue; set: (p: IssuePatch, label?: string) =>
           )}
         </For>
       </ul>
+      <Show when={readyToClose(props.issue)}>
+        <p class="offer">
+          <span>Every check has evidence.</span>
+          <button onClick={() => closeTask(props.issue)}>Close {props.issue.key}</button>
+        </p>
+      </Show>
       <input
         placeholder="+ Add a check, e.g. “loads in Reaper on Windows” ⏎"
         value={text()}

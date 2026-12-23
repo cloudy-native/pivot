@@ -7,6 +7,7 @@ import { Avatar, Icon, type IconName, isMac, Kbd, Modal, MOD, ProjBadge } from "
 import { isRedoKey, isUndoKey } from "./history";
 import { CommandBar } from "./CommandBar";
 import { Costs, HistoryTabs } from "./Costs";
+import { AllTasks } from "./Filters";
 import { Home, ProjectShelf } from "./Home";
 import { Import } from "./Import";
 import { IssuePanel } from "./IssuePanel";
@@ -115,6 +116,7 @@ export function Workspace(props: WorkspaceProps) {
               <span class="navcount">{db.plan!.items.filter((x) => x.status !== "done" && x.status !== "dropped").length}</span>
             </Show>
           </NavLink>
+          <NavLink icon="backlog" label="Tasks" hint="g t" on={route().view === "tasks"} onClick={() => go({ view: "tasks" })} />
           <NavLink icon="bulb" label="Ideas" hint="g i" on={route().view === "ideas"} onClick={() => go({ view: "ideas" })}>
             <span class="navcount">{projects().filter((p) => p.stage === "spark").length}</span>
           </NavLink>
@@ -198,6 +200,9 @@ export function Workspace(props: WorkspaceProps) {
                 </button>
               </div>
             </Match>
+            <Match when={route().view === "tasks"}>
+              <AllTasks />
+            </Match>
             <Match when={route().view === "ideas"}>
               <ProjectShelf kind="ideas" />
             </Match>
@@ -274,6 +279,7 @@ function NavLink(props: { icon: IconName; label: string; hint?: string; on?: boo
 const TITLES: Record<string, string> = {
   home: "Home",
   project: "",
+  tasks: "Tasks",
   ideas: "Ideas",
   shelf: "Shelf",
   history: "History",
@@ -376,6 +382,7 @@ const SHORTCUTS: [string, string][] = [
   ["m", "Add a note"],
   ["e", "Edit summary"],
   ["g h", "Home: Today, Needs you, projects"],
+  ["g t", "Tasks in every project, starting with Doing"],
   ["g i", "Ideas"],
   ["g s", "Shelf"],
   ["g y", "History: what changed and who did it"],
@@ -460,6 +467,7 @@ function useShortcuts() {
     if (Date.now() - gAt < 1000) {
       gAt = 0;
       if (e.key === "h") return go({ view: "home" });
+      if (e.key === "t") return go({ view: "tasks" });
       if (e.key === "i") return go({ view: "ideas" });
       if (e.key === "s") return go({ view: "shelf" });
       if (e.key === "y") return go({ view: "history" });

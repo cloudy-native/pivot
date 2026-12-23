@@ -222,6 +222,7 @@ const extras = ({ comments, refs, artifacts, blocks, blockedBy }: IssueDetail): 
 export type Route =
   | { view: "home" }
   | { view: "project"; id: string; tab: ProjectTab }
+  | { view: "tasks" }
   | { view: "history" }
   | { view: "cost" }
   | { view: "ideas" }
@@ -336,7 +337,7 @@ export function followNotifications(): () => void {
 }
 
 // ---------- Addresses ----------
-// Every screen and open task has a path: /, /history, /cost, /ideas, /shelf, /settings, /import, /security,
+// Every screen and open task has a path: /, /tasks, /history, /cost, /ideas, /shelf, /settings, /import, /security,
 // /p/KEY (tasks), /p/KEY/board, /p/KEY/history, /p/KEY/project, and /t/KEY-12 for a task. The browser's own history
 // entry also keeps the exact route and open task, so Back returns to the screen the task was opened from.
 
@@ -345,7 +346,7 @@ export type UrlMode = "push" | "replace";
 const shown: { route: Route; open: string | null } = { route: savedRoute ?? { view: "home" }, open: null };
 const TAB_PATH: Record<ProjectTab, string> = { work: "", board: "/board", history: "/history", about: "/project" };
 const PATH_TAB: Record<string, ProjectTab> = { "": "work", board: "board", history: "history", project: "about" };
-const VIEWS = ["history", "cost", "ideas", "shelf", "settings", "import", "security"] as const;
+const VIEWS = ["tasks", "history", "cost", "ideas", "shelf", "settings", "import", "security"] as const;
 
 /** The address of a screen, with a task open on it or not. */
 export function pathOf(r: Route, open: string | null): string {
@@ -416,6 +417,7 @@ function writeUrl() {
 
 const VIEW_TITLE: Record<Exclude<Route["view"], "project">, string> = {
   home: "Pivot",
+  tasks: "Tasks",
   history: "History",
   cost: "Cost",
   ideas: "Ideas",
@@ -667,6 +669,9 @@ export function answerStep(id: string, answer: string) {
   if (!i) return;
   return updateIssue(id, { status: "ready", answered: { step: i.needsStep ?? "", answer, at: now() } }, { undo: `Answered ${i.key}` });
 }
+
+/** Mark a task done whose checks all have evidence. */
+export const closeTask = (i: Issue) => updateIssue(i.id, { status: "done" }, { undo: `Closed ${i.key}` });
 
 /** Optimistic create; the key is provisional until the repository answers. */
 export function createIssue(input: NewIssue, opts: { undo?: boolean } = {}): Issue | null {
