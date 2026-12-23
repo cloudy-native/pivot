@@ -153,6 +153,7 @@ is for mistakes: it can't be undone.
 and `?` lists every shortcut.
 
 **Settings → Appearance** switches between Light, Dark and System (follows your computer). It's saved per device.
+The bottom of Settings shows the version you're running, with a link to the [release notes](../CHANGELOG.md).
 
 ## Connect an agent
 

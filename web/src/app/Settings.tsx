@@ -1,6 +1,8 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
+import VERSION from "../../../VERSION?raw";
 import { PERSONAS, type PersonaId } from "../data/personas";
 import type { Token } from "../data/types";
+import { RELEASES_URL } from "../links";
 import { setTheme, theme, THEMES } from "../theme";
 import { CopyBlock } from "./bits";
 import { ExportButtons } from "./Export";
@@ -115,6 +117,12 @@ export function Settings() {
         </p>
         <ExportButtons />
       </section>
+      <p class="muted small">
+        Pivot {VERSION.trim()} ·{" "}
+        <a href={RELEASES_URL} target="_blank" rel="noopener">
+          Release notes
+        </a>
+      </p>
     </div>
   );
 }

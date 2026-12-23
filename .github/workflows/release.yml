@@ -1,0 +1,42 @@
+# Once a day, turn the pull requests merged since the last release into a new one (scripts/release.ts): CHANGELOG.md,
+# VERSION, a tag and a GitHub release. No merges worth a note, no release.
+name: release
+on:
+  schedule:
+    - cron: "0 16 * * *"
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which number goes up
+        type: choice
+        options: [auto, patch, minor, major]
+concurrency: release
+permissions:
+  contents: write
+  pull-requests: read
+jobs:
+  release:
+    runs-on: ubuntu-24.04-arm
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUMP: ${{ inputs.bump || 'auto' }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, fetch-depth: 0 }
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun scripts/release.ts "$BUMP"
+      # If main moved meanwhile the push is refused, and the next run picks everything up.
+      - run: |
+          git diff --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Release $(cat VERSION)"
+          git push origin HEAD:main
+      # Separate, so a version that has no tag yet gets one on the next run.
+      - run: |
+          tag="v$(cat VERSION)"
+          git ls-remote --exit-code --tags origin "refs/tags/$tag" && exit 0
+          bun scripts/release.ts notes > "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" --target "$(git log -1 --format=%H -- VERSION)" --title "Pivot $(cat VERSION)" --notes-file "$RUNNER_TEMP/notes.md"

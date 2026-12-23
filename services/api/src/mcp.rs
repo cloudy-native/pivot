@@ -264,7 +264,7 @@ async fn initialize(app: &App, call: &Call, params: &Value) -> db::Result<(Value
                 "resources": { "listChanged": false, "subscribe": false },
                 "prompts": { "listChanged": false },
             },
-            "serverInfo": { "name": "pivot", "title": "Pivot", "version": env!("CARGO_PKG_VERSION") },
+            "serverInfo": { "name": "pivot", "title": "Pivot", "version": crate::VERSION },
             "instructions": INSTRUCTIONS,
         }),
         session,
