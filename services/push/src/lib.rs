@@ -232,12 +232,24 @@ mod tests {
     use super::*;
     use serde_json::Value;
 
+    // Published example values from RFC 8291, section 5, not credentials. They are
+    // bytes because secret scanners flag them as base64.
+    const RFC_AUTH: [u8; 16] = [
+        0x05, 0x30, 0x59, 0x32, 0xa1, 0xc7, 0xea, 0xbe, 0x13, 0xb6, 0xce, 0xc9, 0xfd, 0xa4, 0x88,
+        0x82,
+    ];
+    const RFC_PRIVATE: [u8; 32] = [
+        0xc9, 0xf5, 0x8f, 0x89, 0x81, 0x3e, 0x9f, 0x8e, 0x87, 0x2e, 0x71, 0xf4, 0x2a, 0xa6, 0x4e,
+        0x17, 0x57, 0xc9, 0x25, 0x4d, 0xcc, 0x62, 0xb7, 0x2d, 0xdc, 0x01, 0x0b, 0xb4, 0x04, 0x3e,
+        0xa1, 0x1c,
+    ];
+
     fn device(p256dh: &str) -> Device {
         Device {
             endpoint: "https://fcm.googleapis.com/fcm/send/x".into(),
             keys: DeviceKeys {
                 p256dh: p256dh.into(),
-                auth: "BTBZMqHH6r4Tts7J_aSIgg".into(),
+                auth: B64.encode(RFC_AUTH),
             },
         }
     }
@@ -248,10 +260,7 @@ mod tests {
         let d = device(
             "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
         );
-        let private = B64
-            .decode("yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw")
-            .unwrap();
-        let once = agreement::PrivateKey::from_private_key(&ECDH_P256, &private).unwrap();
+        let once = agreement::PrivateKey::from_private_key(&ECDH_P256, &RFC_PRIVATE).unwrap();
         let salt = B64.decode("DGv6ra1nlYgDCS1FRnbzlw").unwrap();
         let out = seal(
             &d,

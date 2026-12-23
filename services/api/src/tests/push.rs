@@ -2,6 +2,7 @@
 use super::*;
 use crate::push::Push;
 use ::push::{Message, Sender};
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD as B64};
 
 /// Records messages; addresses ending in "gone" have unsubscribed.
 #[derive(Default)]
@@ -43,10 +44,11 @@ fn with_push(sent: Arc<Sent>) -> Router {
     })
 }
 
+/// A made-up browser. Its keys are built here so that none sit in the source.
 fn device(name: &str) -> Value {
+    let key = ::push::Signer::new(|n| [n + 1; 32]).unwrap();
     json!({ "endpoint": format!("https://fcm.googleapis.com/fcm/send/{name}"), "keys": {
-        "p256dh": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
-        "auth": "BTBZMqHH6r4Tts7J_aSIgg" } })
+        "p256dh": key.public(), "auth": B64.encode([7; 16]) } })
 }
 
 #[tokio::test]
