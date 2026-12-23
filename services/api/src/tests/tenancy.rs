@@ -456,6 +456,7 @@ async fn rest_gives_nothing_across_workspaces() {
         ("GET", "/api/import/jira", vec![], None),
         ("GET", "/api/changes", vec![], None),
         ("GET", "/api/history", vec![], None),
+        ("GET", "/api/costs", vec![], None),
         ("GET", &history[0], vec![], None),
         ("GET", &history[1], vec![], None),
         ("GET", &history[2], vec![], None),

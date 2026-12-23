@@ -3,6 +3,7 @@ import type {
   ChangePage,
   ChangeQuery,
   Comment,
+  CostPage,
   DayPlan,
   ExportPage,
   ExportPart,
@@ -105,6 +106,8 @@ export interface Repository {
     sessions(q: ChangeQuery & { looked?: string; agents?: boolean }): Promise<HistoryPage>;
     /** Remember that the person has History open, or just left it. */
     seen(): Promise<void>;
+    /** What the sessions of the last weeks cost. */
+    costs(): Promise<CostPage>;
   } | null;
   /** A page of one part of an export (see data/export.ts). */
   exportPart(part: ExportPart, project?: string, after?: string): Promise<ExportPage>;

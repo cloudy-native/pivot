@@ -181,6 +181,37 @@ async fn summary(db: &Db, ctx: Ctx, looked: Option<&str>) -> Result<Value> {
     json(finish(tx, r).await?)
 }
 
+/// How many weeks of costs to tell.
+const WEEKS: i64 = 8;
+
+/// What sessions cost, by project and by the week they started in (from Monday,
+/// in the member's time zone): `{weeks, costs}`. `usd` adds up what the `said`
+/// ones of the `sessions` reported, and is null when none did. A session that
+/// did nothing is left out, as in `list`.
+pub async fn costs(db: &Db, ctx: Ctx) -> Result<Value> {
+    let mut tx = db.begin_as(ctx).await?;
+    let r = tx
+        .query(
+            "WITH z AS (SELECT time_zone AS tz, date_trunc('week', now() AT TIME ZONE time_zone) AS now
+                 FROM members WHERE id = CAST(:me AS uuid)),
+               w AS (SELECT CAST(z.now - n * interval '1 week' AS date) AS week, n
+                 FROM z, generate_series(0, CAST(:weeks AS integer) - 1) n),
+               c AS (SELECT s.project_id, CAST(date_trunc('week', s.started_at AT TIME ZONE z.tz) AS date) AS week,
+                   sum(s.cost_usd) AS usd, count(s.cost_usd) AS said, count(*) AS sessions
+                 FROM sessions s, z
+                 WHERE s.started_at >= (z.now - (CAST(:weeks AS integer) - 1) * interval '1 week') AT TIME ZONE z.tz
+                   AND (s.summary <> '' OR s.cost_usd IS NOT NULL
+                     OR EXISTS (SELECT 1 FROM changes h WHERE h.workspace_id = s.workspace_id AND h.session_id = s.id))
+                 GROUP BY 1, 2)
+             SELECT CAST(jsonb_build_object('weeks', (SELECT jsonb_agg(week ORDER BY n) FROM w),
+               'costs', COALESCE((SELECT jsonb_agg(jsonb_build_object('projectId', project_id, 'week', week,
+                 'usd', usd, 'said', said, 'sessions', sessions) ORDER BY week DESC, project_id) FROM c), '[]')) AS text)",
+            &[("me", p(ctx.me)), ("weeks", p(WEEKS))],
+        )
+        .await;
+    json(finish(tx, r).await?)
+}
+
 /// The person has History open, or just left it.
 pub async fn seen(db: &Db, ctx: Ctx) -> Result<()> {
     let mut tx = db.begin_as(ctx).await?;

@@ -423,6 +423,14 @@ export interface HistoryPage {
   recordedFrom: string | null;
 }
 
+/** What sessions cost, by project and by the week they started in. */
+export interface CostPage {
+  /** Mondays (YYYY-MM-DD), this week first. */
+  weeks: string[];
+  /** `said` of `sessions` reported a cost; `usd` is their sum, or null if none did. */
+  costs: { projectId: string | null; week: string; usd: number | null; said: number; sessions: number }[];
+}
+
 export const EXPORT_PARTS = ["projects", "tracks", "milestones", "tasks", "notes", "links", "places", "artifacts", "sessions", "history"] as const;
 export type ExportPart = (typeof EXPORT_PARTS)[number];
 export interface ExportPage {

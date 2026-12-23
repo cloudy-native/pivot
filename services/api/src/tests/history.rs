@@ -671,6 +671,33 @@ async fn sessions_tell_what_they_did() {
         "{h}"
     );
     assert!(h.get("summary").is_none(), "{h}");
+    // What they cost, by project: one of the three said, and the one that did nothing doesn't count.
+    let spent = get("/api/costs".into()).await;
+    assert_eq!(count(&spent, "weeks"), 8, "{spent}");
+    let of = |project: &String| {
+        let rows = spent["costs"].as_array().unwrap().iter();
+        let rows: Vec<_> = rows
+            .filter(|r| r["projectId"] == project.as_str())
+            .collect();
+        let sum = |k: &str| {
+            rows.iter()
+                .map(|r| r[k].as_f64().unwrap_or(0.0))
+                .sum::<f64>()
+        };
+        assert!(
+            rows.iter()
+                .all(|r| spent["weeks"].as_array().unwrap().contains(&r["week"]))
+        );
+        (sum("usd"), sum("said"), sum("sessions"))
+    };
+    assert_eq!(
+        (of(&p), of(&q)),
+        ((1.25, 1.0, 2.0), (0.0, 0.0, 1.0)),
+        "{spent}"
+    );
+    let unsaid = spent["costs"].as_array().unwrap().iter();
+    let mut unsaid = unsaid.filter(|r| r["said"] == 0);
+    assert!(unsaid.all(|r| r["usd"].is_null()), "{spent}");
     // The person's own doings stand between the sessions, one run for each project.
     let mine: Vec<_> = v["items"]
         .as_array()

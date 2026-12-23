@@ -61,7 +61,7 @@ start from 0 ACU, because any other minimum turns pausing off.
 
 The app is one page, so CloudFront answers any path without a file extension with `index.html`, and the app reads the
 path (`web/src/app/store.ts`, *Addresses*). `/t/KEY` opens a task on its project's Tasks tab; `/p/KEY`, `/p/KEY/board`,
-`/p/KEY/history` and `/p/KEY/project` open a project's tabs; `/history`, `/ideas`, `/shelf`, `/settings`, `/import` and
+`/p/KEY/history` and `/p/KEY/project` open a project's tabs; `/history`, `/cost`, `/ideas`, `/shelf`, `/settings`, `/import` and
 `/security` the other screens. Keys match in any case, and a task's old Jira key still finds it. A bare `/` opens the
 screen last shown on this device.
 
@@ -258,6 +258,9 @@ returns it a page at a time for the app, and `changes` nests it under `sessions`
   update arrives. Project **History** tabs and a task's own history list the entries one by one.
 - **Home** asks the same endpoint for sessions only (`agents=true`) since yesterday, and shows each with its tasks and cost
   (`web/src/app/Recent.tsx`). It asks again only when something was saved, so an idle tab stays quiet.
+- **Cost** (`GET /api/costs`) sums what sessions reported to `wrap_up`, by project and by the week they started in, in the
+  member's time zone. It counts the sessions that reported and all that did something, because a sum without that would
+  look complete. There is no cost per task: a session touches several tasks and reports one number.
 - **Agent names** are shown without the version that clients send ("claude-code 2.1.357" is "Claude Code"). The table keeps
   what was sent.
 

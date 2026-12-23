@@ -97,6 +97,7 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
     push({ id: "gi", group: "Navigate", label: "Go to Ideas", hint: "g i", run: () => go({ view: "ideas" }) });
     push({ id: "gs", group: "Navigate", label: "Go to the Shelf: paused, abandoned, retired", hint: "g s", run: () => go({ view: "shelf" }) });
     push({ id: "gy", group: "Navigate", label: "Go to History: what changed and who did it", hint: "g y", run: () => go({ view: "history" }) });
+    push({ id: "gc", group: "Navigate", label: "Go to Cost: what agent sessions cost, by project and week", run: () => go({ view: "cost" }) });
     if (cp) push({ id: "ph", group: "This project", label: `History of ${cp.name}`, run: () => openProject(cp.id, "history") });
     push({ id: "exp", group: "Actions", label: cp ? `Export ${cp.name} (JSON)` : "Export everything (JSON)", run: () => void runExport("json", cp) });
     push({ id: "imp", group: "Navigate", label: "Import from Jira (read-only)", hint: "g j", run: () => go({ view: "import" }) });
