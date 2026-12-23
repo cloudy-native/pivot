@@ -222,6 +222,7 @@ const extras = ({ comments, refs, artifacts, blocks, blockedBy }: IssueDetail): 
 export type Route =
   | { view: "home" }
   | { view: "project"; id: string; tab: ProjectTab }
+  | { view: "tasks" }
   | { view: "history" }
   | { view: "ideas" }
   | { view: "shelf" }
@@ -335,7 +336,7 @@ export function followNotifications(): () => void {
 }
 
 // ---------- Addresses ----------
-// Every screen and open task has a path: /, /history, /ideas, /shelf, /settings, /import, /security,
+// Every screen and open task has a path: /, /tasks, /history, /ideas, /shelf, /settings, /import, /security,
 // /p/KEY (tasks), /p/KEY/board, /p/KEY/history, /p/KEY/project, and /t/KEY-12 for a task. The browser's own history
 // entry also keeps the exact route and open task, so Back returns to the screen the task was opened from.
 
@@ -344,7 +345,7 @@ export type UrlMode = "push" | "replace";
 const shown: { route: Route; open: string | null } = { route: savedRoute ?? { view: "home" }, open: null };
 const TAB_PATH: Record<ProjectTab, string> = { work: "", board: "/board", history: "/history", about: "/project" };
 const PATH_TAB: Record<string, ProjectTab> = { "": "work", board: "board", history: "history", project: "about" };
-const VIEWS = ["history", "ideas", "shelf", "settings", "import", "security"] as const;
+const VIEWS = ["tasks", "history", "ideas", "shelf", "settings", "import", "security"] as const;
 
 /** The address of a screen, with a task open on it or not. */
 export function pathOf(r: Route, open: string | null): string {
@@ -415,6 +416,7 @@ function writeUrl() {
 
 const VIEW_TITLE: Record<Exclude<Route["view"], "project">, string> = {
   home: "Pivot",
+  tasks: "Tasks",
   history: "History",
   ideas: "Ideas",
   shelf: "Shelf",

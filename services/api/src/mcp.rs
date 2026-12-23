@@ -531,7 +531,7 @@ fn tools() -> Vec<Value> {
         tool(
             "search",
             "Search",
-            "Find tasks by key, or by words in the title, description, notes or work log, optionally in one project and some statuses. total counts every match; items holds the first ones.",
+            "Find tasks by key, or by words in the title, description, labels, notes or work log, optionally in one project and some statuses. total counts every match; items holds the first ones.",
             json!({
                 "limit": { "type": "integer", "minimum": 1, "maximum": 50, "description": "Default 20" },
                 "text": s("Words or a key"),
