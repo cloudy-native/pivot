@@ -1225,6 +1225,7 @@ async fn mcp_session_end_to_end() {
     assert_eq!(s, StatusCode::OK, "{init}");
     assert_eq!(init["result"]["protocolVersion"], "2025-06-18");
     assert_eq!(init["result"]["serverInfo"]["name"], "pivot");
+    assert_eq!(init["result"]["serverInfo"]["version"], crate::VERSION);
     let sid = sid.expect("a session id");
     let (s, _, _) = mcp(
         &c.app,

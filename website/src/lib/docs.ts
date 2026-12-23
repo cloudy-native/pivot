@@ -49,6 +49,7 @@ export function siteLink(href: string, dir = "docs"): string {
   const page = DOCS.find((d) => join("docs", d.file) === target);
   if (page) return page.href + hash;
   if (/^skills\/?$/.test(target)) return `/skills/${hash}`;
+  if (target === "CHANGELOG.md") return `/releases/${hash}`;
   if (target.startsWith("..") || !existsSync(join(ROOT, target))) throw new Error(`${dir} link to a missing file: ${href}`);
   return `${REPO_URL}/blob/main/${target}${hash}`;
 }

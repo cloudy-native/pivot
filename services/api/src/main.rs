@@ -151,10 +151,13 @@ impl FromRequestParts<App> for Caller {
 
 // ---------- Handlers ----------
 
+/// The release this was built from. The release workflow keeps it, not Cargo.toml.
+pub(crate) const VERSION: &str = include_str!("../../../VERSION").trim_ascii();
+
 async fn health() -> Json<Value> {
     Json(json!({
         "status": "ok",
-        "version": env!("CARGO_PKG_VERSION"),
+        "version": VERSION,
     }))
 }
 
