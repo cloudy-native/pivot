@@ -69,6 +69,10 @@ The panel holds the status (and the step and *where*, when it needs you), **Done
 commits, what blocks what, and the activity: your notes and each agent's *did / found / next* log. `j` and `k` move to the
 next task with the panel open.
 
+Every task has its own address, such as `/t/TIDE-12`, and so does every screen (`/p/TIDE/board`, `/history`). Paste one
+into a message or a PR, bookmark it, or reload: Pivot opens the same place, after sign-in if needed. Back and Forward move
+between screens and the tasks you opened. An old Jira key in the address still finds its task.
+
 ## Close work with evidence
 
 <picture>

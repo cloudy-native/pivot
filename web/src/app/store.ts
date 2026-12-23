@@ -196,11 +196,12 @@ async function refreshOnce(): Promise<boolean> {
   noteSaved();
   const id = openId();
   if (id && !db.issues[id]) {
-    setOpenId(null);
+    setOpenId(null, "replace");
     toast(`${old.issues[id]?.key ?? "The open task"} was deleted`);
   }
   const r = route();
-  if (r.view === "project" && !db.projects[r.id]) go({ view: "home" });
+  if (r.view === "project" && !db.projects[r.id]) go({ view: "home" }, "replace");
+  else writeUrlSoon("replace"); // A task's key may have changed.
   return true;
 }
 
@@ -229,10 +230,13 @@ const savedRoute = (() => {
 })();
 const [routeRaw, setRouteRaw] = createSignal<Route>(savedRoute ?? { view: "home" });
 export const route = routeRaw;
-export function go(r: Route) {
+/** Show a screen. "replace" when the screen changed under you (a deleted project), so Back skips it. */
+export function go(r: Route, mode: UrlMode = "push") {
+  shown.route = r;
   setRouteRaw(r);
   localStorage.setItem(ROUTE_KEY, JSON.stringify(r));
   setCursor(null);
+  writeUrlSoon(mode);
 }
 /** Settings, at the agent tokens. */
 export function openAgentSettings() {
@@ -265,7 +269,14 @@ export function setNavOpen(open: boolean) {
 /** Keyboard cursor (highlighted row/card). */
 export const [cursor, setCursor] = createSignal<string | null>(null);
 /** Task shown in the side panel. */
-export const [openId, setOpenId] = createSignal<string | null>(null);
+const [openIdRaw, setOpenIdRaw] = createSignal<string | null>(null);
+export const openId = openIdRaw;
+/** Open a task in the side panel, or close it. "replace" for stepping through tasks with j and k. */
+export function setOpenId(id: string | null, mode: UrlMode = "push") {
+  shown.open = id;
+  setOpenIdRaw(id);
+  writeUrlSoon(mode);
+}
 export type Overlay =
   | { kind: "cmdk"; query?: string }
   | { kind: "create"; projectId?: string; trackId?: string | null; status?: Issue["status"] }
@@ -299,7 +310,7 @@ export function followNotifications(): () => void {
   };
   const asked = new URLSearchParams(location.search).get("task");
   if (asked) {
-    window.history.replaceState(null, "", location.pathname);
+    window.history.replaceState(window.history.state, "", location.pathname);
     void show(asked);
   }
   const heard = (e: MessageEvent) => {
@@ -309,6 +320,155 @@ export function followNotifications(): () => void {
   const sw = navigator.serviceWorker as ServiceWorkerContainer | undefined;
   sw?.addEventListener("message", heard);
   return () => sw?.removeEventListener("message", heard);
+}
+
+// ---------- Addresses ----------
+// Every screen and open task has a path: /, /history, /ideas, /shelf, /settings, /import, /security,
+// /p/KEY (tasks), /p/KEY/board, /p/KEY/history, /p/KEY/project, and /t/KEY-12 for a task. The browser's own history
+// entry also keeps the exact route and open task, so Back returns to the screen the task was opened from.
+
+export type UrlMode = "push" | "replace";
+/** What is on screen now. Signals show a write only after Solid flushes, and the address must not lag behind. */
+const shown: { route: Route; open: string | null } = { route: savedRoute ?? { view: "home" }, open: null };
+const TAB_PATH: Record<ProjectTab, string> = { work: "", board: "/board", history: "/history", about: "/project" };
+const PATH_TAB: Record<string, ProjectTab> = { "": "work", board: "board", history: "history", project: "about" };
+const VIEWS = ["history", "ideas", "shelf", "settings", "import", "security"] as const;
+
+/** The address of a screen, with a task open on it or not. */
+export function pathOf(r: Route, open: string | null): string {
+  const i = open ? db.issues[open] : undefined;
+  if (i) return `/t/${encodeURIComponent(i.key)}`;
+  if (r.view === "project") {
+    const p = db.projects[r.id];
+    return p ? `/p/${encodeURIComponent(p.key)}${TAB_PATH[r.tab]}` : "/";
+  }
+  return r.view === "home" ? "/" : `/${r.view}`;
+}
+
+interface Spot {
+  route: Route;
+  open: string | null;
+}
+
+const sameKey = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "accent" }) === 0;
+
+/** What an address shows, or null if nothing here has that key. Keys match in any case; old Jira keys still work. */
+export function parsePath(path: string): Spot | null {
+  const parts = path.split("/").filter(Boolean).map((x) => {
+    try {
+      return decodeURIComponent(x);
+    } catch {
+      return x;
+    }
+  });
+  if (!parts.length) return { route: { view: "home" }, open: null };
+  const [head, key, tab = ""] = parts;
+  if (parts.length === 1 && (VIEWS as readonly string[]).includes(head)) return { route: { view: head as (typeof VIEWS)[number] }, open: null };
+  if (head === "p" && key && parts.length <= 3 && tab in PATH_TAB) {
+    const p = Object.values(db.projects).find((x) => sameKey(x.key, key));
+    return p ? { route: { view: "project", id: p.id, tab: PATH_TAB[tab] }, open: null } : null;
+  }
+  if (head === "t" && key && parts.length === 2) {
+    const all = Object.values(db.issues);
+    const i = all.find((x) => sameKey(x.key, key)) ?? all.find((x) => x.aliases?.some((a) => sameKey(a, key)));
+    return i ? { route: { view: "project", id: i.projectId, tab: "work" }, open: i.id } : null;
+  }
+  return null;
+}
+
+/** Set while Back or Forward puts a screen back, so that doesn't add a history entry of its own. */
+let popping = false;
+let urlMode: UrlMode | null = null;
+let following = false;
+
+/** Write the address once the current change is done: showing a task in a project is one step, not two. */
+function writeUrlSoon(mode: UrlMode) {
+  if (!following || popping) return;
+  const first = urlMode === null;
+  if (urlMode !== "push") urlMode = mode;
+  if (first) queueMicrotask(writeUrl);
+}
+
+function writeUrl() {
+  const mode = urlMode ?? "replace";
+  urlMode = null;
+  const state: Spot = { route: shown.route, open: shown.open };
+  const path = pathOf(state.route, state.open);
+  if (mode === "push" && location.pathname !== path) window.history.pushState(state, "", path);
+  else window.history.replaceState(state, "", path + (location.pathname === path ? location.search : ""));
+  document.title = titleOf(state);
+}
+
+const VIEW_TITLE: Record<Exclude<Route["view"], "project">, string> = {
+  home: "Pivot",
+  history: "History",
+  ideas: "Ideas",
+  shelf: "Shelf",
+  settings: "Settings",
+  import: "Import",
+  security: "Security",
+};
+function titleOf({ route: r, open }: Spot) {
+  const i = open ? db.issues[open] : undefined;
+  const name = i ? `${i.key} ${i.summary}` : r.view === "project" ? db.projects[r.id]?.name : VIEW_TITLE[r.view];
+  return !name || name === "Pivot" ? "Pivot" : `${name} · Pivot`;
+}
+
+function showPlace(p: Spot) {
+  popping = true;
+  try {
+    shown.route = p.route;
+    shown.open = p.open;
+    setRouteRaw(p.route);
+    localStorage.setItem(ROUTE_KEY, JSON.stringify(p.route));
+    if (p.route.view === "project") lastTab = p.route.tab;
+    setCursor(p.open);
+    setOpenIdRaw(p.open);
+  } finally {
+    popping = false;
+  }
+  document.title = titleOf(p);
+}
+
+/** A place from a history entry, if what it names is still here. */
+function stillHere(p: Spot | null): Spot | null {
+  if (!p?.route?.view) return null;
+  if (p.route.view === "project" && !db.projects[p.route.id]) return null;
+  return { route: p.route, open: p.open && db.issues[p.open] ? p.open : null };
+}
+
+/**
+ * Keep the address bar and the screen in step, after the first load. A bare "/" opens where you left off; any other
+ * address opens what it names (also after signing in, since the address survives the sign-in page). Returns a function
+ * that stops.
+ */
+export function followAddress(): () => void {
+  following = true;
+  if (location.pathname === "/") {
+    if (!stillHere({ route: shown.route, open: null })) showPlace({ route: { view: "home" }, open: null });
+    urlMode = "replace";
+    writeUrl();
+  } else {
+    const p = parsePath(location.pathname);
+    if (!p) toast("Nothing here has that address");
+    showPlace(p ?? { route: { view: "home" }, open: null });
+    urlMode = "replace";
+    writeUrl();
+  }
+  const popped = (e: PopStateEvent) => {
+    const p = stillHere(e.state as Spot | null) ?? parsePath(location.pathname);
+    if (!p) toast("That isn't here any more");
+    showPlace(p ?? { route: { view: "home" }, open: null });
+    if (!p) {
+      urlMode = "replace";
+      writeUrl();
+    }
+  };
+  window.addEventListener("popstate", popped);
+  return () => {
+    following = false;
+    window.removeEventListener("popstate", popped);
+  };
 }
 
 // ---------- Derived ----------
@@ -572,7 +732,7 @@ function removeIssue(id: string): (() => void) | undefined {
       if (planned && d.plan?.day === day && !d.plan!.items.some((x) => x.issueId === id)) d.plan!.items.splice(at, 0, planned);
     });
   drop(id);
-  if (openId() === id) setOpenId(null);
+  if (openId() === id) setOpenId(null, "replace");
   // A redo waits for the undo before it.
   const deleted = sync((restoring.get(id) ?? Promise.resolve()).then(() => repo.deleteIssue(id)).then(() => true), putBack, `delete ${plain.key}`);
   return () => {
