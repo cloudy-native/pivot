@@ -1,5 +1,5 @@
 //! End-to-end import against the fixture Jira site and a local Postgres
-//! (`RELAY_TEST_PG`, as for the API tests; skipped without it).
+//! (`PIVOT_TEST_PG`, as for the API tests; skipped without it).
 
 use db::{Db, json, p, pg::Pg, repo};
 use importer::{
@@ -35,7 +35,7 @@ struct Env {
 }
 
 async fn env() -> Option<Env> {
-    let url = std::env::var("RELAY_TEST_PG").ok()?;
+    let url = std::env::var("PIVOT_TEST_PG").ok()?;
     let db = Db(Arc::new(Pg::new(&url)));
     db::migrate::run(&db).await.expect("migrations apply");
     let ctx = repo::ensure_workspace(
@@ -177,7 +177,7 @@ async fn dry_run_previews_and_writes_nothing() {
     assert_eq!(r["attachments"], 2);
     assert_eq!(r["sprints"], 3);
     assert_eq!(r["parentsDropped"], 2, "bug under epic, sub-task of a bug");
-    assert_eq!(r["projects"][0]["relayKey"], "DIN");
+    assert_eq!(r["projects"][0]["pivotKey"], "DIN");
     assert_eq!(r["users"]["acc-alice"]["matched"], true);
     assert_eq!(r["users"]["acc-bob"]["matched"], false);
     // Nothing imported.

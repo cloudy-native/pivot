@@ -24,7 +24,7 @@ if (!existsSync(path.join(siteDir, "index.html"))) {
 // Account comes from the CLI profile; region defaults to us-east-1.
 const env = {
   account: process.env.CDK_DEFAULT_ACCOUNT,
-  region: process.env.PIVOT_REGION ?? process.env.RELAY_REGION ?? "us-east-1",
+  region: process.env.PIVOT_REGION ?? "us-east-1",
 };
 
 const name = stackName();

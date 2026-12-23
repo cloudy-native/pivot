@@ -38,7 +38,7 @@ export class Events extends Construct {
     new Rule(this, "AppEventsToWork", {
       eventBus: this.bus,
       description: "Route all Pivot domain events to the work queue",
-      eventPattern: { source: Match.prefix("relay.") },
+      eventPattern: { source: Match.prefix("pivot.") },
       targets: [new SqsQueue(this.workQueue, { deadLetterQueue: this.deadLetterQueue })],
     });
   }

@@ -4,7 +4,7 @@
 //! the backend interface stays tiny and the HTTP layer passes JSON through.
 //! Parameters are named (`:name`) text values; SQL casts them with `CAST`.
 //!
-//! Request traffic runs in a transaction as role `relay_app` with `app.ws` set,
+//! Request traffic runs in a transaction as role `pivot_app` with `app.ws` set,
 //! so row-level security confines it to one workspace (see `Db::begin_ws`).
 //! Admin work (migrations, provisioning, seeding) runs as the owner.
 
@@ -188,7 +188,7 @@ impl Db {
         let id = |u: Option<Uuid>| p(u.map(|u| u.to_string()).unwrap_or_default());
         let set = tx
             .query(
-                "SELECT set_config('role', 'relay_app', true) || set_config('app.ws', :ws, true)
+                "SELECT set_config('role', 'pivot_app', true) || set_config('app.ws', :ws, true)
                    || set_config('app.me', :me, true) || set_config('app.via', :via, true)
                    || set_config('app.token', :token, true) || set_config('app.session', :session, true)",
                 &[

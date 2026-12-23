@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { soleProject } from "../src/data/importApi";
 
-const din = { jiraKey: "DIN", name: "Dinsor", relayKey: "DIN", relayId: "p1", existing: false, issues: 3 };
+const din = { jiraKey: "DIN", name: "Dinsor", pivotKey: "DIN", pivotId: "p1", existing: false, issues: 3 };
 
 describe("where a finished import points", () => {
   test("one Jira project without epics: that project", () => {
@@ -18,6 +18,6 @@ describe("where a finished import points", () => {
   });
 
   test("several Jira projects: no single one", () => {
-    expect(soleProject({ projects: [din, { ...din, relayId: "p2" }], kinds: { task: 6 } })).toBeUndefined();
+    expect(soleProject({ projects: [din, { ...din, pivotId: "p2" }], kinds: { task: 6 } })).toBeUndefined();
   });
 });

@@ -38,6 +38,8 @@ Choices everything else depends on:
   (`services/db`), so a rule is written once.
 - **No AI inside.** Agents connect to Pivot. It calls no model.
 - **Lambdas stay out of the VPC.** They reach Aurora only through the RDS Data API.
+- **Migrations go first.** A deploy migrates the database before it updates the API and importer Lambdas, so a migration must
+  also suit the code that is still running.
 
 An EventBridge bus, a queue and a worker Lambda are deployed for domain events, but nothing publishes to them yet.
 
@@ -59,7 +61,7 @@ start from 0 ACU, because any other minimum turns pausing off.
 
 1. The app applies the change on screen and calls `/api` with the Cognito ID token.
 2. API Gateway checks the token. The Lambda finds the workspace from its `sub`.
-3. The query runs in a transaction as the role `relay_app`, confined to that workspace.
+3. The query runs in a transaction as the role `pivot_app`, confined to that workspace.
 4. The other open tabs are told that something changed ([live updates](#live-updates)).
 
 If Aurora is asleep, the API answers 503 and the app shows "Waking the database" and tries again. `/mcp` and `/oauth/token`

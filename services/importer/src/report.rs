@@ -22,8 +22,8 @@ pub struct ProjectPlan {
     pub jira_key: String,
     pub name: String,
     /// Key the Pivot project has (or will get).
-    pub relay_key: String,
-    pub relay_id: Uuid,
+    pub pivot_key: String,
+    pub pivot_id: Uuid,
     /// The Pivot project already exists from an earlier import.
     pub existing: bool,
     pub issues: u64,

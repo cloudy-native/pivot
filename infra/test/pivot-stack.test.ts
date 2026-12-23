@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { CertStack } from "../lib/cert-stack";
-import { appConfig, appDomain, type DbSize, dbSize, stackName } from "../lib/config";
+import { appConfig, appDomain, type DbNames, type DbSize, dbSize, stackName } from "../lib/config";
 import { PivotStack } from "../lib/pivot-stack";
 
 function fakeDir(file: string): string {
@@ -15,11 +15,11 @@ function fakeDir(file: string): string {
   return dir;
 }
 
-function synth(name = "Pivot", region = "us-east-1", domainName?: string, size?: DbSize): Template {
+function synth(name = "Pivot", region = "us-east-1", domainName?: string, size?: DbSize, names?: DbNames): Template {
   const app = new App();
   const stack = new PivotStack(app, name, {
     env: { account: "111111111111", region },
-    cfg: appConfig(name, size),
+    cfg: appConfig(name, size, names),
     apiCodeDir: fakeDir("bootstrap"),
     workerCodeDir: fakeDir("bootstrap"),
     opsCodeDir: fakeDir("bootstrap"),
@@ -173,10 +173,24 @@ describe("PivotStack", () => {
     });
   });
 
-  it("routes relay.* events to the work queue with a DLQ", () => {
+  it("builds with the names a live database has, and won't deploy over another", () => {
+    const live = synth("Pivot", "us-east-1", undefined, undefined, { name: "first", admin: "first_admin" });
+    for (const [template, name, admin] of [[t, "pivot", "pivot_admin"], [live, "first", "first_admin"]] as const) {
+      template.hasResourceProperties("AWS::RDS::DBCluster", { DatabaseName: name });
+      template.hasResourceProperties("AWS::SecretsManager::Secret", {
+        GenerateSecretString: Match.objectLike({ SecretStringTemplate: JSON.stringify({ username: admin }) }),
+      });
+      const rules = JSON.stringify(template.toJSON().Rules);
+      assert.ok(rules.includes(JSON.stringify({ "Fn::Equals": [{ Ref: "DatabaseName" }, name] })), rules);
+    }
+    // No default: CloudFormation asks for it, or uses the one from the last deploy.
+    assert.equal(live.toJSON().Parameters.DatabaseName.Default, undefined);
+  });
+
+  it("routes pivot.* events to the work queue with a DLQ", () => {
     t.hasResourceProperties("AWS::Events::EventBus", { Name: "pivot" });
     t.hasResourceProperties("AWS::Events::Rule", {
-      EventPattern: { source: [{ prefix: "relay." }] },
+      EventPattern: { source: [{ prefix: "pivot." }] },
     });
     t.hasResourceProperties("AWS::SQS::Queue", {
       RedrivePolicy: Match.objectLike({ maxReceiveCount: 5 }),

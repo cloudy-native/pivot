@@ -54,7 +54,7 @@ cp .env.example .env
 
 | Setting | What |
 |---|---|
-| `PIVOT_REGION` | Region for the app, default `us-east-1`. Pick the one nearest you that has Aurora Serverless v2 and Cognito. A region that is off by default has to be enabled in the account first. `RELAY_REGION`, its old name, still works |
+| `PIVOT_REGION` | Region for the app, default `us-east-1`. Pick the one nearest you that has Aurora Serverless v2 and Cognito. A region that is off by default has to be enabled in the account first. |
 | `PIVOT_DOMAIN` | Optional: [the app's own address](#use-your-own-domain). Without it, the app answers on its CloudFront address |
 | `PIVOT_DB_SIZE` | Optional: [the size of the database](#choose-the-database-size), `nano`, `small` or `large` (the default) |
 | `PIVOT_STACK` | Optional: the stack's name, default `Pivot`. Another name, such as `Pivot-test`, is [a separate copy](#try-a-change-on-a-copy) |
@@ -104,7 +104,7 @@ git pull
 cd infra && bun install && bun run deploy
 ```
 
-`bun run diff` compares the last build with what is deployed. Database migrations run as part of the deploy. Don't call `cdk deploy` directly: it ships whatever was built last.
+`bun run diff` compares the last build with what is deployed. Database migrations run as part of the deploy, before the new code goes live. Don't call `cdk deploy` directly: it ships whatever was built last. The deploy script also looks up the name and admin user of the live database and builds with those, because CloudFormation would replace a database whose name changed.
 
 Installed when there were two stages, `Pivot-dev` and `Pivot-prod`? Set `PIVOT_STACK=Pivot-prod` (or `Pivot-dev`) in `infra/.env` to keep updating that stack in place, and rename `PIVOT_DOMAIN_PROD` or `PIVOT_DOMAIN_DEV` to `PIVOT_DOMAIN`. To move to a new stack instead, set `PIVOT_STACK=Pivot`, deploy, and restore the old stack's [export](#commands) into it before you sign up.
 
@@ -150,8 +150,8 @@ On purpose, this leaves a final database snapshot, the backup bucket, the user p
 Pivot is multitenant. Anyone who signs up with an email they can verify gets a workspace of their own on their first call; there is no setting for it and no way to join someone else's. What keeps workspaces apart:
 
 - **The workspace comes from who is calling**, never from the request: the Cognito `sub` in the ID token for the app, the token's own row for MCP (`pvt_…`, or `pvto_…` from OAuth sign-in, stored as a SHA-256). An OAuth connection is written into the workspace of whoever pressed Allow; nothing the client sends names one.
-- **Postgres enforces it.** Every tenant table has row-level security on its workspace. Requests and import jobs run as the role `relay_app`, with the workspace set for one transaction; with none set, they see nothing.
-- **The history can only grow.** The `changes` table has the same policy, and `relay_app` may add and read rows but not change or delete them.
+- **Postgres enforces it.** Every tenant table has row-level security on its workspace. Requests and import jobs run as the role `pivot_app`, with the workspace set for one transaction; with none set, they see nothing.
+- **The history can only grow.** The `changes` table has the same policy, and `pivot_app` may add and read rows but not change or delete them.
 - **References can't cross.** Every foreign key between tenant tables includes `workspace_id`.
 - **The owner role, which bypasses those policies, is used in a short list of places**: finding the workspace for a sign-in, token or OAuth code, creating or [releasing](#commands) one, migrations, backups and the demo reset (off unless `ALLOW_DEMO_RESET` is set). A test fails if that list grows.
 - **Jira tokens** are sealed with the workspace id, so one copied to another workspace doesn't open. Import queue messages name a workspace and a job, and a job only runs in its own.
@@ -185,8 +185,8 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 - CloudFront + private S3 (OAC) for the SPA; `/api/*` proxied to the HTTP API (same origin, no CORS)
 - API Gateway HTTP API, throttled, to the API Lambda (arm64, `provided.al2023`). `GET /api/health` is public; `/mcp`, `/oauth/*` and `/.well-known/*` are checked by the Lambda; the rest of `/api` needs a Cognito ID token (JWT authorizer)
 - Aurora Serverless v2 PostgreSQL 17 (pgvector), 0 ACU minimum, up to 4 ACUs with auto-pause after 30 min (less with [a smaller size](#choose-the-database-size)), Data API only: Lambdas stay out of the VPC (isolated subnets, no NAT). First request after a pause gets a 503 for ~15 s; the SPA shows "Waking the database" and retries, and `/mcp` and token requests wait it out
-- Row-level security: request traffic runs as role `relay_app` with `app.ws` set per transaction. An account's first API call creates its workspace, empty until the person adds a project or asks for the demo ones (the role, the database name and the event prefix keep an early working name, because renaming them means migrating live stacks)
-- EventBridge bus `pivot`; rule `source: relay.*` to an SQS work queue + DLQ, drained by the worker. In place for later: nothing publishes to it yet
+- Row-level security: request traffic runs as role `pivot_app` with `app.ws` set per transaction. An account's first API call creates its workspace, empty until the person adds a project or asks for the demo ones
+- EventBridge bus `pivot`; rule `source: pivot.*` to an SQS work queue + DLQ, drained by the worker. In place for later: nothing publishes to it yet
 - Cognito user pool (Essentials plan, free to 10k MAU): email sign-up, password or passkey sign-in, optional TOTP MFA. Passkey relying party is the app's own domain, or the CloudFront one without it. The SPA reads pool ids from `/config.json`, written by CDK
 - Live updates: a WebSocket API. After each write (app, MCP or import) the server sends that workspace's open tabs a version number, no data, and they fetch the change through `/api`. A tab connects with a one-time, 60-second ticket from `POST /api/live`. Tickets, connections and versions are in one on-demand DynamoDB table, so an open tab doesn't keep Aurora awake. A tab hidden for a minute disconnects and catches up when it is back. In the app a new task lands with a splash and a moved one whooshes to its new place (`web/src/app/motion.ts`), after the page scrolls there if it was out of sight (a plain highlight when the device asks for reduced motion)
 - Jira importer: its own SQS queue (+ DLQ) feeding the importer Lambda (5 min, 2 at a time); a Secrets Manager secret holds the key that seals Jira API tokens
@@ -199,7 +199,7 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 For working on Pivot. The tools are the ones in [Deploy to AWS](#1-get-ready); `bun run preflight` in `infra` names what is missing.
 
 ```bash
-cd services && cargo test        # DB tests skip unless RELAY_TEST_PG points at Postgres 17+ with pgvector
+cd services && cargo test        # DB tests skip unless PIVOT_TEST_PG points at Postgres 17+ with pgvector
 cd infra && bun install && bun run test
 cd infra && bun run build:lambdas && bun run build:web && bun run synth
 cd web && bun run dev                                 # prototype, no sign-in, data in IndexedDB

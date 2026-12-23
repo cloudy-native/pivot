@@ -1,4 +1,4 @@
-import { CfnOutput, Duration, RemovalPolicy } from "aws-cdk-lib";
+import { CfnOutput, CfnParameter, CfnRule, Duration, Fn, RemovalPolicy } from "aws-cdk-lib";
 import { IpAddresses, SubnetType, Vpc } from "aws-cdk-lib/aws-ec2";
 import { IFunction } from "aws-cdk-lib/aws-lambda";
 import {
@@ -19,8 +19,6 @@ export interface DatabaseProps {
   opsCodeDir: string;
 }
 
-export const DB_NAME = "relay";
-
 /**
  * Aurora Serverless v2 PostgreSQL at 0 ACU min (auto-pause), reached only via
  * the Data API over HTTPS: Lambdas stay out of the VPC, so no NAT, no RDS
@@ -36,10 +34,28 @@ export const DB_NAME = "relay";
 export class Database extends Construct {
   readonly cluster: DatabaseCluster;
   readonly ops: RustFunction;
+  /** Runs the migrations on deploy. */
+  readonly migrate: Trigger;
+  private readonly dbName: string;
 
   constructor(scope: Construct, id: string, props: DatabaseProps) {
     super(scope, id);
     const { cfg } = props;
+    this.dbName = cfg.db.name;
+
+    // A stack built with other names than its database has would replace it.
+    // scripts/app.sh passes the live name; CloudFormation remembers it, so a
+    // bare `cdk deploy` with the wrong one stops here.
+    const live = new CfnParameter(this, "Name", { description: "Name of the database, set by scripts/app.sh" });
+    live.overrideLogicalId("DatabaseName");
+    new CfnRule(this, "SameName", {
+      assertions: [
+        {
+          assert: Fn.conditionEquals(live.valueAsString, cfg.db.name),
+          assertDescription: "Built for another database name, which would replace the database. Use bun run deploy.",
+        },
+      ],
+    });
 
     const vpc = new Vpc(this, "Vpc", {
       ipAddresses: IpAddresses.cidr("10.40.0.0/16"),
@@ -55,8 +71,8 @@ export class Database extends Construct {
       serverlessV2MaxCapacity: cfg.db.maxAcu,
       serverlessV2AutoPauseDuration: cfg.db.autoPause,
       enableDataApi: true,
-      credentials: Credentials.fromGeneratedSecret("relay_admin"),
-      defaultDatabaseName: DB_NAME,
+      credentials: Credentials.fromGeneratedSecret(cfg.db.admin),
+      defaultDatabaseName: cfg.db.name,
       vpc,
       vpcSubnets: { subnetType: SubnetType.PRIVATE_ISOLATED },
       storageEncrypted: true,
@@ -80,7 +96,7 @@ export class Database extends Construct {
     });
     this.grant(this.ops);
 
-    new Trigger(this, "Migrate", {
+    this.migrate = new Trigger(this, "Migrate", {
       handler: this.ops,
       invocationType: InvocationType.REQUEST_RESPONSE,
       timeout: Duration.minutes(11),
@@ -96,7 +112,7 @@ export class Database extends Construct {
     return {
       DB_CLUSTER_ARN: this.cluster.clusterArn,
       DB_SECRET_ARN: this.cluster.secret!.secretArn,
-      DB_NAME,
+      DB_NAME: this.dbName,
     };
   }
 

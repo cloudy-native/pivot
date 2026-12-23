@@ -1,6 +1,6 @@
 //! Router tests. The database tests run against a local Postgres with
-//! pgvector when `RELAY_TEST_PG` is set (CI sets it), e.g.
-//! `RELAY_TEST_PG=postgres://postgres@localhost:54329/relay cargo test`.
+//! pgvector when `PIVOT_TEST_PG` is set (CI sets it), e.g.
+//! `PIVOT_TEST_PG=postgres://postgres@localhost:54329/pivot cargo test`.
 use super::*;
 use axum::{body::Body, http::Request};
 use db::pg::Pg;
@@ -85,7 +85,7 @@ async fn signed_in() -> Option<Client> {
 
 /// A signed-in client on the test database, new to Pivot, or None to skip.
 async fn signed_in_empty() -> Option<Client> {
-    let url = std::env::var("RELAY_TEST_PG").ok()?;
+    let url = std::env::var("PIVOT_TEST_PG").ok()?;
     let _ = tracing_subscriber::fmt().with_test_writer().try_init();
     let db = Db(Arc::new(Pg::new(&url)));
     db::migrate::run(&db).await.expect("migrations apply");
@@ -800,7 +800,7 @@ async fn legacy_hierarchy_converts() {
         lone["id"].as_str().unwrap(),
         sub["id"].as_str().unwrap()
     );
-    let url = std::env::var("RELAY_TEST_PG").unwrap();
+    let url = std::env::var("PIVOT_TEST_PG").unwrap();
     let pg = Pg::new(&url);
     let mut tx = db::Backend::begin(&pg).await.unwrap();
     tx.exec(&ws_sql, &[]).await.unwrap();
@@ -1021,7 +1021,7 @@ async fn jira_connect_and_start_a_dry_run() {
     let Some(mut c) = signed_in().await else {
         return;
     };
-    let url = std::env::var("RELAY_TEST_PG").unwrap();
+    let url = std::env::var("PIVOT_TEST_PG").unwrap();
     let fake = importer::fixtures::Fixtures::new();
     let queue = Arc::new(Queued::default());
     let sealer = jira::seal::Sealer::new("api-test-secret-api-test-secret-api-test").unwrap();

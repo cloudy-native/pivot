@@ -23,6 +23,35 @@ if [ -n "${PIVOT_DOMAIN_PROD:-}${PIVOT_DOMAIN_DEV:-}" ] && [ -z "$domain" ]; the
   exit 1
 fi
 
+# The database's name and admin are fixed when it is created, so build with the ones it has.
+db_names() {
+  local out status cluster
+  if ! out=$(aws cloudformation describe-stacks --region "$region" --stack-name "$stack" \
+    --query "Stacks[0].[StackStatus, Outputs[?contains(OutputKey,'ClusterArn')].OutputValue | [0]]" --output text 2>&1); then
+    # No stack yet: a new database takes the default names.
+    [[ $out == *"does not exist"* ]] && return
+    echo "$out" >&2
+    exit 1
+  fi
+  read -r status cluster <<<"$(tr '\n' ' ' <<<"$out")"
+  if [ -z "$cluster" ] || [ "$cluster" = None ]; then
+    case "$status" in ROLLBACK_COMPLETE | REVIEW_IN_PROGRESS) return ;; esac
+    echo "$stack is $status and names no database. Look at it in the CloudFormation console first." >&2
+    exit 1
+  fi
+  out=$(aws rds describe-db-clusters --region "$region" --db-cluster-identifier "$cluster" \
+    --query "DBClusters[0].[DatabaseName, MasterUsername]" --output text)
+  read -r PIVOT_DB_NAME PIVOT_DB_ADMIN <<<"$out"
+  if [ -z "$PIVOT_DB_NAME" ] || [ "$PIVOT_DB_NAME" = None ] || [ -z "$PIVOT_DB_ADMIN" ]; then
+    echo "Couldn't read the name of the database of $stack." >&2
+    exit 1
+  fi
+  export PIVOT_DB_NAME PIVOT_DB_ADMIN
+}
+unset PIVOT_DB_NAME PIVOT_DB_ADMIN
+db_names
+db=(--parameters "$stack:DatabaseName=${PIVOT_DB_NAME:-pivot}")
+
 if [ "$action" = diff ]; then exec bunx cdk diff "$stack" "$@"; fi
 
 exists() { aws cloudformation describe-stacks --region "$region" --stack-name "$1" >/dev/null 2>&1; }
@@ -50,10 +79,10 @@ if [ -n "$domain" ]; then zone=$(scripts/zone.sh "$domain"); fi
 
 bun run build:lambdas
 bun run build:web
-if [ -z "$domain" ]; then exec bunx cdk deploy "$stack" "$@"; fi
+if [ -z "$domain" ]; then exec bunx cdk deploy "$stack" "${db[@]}" "$@"; fi
 
 cert_stack="$stack-$region-Cert"
 bunx cdk deploy "$cert_stack" --parameters "HostedZoneId=$zone"
 cert=$(aws cloudformation describe-stacks --region us-east-1 --stack-name "$cert_stack" \
   --query "Stacks[0].Outputs[?OutputKey=='CertificateArn'].OutputValue" --output text)
-exec bunx cdk deploy "$stack" --parameters "HostedZoneId=$zone" --parameters "CertificateArn=$cert" "$@"
+exec bunx cdk deploy "$stack" "${db[@]}" --parameters "HostedZoneId=$zone" --parameters "CertificateArn=$cert" "$@"

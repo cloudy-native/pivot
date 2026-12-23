@@ -538,7 +538,7 @@ function ReportView(props: { report: ImportReport; dry: boolean; keys?: KeyEdito
       <For each={r().projects ?? []}>
         {(p) => (
           <p class="small">
-            Jira <b>{p.jiraKey}</b> → Pivot <b>{p.relayKey}</b> ({p.existing ? "updates the earlier import" : "new project"}),{" "}
+            Jira <b>{p.jiraKey}</b> → Pivot <b>{p.pivotKey}</b> ({p.existing ? "updates the earlier import" : "new project"}),{" "}
             {p.issues} issues. Old keys stay on each issue as a link to Jira.
           </p>
         )}

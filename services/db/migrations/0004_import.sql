@@ -80,7 +80,7 @@ CREATE OR REPLACE FUNCTION issue_json(i issues) RETURNS jsonb LANGUAGE sql STABL
       'attachments', COALESCE(i.external->'attachments', '0'))) END
 $$;
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON issue_links, jira_connections, import_jobs TO relay_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON issue_links, jira_connections, import_jobs TO pivot_app;
 
 ALTER TABLE issue_links ENABLE ROW LEVEL SECURITY;
 CREATE POLICY ws ON issue_links USING (workspace_id = app_ws()) WITH CHECK (workspace_id = app_ws());

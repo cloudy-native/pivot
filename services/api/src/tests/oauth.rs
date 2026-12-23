@@ -120,7 +120,7 @@ fn refused((s, _, v): Reply, error: &str) {
 }
 
 async fn sql(q: &str, param: &str) {
-    let pg = Pg::new(std::env::var("RELAY_TEST_PG").unwrap());
+    let pg = Pg::new(std::env::var("PIVOT_TEST_PG").unwrap());
     db::Backend::query(&pg, q, &[("p", db::p(param))])
         .await
         .unwrap();

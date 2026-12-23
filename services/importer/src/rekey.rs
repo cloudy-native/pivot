@@ -266,11 +266,11 @@ pub fn simulate(nodes: &[Node], now: &Existing, rep: &Report) -> (Vec<ProjectIn>
     let mut projects = now.projects.clone();
     let has = |ps: &[ProjectIn], id: Uuid| ps.iter().any(|p| p.id == id);
     for jp in &rep.projects {
-        if !has(&projects, jp.relay_id) {
+        if !has(&projects, jp.pivot_id) {
             projects.push(ProjectIn {
-                id: jp.relay_id,
+                id: jp.pivot_id,
                 name: jp.name.clone(),
-                key: jp.relay_key.clone(),
+                key: jp.pivot_key.clone(),
                 next: 1,
                 exists: false,
             });
@@ -303,7 +303,7 @@ pub fn simulate(nodes: &[Node], now: &Existing, rep: &Report) -> (Vec<ProjectIn>
             continue;
         }
         // Up the parent chain to an epic; else the Jira project.
-        let mut project = rep.projects.get(n.project).map(|p| p.relay_id);
+        let mut project = rep.projects.get(n.project).map(|p| p.pivot_id);
         let mut up = n.parent.as_deref();
         let mut hops = 0;
         while let (Some(p), true) = (up.and_then(|j| by_jira.get(j)), hops < 8) {
@@ -322,7 +322,7 @@ pub fn simulate(nodes: &[Node], now: &Existing, rep: &Report) -> (Vec<ProjectIn>
                 let jp = rep
                     .projects
                     .get(n.project)
-                    .map_or("", |p| p.relay_key.as_str());
+                    .map_or("", |p| p.pivot_key.as_str());
                 format!("{jp}-{num}")
             }
         };

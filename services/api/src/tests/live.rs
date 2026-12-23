@@ -33,7 +33,7 @@ async fn open_tabs_hear_about_their_own_workspace_only() {
     };
     let mut b = signed_in().await.unwrap();
     let (live, sent) = ::live::fixtures::live();
-    let url = std::env::var("RELAY_TEST_PG").unwrap();
+    let url = std::env::var("PIVOT_TEST_PG").unwrap();
     a.app = with_live(Some(live.clone()), &url);
     b.app = a.app.clone();
     open(&a, &live, "a-tab").await;
@@ -93,7 +93,7 @@ async fn a_known_account_reconnects_without_the_database() {
         return;
     };
     let (live, _) = ::live::fixtures::live();
-    c.app = with_live(Some(live.clone()), &std::env::var("RELAY_TEST_PG").unwrap());
+    c.app = with_live(Some(live.clone()), &std::env::var("PIVOT_TEST_PG").unwrap());
     open(&c, &live, "first").await;
 
     // A new Lambda instance, and a database that can't answer.
@@ -109,7 +109,7 @@ async fn live_needs_a_sign_in_and_may_be_off() {
     let Some(mut c) = signed_in().await else {
         return;
     };
-    let url = std::env::var("RELAY_TEST_PG").unwrap();
+    let url = std::env::var("PIVOT_TEST_PG").unwrap();
     c.app = with_live(None, &url);
     assert_eq!(
         c.call("POST", "/api/live", None).await,

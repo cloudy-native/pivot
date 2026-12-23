@@ -3,6 +3,17 @@ import { RetentionDays } from "aws-cdk-lib/aws-logs";
 
 type Env = Record<string, string | undefined>;
 
+/** Fixed when the cluster is created: a different value makes CloudFormation replace it with an empty one. */
+export interface DbNames {
+  name: string;
+  admin: string;
+}
+
+/** The names a live stack's database has, which scripts/app.sh looks up, or those of a new one. */
+export function dbNames(env: Env = process.env): DbNames {
+  return { name: env.PIVOT_DB_NAME || "pivot", admin: env.PIVOT_DB_ADMIN || "pivot_admin" };
+}
+
 interface DbCapacity {
   maxAcu: number;
   autoPause: Duration;
@@ -31,7 +42,7 @@ export interface AppConfig {
   apiMemoryMb: number;
   apiTimeout: Duration;
   /** backupDays: automated snapshots and point-in-time restore (35 is the max). */
-  db: DbCapacity & { backupDays: number };
+  db: DbCapacity & DbNames & { backupDays: number };
   /** Nightly JSON exports: days kept, and days a replaced or deleted version is kept. */
   exports: { keepDays: number; noncurrentDays: number };
 }
@@ -67,7 +78,7 @@ export function dbSize(env: Env = process.env): DbSize {
   return size as DbSize;
 }
 
-export function appConfig(stack: string, size: DbSize = "large"): AppConfig {
+export function appConfig(stack: string, size: DbSize = "large", names = dbNames()): AppConfig {
   return {
     name: stack.toLowerCase(),
     logRetention: RetentionDays.THREE_MONTHS,
@@ -75,7 +86,7 @@ export function appConfig(stack: string, size: DbSize = "large"): AppConfig {
     apiMemoryMb: 512,
     // Long enough to wait out a database resume for agents (mcp.rs); API Gateway gives up at 30.
     apiTimeout: Duration.seconds(29),
-    db: { ...DB_SIZES[size], backupDays: 35 },
+    db: { ...DB_SIZES[size], ...names, backupDays: 35 },
     exports: { keepDays: 365, noncurrentDays: 30 },
   };
 }

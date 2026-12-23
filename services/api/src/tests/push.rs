@@ -31,7 +31,7 @@ fn with_push(sent: Arc<Sent>) -> Router {
     let (live, _) = ::live::fixtures::live();
     let sealer = jira::seal::Sealer::new("push-test-secret-push-test-secret-push").unwrap();
     router(App {
-        db: Db(Arc::new(Pg::new(&std::env::var("RELAY_TEST_PG").unwrap()))),
+        db: Db(Arc::new(Pg::new(&std::env::var("PIVOT_TEST_PG").unwrap()))),
         url: URL.into(),
         import: None,
         live: None,

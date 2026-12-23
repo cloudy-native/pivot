@@ -351,7 +351,7 @@ async fn times_are_read_as_people_say_them() {
     let Some(_) = signed_in_empty().await else {
         return;
     };
-    let url = std::env::var("RELAY_TEST_PG").unwrap();
+    let url = std::env::var("PIVOT_TEST_PG").unwrap();
     let db = Db(Arc::new(Pg::new(&url)));
     for tz in ["Asia/Bangkok", "America/Los_Angeles", "UTC"] {
         let wrong = db
@@ -459,7 +459,7 @@ async fn connect(c: &Client, token: &str, name: &str, version: &str) -> String {
 
 /// Move a session and all it did into the past.
 async fn age(sid: &str, hours: i32) {
-    let db = Db(Arc::new(Pg::new(&std::env::var("RELAY_TEST_PG").unwrap())));
+    let db = Db(Arc::new(Pg::new(&std::env::var("PIVOT_TEST_PG").unwrap())));
     for sql in [
         "WITH x AS (UPDATE sessions SET started_at = started_at - CAST(:h AS integer) * interval '1 hour',
            ended_at = ended_at - CAST(:h AS integer) * interval '1 hour' WHERE id = CAST(:s AS uuid) RETURNING 1)
@@ -695,7 +695,7 @@ async fn sessions_tell_what_they_did() {
     ok(&c, "POST", "/api/history/seen", None).await;
     ok(&c, "POST", "/api/history/seen", None).await;
     assert_eq!(get("/api/history".into()).await["lastLooked"], Value::Null);
-    let db = Db(Arc::new(Pg::new(&std::env::var("RELAY_TEST_PG").unwrap())));
+    let db = Db(Arc::new(Pg::new(&std::env::var("PIVOT_TEST_PG").unwrap())));
     db.query(
         "WITH x AS (UPDATE members SET history_open_at = now() - interval '4 hours'
            WHERE workspace_id = (SELECT workspace_id FROM projects WHERE id = CAST(:p AS uuid)) RETURNING 1)

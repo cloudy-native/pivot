@@ -504,7 +504,7 @@ $$;
 
 -- ---------- Access ----------
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON tracks, milestones, sessions, issue_refs, places, artifacts, day_plan, api_tokens TO relay_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON tracks, milestones, sessions, issue_refs, places, artifacts, day_plan, api_tokens TO pivot_app;
 
 ALTER TABLE tracks ENABLE ROW LEVEL SECURITY;
 CREATE POLICY ws ON tracks USING (workspace_id = app_ws()) WITH CHECK (workspace_id = app_ws());
