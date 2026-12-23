@@ -777,8 +777,8 @@ pub async fn home(db: &Db, ctx: Ctx, day: Option<&str>) -> Result<Value> {
                     "WITH d AS (SELECT COALESCE(CAST(:day AS date), {TODAY}) AS day)
                  SELECT CAST(jsonb_build_object(
                    'needsYou', COALESCE((SELECT jsonb_agg(jsonb_build_object('issueId', i.id, 'key', i.key,
-                       'summary', i.summary, 'where', COALESCE(i.needs_where, ''), 'projectId', i.project_id,
-                       'project', p.name) ORDER BY COALESCE(i.needs_where, ''), i.rank)
+                       'summary', i.summary, 'where', COALESCE(i.needs_where, ''), 'since', iso(waiting_since(i)),
+                       'projectId', i.project_id, 'project', p.name) ORDER BY COALESCE(i.needs_where, ''), i.rank)
                      FROM issues i JOIN projects p ON p.id = i.project_id
                      WHERE i.status = 'needs_you' AND p.stage NOT IN {SHELVED}), '[]'),
                    'verify', COALESCE((SELECT jsonb_agg(jsonb_build_object('issueId', i.id, 'key', i.key,
@@ -858,7 +858,7 @@ pub async fn brief(db: &Db, ctx: Ctx, project: Uuid) -> Result<Value> {
                    'tracks', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name) ORDER BY t.ord)
                      FROM tracks t WHERE t.project_id = p.id AND t.state = 'active'), '[]'),
                    'needsYou', COALESCE((SELECT jsonb_agg(jsonb_build_object('key', i.key, 'summary', i.summary,
-                     'where', i.needs_where)) FROM issues i WHERE i.project_id = p.id AND i.status = 'needs_you'), '[]'),
+                     'where', i.needs_where, 'since', iso(waiting_since(i)))) FROM issues i WHERE i.project_id = p.id AND i.status = 'needs_you'), '[]'),
                    'doing', COALESCE((SELECT jsonb_agg(jsonb_build_object('key', i.key, 'summary', i.summary) ORDER BY i.rank)
                      FROM issues i WHERE i.project_id = p.id AND i.status = 'doing'), '[]'),
                    'next', COALESCE((SELECT jsonb_agg(x) FROM (SELECT jsonb_build_object('key', i.key, 'type', i.type,

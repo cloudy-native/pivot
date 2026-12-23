@@ -35,6 +35,10 @@ pub const MIGRATIONS: &[(&str, &str)] = &[
         "0013_changes",
         include_str!("../migrations/0013_changes.sql"),
     ),
+    (
+        "0015_sessions",
+        include_str!("../migrations/0015_sessions.sql"),
+    ),
 ];
 
 /// Apply pending migrations; returns the versions applied.

@@ -14,7 +14,7 @@ Needs the Pivot MCP server (`pivot`). If its tools are missing, say so and stop.
 
 1. Call `standup` (pass `day` only if the human named one). It returns:
    - `human`: their work style and priorities. Fit the report and your recommendations to them.
-   - `needsYou`: steps waiting on the human, with `where` they happen.
+   - `needsYou`: steps waiting on the human, with `where` they happen and `since` when they have waited.
    - `verify`: tasks waiting for evidence or a look.
    - `projects`: active projects with `idle` days, their `idleDays` window, `open` count and `stale` flag.
    - `waking`: paused projects whose wake date has come.
@@ -22,7 +22,8 @@ Needs the Pivot MCP server (`pivot`). If its tools are missing, say so and stop.
 2. Call `plan_day` with no items to read today's plan and its carry-over counts (`carried`).
 3. Call `search` with `status: ["doing"]`. For each Doing task, call `get` and note the date of the newest entry in its
    work log (`comments`). A task in Doing with no log for 3 days or more is **stalled**.
-4. Call `changes` with `since: "yesterday"` for what was finished since the last standup.
+4. Call `changes` with `since: "yesterday"` for what was finished since the last standup, and
+   which sessions stopped without wrapping up (`state: "stopped"`).
 
 ## 2. Report, then ask
 

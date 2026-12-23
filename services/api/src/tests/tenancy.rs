@@ -429,6 +429,7 @@ async fn rest_gives_nothing_across_workspaces() {
     let history = [
         format!("/api/changes?project={}", id("project")),
         format!("/api/changes?issue={}", id("issue")),
+        format!("/api/history?project={}", id("project")),
         format!("/api/changes?issue={}", id("trashed")),
     ];
     let quiet: Vec<(&str, &str, Vec<String>, Option<Value>)> = vec![
@@ -453,9 +454,11 @@ async fn rest_gives_nothing_across_workspaces() {
         ("GET", "/api/tokens", vec![], None),
         ("GET", "/api/import/jira", vec![], None),
         ("GET", "/api/changes", vec![], None),
+        ("GET", "/api/history", vec![], None),
         ("GET", &history[0], vec![], None),
         ("GET", &history[1], vec![], None),
         ("GET", &history[2], vec![], None),
+        ("GET", &history[3], vec![], None),
         ("DELETE", "/api/import/jira/connection", vec![], None),
     ];
 
