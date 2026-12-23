@@ -118,7 +118,7 @@ a.navlink:hover { background: var(--hover); }
 .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .top { display: flex; align-items: center; gap: 10px; padding: 14px 20px 10px; }
 .top h1 { font-size: 20px; margin: 0; }
-.top button { padding: 7px 12px; }
+.top button { padding: 7px 12px; display: inline-flex; align-items: center; gap: 6px; }
 .sync { display: inline-flex; align-items: center; gap: 6px; }
 .sync::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--st-done); }
 .sync.busy::before { background: #e8890c; }
@@ -354,7 +354,7 @@ ins { color: light-dark(#006644, #8fe0b6); text-decoration: none; font-weight: 6
   .side .navsep { font-size: 0; padding: 0; margin: 4px 6px; border-top: 1px solid var(--line); }
   .panel { position: fixed; inset: 0 0 0 10%; z-index: 40; }
   .row { grid-template-columns: 18px 56px minmax(0, 1fr) 24px; }
-  .row .epic, .row .lozenge, .row .pts, .row .pri { display: none; }
+  .row .epic, .row .pts, .row .pri { display: none; }
 }
 
 /* Hierarchy: breadcrumb and child list in the issue panel */
