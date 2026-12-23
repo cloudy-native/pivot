@@ -66,6 +66,8 @@ your password and add a new one.
 
 ## Update it
 
+The [release notes](../CHANGELOG.md) say what is new. The version you are running is at the bottom of **Settings**.
+
 ```sh
 git pull
 cd infra && bun install && bun run deploy

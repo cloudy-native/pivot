@@ -82,6 +82,8 @@ Any domain or subdomain works, such as `pivot.example.com`, if its DNS is a publ
 
 ### Update
 
+[CHANGELOG.md](CHANGELOG.md) says what is new in each version, also on [the website](https://pivot.dinsor.org/releases/). `GET /api/health` and the bottom of Settings show the version you run.
+
 ```bash
 git pull
 cd infra && bun install && bun run deploy
@@ -155,10 +157,11 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 | `services/importer` | Jira import jobs (shared with the API) and the importer Lambda (SQS, resumable steps) |
 | `services/live` | Live updates (shared with the API and the importer) and the Lambda that lets a browser onto the WebSocket |
 | `infra` | AWS CDK (TypeScript): one stack, `Pivot` |
-| `website` | The public website, [pivot.dinsor.org](https://pivot.dinsor.org): home page, docs, skills, blog. Static Astro, no sign-in, its own stack (`PivotWebsite`) |
+| `website` | The public website, [pivot.dinsor.org](https://pivot.dinsor.org): home page, docs, skills, blog, release notes. Static Astro, no sign-in, its own stack (`PivotWebsite`) |
 | `docs` | The docs, written once as Markdown and published by `website`, plus the technical design, [`design.md`](docs/design.md) |
 | `blog` | Blog posts, as Markdown, published by `website` |
 | `skills` | Agent skills, published by `website` |
+| `CHANGELOG.md`, `VERSION`, `scripts` | Release notes (published by `website`), the current version, and the script that writes both ([how](docs/design.md#versions-and-releases)) |
 | `web` | SolidJS 2 SPA (Vite, Amplify Auth): sign-in, MFA, passkeys, and Pivot (Home, projects, board, Ideas, Shelf, task panel, command bar, agent tokens) on the API, or offline on IndexedDB |
 
 ## What the stack holds
