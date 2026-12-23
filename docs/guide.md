@@ -148,6 +148,12 @@ each capsule in it is one session, with its summary beside it.
 
 Sessions from before your Pivot kept history have their summary, but not what they changed.
 
+### What it cost
+
+**Cost**, beside **Sessions** at the top of History, adds up what agent sessions cost for each project and week, over the last
+eight weeks. Agents report the cost when they wrap up, if they know it, and many don't. So each total says how many
+sessions it comes from ("3 of 7"), and a `?` means that sessions ran but none said.
+
 ### One project, or one task
 
 <picture>

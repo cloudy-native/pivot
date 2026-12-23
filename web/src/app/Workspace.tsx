@@ -6,6 +6,7 @@ import { HELP_LINKS } from "../links";
 import { Avatar, Icon, type IconName, isMac, Kbd, Modal, MOD, ProjBadge } from "./bits";
 import { isRedoKey, isUndoKey } from "./history";
 import { CommandBar } from "./CommandBar";
+import { Costs, HistoryTabs } from "./Costs";
 import { AllTasks } from "./Filters";
 import { Home, ProjectShelf } from "./Home";
 import { Import } from "./Import";
@@ -120,7 +121,7 @@ export function Workspace(props: WorkspaceProps) {
             <span class="navcount">{projects().filter((p) => p.stage === "spark").length}</span>
           </NavLink>
           <NavLink icon="shelf" label="Shelf" hint="g s" on={route().view === "shelf"} onClick={() => go({ view: "shelf" })} />
-          <NavLink icon="history" label="History" hint="g y" on={route().view === "history"} onClick={() => go({ view: "history" })} />
+          <NavLink icon="history" label="History" hint="g y" on={route().view === "history" || route().view === "cost"} onClick={() => go({ view: "history" })} />
           <div class="navsep">Projects</div>
           <div class="navprojects">
             <For each={home().alive}>
@@ -160,6 +161,9 @@ export function Workspace(props: WorkspaceProps) {
         <main class="main">
           <header class="top">
             <h1>{TITLES[route().view] ?? ""}</h1>
+            <Show when={route().view === "history" || route().view === "cost"}>
+              <HistoryTabs on={route().view as "history" | "cost"} />
+            </Show>
             <span class="spacer" />
             <span
               class={{ "sync muted small": true, busy: !!(waking() || pending()) }}
@@ -207,6 +211,9 @@ export function Workspace(props: WorkspaceProps) {
             </Match>
             <Match when={route().view === "history"}>
               <River />
+            </Match>
+            <Match when={route().view === "cost"}>
+              <Costs />
             </Match>
             <Match when={route().view === "settings"}>
               <Settings />
@@ -276,6 +283,7 @@ const TITLES: Record<string, string> = {
   ideas: "Ideas",
   shelf: "Shelf",
   history: "History",
+  cost: "History",
   settings: "Settings",
   import: "Import from Jira",
   security: "Security",

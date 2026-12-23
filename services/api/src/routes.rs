@@ -49,6 +49,7 @@ pub fn routes() -> Router<App> {
         .route("/api/changes", get(list_changes))
         .route("/api/history", get(history))
         .route("/api/history/seen", post(history_seen))
+        .route("/api/costs", get(costs))
         .route("/api/export", get(export))
         .route("/api/tokens", get(list_tokens).post(create_token))
         .route("/api/tokens/{id}", axum::routing::delete(revoke_token))
@@ -320,6 +321,11 @@ async fn history(
         looked: q.looked.as_deref(),
     };
     Ok(Json(sessions::list(&app.db, ctx, &q.filter(), page).await?))
+}
+
+/// What agent sessions cost, by project and week.
+async fn costs(State(app): State<App>, Caller(ctx): Caller) -> ApiResult<Json<Value>> {
+    Ok(Json(sessions::costs(&app.db, ctx).await?))
 }
 
 /// The person has History open, or just left it.
