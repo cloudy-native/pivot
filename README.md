@@ -168,6 +168,7 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 | `services/db` | Data layer: Aurora via the RDS Data API, SQL migrations, demo seed, row-level security by workspace |
 | `services/ops` | Rust ops Lambda: runs migrations (each stack update, via a CDK Trigger), nightly JSON export and restore |
 | `services/worker` | Rust SQS worker for domain events (partial batch failures, DLQ). Nothing publishes events yet |
+| `services/push` | Web Push: encrypts a notification for one browser and posts it to that browser's push service; reaches no other host |
 | `services/jira` | Read-only Jira Cloud client: GET-only transport, endpoint allowlist, ADF to Markdown, mapping rules, token sealing |
 | `services/importer` | Jira import jobs (shared with the API) and the importer Lambda (SQS, resumable steps) |
 | `services/live` | Live updates (shared with the API and the importer) and the Lambda that lets a browser onto the WebSocket |
@@ -237,9 +238,9 @@ For a lost cluster, restore Aurora from its automated backups or final snapshot 
 
 **Pivot never changes anything in Jira.** This is enforced in code, not just promised:
 
-- `services/jira` is the only crate allowed an HTTP client, and its transport (`src/http.rs`) has a single call: `GET`. No other verb, no request body, no redirects.
+- Only `services/jira` and `services/push` (notifications, which can reach browsers' push services and nothing else) are allowed an HTTP client, and the Jira transport (`src/http.rs`) has a single call: `GET`. No other verb, no request body, no redirects.
 - Every request is a `ReadRequest`, which can only be built for this allowlist of read endpoints: `/rest/api/3/myself`, `/field`, `/project/search`, `/project/{key}`, `/search/jql` (the GET form, paged by `nextPageToken`; no POST needed), `/issue/{id}/comment`, `/rest/agile/1.0/board`, `/board/{id}/sprint`.
-- `services/jira/tests/read_only.rs` fails if any source file uses an HTTP client outside that transport, if the transport gains another verb, or if the `Transport` trait gains another operation. The import tests also assert every request they made was an allowlisted read.
+- `services/jira/tests/read_only.rs` fails if any other source file uses an HTTP client, if the notification transport could reach another host, if the Jira transport gains another verb, or if the `Transport` trait gains another operation. The import tests also assert every request they made was an allowlisted read.
 
 Connect with a Jira Cloud site (`https://<name>.atlassian.net` only), an account email and an [API token](https://id.atlassian.com/manage-profile/security/api-tokens). An API token carries that account's own permissions (Jira has no read-only token scopes for basic auth), so **use a read-only account** that can only browse the projects you import. With OAuth 2.0 (3LO, a follow-up) the scopes would be `read:jira-work` and `read:jira-user` (plus `read:board-scope:jira-software`, `read:sprint:jira-software` for sprints). The token is sealed with AES-256-GCM (workspace id as associated data) under a key from Secrets Manager; the database only holds ciphertext. Disconnect deletes it.
 

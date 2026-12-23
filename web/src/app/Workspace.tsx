@@ -19,6 +19,7 @@ import {
   db,
   dismissToast,
   followChanges,
+  followNotifications,
   go,
   home,
   load,
@@ -61,7 +62,11 @@ export function Workspace(props: WorkspaceProps) {
     let stop: (() => void) | undefined;
     let left = false;
     load().then(
-      () => void (left || (stop = followChanges())),
+      () => {
+        if (left) return;
+        const stops = [followChanges(), followNotifications()];
+        stop = () => stops.forEach((f) => f());
+      },
       (e) => setError(e instanceof Error ? e.message : String(e)),
     );
     document.title = "Pivot";

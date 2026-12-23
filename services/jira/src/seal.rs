@@ -6,13 +6,15 @@
 use crate::{Error, Result};
 use aws_lc_rs::{
     aead::{AES_256_GCM, Aad, LessSafeKey, NONCE_LEN, Nonce, UnboundKey},
-    digest,
+    digest, hkdf,
     rand::{SecureRandom, SystemRandom},
 };
 use base64::{Engine, engine::general_purpose::STANDARD as B64};
 
 pub struct Sealer {
     key: LessSafeKey,
+    /// For `derive`.
+    root: hkdf::Prk,
 }
 
 impl Sealer {
@@ -26,7 +28,19 @@ impl Sealer {
             .map_err(|_| Error::Invalid("bad sealing key".into()))?;
         Ok(Self {
             key: LessSafeKey::new(key),
+            root: hkdf::Salt::new(hkdf::HKDF_SHA256, b"pivot").extract(secret.as_bytes()),
         })
+    }
+
+    /// 32 secret bytes for another purpose, always the same for the same name.
+    /// They say nothing about the sealing key.
+    pub fn derive(&self, purpose: &str) -> [u8; 32] {
+        let mut out = [0u8; 32];
+        self.root
+            .expand(&[purpose.as_bytes()], hkdf::HKDF_SHA256)
+            .and_then(|okm| okm.fill(&mut out))
+            .expect("32 bytes is a valid length");
+        out
     }
 
     /// `v1.` + base64(nonce || ciphertext || tag).
@@ -86,5 +100,8 @@ mod tests {
         let other = Sealer::new("another-secret-another-secret-another-secret").unwrap();
         assert!(other.open(&sealed, "ws-1").is_err());
         assert!(Sealer::new("short").is_err());
+        assert_eq!(s.derive("a"), s.derive("a"));
+        assert_ne!(s.derive("a"), s.derive("b"));
+        assert_ne!(s.derive("a"), other.derive("a"));
     }
 }

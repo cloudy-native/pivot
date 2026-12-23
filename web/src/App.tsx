@@ -3,6 +3,7 @@ import { getCurrentUser, signOut } from "aws-amplify/auth";
 import { createSignal, lazy, Loading, Match, onSettled, Show, Switch } from "solid-js";
 import { Authorize, isAuthorizePage } from "./auth/Authorize";
 import { AuthScreens } from "./auth/AuthScreens";
+import { forget } from "./data/push";
 import { HELP_LINKS } from "./links";
 import { ROUTE_KEY } from "./routeKey";
 
@@ -27,7 +28,9 @@ export function App() {
       // had loaded: projects, undo history, open panels.
       if (payload.event === "signedOut") {
         localStorage.removeItem(ROUTE_KEY);
-        location.reload();
+        void forget()
+          .catch(() => {})
+          .then(() => location.reload());
       }
     });
   });

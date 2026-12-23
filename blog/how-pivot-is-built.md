@@ -56,6 +56,10 @@ tidy away its own tracks. The record stays when a task is deleted, along with th
 `atlassian.net`. It follows no redirects. [A test](../services/jira/tests/read_only.rs) fails if anyone adds another verb. Your Jira token is encrypted
 with AES-256-GCM before it's stored, and the key is kept outside the database.
 
+**Notifications are sealed.** If you ask to hear when an agent needs you, the message goes through your browser maker's push
+service. It is encrypted for that one browser first, so the service can't read it. The part of Pivot that sends it refuses every
+address that isn't one of those services.
+
 **What people type never becomes SQL.** Values are always sent to the database as parameters.
 
 **There are two sets of backups.** Aurora keeps 35 days of backups, and a nightly export goes to a separate bucket that outlives

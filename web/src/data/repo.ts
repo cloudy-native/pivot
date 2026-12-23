@@ -37,6 +37,16 @@ export type NewArtifact = Pick<Artifact, "projectId" | "name" | "location"> &
 export type ArtifactPatch = Partial<Omit<NewArtifact, "projectId">>;
 export type NewRef = Pick<Ref, "url"> & Partial<Pick<Ref, "kind" | "title" | "sessionId">>;
 
+/** Notifications on your devices (see data/push.ts). */
+export interface PushApi {
+  /** The server's key; null if it isn't set up for notifications. */
+  key(): Promise<{ key: string | null }>;
+  add(device: { endpoint: string; keys: { p256dh: string; auth: string } }): Promise<void>;
+  remove(endpoint: string): Promise<void>;
+  /** Send a sample to every device you turned them on for. */
+  test(): Promise<{ sent: number }>;
+}
+
 /**
  * The only data boundary the UI knows about: IndexedDB offline, the Pivot
  * REST API online. Both enforce the same rules (Done-when gate, stage notes).
@@ -86,6 +96,8 @@ export interface Repository {
     create(name: string, scope: Token["scope"]): Promise<Token>;
     revoke(id: string): Promise<void>;
   } | null;
+  /** Null offline: there is no server to send them. */
+  push: PushApi | null;
   /** What changed and who did it, newest first; null offline, where nothing records it. */
   history: {
     list(q: ChangeQuery): Promise<ChangePage>;

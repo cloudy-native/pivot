@@ -34,6 +34,12 @@ What your agents do shows up here, and everywhere else in the app, within a few 
   Tasks waiting for you to check the evidence sit under **Verify**.
 - **Stuck in Doing** lists tasks nobody has touched for 3 days.
 
+## Get a notification when an agent needs you
+
+In **Settings**, under **Notifications**, choose **Turn on here** on each computer or phone you use. You then hear about
+each new step, with its text, even when Pivot is closed. Click it to open the task. On iPhone and iPad, add Pivot to your
+Home Screen first. To mute a project, clear **Notify me when an agent needs me here** in its **Project** tab.
+
 ## Work through a project
 
 <picture>

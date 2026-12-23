@@ -120,6 +120,12 @@ export function createHttpRepository(opts: HttpOptions): Repository {
       create: (name, scope) => call<Token>("POST", "/tokens", { name, scope }),
       revoke: (id) => call<void>("DELETE", `/tokens/${id}`),
     },
+    push: {
+      key: () => call<{ key: string | null }>("GET", "/push"),
+      add: (device) => call<void>("POST", "/push", device),
+      remove: (endpoint) => call<void>("DELETE", "/push", { endpoint }),
+      test: () => call<{ sent: number }>("POST", "/push/test"),
+    },
     history: {
       list: (q) => call<ChangePage>("GET", `/changes${query(q)}`),
       sessions: (q) => call<HistoryPage>("GET", `/history${query(q)}`),

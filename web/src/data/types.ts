@@ -111,12 +111,14 @@ export interface Project {
   activeAt: string;
   /** Warn when a task closes with Done-when checks that lack evidence. */
   checkWarnings: boolean;
+  /** Needs you steps here send notifications. */
+  notify: boolean;
   /** Example data the person asked for; removable in one step. */
   demo: boolean;
 }
 
 export type ProjectPatch = Partial<
-  Pick<Project, "name" | "short" | "color" | "stage" | "stageNote" | "wakeOn" | "idleDays" | "brief" | "rules" | "checkWarnings">
+  Pick<Project, "name" | "short" | "color" | "stage" | "stageNote" | "wakeOn" | "idleDays" | "brief" | "rules" | "checkWarnings" | "notify">
 >;
 export type NewProject = Partial<Pick<Project, "key" | "short" | "color" | "stage" | "stageNote" | "brief" | "rules" | "idleDays">> & {
   id?: string;

@@ -61,6 +61,7 @@ async fn attack() -> Option<Attack> {
             connect: importer::fixtures::Fixtures::new().connector(),
         }),
         live: None,
+        push: None,
         ctx_cache: Default::default(),
     });
     // B shares A's Lambda instance, and so its workspace cache.

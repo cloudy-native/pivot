@@ -15,6 +15,7 @@ mod handoffs;
 mod history;
 mod live;
 mod oauth;
+mod push;
 mod tenancy;
 
 const URL: &str = "https://pivot.example.com";
@@ -25,6 +26,7 @@ fn app(url: &str) -> Router {
         url: URL.into(),
         import: None,
         live: None,
+        push: None,
         ctx_cache: Default::default(),
     })
 }
@@ -1032,6 +1034,7 @@ async fn jira_connect_and_start_a_dry_run() {
             connect: fake.connector(),
         }),
         live: None,
+        push: None,
         ctx_cache: Default::default(),
     });
 
