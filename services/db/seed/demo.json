@@ -30,6 +30,7 @@
    "createdAt": -17280000000,
    "activeAt": -7743600000,
    "checkWarnings": true,
+   "notify": true,
    "demo": true
   },
   {
@@ -49,6 +50,7 @@
    "createdAt": -10368000000,
    "activeAt": -4287600000,
    "checkWarnings": true,
+   "notify": true,
    "demo": true
   },
   {
@@ -68,6 +70,7 @@
    "createdAt": -6912000000,
    "activeAt": -2559600000,
    "checkWarnings": true,
+   "notify": true,
    "demo": true
   },
   {
@@ -87,6 +90,7 @@
    "createdAt": -5184000000,
    "activeAt": 32400000,
    "checkWarnings": true,
+   "notify": true,
    "demo": true
   },
   {
@@ -106,6 +110,7 @@
    "createdAt": -3888000000,
    "activeAt": -1609200000,
    "checkWarnings": true,
+   "notify": true,
    "demo": true
   },
   {
@@ -125,6 +130,7 @@
    "createdAt": -777600000,
    "activeAt": -54000000,
    "checkWarnings": true,
+   "notify": true,
    "demo": true
   },
   {
@@ -144,6 +150,7 @@
    "createdAt": -172800000,
    "activeAt": -140400000,
    "checkWarnings": true,
+   "notify": true,
    "demo": true
   }
  ],

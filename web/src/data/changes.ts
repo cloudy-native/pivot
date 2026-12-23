@@ -23,6 +23,7 @@ const FIELD: Record<string, string> = {
   wakeOn: "wake date",
   idleDays: "idle window",
   checkWarnings: "evidence warnings",
+  notify: "notifications",
   needsWhere: "where it needs you",
   needsStep: "the step it needs from you",
   doneWhen: "Done when",

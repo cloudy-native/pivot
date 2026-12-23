@@ -765,6 +765,11 @@ fn short(i: &Value) -> Value {
 
 async fn patch(app: &App, call: &Call, id: Uuid, patch: Value) -> db::Result<Value> {
     let saved = repo::update_issue(&app.db, call.ctx, id, &patch).await?;
+    if patch["status"] == "needs_you"
+        && let Some(push) = &app.push
+    {
+        push.needs_you(app, call.ctx, &saved).await;
+    }
     let mut out = short(&saved);
     // Closing with unmet checks is allowed, but the agent hears about it
     // (unless the project mutes check warnings).

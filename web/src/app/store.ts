@@ -2,6 +2,7 @@ import { createMemo, createSignal, createStore, flush, reconcile, snapshot } fro
 import { createRepository, liveCaller, onWaking, quietRepository } from "../data/backend";
 import { TAB } from "../data/http";
 import { startLive } from "../data/live";
+import { keepOn } from "../data/push";
 import { withLatency, type Repository } from "../data/repo";
 import { applyIssue, applyStage, pulse, todayIn, unmetChecks, withBadges } from "../data/rules";
 import type {
@@ -283,6 +284,31 @@ export function openIssue(id: string, focus: PanelFocus | null = null) {
   setCursor(id);
   setOpenId(id);
   setPanelFocus(focus);
+}
+
+/** A clicked notification names its task: in the address of a new tab, or in a message to an open one. Returns a function that stops. */
+export function followNotifications(): () => void {
+  if (repo.push) keepOn(repo.push).catch((e) => console.warn("notifications not renewed", e));
+  const show = async (id: string) => {
+    // It may be newer than what is on screen.
+    if (!db.issues[id]) await refresh();
+    const i = db.issues[id];
+    if (!i) return void toast("That task isn't here any more");
+    openProject(i.projectId, "work");
+    openIssue(id);
+  };
+  const asked = new URLSearchParams(location.search).get("task");
+  if (asked) {
+    window.history.replaceState(null, "", location.pathname);
+    void show(asked);
+  }
+  const heard = (e: MessageEvent) => {
+    const id = (e.data as { openTask?: unknown } | null)?.openTask;
+    if (typeof id === "string" && id) void show(id);
+  };
+  const sw = navigator.serviceWorker as ServiceWorkerContainer | undefined;
+  sw?.addEventListener("message", heard);
+  return () => sw?.removeEventListener("message", heard);
 }
 
 // ---------- Derived ----------

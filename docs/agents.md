@@ -295,7 +295,7 @@ key or name. ✎ marks tools that need a write token.
 | `start` ✎ | Move a task to Doing and tie it to this session. Returns your answer if you gave one, and a `warning` if another open session is on it. |
 | `log` ✎ | Work-log entry: `did`, `found`, `next`. |
 | `link` ✎ / `unlink` ✎ | Attach or remove a PR, commit, branch, doc, deploy or URL. |
-| `needs_you` ✎ | Hand a step to the human, with `where` it happens (a device, an account, or "Decide"). For a decision, 2 to 4 `choices` become buttons on Home. |
+| `needs_you` ✎ | Hand a step to the human, with `where` it happens (a device, an account, or "Decide"). For a decision, 2 to 4 `choices` become buttons on Home. You get a [notification](guide.md#get-a-notification-when-an-agent-needs-you) if you turned them on. |
 | `answer` ✎ | Record what you told the agent about a step: done, or what you decided. The task goes back to Ready with your answer. |
 | `verify` ✎ | Record evidence for Done-when checks; moves the task to Verify, or closes it with `close: true` once every check has evidence. |
 | `done` ✎ / `drop` ✎ | Close a task (warns if checks lack evidence), or let it go with a reason or the task that supersedes it. |

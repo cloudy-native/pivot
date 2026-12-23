@@ -267,6 +267,7 @@ export function createIdbRepository(): Repository {
           createdAt: t,
           activeAt: t,
           checkWarnings: true,
+          notify: true,
           demo: false,
         };
         s.projects.put(p);
@@ -465,6 +466,7 @@ export function createIdbRepository(): Repository {
     },
 
     tokens: null,
+    push: null,
     history: null,
 
     exportPart: (part, project) =>

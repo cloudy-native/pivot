@@ -8,6 +8,7 @@ fn with_live(live: Option<Live>, url: &str) -> Router {
         url: URL.into(),
         import: None,
         live,
+        push: None,
         ctx_cache: Default::default(),
     })
 }

@@ -1,5 +1,6 @@
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createSignal, For, Match, onSettled, Show, Switch } from "solid-js";
 import { PERSONAS, type PersonaId } from "../data/personas";
+import { pushState, turnOff, turnOn, type PushState } from "../data/push";
 import type { Token } from "../data/types";
 import { setTheme, theme, THEMES } from "../theme";
 import { CopyBlock } from "./bits";
@@ -106,6 +107,7 @@ export function Settings() {
           </button>
         </Show>
       </section>
+      <Notifications />
       <Agents />
       <section>
         <h2>Export</h2>
@@ -125,6 +127,61 @@ const ZONES = () => {
   const z = new Set(["UTC", browserZone, me()?.timeZone ?? "UTC", ...all]);
   return [...z];
 };
+
+/** Push notifications on this device when an agent hands you a step. */
+function Notifications() {
+  const api = repo.push;
+  const [state, setState] = createSignal<PushState | "busy">("busy");
+  const settle = (p: Promise<PushState>) => {
+    setState("busy");
+    p.then(setState, (e) => {
+      toast(`Couldn't change notifications: ${e instanceof Error ? e.message : e}`, undefined, true);
+      void pushState().then(setState);
+    });
+  };
+  onSettled(() => void (api && pushState().then(setState)));
+  const test = () =>
+    api!.test().then(
+      ({ sent }) => toast(sent ? `Sent to ${sent} device${sent === 1 ? "" : "s"}` : "No device could be reached. Turn notifications off and on again.", undefined, !sent),
+      (e) => toast(`Couldn't send it: ${e instanceof Error ? e.message : e}`, undefined, true),
+    );
+  return (
+    <section>
+      <h2>Notifications</h2>
+      <p class="muted">
+        Hear on this device when an agent needs you, with the step. Turn it on for each browser or phone you use, and mute
+        a project in its Project tab.
+      </p>
+      <Show when={api} fallback={<p class="muted small">Notifications need the online version.</p>}>
+        <Switch>
+          <Match when={state() === "off"}>
+            <button onClick={() => settle(turnOn(api!))}>Turn on here</button>
+          </Match>
+          <Match when={state() === "on"}>
+            <div class="inlineform">
+              <b>On for this device</b>
+              <button class="ghost" onClick={test}>
+                Send a test
+              </button>
+              <button class="ghost" onClick={() => settle(turnOff(api!))}>
+                Turn off
+              </button>
+            </div>
+          </Match>
+          <Match when={state() === "blocked"}>
+            <p class="small">Your browser blocks notifications from Pivot. Allow them in its settings for this site, then reload.</p>
+          </Match>
+          <Match when={state() === "install"}>
+            <p class="small">On iPhone and iPad, add Pivot to your Home Screen first (Share, then Add to Home Screen) and open it from there.</p>
+          </Match>
+          <Match when={state() === "unsupported"}>
+            <p class="small">This browser has no push notifications.</p>
+          </Match>
+        </Switch>
+      </Show>
+    </section>
+  );
+}
 
 /** Personal access tokens, the MCP client config that uses them, and apps that signed in. */
 function Agents() {

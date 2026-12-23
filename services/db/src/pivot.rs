@@ -146,6 +146,7 @@ pub async fn update_project(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Resul
             "brief",
             "rules",
             "checkWarnings",
+            "notify",
         ],
     )?;
     badge(patch)?;
@@ -164,7 +165,8 @@ pub async fn update_project(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Resul
                    idle_days = CASE WHEN b ? 'idleDays' THEN CAST(b->>'idleDays' AS integer) ELSE idle_days END,
                    brief = CASE WHEN b ? 'brief' THEN COALESCE(b->>'brief', '') ELSE brief END,
                    rules = CASE WHEN b ? 'rules' THEN COALESCE(b->>'rules', '') ELSE rules END,
-                   check_warnings = CASE WHEN b ? 'checkWarnings' THEN CAST(b->>'checkWarnings' AS boolean) ELSE check_warnings END
+                   check_warnings = CASE WHEN b ? 'checkWarnings' THEN CAST(b->>'checkWarnings' AS boolean) ELSE check_warnings END,
+                   notify = CASE WHEN b ? 'notify' THEN CAST(b->>'notify' AS boolean) ELSE notify END
                  FROM j WHERE id = CAST(:id AS uuid)
                  RETURNING CAST(project_json(projects) AS text)",
                 &[("patch", p(patch)), ("id", p(id))],
@@ -212,6 +214,23 @@ pub async fn check_warnings(db: &Db, ctx: Ctx, project: Uuid) -> Result<bool> {
             .await?,
         )?;
         Ok(v != Value::Bool(false))
+    })
+}
+
+/// Do its Needs you steps send notifications? Not if it's muted or shelved.
+pub async fn notifies(db: &Db, ctx: Ctx, project: Uuid) -> Result<bool> {
+    in_ws!(db, ctx, |tx| async {
+        let v: Value = json(
+            tx.query(
+                &format!(
+                    "SELECT CAST(to_jsonb(notify AND stage NOT IN {SHELVED}) AS text)
+                     FROM projects WHERE id = CAST(:id AS uuid)"
+                ),
+                &[("id", p(project))],
+            )
+            .await?,
+        )?;
+        Ok(v == Value::Bool(true))
     })
 }
 
