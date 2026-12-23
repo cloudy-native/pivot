@@ -6,6 +6,7 @@
 # Settings (environment or infra/.env; the environment wins):
 #   PIVOT_REGION   region of the stack (default us-east-1)
 #   PIVOT_DOMAIN   the app's own address (optional); "none" takes it away again
+#   PIVOT_DB_SIZE  size of the database: nano, small or large (default large)
 #   PIVOT_STACK    name of the stack (default Pivot); another name is a separate copy with its own data
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
