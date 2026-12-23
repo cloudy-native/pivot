@@ -35,6 +35,8 @@ What your agents do shows up here, and everywhere else in the app, within a few 
   task Done from there.
 - **Pull requests to review or merge** shows up there too once [GitHub is connected](#connect-github).
 - **Stuck in Doing** lists tasks nobody has touched for 3 days.
+- **Since yesterday** lists each agent session since yesterday morning: its summary, how long it ran, the tasks it touched
+  and what it cost, if the agent said. Press a task to open it. [History](#see-what-changed) goes further back.
 
 ## Get a notification when an agent needs you
 

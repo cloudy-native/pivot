@@ -5,6 +5,7 @@ import { STAGE_LABEL } from "../data/types";
 import { ChecksNote, Icon, ProjBadge, relDay, StagePill, StatusPill, TypeIcon } from "./bits";
 import { DemoNote, DemoOffer } from "./DemoProjects";
 import { GetStarted } from "./GetStarted";
+import { Recent } from "./Recent";
 import { Step } from "./Step";
 import { closeTask, db, go, home, issues, openIssue, openProject, planToggle, projects, setOverlay, setToday, today } from "./store";
 
@@ -107,6 +108,8 @@ export function Home() {
           </Show>
         </section>
       </div>
+
+      <Recent />
 
       <section class="box">
         <header>

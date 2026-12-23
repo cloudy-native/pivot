@@ -420,6 +420,8 @@ export interface HistoryItem {
   summary: string;
   /** stopped: it went quiet, or was closed, without wrapping up. */
   state: "wrapped" | "running" | "stopped";
+  /** What the agent said it cost; null when it didn't say, or wasn't a session. */
+  costUsd: number | null;
   startedAt: string;
   lastAt: string;
   /** How many changes it made; `changes` has the latest ones, oldest first. */

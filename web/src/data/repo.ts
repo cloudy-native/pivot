@@ -115,8 +115,8 @@ export interface Repository {
   /** What changed and who did it, newest first; null offline, where nothing records it. */
   history: {
     list(q: ChangeQuery): Promise<ChangePage>;
-    /** The same by session. `looked` is the moment to count from, when a visit has one already. */
-    sessions(q: ChangeQuery & { looked?: string }): Promise<HistoryPage>;
+    /** The same by session. `looked` is the moment to count from, when a visit has one already. `agents`: only their sessions, without the counts. */
+    sessions(q: ChangeQuery & { looked?: string; agents?: boolean }): Promise<HistoryPage>;
     /** Remember that the person has History open, or just left it. */
     seen(): Promise<void>;
   } | null;
