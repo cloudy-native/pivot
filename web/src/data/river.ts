@@ -115,6 +115,17 @@ export function duration(item: HistoryItem, time: (iso: string) => string, now =
   return ms < MIN ? "" : span(ms);
 }
 
+/** "$1.84". */
+export const dollars = (usd: number) => (usd > 0 && usd < 0.01 ? "under $0.01" : `$${usd.toFixed(2)}`);
+
+/** What sessions cost together, and how many of them said so. */
+export function spent(items: readonly Pick<HistoryItem, "costUsd">[]): string {
+  const said = items.filter((i) => i.costUsd != null);
+  if (!said.length) return "";
+  const sum = dollars(said.reduce((n, i) => n + i.costUsd!, 0));
+  return said.length === items.length ? sum : `${sum} (${said.length} of ${items.length} said what they cost)`;
+}
+
 export interface Tag {
   tone: "" | "good" | "wait";
   text: string;

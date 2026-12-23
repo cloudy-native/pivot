@@ -275,6 +275,9 @@ struct ChangesQ {
     by: Option<String>,
     kind: Option<String>,
     looked: Option<String>,
+    /// Only sessions, not what was done outside one, and no counts.
+    #[serde(default)]
+    agents: bool,
     limit: Option<i64>,
 }
 
@@ -313,7 +316,7 @@ async fn history(
         limit: q.limit.unwrap_or(30),
         changes: 100,
         clip: 400,
-        only_sessions: false,
+        only_sessions: q.agents,
         looked: q.looked.as_deref(),
     };
     Ok(Json(sessions::list(&app.db, ctx, &q.filter(), page).await?))

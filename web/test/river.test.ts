@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { byTask, duration, headline, lanes, quiet, segments, sentence, span, tags } from "../src/data/river";
+import { dollars, spent, byTask, duration, headline, lanes, quiet, segments, sentence, span, tags } from "../src/data/river";
 import type { Change, HistoryItem, Wait } from "../src/data/types";
 
 const at = (h: number) => new Date(Date.UTC(2026, 11, 22, h)).toISOString();
@@ -77,4 +77,12 @@ test("times", () => {
   expect(duration(item({ state: "stopped" }), () => "10:00")).toBe("last heard from at 10:00");
   const day = (d: number) => item({ startedAt: new Date(Date.UTC(2026, 11, d, 12)).toISOString() });
   expect([quiet(day(22), day(21), "UTC"), quiet(day(22), day(18), "UTC")]).toEqual(["", "3 quiet days"]);
+});
+
+test("what sessions cost together, and how many said so", () => {
+  expect(spent([{ costUsd: null }])).toBe("");
+  expect(spent([{ costUsd: 1.5 }, { costUsd: 0.25 }])).toBe("$1.75");
+  expect(spent([{ costUsd: 1.5 }, { costUsd: null }])).toBe("$1.50 (1 of 2 said what they cost)");
+  expect(dollars(0.004)).toBe("under $0.01");
+  expect(dollars(0)).toBe("$0.00");
 });

@@ -526,7 +526,12 @@ async fn sessions_tell_what_they_did() {
         json!({ "task": a, "name": "Notes", "location": "notes.md", "kind": "doc" }),
     )
     .await;
-    call(&first, "wrap_up", json!({ "summary": "Pump sealed" })).await;
+    call(
+        &first,
+        "wrap_up",
+        json!({ "summary": "Pump sealed", "costUsd": 1.25 }),
+    )
+    .await;
     age(&first, 5).await;
     // One that went quiet three hours ago, waiting for the person.
     let quiet = connect(&c, &token, "claude-code", "2.1.357").await;
@@ -648,6 +653,24 @@ async fn sessions_tell_what_they_did() {
             "{kind}: {f}"
         );
     }
+    // Home asks for the agents' sessions alone, with what each cost.
+    let h = get("/api/history?since=yesterday&agents=true".into()).await;
+    let told: Vec<_> = h["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| (i["id"].as_str().unwrap(), &i["costUsd"]))
+        .collect();
+    assert_eq!(
+        told,
+        [
+            (going.as_str(), &Value::Null),
+            (&quiet, &Value::Null),
+            (&first, &json!(1.25)),
+        ],
+        "{h}"
+    );
+    assert!(h.get("summary").is_none(), "{h}");
     // The person's own doings stand between the sessions, one run for each project.
     let mine: Vec<_> = v["items"]
         .as_array()

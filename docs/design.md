@@ -256,6 +256,8 @@ returns it a page at a time for the app, and `changes` nests it under `sessions`
   `web/src/data/river.ts`). The sentence on top is made from the counts, with no AI, and pressing a count asks the API for that
   `kind`. The page sends back the moment it began counting from (`looked`), so a long visit doesn't start over when a live
   update arrives. Project **History** tabs and a task's own history list the entries one by one.
+- **Home** asks the same endpoint for sessions only (`agents=true`) since yesterday, and shows each with its tasks and cost
+  (`web/src/app/Recent.tsx`). It asks again only when something was saved, so an idle tab stays quiet.
 - **Agent names** are shown without the version that clients send ("claude-code 2.1.357" is "Claude Code"). The table keeps
   what was sent.
 
