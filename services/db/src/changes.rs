@@ -1,7 +1,7 @@
 //! The history: what changed, when, and who did it, and a workspace's data to
 //! take away. Triggers write the history (0013_changes.sql); this reads it.
 
-use crate::{Db, Error, Result, Tx, backup::too_big, finish, json, p, repo::Ctx};
+use crate::{Db, Error, Result, Tx, backup::too_big, finish, json, p, repo::Ctx, sessions};
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 use uuid::Uuid;
@@ -32,14 +32,72 @@ pub struct Filter<'a> {
     /// As people say it: see `history_time` in 0013_changes.sql.
     pub since: Option<&'a str>,
     pub until: Option<&'a str>,
-    /// The id of the last change already read: older ones only.
+    /// The id of the last change (or session) already read: older ones only.
     pub before: Option<Uuid>,
+    /// "human", "agents", or an agent's name.
+    pub by: Option<&'a str>,
+    /// One of `KINDS`.
+    pub kind: Option<&'a str>,
+}
+
+/// Kinds of change people ask for: see `change_is` in 0015_sessions.sql.
+pub const KINDS: &[&str] = &[
+    "finished",
+    "needs_you",
+    "waiting",
+    "deletes",
+    "builds",
+    "rules",
+    "log",
+    "links",
+    "stopped",
+];
+
+impl Filter<'_> {
+    pub(crate) fn check(&self) -> Result<()> {
+        match self.kind {
+            Some(k) if !KINDS.contains(&k) => Err(Error::BadRequest(format!(
+                "no kind {k}; use one of {}",
+                KINDS.join(", ")
+            ))),
+            _ => Ok(()),
+        }
+    }
+
+    /// The parameters of `RANGE` and `MATCH`.
+    pub(crate) fn params(&self, ctx: Ctx) -> Vec<(&'static str, Option<String>)> {
+        let id = |u: Option<Uuid>| u.map(|u| u.to_string());
+        let said = |s: Option<&str>| s.map(|s| s.trim().to_owned());
+        vec![
+            ("me", p(ctx.me)),
+            ("since", said(self.since)),
+            ("until", said(self.until)),
+            ("project", id(self.project)),
+            ("issue", id(self.issue)),
+            ("by", said(self.by)),
+            ("kind", said(self.kind)),
+        ]
+    }
 }
 
 /// The caller's zone decides when a day starts.
-const RANGE: &str = "z AS (SELECT time_zone AS tz FROM members WHERE id = CAST(:me AS uuid)),
-  span AS (SELECT CASE WHEN CAST(:since AS text) IS NOT NULL THEN history_time(:since, tz, false) END AS since,
-    CASE WHEN CAST(:until AS text) IS NOT NULL THEN history_time(:until, tz, true) END AS upto, tz FROM z)";
+pub(crate) const RANGE: &str = "z AS (SELECT time_zone AS tz, last_looked(m) AS looked, m FROM members m WHERE id = CAST(:me AS uuid)),
+  span AS (SELECT CASE WHEN CAST(:since AS text) IS NOT NULL THEN said_time(:since, m, false) END AS since,
+    CASE WHEN CAST(:until AS text) IS NOT NULL THEN said_time(:until, m, true) END AS upto, tz, looked FROM z)";
+
+/// The changes `c` in `span` that a filter asks for.
+pub(crate) const MATCH: &str =
+    "(span.since IS NULL OR c.at >= span.since) AND (span.upto IS NULL OR c.at < span.upto)
+  AND (CAST(:issue AS uuid) IS NULL OR c.issue_id = CAST(:issue AS uuid)
+    OR (c.kind = 'block' AND c.item_id = CAST(:issue AS uuid)))
+  AND (CAST(:project AS uuid) IS NULL OR c.project_id = CAST(:project AS uuid)
+    OR c.from_project_id = CAST(:project AS uuid) OR c.kind = 'import')
+  AND (CAST(:by AS text) IS NULL OR made_by(c.via, c.agent, CAST(:by AS text)))
+  AND (CAST(:kind AS text) IS NULL OR change_is(c, CAST(:kind AS text)))";
+
+/// A change as JSON, with its task's title when the change itself doesn't say it.
+pub(crate) const ROW: &str = "change_json(c, CAST(:clip AS integer)) || CASE WHEN c.issue_id IS NULL OR c.kind = 'task' THEN '{}'
+  ELSE jsonb_build_object('task', (SELECT i.summary FROM issues i WHERE i.id = c.issue_id)) END";
 
 /// Most entries in one page.
 pub const MAX_PAGE: i64 = 200;
@@ -48,6 +106,7 @@ pub const MAX_PAGE: i64 = 200;
 /// recordedFrom}`. `next` is the `before` of the page after it, or null.
 /// Texts longer than `clip` are cut.
 pub async fn list(db: &Db, ctx: Ctx, f: &Filter<'_>, limit: i64, clip: usize) -> Result<Value> {
+    f.check()?;
     let mut limit = limit.clamp(1, MAX_PAGE);
     loop {
         match page(db, ctx, f, limit, clip).await {
@@ -58,43 +117,31 @@ pub async fn list(db: &Db, ctx: Ctx, f: &Filter<'_>, limit: i64, clip: usize) ->
 }
 
 async fn page(db: &Db, ctx: Ctx, f: &Filter<'_>, limit: i64, clip: usize) -> Result<Value> {
-    let id = |u: Option<Uuid>| u.map(|u| u.to_string());
     let sql = format!(
         "WITH {RANGE},
            hit AS (
-             SELECT c.* FROM changes c, span
-             WHERE (span.since IS NULL OR c.at >= span.since) AND (span.upto IS NULL OR c.at < span.upto)
-               AND (CAST(:issue AS uuid) IS NULL OR c.issue_id = CAST(:issue AS uuid)
-                 OR (c.kind = 'block' AND c.item_id = CAST(:issue AS uuid)))
-               AND (CAST(:project AS uuid) IS NULL OR c.project_id = CAST(:project AS uuid)
-                 OR c.from_project_id = CAST(:project AS uuid) OR c.kind = 'import')
+             SELECT c.id, c.at FROM changes c, span
+             WHERE {MATCH}
                AND (CAST(:before AS uuid) IS NULL OR (c.at, c.id) < (SELECT b.at, b.id FROM changes b WHERE b.id = CAST(:before AS uuid)))
              ORDER BY c.at DESC, c.id DESC LIMIT CAST(:limit AS integer) + 1),
            shown AS (SELECT * FROM hit ORDER BY at DESC, id DESC LIMIT CAST(:limit AS integer))
          SELECT CAST(jsonb_build_object(
-           'changes', COALESCE((SELECT jsonb_agg(change_json(CAST(ROW(s.*) AS changes), CAST(:clip AS integer))
-             ORDER BY s.at DESC, s.id DESC) FROM shown s), '[]'),
+           'changes', COALESCE((SELECT jsonb_agg({ROW} ORDER BY s.at DESC, s.id DESC)
+             FROM shown s JOIN changes c ON c.id = s.id), '[]'),
            'next', CASE WHEN (SELECT count(*) FROM hit) > CAST(:limit AS integer)
              THEN (SELECT id FROM shown ORDER BY at, id LIMIT 1) END,
            'since', (SELECT iso(since) FROM span), 'until', (SELECT iso(upto) FROM span), 'timeZone', (SELECT tz FROM span),
+           'lastLooked', (SELECT iso(looked) FROM span),
            'recordedFrom', (SELECT iso(min(at)) FROM changes)) AS text)"
     );
+    let mut params = f.params(ctx);
+    params.extend([
+        ("before", f.before.map(|u| u.to_string())),
+        ("limit", p(limit)),
+        ("clip", p(clip)),
+    ]);
     let mut tx = db.begin_as(ctx).await?;
-    let r = tx
-        .query(
-            &sql,
-            &[
-                ("me", p(ctx.me)),
-                ("since", f.since.map(str::to_owned)),
-                ("until", f.until.map(str::to_owned)),
-                ("project", id(f.project)),
-                ("issue", id(f.issue)),
-                ("before", id(f.before)),
-                ("limit", p(limit)),
-                ("clip", p(clip)),
-            ],
-        )
-        .await;
+    let r = tx.query(&sql, &params).await;
     json(finish(tx, r).await?)
 }
 
@@ -121,47 +168,78 @@ const DIGEST_MAX: usize = 2000;
 /// Enough of a text to say what it is about.
 const DIGEST_CLIP: usize = 160;
 
-/// What changed, for an agent to retell: the net effect on each task, then
-/// everything that isn't a task, then the sessions behind it.
+/// Changes read for one session at most; the rest are counted.
+const SESSION_MAX: usize = 200;
+
+/// What changed, for an agent to retell: what each session did, the net
+/// effect on each task, everything that isn't a task, and what waited for the
+/// person. With `before` (a `next` value), only the sessions before that one.
 pub async fn digest(db: &Db, ctx: Ctx, f: &Filter<'_>, limit: usize) -> Result<Value> {
+    let page = sessions::Page {
+        limit: limit as i64,
+        changes: SESSION_MAX,
+        clip: DIGEST_CLIP,
+        only_sessions: true,
+    };
+    let by_session = sessions::list(db, ctx, f, page).await?;
+    let mut out = if f.before.is_none() {
+        everything(db, ctx, f, limit).await?
+    } else {
+        json!({})
+    };
+    for k in ["since", "until", "timeZone"] {
+        out[k] = by_session[k].clone();
+    }
+    out["sessions"] = by_session["items"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|s| told_session(s, limit))
+        .collect();
+    if !by_session["next"].is_null() {
+        out["next"] = by_session["next"].clone();
+    }
+    // What a filter asks for is not about waiting.
+    if f.before.is_none() && f.by.is_none() && f.kind.is_none_or(|k| k == "waiting") {
+        out["waits"] = by_session["waits"].clone();
+    }
+    let from = by_session["recordedFrom"].as_str();
+    let mut notes = Vec::new();
+    // Both are ISO in UTC, so they compare as text.
+    if from.is_none_or(|from| out["since"].as_str().is_none_or(|since| since < from)) {
+        notes.push(match from {
+            Some(from) => format!("History starts at {from}; nothing before that was recorded, only the summaries of sessions."),
+            None => "Nothing has been recorded yet.".to_owned(),
+        });
+    }
+    if by_session["lastLooked"].is_null()
+        && f.since.is_some_and(|s| s.to_lowercase().contains("looked"))
+    {
+        notes.push("The human hasn't opened History yet, so this is the last 7 days.".into());
+    }
+    if !notes.is_empty() {
+        out["note"] = json!(notes.join(" "));
+    }
+    Ok(out)
+}
+
+/// The digest without its sessions.
+async fn everything(db: &Db, ctx: Ctx, f: &Filter<'_>, limit: usize) -> Result<Value> {
     let mut all = Vec::new();
     let mut f = f.clone();
-    let mut head: Option<Value> = None;
     let cut = loop {
         let mut page = list(db, ctx, &f, MAX_PAGE, DIGEST_CLIP).await?;
         if let Some(rows) = page["changes"].as_array_mut() {
             all.append(rows);
         }
-        let next = page["next"].as_str().and_then(|s| s.parse().ok());
-        head.get_or_insert(page);
-        match next {
+        match page["next"].as_str().and_then(|s| s.parse().ok()) {
             None => break false,
             Some(_) if all.len() >= DIGEST_MAX => break true,
             next => f.before = next,
         }
     };
-    let head = head.unwrap_or_default();
     all.reverse();
-    let mut out = summarize(&all, limit);
-    out["since"] = head["since"].clone();
-    out["until"] = head["until"].clone();
-    out["timeZone"] = head["timeZone"].clone();
-    out["sessions"] = sessions(
-        db,
-        ctx,
-        f.project,
-        head["since"].as_str(),
-        head["until"].as_str(),
-    )
-    .await?;
-    let from = head["recordedFrom"].as_str();
-    // Both are ISO in UTC, so they compare as text.
-    if from.is_none_or(|from| head["since"].as_str().is_none_or(|since| since < from)) {
-        out["note"] = json!(match from {
-            Some(from) => format!("History starts at {from}; nothing before that was recorded."),
-            None => "Nothing has been recorded yet.".to_owned(),
-        });
-    }
+    let mut out = summarize(&all, limit, false);
     if cut {
         out["truncated"] = json!(format!(
             "Only the latest {DIGEST_MAX} changes are counted; ask for a shorter time or one project."
@@ -170,33 +248,40 @@ pub async fn digest(db: &Db, ctx: Ctx, f: &Filter<'_>, limit: usize) -> Result<V
     Ok(out)
 }
 
-/// Sessions running at some point in the range, newest first.
-async fn sessions(
-    db: &Db,
-    ctx: Ctx,
-    project: Option<Uuid>,
-    since: Option<&str>,
-    until: Option<&str>,
-) -> Result<Value> {
-    let mut tx = db.begin_as(ctx).await?;
-    let r = tx
-        .query(
-            "SELECT CAST(COALESCE(jsonb_agg(jsonb_build_object('agent', s.agent, 'project', s.key, 'summary', left(s.summary, 1000),
-               'costUsd', s.cost_usd, 'startedAt', iso(s.started_at), 'endedAt', iso(s.ended_at)) ORDER BY s.started_at DESC), '[]') AS text)
-             FROM (SELECT s.*, p.key FROM sessions s LEFT JOIN projects p ON p.id = s.project_id
-               WHERE (CAST(:project AS uuid) IS NULL OR s.project_id = CAST(:project AS uuid))
-                 AND s.summary <> ''
-                 AND (CAST(:since AS text) IS NULL OR COALESCE(s.ended_at, s.started_at) >= CAST(:since AS timestamptz))
-                 AND (CAST(:until AS text) IS NULL OR s.started_at < CAST(:until AS timestamptz))
-               ORDER BY s.started_at DESC LIMIT 20) s",
-            &[
-                ("project", project.map(|u| u.to_string())),
-                ("since", since.map(str::to_owned)),
-                ("until", until.map(str::to_owned)),
-            ],
-        )
-        .await;
-    json(finish(tx, r).await?)
+/// A session and what it did.
+fn told_session(s: &Value, limit: usize) -> Value {
+    let rows = s["changes"].as_array().map_or(&[][..], Vec::as_slice);
+    let mut m = Map::new();
+    for k in [
+        "agent",
+        "project",
+        "summary",
+        "state",
+        "costUsd",
+        "startedAt",
+        "lastAt",
+    ] {
+        if !s[k].is_null() && s[k] != "" {
+            m.insert(k.into(), s[k].clone());
+        }
+    }
+    let did = summarize(rows, limit, true);
+    for k in ["tasks", "other"] {
+        if did[k].as_array().is_some_and(|a| !a.is_empty()) {
+            m.insert(k.into(), did[k].clone());
+        }
+    }
+    let unread = s["total"]
+        .as_u64()
+        .unwrap_or(0)
+        .saturating_sub(rows.len() as u64);
+    if unread > 0 {
+        m.insert("earlierChanges".into(), json!(unread));
+    }
+    if !did["notShown"].is_null() {
+        m.insert("notShown".into(), did["notShown"].clone());
+    }
+    Value::Object(m)
 }
 
 /// One task's changes, folded together.
@@ -208,6 +293,8 @@ struct Net {
     created: bool,
     deleted: bool,
     restored: bool,
+    /// Something was added to it in a session, which tells it.
+    elsewhere: bool,
     /// field -> (first "from", last "to"), in the order they were touched.
     fields: Vec<(String, Value, Value)>,
     log: Vec<Value>,
@@ -217,11 +304,13 @@ struct Net {
     last: Value,
 }
 
-/// `rows` oldest first. Lists are cut to `limit`; the totals are not.
-fn summarize(rows: &[Value], limit: usize) -> Value {
+/// `rows` oldest first. Lists are cut to `limit`; the totals are not. Log
+/// entries, links, blocks and `other` changes made in a session are told there
+/// (`in_session`), so that a reply says them once.
+fn summarize(rows: &[Value], limit: usize, in_session: bool) -> Value {
     let mut order: Vec<&str> = Vec::new();
     let mut tasks: HashMap<&str, Net> = HashMap::new();
-    let mut other = Vec::new();
+    let (mut other, mut others) = (Vec::new(), 0);
     for c in rows {
         let kind = c["kind"].as_str().unwrap_or("");
         let text = |k: &str| c[k].as_str().unwrap_or("").to_owned();
@@ -229,7 +318,10 @@ fn summarize(rows: &[Value], limit: usize) -> Value {
             ["task", "note", "log", "link", "block"].contains(&kind),
             c["issueId"].as_str(),
         ) else {
-            other.push(entry(c));
+            others += 1;
+            if in_session || c["sessionId"].is_null() {
+                other.push(entry(c));
+            }
             continue;
         };
         let t = tasks.entry(id).or_insert_with(|| {
@@ -241,6 +333,13 @@ fn summarize(rows: &[Value], limit: usize) -> Value {
         let by = who(c);
         if !t.by.contains(&by) {
             t.by.push(by);
+        }
+        if t.title.is_empty() {
+            t.title = text("task");
+        }
+        if !in_session && kind != "task" && !c["sessionId"].is_null() {
+            t.elsewhere = true;
+            continue;
         }
         let gone = c["action"] == "deleted";
         match kind {
@@ -306,7 +405,7 @@ fn summarize(rows: &[Value], limit: usize) -> Value {
             .filter(|(_, from, to)| from != to || cut(from))
             .collect();
         if changed.is_empty()
-            && !(t.created || t.deleted || t.restored)
+            && !(t.created || t.deleted || t.restored || t.elsewhere)
             && t.log.is_empty()
             && t.links.is_empty()
             && t.blocks.is_empty()
@@ -361,7 +460,7 @@ fn summarize(rows: &[Value], limit: usize) -> Value {
         list.push(Value::Object(m));
     }
     let totals = json!({ "changes": rows.len(), "tasks": list.len(), "created": created, "done": done,
-        "deleted": deleted, "other": other.len() });
+        "deleted": deleted, "other": others });
     other.reverse();
     let hidden = list.len().saturating_sub(limit) + other.len().saturating_sub(limit);
     list.truncate(limit);
@@ -564,7 +663,7 @@ mod tests {
             json!({ "kind": "project", "action": "changed", "title": "Tide", "via": "app",
                 "fields": [{ "field": "brief", "from": "a", "to": "b" }] }),
         ];
-        let d = summarize(&rows, 50);
+        let d = summarize(&rows, 50, false);
         assert_eq!(
             d["totals"],
             json!({ "changes": 11, "tasks": 1, "created": 1, "done": 1, "deleted": 0, "other": 1 })
@@ -582,7 +681,7 @@ mod tests {
     fn long_texts_that_were_cut_count_as_changed() {
         let long = format!("{}…", "x".repeat(DIGEST_CLIP));
         let f = json!([{ "field": "title", "from": long, "to": long }]);
-        let d = summarize(&[row("task", "changed", "A-1", f)], 50);
+        let d = summarize(&[row("task", "changed", "A-1", f)], 50, false);
         assert_eq!(d["totals"]["tasks"], 1);
     }
 
@@ -598,7 +697,7 @@ mod tests {
                 )
             })
             .collect();
-        let d = summarize(&rows, 2);
+        let d = summarize(&rows, 2, false);
         assert_eq!(d["tasks"].as_array().unwrap().len(), 2);
         assert_eq!(
             (&d["totals"]["tasks"], &d["notShown"]),

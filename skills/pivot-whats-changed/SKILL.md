@@ -18,23 +18,32 @@ Call `changes` with:
   find it with `projects`. Leave it out for "everything".
 - `since`: their own words, such as `monday`, `yesterday`, `3d` or `2026-12-21`. Pivot reads them in the human's time zone,
   and a weekday is the last one before today. If they gave no time, leave it out for the last 7 days.
+  "Since I last looked" is `last looked`.
 - `until`: only if they gave an end ("last week" is `since` its Monday, `until` its Sunday).
+- `by`: `human` for "what did I do or decide?", `agents`, or one agent's name.
+- `kind`: for one kind of change, such as `deletes`, `builds` (what shipped), `rules`, `waiting` or `stopped`.
 
 For one task ("who changed this?"), pass `task` instead. That returns every entry, newest first, with before and after.
 A deleted task's key works too.
 
 ## 2. Tell it
 
-The reply has the net effect on each task, not every step. Lead with the outcome:
+The reply has the net effect on each task (`tasks`), and what each session did (`sessions`), not every step. What a session
+wrote in the log, linked or built is listed under that session only. Lead with the outcome:
 
 1. One line: how many tasks were finished, added and dropped, and in how many projects.
 2. **Finished**, then **Started or moved**, then **New**. Key, title and the one detail that matters, usually from its `log`.
-3. **Decisions**: changes to stage, brief, rules, milestones or tracks (`other`).
-4. **Waiting on you**: tasks whose status went to `needs_you` or `verify`.
+3. **Decisions**: changes to stage, brief, rules, milestones or tracks (`other`, also inside `sessions`).
+4. **Waiting on you**: `waits` without an `until`, longest first, with how long each has waited. Then tasks in `verify`.
+5. **Stopped midway**: sessions whose `state` is `stopped`, with the last thing they logged.
+
+If they asked session by session ("what did each session do?"), go through `sessions` instead: the summary, or for one
+without a summary its tasks and last log entry.
 
 Say who did it where it isn't obvious (`by`). Skip empty groups, priority shuffles and small edits unless they ask.
 
-Pass on what the reply says about its limits: `note` (history starts later than they asked), `truncated` and `notShown`.
+Pass on what the reply says about its limits: `note` (history starts later than they asked), `truncated` and `notShown`. If there is a `next`,
+older sessions were left out: call again with it as `before` if they want those.
 Don't fill a gap with a guess.
 
 ## 3. If they want more

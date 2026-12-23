@@ -153,6 +153,26 @@ Every change leaves an entry in the `changes` table: what it was, when, who did 
 `changes` over MCP returns the net effect on each task rather than every step, so "what changed since Monday" fits in an
 agent's context. "Monday" and "3d" are read in SQL (`history_time`), in the member's time zone.
 
+### By session
+
+The same entries, told by who sat down to do what (`services/db/src/sessions.rs`, `0015_sessions.sql`). `GET /api/history`
+returns it a page at a time for the app, and `changes` nests it under `sessions`.
+
+- **An item is a session**, with its changes, or a run of changes made outside one: the person's in the app, or an import's.
+  A run ends after 30 quiet minutes.
+- **State** is worked out when read: `wrapped` if it left a summary, `running` if it was heard from in the last hour, else
+  `stopped`. A session that changed nothing and left no summary is left out: clients open one each time they connect.
+- **Sessions from before history was kept** have a summary and no changes.
+- **Waits** run from the moment a task goes to Needs you until its next change of status. A task that was there before
+  history was kept has waited since its last update at least.
+- **`by` and `kind`** filter the entries first (`made_by` and `change_is` in SQL), and the items are what is left. The counts
+  in `summary` use the same functions, so a count and its filter can't disagree.
+- **Last looked** is when the person last had History open (`POST /api/history/seen`, on opening and leaving it). Coming back
+  within 30 minutes is the same visit, so a reload doesn't empty "since you last looked". It isn't a change: nothing is
+  recorded and no other tab is told.
+- **Agent names** are shown without the version that clients send ("claude-code 2.1.357" is "Claude Code"). The table keeps
+  what was sent.
+
 ## Export
 
 `GET /api/export` returns one part (tasks, notes, history and so on) a page at a time, because a Lambda reply is capped. The

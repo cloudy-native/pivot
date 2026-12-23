@@ -288,8 +288,8 @@ key or name. ✎ marks tools that need a write token.
 | `get` | One task with description, Done-when checks, work log, links, blocks and artifacts. |
 | `search` | Find tasks by text, project, status. |
 | `projects` | Projects, filtered by stage. |
-| `standup` | Needs-you steps by place, tasks to verify, active projects with idle days, waking projects, and a recommendation for each stale one. |
-| `changes` | What changed since a moment (`since`: "monday", "yesterday", "3d", a date), on one project or all: the net effect on each task with who did it, other changes, and session summaries. With `task`, that task's full history, before and after, even if it was deleted. |
+| `standup` | Needs-you steps by place and since when each has waited, tasks to verify, active projects with idle days, waking projects, and a recommendation for each stale one. |
+| `changes` | What changed since a moment (`since`: "monday", "yesterday", "3d", a date, or "last looked", when you last had History open), on one project or all: what each session did, unfinished ones too, the net effect on each task with who did it, other changes, and what waited for you and how long. [Narrow it](#ask-what-changed) with `by` and `kind`. With `task`, that task's full history, before and after, even if it was deleted. |
 | `where` | Where a project's work lives, and whether this device can reach it. |
 | `capture` ✎ | A task or bug from one sentence (with optional Done-when checks, track, milestone, `priority`, `links` to attach and the task keys it is `blockedBy`), or a new idea (`kind: "spark"`). It files everything or nothing. |
 | `start` ✎ | Move a task to Doing and tie it to this session. |
@@ -308,6 +308,24 @@ key or name. ✎ marks tools that need a write token.
 | `merge_projects` ✎ | Fold one project into another. |
 | `delete_task` ✎ / `delete_project` ✎ | Remove mistakes for good. The key must be typed back, and only a spark, abandoned or retired project can go. Marked destructive, so good clients ask first. |
 | `wrap_up` ✎ | End the session with a summary and cost, and optionally propose tomorrow's plan. |
+
+#### Ask what changed
+
+| You ask | The agent calls `changes` with |
+| --- | --- |
+| What did each session do since Monday? | `since: "monday"` |
+| What happened since I last looked? | `since: "last looked"` |
+| What did I decide this week? | `by: "human"` |
+| What did Codex do? | `by: "codex"` |
+| Did an agent delete anything? | `by: "agents"`, `kind: "deletes"` |
+| What shipped? | `kind: "builds"` |
+| Which sessions stopped halfway? | `kind: "stopped"` |
+
+`kind` is one of `finished`, `needs_you`, `waiting` (what waits for you now), `deletes` (also drops, merges and revoked
+tokens), `builds` (builds and releases), `rules` (a project's brief, rules or stage), `log`, `links` and `stopped`.
+
+Log entries, links and other changes made in a session are listed under that session only. If there are more sessions than
+`limit`, the reply has a `next`; pass it as `before` for the older ones.
 
 ### Resources
 
@@ -419,7 +437,7 @@ tomorrow's Must and Stretch, and calls `wrap_up` with a summary and cost. The se
 everything it touched.
 
 **After a break.** "What changed on this project since Monday?" The agent calls `changes` and tells you what was finished,
-added and decided, and by whom.
+added and decided, by whom, and what has waited for you since when.
 
 **Weekly.** "Weekly review" goes project by project. "Triage ideas" clears the Spark inbox. Projects you stop
 caring about get shelved with a reason, so future you knows why.
