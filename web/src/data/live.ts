@@ -11,6 +11,8 @@ export interface LiveDeps {
   call: ApiCall;
   /** The server is at `version`. `from` is the tab that caused it, if one did. */
   onVersion(version: number, from: string | null): void;
+  /** GitHub may have something new: it said so, or you came back to this tab. */
+  onGitHub?(): void;
   /** For tests. */
   socket?: (url: string) => WebSocket;
 }
@@ -23,7 +25,7 @@ const RETRY_MS = 1_000;
 const RETRY_MAX_MS = 60_000;
 
 /** Start; returns a function that stops it. */
-export function startLive({ call, onVersion, socket = (url) => new WebSocket(url) }: LiveDeps): () => void {
+export function startLive({ call, onVersion, onGitHub, socket = (url) => new WebSocket(url) }: LiveDeps): () => void {
   let ws: WebSocket | null = null;
   let connecting = false;
   let stopped = false;
@@ -81,8 +83,9 @@ export function startLive({ call, onVersion, socket = (url) => new WebSocket(url
     };
     s.onmessage = (e) => {
       try {
-        const m = JSON.parse(String(e.data)) as { v?: unknown; from?: unknown };
+        const m = JSON.parse(String(e.data)) as { v?: unknown; from?: unknown; github?: unknown };
         if (typeof m.v === "number") onVersion(m.v, typeof m.from === "string" ? m.from : null);
+        if (m.github === true) onGitHub?.();
       } catch {
         // Not ours.
       }
@@ -109,6 +112,8 @@ export function startLive({ call, onVersion, socket = (url) => new WebSocket(url
       leave = setTimeout(drop, HIDDEN_MS);
       return;
     }
+    // Not on every reconnect: those happen on a timer, with nobody there.
+    onGitHub?.();
     if (ws) void check();
     else {
       failures = 0;

@@ -53,6 +53,12 @@ export function refKind(url: string): Ref["kind"] {
   return "url";
 }
 
+/** "app #12" for a GitHub pull request's address; "" for any other. */
+export function prName(url: string): string {
+  const m = /^https?:\/\/github\.com\/[^/]+\/([^/]+)\/pull\/(\d+)/.exec(url);
+  return m ? `${m[1]} #${m[2]}` : "";
+}
+
 /** A pasted link as a URL: `https://` is added when missing. Null if it isn't a web address. */
 export function webUrl(text: string): string | null {
   const t = text.trim();

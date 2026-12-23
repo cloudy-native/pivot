@@ -13,6 +13,9 @@
 //! | `w#<workspace>` | `v` | the version: a count of changes |
 //! | `u#<sub>` | `w` | an account's workspace, for reconnects |
 //!
+//! Notifications and GitHub keep rows of their own here (api/src/push.rs and
+//! api/src/github.rs).
+//!
 //! A browser can't send its sign-in with a WebSocket, so it asks the API for a
 //! ticket first. The API decides the workspace from the sign-in; nothing the
 //! browser sends names one.
@@ -126,13 +129,26 @@ impl Live {
         // The version first: a tab that connects now reads it once it is
         // connected, so it either reads this change or is in the list below.
         let v = self.store.bump(&pk, "v").await?;
-        let body = json!({ "v": v, "from": from }).to_string();
-        let keys = self.store.keys(&pk, "c#").await?;
+        self.send(&pk, &json!({ "v": v, "from": from }).to_string())
+            .await
+    }
+
+    /// Tell every open tab of `ws` that GitHub has news. Nothing here changed
+    /// yet: a tab asks the API to read it, and then this version goes up.
+    pub async fn github(&self, ws: Uuid) -> Result<()> {
+        let body = json!({ "github": true }).to_string();
+        tokio::time::timeout(PATIENCE, self.send(&format!("w#{ws}"), &body))
+            .await
+            .map_err(|_| Error("timed out".into()))?
+    }
+
+    async fn send(&self, pk: &str, body: &str) -> Result<()> {
+        let keys = self.store.keys(pk, "c#").await?;
         join_all(keys.iter().map(async |k| {
-            match self.sockets.send(k.trim_start_matches("c#"), &body).await {
+            match self.sockets.send(k.trim_start_matches("c#"), body).await {
                 Ok(true) => {}
                 Ok(false) => {
-                    let _ = self.store.take(&pk, k).await;
+                    let _ = self.store.take(pk, k).await;
                 }
                 Err(e) => tracing::warn!(error = %e, "one tab not told"),
             }

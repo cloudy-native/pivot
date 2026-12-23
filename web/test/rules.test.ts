@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
+<<<<<<< HEAD
 import { applyIssue, applyStage, liveIssues, needsYouByPlace, projectKey, projectShort, pulse, readyToClose, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
+=======
+import { applyIssue, applyStage, liveIssues, needsYouByPlace, prName, projectKey, projectShort, pulse, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
+>>>>>>> origin/main
 import { seed } from "../src/data/seed";
 import type { Issue, Project } from "../src/data/types";
 
@@ -140,4 +144,10 @@ test("Doing tasks quiet for 3 days are stuck, quietest first", () => {
   const now = Date.parse("2026-12-23T12:00:00Z");
   const at = (status: "doing" | "ready", days: number) => ({ ...s.issues[0], status, updatedAt: new Date(now - days * 86400e3).toISOString() });
   expect(stuckTasks([at("doing", 2.9), at("doing", 3), at("ready", 9), at("doing", 8)], now).map((x) => x.days)).toEqual([8, 3]);
+});
+
+test("pull requests go by repository and number", () => {
+  expect(prName("https://github.com/me/app/pull/12/files")).toBe("app #12");
+  expect(prName("https://github.com/me/app/issues/12")).toBe("");
+  expect(prName("https://gitlab.com/me/app/pull/12")).toBe("");
 });

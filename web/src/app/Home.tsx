@@ -1,8 +1,13 @@
 import { For, Show } from "solid-js";
+<<<<<<< HEAD
 import { liveIssues, needsYouByPlace, readyToClose, stuckTasks } from "../data/rules";
 import type { Issue, PlanItem } from "../data/types";
+=======
+import { liveIssues, needsYouByPlace, prName, stuckTasks } from "../data/rules";
+import type { Issue, PlanItem, Review } from "../data/types";
+>>>>>>> origin/main
 import { STAGE_LABEL } from "../data/types";
-import { Icon, ProjBadge, relDay, StagePill, StatusPill, TypeIcon } from "./bits";
+import { ChecksNote, Icon, ProjBadge, relDay, StagePill, StatusPill, TypeIcon } from "./bits";
 import { DemoNote, DemoOffer } from "./DemoProjects";
 import { GetStarted } from "./GetStarted";
 import { Step } from "./Step";
@@ -77,9 +82,9 @@ export function Home() {
         <section class="box">
           <header>
             <h2>Needs you</h2>
-            <span class="count">{live().filter((i) => i.status === "needs_you").length}</span>
+            <span class="count">{live().filter((i) => i.status === "needs_you").length + db.reviews.length}</span>
           </header>
-          <Show when={needs().length} fallback={<p class="muted">Nothing is waiting on you.</p>}>
+          <Show when={needs().length || db.reviews.length} fallback={<p class="muted">Nothing is waiting on you.</p>}>
             <For each={needs()}>
               {([where, list]) => (
                 <div class="place">
@@ -90,6 +95,12 @@ export function Home() {
                 </div>
               )}
             </For>
+          </Show>
+          <Show when={db.reviews.length}>
+            <h3 class="sub">Pull requests to review or merge</h3>
+            <ul class="tlist">
+              <For each={db.reviews}>{(r) => <ReviewRow review={r} />}</For>
+            </ul>
           </Show>
           <Show when={verify().length}>
             <h3 class="sub">Verify</h3>
@@ -154,6 +165,20 @@ export function Home() {
         <DemoNote />
       </section>
     </div>
+  );
+}
+
+function ReviewRow(props: { review: Review }) {
+  return (
+    <li>
+      <a class="trow" href={props.review.url} target="_blank" rel="noopener noreferrer">
+        <span class="key">{props.review.tasks[0] ?? prName(props.review.url)}</span>
+        <span class="ellipsis">{props.review.title}</span>
+        <span class="spacer" />
+        <ChecksNote checks={props.review.checks} />
+        <span class="muted small ellipsis pname">{props.review.projectId ? db.projects[props.review.projectId]?.name : ""}</span>
+      </a>
+    </li>
   );
 }
 
