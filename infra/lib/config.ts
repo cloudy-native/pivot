@@ -3,6 +3,24 @@ import { RetentionDays } from "aws-cdk-lib/aws-logs";
 
 type Env = Record<string, string | undefined>;
 
+interface DbCapacity {
+  maxAcu: number;
+  autoPause: Duration;
+}
+
+/**
+ * Aurora Serverless v2 sizes. All pause compute at 0 ACU when idle (~15 s resume); they differ in how far they
+ * scale up and how long they wait before pausing. Changing size updates the cluster in place.
+ * nano is the least Aurora accepts: a maximum of 1 ACU and 5 minutes to pause.
+ */
+const DB_SIZES = {
+  nano: { maxAcu: 1, autoPause: Duration.minutes(5) },
+  small: { maxAcu: 2, autoPause: Duration.minutes(15) },
+  large: { maxAcu: 4, autoPause: Duration.minutes(30) },
+} satisfies Record<string, DbCapacity>;
+
+export type DbSize = keyof typeof DB_SIZES;
+
 /** One configuration for every deployment: a copy to try things on is the same app under another stack name. */
 export interface AppConfig {
   /** The stack's name in lower case: prefixes the names AWS wants unique per region or account. */
@@ -12,11 +30,8 @@ export interface AppConfig {
   apiThrottle: { rateLimit: number; burstLimit: number };
   apiMemoryMb: number;
   apiTimeout: Duration;
-  /**
-   * Aurora Serverless v2: 0 ACU min pauses compute when idle (~15 s resume).
-   * backupDays: automated snapshots and point-in-time restore (35 is the max).
-   */
-  db: { maxAcu: number; autoPause: Duration; backupDays: number };
+  /** backupDays: automated snapshots and point-in-time restore (35 is the max). */
+  db: DbCapacity & { backupDays: number };
   /** Nightly JSON exports: days kept, and days a replaced or deleted version is kept. */
   exports: { keepDays: number; noncurrentDays: number };
 }
@@ -43,7 +58,16 @@ export function appDomain(env: Env = process.env): string | undefined {
   return domain;
 }
 
-export function appConfig(stack: string): AppConfig {
+/** The database's size: PIVOT_DB_SIZE, or "large". */
+export function dbSize(env: Env = process.env): DbSize {
+  const size = env.PIVOT_DB_SIZE?.trim().toLowerCase() || "large";
+  if (!Object.hasOwn(DB_SIZES, size)) {
+    throw new Error(`PIVOT_DB_SIZE must be ${Object.keys(DB_SIZES).join(", ")}, not "${size}"`);
+  }
+  return size as DbSize;
+}
+
+export function appConfig(stack: string, size: DbSize = "large"): AppConfig {
   return {
     name: stack.toLowerCase(),
     logRetention: RetentionDays.THREE_MONTHS,
@@ -51,7 +75,7 @@ export function appConfig(stack: string): AppConfig {
     apiMemoryMb: 512,
     // Long enough to wait out a database resume for agents (mcp.rs); API Gateway gives up at 30.
     apiTimeout: Duration.seconds(29),
-    db: { maxAcu: 4, autoPause: Duration.minutes(30), backupDays: 35 },
+    db: { ...DB_SIZES[size], backupDays: 35 },
     exports: { keepDays: 365, noncurrentDays: 30 },
   };
 }
