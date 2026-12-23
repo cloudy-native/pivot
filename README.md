@@ -56,6 +56,7 @@ cp .env.example .env
 |---|---|
 | `PIVOT_REGION` | Region for the app, default `us-east-1`. Pick the one nearest you that has Aurora Serverless v2 and Cognito. A region that is off by default has to be enabled in the account first. `RELAY_REGION`, its old name, still works |
 | `PIVOT_DOMAIN` | Optional: [the app's own address](#use-your-own-domain). Without it, the app answers on its CloudFront address |
+| `PIVOT_DB_SIZE` | Optional: [the size of the database](#choose-the-database-size), `nano`, `small` or `large` (the default) |
 | `PIVOT_STACK` | Optional: the stack's name, default `Pivot`. Another name, such as `Pivot-test`, is [a separate copy](#try-a-change-on-a-copy) |
 
 ### 3. Deploy
@@ -80,6 +81,20 @@ Any domain or subdomain works, such as `pivot.example.com`, if its DNS is a publ
 - The name must not already have an A or AAAA record in the zone.
 - To go back, set it to `none` and deploy. If you just leave it out, the script stops rather than take your address away.
 
+### Choose the database size
+
+Set `PIVOT_DB_SIZE` in `infra/.env` and run `bun run deploy`.
+
+| Size | Scales up to | Pauses after |
+|---|---|---|
+| `nano` | 1 ACU (about 2 GB of memory) | 5 minutes idle |
+| `small` | 2 ACUs (about 4 GB) | 15 minutes idle |
+| `large` (default) | 4 ACUs (about 8 GB) | 30 minutes idle |
+
+All three cost nothing for compute while paused. `nano` is the least Aurora allows. It bills the shortest tail after each visit, but you see "Waking the database" more often, and big imports and exports run slower.
+
+You can change size at any time, up or down. The same cluster is updated in place, with its data and address, and without an interruption; if it was paused, the change wakes it. If you leave the setting out, the next deploy goes back to `large`. Aurora sets its connection limit from the size only when the instance restarts, which a deploy doesn't do. Pivot doesn't come near that limit.
+
 ### Update
 
 [CHANGELOG.md](CHANGELOG.md) says what is new in each version, also on [the website](https://pivot.dinsor.org/releases/). `GET /api/health` and the bottom of Settings show the version you run.
@@ -103,7 +118,7 @@ This deploys `Pivot-test`: the same app with its own empty database and logins, 
 
 ### What it costs
 
-About $1 a month when idle (storage and two secrets), plus roughly $0.09 for each hour the database is awake, depending on the region. Your own domain adds the Route 53 zone ($0.50 a month) if you don't already have one. For peace of mind, set an [AWS budget alert](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-create.html).
+About $1 a month when idle (storage and two secrets), plus roughly $0.09 for each hour the database is awake, depending on the region. Under load it scales up and an hour costs more, up to the limit of [its size](#choose-the-database-size); a smaller size also pauses sooner. Your own domain adds the Route 53 zone ($0.50 a month) if you don't already have one. For peace of mind, set an [AWS budget alert](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-create.html).
 
 ### If something goes wrong
 
@@ -169,7 +184,7 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 
 - CloudFront + private S3 (OAC) for the SPA; `/api/*` proxied to the HTTP API (same origin, no CORS)
 - API Gateway HTTP API, throttled, to the API Lambda (arm64, `provided.al2023`). `GET /api/health` is public; `/mcp`, `/oauth/*` and `/.well-known/*` are checked by the Lambda; the rest of `/api` needs a Cognito ID token (JWT authorizer)
-- Aurora Serverless v2 PostgreSQL 17 (pgvector), 0 ACU minimum with auto-pause after 30 min, Data API only: Lambdas stay out of the VPC (isolated subnets, no NAT). First request after a pause gets a 503 for ~15 s; the SPA shows "Waking the database" and retries, and `/mcp` and token requests wait it out
+- Aurora Serverless v2 PostgreSQL 17 (pgvector), 0 ACU minimum, up to 4 ACUs with auto-pause after 30 min (less with [a smaller size](#choose-the-database-size)), Data API only: Lambdas stay out of the VPC (isolated subnets, no NAT). First request after a pause gets a 503 for ~15 s; the SPA shows "Waking the database" and retries, and `/mcp` and token requests wait it out
 - Row-level security: request traffic runs as role `relay_app` with `app.ws` set per transaction. An account's first API call creates its workspace, empty until the person adds a project or asks for the demo ones (the role, the database name and the event prefix keep an early working name, because renaming them means migrating live stacks)
 - EventBridge bus `pivot`; rule `source: relay.*` to an SQS work queue + DLQ, drained by the worker. In place for later: nothing publishes to it yet
 - Cognito user pool (Essentials plan, free to 10k MAU): email sign-up, password or passkey sign-in, optional TOTP MFA. Passkey relying party is the app's own domain, or the CloudFront one without it. The SPA reads pool ids from `/config.json`, written by CDK

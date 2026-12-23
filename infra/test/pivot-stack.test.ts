@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { CertStack } from "../lib/cert-stack";
-import { appConfig, appDomain, stackName } from "../lib/config";
+import { appConfig, appDomain, type DbSize, dbSize, stackName } from "../lib/config";
 import { PivotStack } from "../lib/pivot-stack";
 
 function fakeDir(file: string): string {
@@ -15,11 +15,11 @@ function fakeDir(file: string): string {
   return dir;
 }
 
-function synth(name = "Pivot", region = "us-east-1", domainName?: string): Template {
+function synth(name = "Pivot", region = "us-east-1", domainName?: string, size?: DbSize): Template {
   const app = new App();
   const stack = new PivotStack(app, name, {
     env: { account: "111111111111", region },
-    cfg: appConfig(name),
+    cfg: appConfig(name, size),
     apiCodeDir: fakeDir("bootstrap"),
     workerCodeDir: fakeDir("bootstrap"),
     opsCodeDir: fakeDir("bootstrap"),
@@ -84,11 +84,33 @@ describe("PivotStack", () => {
         StorageEncrypted: true,
         DeletionProtection: true,
         BackupRetentionPeriod: 35,
-        ServerlessV2ScalingConfiguration: Match.objectLike({ MinCapacity: 0, SecondsUntilAutoPause: 1800 }),
+        ServerlessV2ScalingConfiguration: { MinCapacity: 0, MaxCapacity: 4, SecondsUntilAutoPause: 1800 },
       }),
     });
     t.hasResourceProperties("AWS::RDS::DBInstance", { DBInstanceClass: "db.serverless" });
     t.resourceCountIs("Custom::Trigger", 1);
+  });
+
+  it("changes only the scaling range between database sizes, so the cluster is never replaced", () => {
+    const scaling = (size: DbSize) => {
+      const json = synth("Pivot", "us-east-1", undefined, size).toJSON();
+      const cluster: any = Object.values(json.Resources).find((r: any) => r.Type === "AWS::RDS::DBCluster");
+      const { ServerlessV2ScalingConfiguration: range, ...rest } = cluster.Properties;
+      return { range, rest };
+    };
+    const [nano, small, large] = (["nano", "small", "large"] as const).map(scaling);
+    assert.deepEqual(nano.range, { MinCapacity: 0, MaxCapacity: 1, SecondsUntilAutoPause: 300 });
+    assert.deepEqual(small.range, { MinCapacity: 0, MaxCapacity: 2, SecondsUntilAutoPause: 900 });
+    assert.deepEqual(large.range, { MinCapacity: 0, MaxCapacity: 4, SecondsUntilAutoPause: 1800 });
+    assert.deepEqual(nano.rest, large.rest);
+    assert.deepEqual(small.rest, large.rest);
+  });
+
+  it("reads the database size from the settings, large unless told otherwise", () => {
+    assert.equal(dbSize({}), "large");
+    assert.equal(dbSize({ PIVOT_DB_SIZE: "" }), "large");
+    assert.equal(dbSize({ PIVOT_DB_SIZE: " Nano " }), "nano");
+    for (const bad of ["medium", "toString"]) assert.throws(() => dbSize({ PIVOT_DB_SIZE: bad }), /nano, small, large/);
   });
 
   it("never allows the demo reset, which would wipe real data", () => {

@@ -31,14 +31,29 @@ us-east-1, and the public website is a separate stack, `PivotWebsite`.
 
 Choices everything else depends on:
 
-- **Idle costs nothing much.** Aurora pauses after 30 minutes without a query and takes about 15 seconds to wake. So an
-  open tab may never query it on a timer. The one scheduled job is the nightly export.
+- **Idle costs nothing much.** Aurora pauses after 30 minutes without a query (5 or 15 with a smaller
+  [size](#database-size)) and takes about 15 seconds to wake. So an open tab may never query it on a
+  timer. The one scheduled job is the nightly export.
 - **One API program.** The app's REST routes and the MCP tools are in the same Rust Lambda and use the same data layer
   (`services/db`), so a rule is written once.
 - **No AI inside.** Agents connect to Pivot. It calls no model.
 - **Lambdas stay out of the VPC.** They reach Aurora only through the RDS Data API.
 
 An EventBridge bus, a queue and a worker Lambda are deployed for domain events, but nothing publishes to them yet.
+
+### Database size
+
+`PIVOT_DB_SIZE` picks one of three scaling ranges at deploy (`DB_SIZES` in `infra/lib/config.ts`):
+
+| Size | ACUs | Pauses after |
+| --- | --- | --- |
+| `nano` | 0 to 1 | 5 minutes |
+| `small` | 0 to 2 | 15 minutes |
+| `large` (default) | 0 to 4 | 30 minutes |
+
+`nano` is Aurora's floor: a maximum has to be above 0.5 ACU, AWS says to use 1 or more, and 300 seconds is the shortest pause.
+A size changes nothing else about the cluster, so CloudFormation updates it in place, and a test holds that. All of them
+start from 0 ACU, because any other minimum turns pausing off.
 
 ## A change from the app
 
