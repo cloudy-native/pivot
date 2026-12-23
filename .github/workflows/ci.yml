@@ -46,6 +46,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
+      - run: bun test ./scripts
       # Build, then: types, every link and section, skill digests, sizes.
       - run: bun install --frozen-lockfile && bun run test && bun run build && bun run check
         working-directory: website
