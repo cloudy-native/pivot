@@ -367,8 +367,8 @@ fn tools() -> Vec<Value> {
         tool(
             "start",
             "Start task",
-            "Move a task to Doing and tie it to this session. Returns the human's answer if they gave one, and a warning if another open session is on it: ask the human before going on.",
-            json!({ "task": task.clone() }),
+            "Move a task to Doing and claim it for this session. Returns the human's answer if they gave one. If another agent's session holds it, this fails and says who: ask the human, and only if they say so call start again with takeOver true. A claim lapses when its session wraps up or does nothing on the task for an hour.",
+            json!({ "task": task.clone(), "takeOver": { "type": "boolean", "description": "Take the task from the session that holds it, because the human said to" } }),
             &["task"],
             false,
         ),
@@ -943,19 +943,32 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
         }
         "start" => {
             let id = task_of(app, call, a).await?;
-            // Both are gone once this session has it.
-            let held = pivot::held_by(db, ctx, id, call.session).await?;
+            let take_over = a["takeOver"].as_bool().unwrap_or(false);
+            // Gone once this session has it.
             let answered = pivot::issue_detail(db, ctx, id).await?["answered"].clone();
-            let mut r = patch(app, call, id, json!({ "status": "doing" })).await?;
+            let s = match repo::start_issue(db, ctx, id, take_over).await? {
+                Ok(started) => started,
+                Err(repo::Held(holder)) => return Err(Error::Conflict(taken(&holder))),
+            };
+            let mut r = short(&s.task);
             if answered.is_object() {
                 r["answered"] = answered;
             }
-            if held.is_object() {
-                r["warning"] = json!(taken(&held));
-                r["heldBy"] = held;
+            r["claimed"] = json!(s.claimed);
+            if !s.claimed {
+                r["warning"] = json!(
+                    "Not claimed: this connection has no session. Call checkin first, so other agents can see you have this task."
+                );
             }
-            if let Some(sid) = call.session {
-                let _ = pivot::add_log(db, ctx, id, "Started.", Some(sid)).await;
+            if let Some(sid) = call.session.filter(|_| s.claimed) {
+                let line = match &s.took {
+                    Some(h) => format!("Started, taking it over from {}.", who(h)),
+                    None => "Started.".to_owned(),
+                };
+                let _ = pivot::add_log(db, ctx, id, &line, Some(sid)).await;
+            }
+            if let Some(h) = s.took {
+                r["tookOverFrom"] = h;
             }
             Ok(r)
         }
@@ -1402,23 +1415,28 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
     }
 }
 
-/// The warning `start` gives when another open session has the task.
-fn taken(held: &Value) -> String {
+/// A session, as the human would recognise it: "Claude Code (on MacBook, branch feat/x)".
+fn who(held: &Value) -> String {
     let text = |k: &str| held[k].as_str().filter(|v| !v.is_empty());
-    let who = text("agent").unwrap_or("Another agent");
+    let name = text("agent").unwrap_or("Another agent");
     let mut on = Vec::new();
     for (word, k) in [("on", "device"), ("branch", "branch")] {
         if let Some(v) = text(k) {
             on.push(format!("{word} {v}"));
         }
     }
-    let on = match on.is_empty() {
-        true => String::new(),
-        false => format!(" ({})", on.join(", ")),
-    };
+    match on.is_empty() {
+        true => name.to_owned(),
+        false => format!("{name} ({})", on.join(", ")),
+    }
+}
+
+/// Why `start` refused: another open session holds the task.
+fn taken(held: &Value) -> String {
     format!(
-        "{who}{on} started this task in a session that is still open; its last log entry was at {}. Ask the human whether to carry on.",
-        text("lastActivity").unwrap_or("an unknown time")
+        "{} has this task in a session that is still open; its last activity on it was at {}. Not started. Ask the human; only if they say so, call start again with takeOver true.",
+        who(held),
+        held["lastActivity"].as_str().unwrap_or("an unknown time")
     )
 }
 
