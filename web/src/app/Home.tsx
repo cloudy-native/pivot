@@ -1,11 +1,6 @@
 import { For, Show } from "solid-js";
-<<<<<<< HEAD
-import { liveIssues, needsYouByPlace, readyToClose, stuckTasks } from "../data/rules";
-import type { Issue, PlanItem } from "../data/types";
-=======
-import { liveIssues, needsYouByPlace, prName, stuckTasks } from "../data/rules";
+import { liveIssues, needsYouByPlace, prName, readyToClose, stuckTasks } from "../data/rules";
 import type { Issue, PlanItem, Review } from "../data/types";
->>>>>>> origin/main
 import { STAGE_LABEL } from "../data/types";
 import { ChecksNote, Icon, ProjBadge, relDay, StagePill, StatusPill, TypeIcon } from "./bits";
 import { DemoNote, DemoOffer } from "./DemoProjects";

@@ -1,9 +1,5 @@
 import { describe, expect, test } from "bun:test";
-<<<<<<< HEAD
-import { applyIssue, applyStage, liveIssues, needsYouByPlace, projectKey, projectShort, pulse, readyToClose, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
-=======
-import { applyIssue, applyStage, liveIssues, needsYouByPlace, prName, projectKey, projectShort, pulse, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
->>>>>>> origin/main
+import { applyIssue, applyStage, liveIssues, needsYouByPlace, prName, projectKey, projectShort, pulse, readyToClose, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
 import { seed } from "../src/data/seed";
 import type { Issue, Project } from "../src/data/types";
 

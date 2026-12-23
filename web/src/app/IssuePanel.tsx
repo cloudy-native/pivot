@@ -1,10 +1,6 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
 import type { DoneCheck, Issue, IssuePatch } from "../data/types";
-<<<<<<< HEAD
-import { readyToClose, webUrl } from "../data/rules";
-=======
-import { prName, webUrl } from "../data/rules";
->>>>>>> origin/main
+import { prName, readyToClose, webUrl } from "../data/rules";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
 import { TaskHistory } from "./Changes";
 import { Step } from "./Step";

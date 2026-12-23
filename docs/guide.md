@@ -31,13 +31,9 @@ What your agents do shows up here, and everywhere else in the app, within a few 
   any task to add it.
 - **Needs you** groups the steps only you can do by where they happen: a device, an account, or *Decide*. Click a
   choice or **Done my part**, or write a **Reply**. The task goes back to Ready and the next agent session sees your answer.
-<<<<<<< HEAD
   Tasks waiting for you to check the evidence sit under **Verify**. Once every check has evidence, **Close** marks the
   task Done from there.
-=======
-  Tasks waiting for you to check the evidence sit under **Verify**.
 - **Pull requests to review or merge** shows up there too once [GitHub is connected](#connect-github).
->>>>>>> origin/main
 - **Stuck in Doing** lists tasks nobody has touched for 3 days.
 
 ## Get a notification when an agent needs you
