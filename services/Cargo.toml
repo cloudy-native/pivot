@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["api", "db", "importer", "jira", "live", "ops", "push", "worker"]
+members = ["api", "db", "github", "importer", "jira", "live", "ops", "push", "worker"]
 
 [workspace.package]
 edition = "2024"
@@ -9,6 +9,7 @@ publish = false
 
 [workspace.dependencies]
 db = { path = "db" }
+github = { path = "github" }
 jira = { path = "jira" }
 importer = { path = "importer" }
 live = { path = "live" }

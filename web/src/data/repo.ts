@@ -6,6 +6,7 @@ import type {
   DayPlan,
   ExportPage,
   ExportPart,
+  GitHubConnection,
   HistoryPage,
   Issue,
   IssueDetail,
@@ -45,6 +46,18 @@ export interface PushApi {
   remove(endpoint: string): Promise<void>;
   /** Send a sample to every device you turned them on for. */
   test(): Promise<{ sent: number }>;
+}
+
+/** Pull request status from GitHub (read-only). */
+export interface GitHubApi {
+  status(): Promise<{ available: boolean; connection: GitHubConnection | null }>;
+  /** The form that registers the app, to post to `url`. For an organization, name it and yourself. */
+  connect(who: { org?: string; login?: string }): Promise<{ url: string; manifest: object }>;
+  /** Back from GitHub with the app made. `install` is where to choose its repositories. */
+  registered(code: string, state: string): Promise<{ install: string }>;
+  /** Read GitHub if it is due: `news` only if it said something, `now` in any case. */
+  refresh(when?: "news" | "now"): Promise<{ changed: boolean }>;
+  disconnect(): Promise<void>;
 }
 
 /**
@@ -98,6 +111,7 @@ export interface Repository {
   } | null;
   /** Null offline: there is no server to send them. */
   push: PushApi | null;
+  github: GitHubApi | null;
   /** What changed and who did it, newest first; null offline, where nothing records it. */
   history: {
     list(q: ChangeQuery): Promise<ChangePage>;

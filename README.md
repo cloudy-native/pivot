@@ -154,7 +154,7 @@ Pivot is multitenant. Anyone who signs up with an email they can verify gets a w
 - **The history can only grow.** The `changes` table has the same policy, and `pivot_app` may add and read rows but not change or delete them.
 - **References can't cross.** Every foreign key between tenant tables includes `workspace_id`.
 - **The owner role, which bypasses those policies, is used in a short list of places**: finding the workspace for a sign-in, token or OAuth code, creating or [releasing](#commands) one, migrations, backups and the demo reset (off unless `ALLOW_DEMO_RESET` is set). A test fails if that list grows.
-- **Jira tokens** are sealed with the workspace id, so one copied to another workspace doesn't open. Import queue messages name a workspace and a job, and a job only runs in its own.
+- **Jira tokens and GitHub keys** are sealed with the workspace id, so one copied to another workspace doesn't open. Each workspace has a GitHub App of its own, and a webhook has to be signed with that app's secret. Import queue messages name a workspace and a job, and a job only runs in its own.
 
 `services/db/tests/tenancy.rs` checks the live schema and every table, so a new table without a policy fails the build. `services/api/src/tests/tenancy.rs` has one workspace attack another through every REST route that takes an id and every MCP tool.
 
@@ -169,6 +169,7 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 | `services/ops` | Rust ops Lambda: runs migrations (each stack update, via a CDK Trigger), nightly JSON export and restore |
 | `services/worker` | Rust SQS worker for domain events (partial batch failures, DLQ). Nothing publishes events yet |
 | `services/push` | Web Push: encrypts a notification for one browser and posts it to that browser's push service; reaches no other host |
+| `services/github` | Read-only GitHub client: pull requests and checks, a fixed list of requests to `api.github.com`, app sign-in, webhook signatures ([how](docs/design.md#github)) |
 | `services/jira` | Read-only Jira Cloud client: GET-only transport, endpoint allowlist, ADF to Markdown, mapping rules, token sealing |
 | `services/importer` | Jira import jobs (shared with the API) and the importer Lambda (SQS, resumable steps) |
 | `services/live` | Live updates (shared with the API and the importer) and the Lambda that lets a browser onto the WebSocket |
@@ -183,13 +184,14 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 ## What the stack holds
 
 - CloudFront + private S3 (OAC) for the SPA; `/api/*` proxied to the HTTP API (same origin, no CORS)
-- API Gateway HTTP API, throttled, to the API Lambda (arm64, `provided.al2023`). `GET /api/health` is public; `/mcp`, `/oauth/*` and `/.well-known/*` are checked by the Lambda; the rest of `/api` needs a Cognito ID token (JWT authorizer)
+- API Gateway HTTP API, throttled, to the API Lambda (arm64, `provided.al2023`). `GET /api/health` is public; `/mcp`, `/oauth/*`, `/.well-known/*` and `/hooks/*` (GitHub's signed webhooks) are checked by the Lambda; the rest of `/api` needs a Cognito ID token (JWT authorizer)
 - Aurora Serverless v2 PostgreSQL 17 (pgvector), 0 ACU minimum, up to 4 ACUs with auto-pause after 30 min (less with [a smaller size](#choose-the-database-size)), Data API only: Lambdas stay out of the VPC (isolated subnets, no NAT). First request after a pause gets a 503 for ~15 s; the SPA shows "Waking the database" and retries, and `/mcp` and token requests wait it out
 - Row-level security: request traffic runs as role `pivot_app` with `app.ws` set per transaction. An account's first API call creates its workspace, empty until the person adds a project or asks for the demo ones
 - EventBridge bus `pivot`; rule `source: pivot.*` to an SQS work queue + DLQ, drained by the worker. In place for later: nothing publishes to it yet
 - Cognito user pool (Essentials plan, free to 10k MAU): email sign-up, password or passkey sign-in, optional TOTP MFA. Passkey relying party is the app's own domain, or the CloudFront one without it. The SPA reads pool ids from `/config.json`, written by CDK
 - Live updates: a WebSocket API. After each write (app, MCP or import) the server sends that workspace's open tabs a version number, no data, and they fetch the change through `/api`. A tab connects with a one-time, 60-second ticket from `POST /api/live`. Tickets, connections and versions are in one on-demand DynamoDB table, so an open tab doesn't keep Aurora awake. A tab hidden for a minute disconnects and catches up when it is back. In the app a new task lands with a splash and a moved one whooshes to its new place (`web/src/app/motion.ts`), after the page scrolls there if it was out of sight (a plain highlight when the device asks for reduced motion)
-- Jira importer: its own SQS queue (+ DLQ) feeding the importer Lambda (5 min, 2 at a time); a Secrets Manager secret holds the key that seals Jira API tokens
+- GitHub: nothing of its own. The API reads it when someone is there, and webhooks go through the live-updates table, so they don't wake Aurora
+- Jira importer: its own SQS queue (+ DLQ) feeding the importer Lambda (5 min, 2 at a time); a Secrets Manager secret holds the key that seals Jira API tokens and GitHub app keys
 - Logs with fixed retention; no NAT, RDS Proxy, KMS keys, or provisioned concurrency. Idle cost: Aurora storage plus two Secrets Manager secrets (~$0.80/month)
 - Pivot data: Aurora keeps 35 days of automated backups (point-in-time restore), has deletion protection, and leaves a final snapshot if the cluster is ever deleted or replaced. A nightly export (19:00 UTC) writes every table as JSON to a versioned backup bucket that is retained when the stack is deleted (exports kept 365 days)
 - Termination protection on the stack and deletion protection on Cognito; the user pool, site bucket, logs and sealing key are retained if the stack is deleted
@@ -238,7 +240,7 @@ For a lost cluster, restore Aurora from its automated backups or final snapshot 
 
 **Pivot never changes anything in Jira.** This is enforced in code, not just promised:
 
-- Only `services/jira` and `services/push` (notifications, which can reach browsers' push services and nothing else) are allowed an HTTP client, and the Jira transport (`src/http.rs`) has a single call: `GET`. No other verb, no request body, no redirects.
+- Only `services/jira`, `services/push` (notifications, which can reach browsers' push services and nothing else) and `services/github` (which can reach `api.github.com` and nothing else) are allowed an HTTP client, and the Jira transport (`src/http.rs`) has a single call: `GET`. No other verb, no request body, no redirects.
 - Every request is a `ReadRequest`, which can only be built for this allowlist of read endpoints: `/rest/api/3/myself`, `/field`, `/project/search`, `/project/{key}`, `/search/jql` (the GET form, paged by `nextPageToken`; no POST needed), `/issue/{id}/comment`, `/rest/agile/1.0/board`, `/board/{id}/sprint`.
 - `services/jira/tests/read_only.rs` fails if any other source file uses an HTTP client, if the notification transport could reach another host, if the Jira transport gains another verb, or if the `Transport` trait gains another operation. The import tests also assert every request they made was an allowlisted read.
 

@@ -7,6 +7,7 @@ import { RELEASES_URL } from "../links";
 import { setTheme, theme, THEMES } from "../theme";
 import { CopyBlock } from "./bits";
 import { ExportButtons } from "./Export";
+import { GitHub } from "./GitHub";
 import { me, pending, repo, toast, updateProfile } from "./store";
 
 /**
@@ -110,6 +111,7 @@ export function Settings() {
         </Show>
       </section>
       <Notifications />
+      <GitHub />
       <Agents />
       <section>
         <h2>Export</h2>

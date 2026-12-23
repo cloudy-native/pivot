@@ -292,7 +292,7 @@ function Item(props: { item: HistoryItem; waits: Wait[]; zone: string; open: Rea
   const time = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { timeZone: props.zone, hour: "2-digit", minute: "2-digit" });
   const isOpen = () => props.open.has(it().id);
   const project = () => (it().projectId ? (db.projects[it().projectId!]?.name ?? "A deleted project") : "No project");
-  const who = () => (it().type === "human" ? "You" : it().type === "import" ? "Jira import" : it().type === "system" ? "Pivot" : it().agent || "An agent");
+  const who = () => (it().type === "human" ? "You" : it().type === "import" ? "Jira import" : it().type === "system" ? "Pivot" : it().type === "github" ? "GitHub" : it().agent || "An agent");
   const shipped = (id: string) => ["build", "release"].includes(db.artifacts[id]?.kind ?? "");
   /** The rest of a summary whose first line is the headline. */
   const rest = () => (it().summary.trim() === headline(it()) ? "" : it().summary);

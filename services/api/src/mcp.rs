@@ -315,7 +315,7 @@ fn tools() -> Vec<Value> {
         tool(
             "checkin",
             "Check in",
-            "Start of every session. Finds the project for this repo (by git remote, then path) and returns its brief, rules, places, where the last session stopped (lastSession), how the human likes to work, what needs them, what they answered, the Doing tasks with their next step, quiet days and PRs, and the next ready tasks that nothing blocks.",
+            "Start of every session. Finds the project for this repo (by git remote, then path) and returns its brief, rules, places, where the last session stopped (lastSession), how the human likes to work, what needs them, what they answered, the Doing tasks with their next step, quiet days and PRs, and the next ready tasks that nothing blocks. With GitHub connected, prStatus says how each PR stands (state, checks) and reviews lists open PRs that wait for the human.",
             json!({
                 "remote": s("git remote URL of the repo you are in"),
                 "path": s("absolute path of the working directory"),
@@ -593,7 +593,7 @@ fn tools() -> Vec<Value> {
         tool(
             "standup",
             "Standup",
-            "The daily standup: how the human likes to work, what needs them, today's plan, the Doing tasks with their quiet days and PRs, active projects (checkin has their briefs), and a recommendation for each project idle past its own window or due to wake.",
+            "The daily standup: how the human likes to work, what needs them, today's plan, the Doing tasks with their quiet days and PRs, active projects (checkin has their briefs), and a recommendation for each project idle past its own window or due to wake. With GitHub connected, prStatus says how each PR stands (state, checks) and reviews lists open PRs that wait for the human.",
             json!({ "day": s("YYYY-MM-DD") }),
             &[],
             true,
@@ -870,6 +870,7 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
                 let s = pivot::start_session(db, ctx, &info).await?;
                 session = s["id"].as_str().and_then(|s| s.parse().ok());
             }
+            crate::github::catch_up(app, ctx.ws).await;
             let mut brief = pivot::brief(db, ctx, project).await?;
             brief["today"] = pivot::day_plan(db, ctx, None).await?["items"].clone();
             brief["sessionId"] = json!(session);
@@ -1345,6 +1346,7 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
             Ok(json!({ "ok": true }))
         }
         "standup" => {
+            crate::github::catch_up(app, ctx.ws).await;
             let mut s = pivot::standup(db, ctx, arg(a, "day")).await?;
             s["human"] = repo::how_i_work(db, ctx).await?;
             Ok(s)
@@ -1631,7 +1633,7 @@ fn prompts() -> Vec<Value> {
 fn prompt_get(params: &Value) -> db::Result<Value> {
     let name = params["name"].as_str().unwrap_or("");
     let text = match name {
-        "standup" => "Run my daily standup. Call `standup`, then tell me in a few lines: what needs me (the step, grouped by where), today's Must items (say which were carried and for how long), Doing tasks quiet for 3 days or more, Doing tasks whose linked PRs have all merged (check with your GitHub access; propose Verify), and for each recommendation, the project, how long it has been idle against its window, and whether you recommend keep going, pause or abandon and why. Ask me to confirm before changing any project's stage.".to_owned(),
+        "standup" => "Run my daily standup. Call `standup`, then tell me in a few lines: what needs me (the step, grouped by where), today's Must items (say which were carried and for how long), Doing tasks quiet for 3 days or more, PRs that wait for me (`reviews`, saying which have failed checks), Doing tasks whose linked PRs have all merged (from `prStatus`, else check with your GitHub access; propose Verify), and for each recommendation, the project, how long it has been idle against its window, and whether you recommend keep going, pause or abandon and why. Ask me to confirm before changing any project's stage.".to_owned(),
         "plan-my-day" => "Plan my day. Call `plan_day` to see today's plan and carry-overs, and `whats_next` for ready work. Propose at most 3 Must and 3 Stretch items, carried items first unless they should be dropped, then save it with `plan_day` once I agree.".to_owned(),
         "wrap-up" => "Wrap up this session. For each task you touched: `log` what you did, found and what is next; `link` PRs and commits; record outputs with `artifact`; hand anything only I can do to `needs_you` with where it happens. Then call `wrap_up` with a two-line summary, the session cost if you know it, and a proposed plan for tomorrow.".to_owned(),
         "triage-ideas" => "Triage my ideas. Call `projects` with stage spark and ask me about each one: start exploring (`project_stage` exploring), fold into another project (`merge_projects`), or let it go (`project_stage` abandoned with a one-line reason).".to_owned(),

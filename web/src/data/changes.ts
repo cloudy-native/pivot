@@ -97,6 +97,7 @@ export function diffs(c: Change): Diff[] {
 /** Who did it: a person's name, or the agent's. */
 export function by(c: Change, nameOf: (id: string) => string | undefined): string {
   if (c.via === "agent") return c.agent || "An agent";
+  if (c.via === "github") return "GitHub";
   return (c.memberId && nameOf(c.memberId)) || (c.via === "system" ? "Pivot" : "Someone");
 }
 

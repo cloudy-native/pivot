@@ -72,6 +72,8 @@ export class Api extends Construct {
     for (const path of ["/oauth/register", "/oauth/token"]) {
       this.httpApi.addRoutes({ path, methods: [HttpMethod.POST], integration: this.integration });
     }
+    // GitHub's webhooks: the Lambda checks their signature.
+    this.httpApi.addRoutes({ path: "/hooks/{proxy+}", methods: [HttpMethod.POST], integration: this.integration });
     const stage = this.httpApi.defaultStage!.node.defaultChild as CfnStage;
     stage.defaultRouteSettings = {
       throttlingRateLimit: cfg.apiThrottle.rateLimit,
