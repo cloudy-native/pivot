@@ -7,7 +7,7 @@ use axum::{
     http::StatusCode,
     routing::{get, patch, post, put},
 };
-use db::{changes, pivot};
+use db::{changes, pivot, sessions};
 use serde::Deserialize;
 use serde_json::Value;
 use uuid::Uuid;
@@ -24,7 +24,7 @@ pub fn routes() -> Router<App> {
         )
         .route("/api/projects/{id}/merge", post(merge_project))
         .route("/api/projects/{id}/brief", get(brief))
-        .route("/api/projects/{id}/sessions", get(sessions))
+        .route("/api/projects/{id}/sessions", get(project_sessions))
         .route("/api/tracks", post(create_track))
         .route("/api/tracks/{id}", patch(update_track))
         .route("/api/milestones", post(create_milestone))
@@ -47,6 +47,8 @@ pub fn routes() -> Router<App> {
             put(add_block).delete(remove_block),
         )
         .route("/api/changes", get(list_changes))
+        .route("/api/history", get(history))
+        .route("/api/history/seen", post(history_seen))
         .route("/api/export", get(export))
         .route("/api/tokens", get(list_tokens).post(create_token))
         .route("/api/tokens/{id}", axum::routing::delete(revoke_token))
@@ -144,7 +146,7 @@ async fn brief(
     Ok(Json(pivot::brief(&app.db, ctx, id).await?))
 }
 
-async fn sessions(
+async fn project_sessions(
     State(app): State<App>,
     Caller(ctx): Caller,
     Path(id): Path<Uuid>,
@@ -270,7 +272,24 @@ struct ChangesQ {
     since: Option<String>,
     until: Option<String>,
     before: Option<Uuid>,
+    by: Option<String>,
+    kind: Option<String>,
+    looked: Option<String>,
     limit: Option<i64>,
+}
+
+impl ChangesQ {
+    fn filter(&self) -> changes::Filter<'_> {
+        changes::Filter {
+            project: self.project,
+            issue: self.issue,
+            since: self.since.as_deref(),
+            until: self.until.as_deref(),
+            before: self.before,
+            by: self.by.as_deref(),
+            kind: self.kind.as_deref(),
+        }
+    }
 }
 
 /// The history, newest first, a page at a time.
@@ -279,16 +298,31 @@ async fn list_changes(
     Caller(ctx): Caller,
     Query(q): Query<ChangesQ>,
 ) -> ApiResult<Json<Value>> {
-    let f = changes::Filter {
-        project: q.project,
-        issue: q.issue,
-        since: q.since.as_deref(),
-        until: q.until.as_deref(),
-        before: q.before,
-    };
     Ok(Json(
-        changes::list(&app.db, ctx, &f, q.limit.unwrap_or(50), 2000).await?,
+        changes::list(&app.db, ctx, &q.filter(), q.limit.unwrap_or(50), 2000).await?,
     ))
+}
+
+/// The history by session, newest first, with what the person did between them.
+async fn history(
+    State(app): State<App>,
+    Caller(ctx): Caller,
+    Query(q): Query<ChangesQ>,
+) -> ApiResult<Json<Value>> {
+    let page = sessions::Page {
+        limit: q.limit.unwrap_or(30),
+        changes: 100,
+        clip: 400,
+        only_sessions: false,
+        looked: q.looked.as_deref(),
+    };
+    Ok(Json(sessions::list(&app.db, ctx, &q.filter(), page).await?))
+}
+
+/// The person has History open, or just left it.
+async fn history_seen(State(app): State<App>, Caller(ctx): Caller) -> ApiResult<StatusCode> {
+    sessions::seen(&app.db, ctx).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Deserialize)]

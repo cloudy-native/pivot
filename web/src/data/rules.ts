@@ -14,7 +14,8 @@ const LEGACY: Record<string, Issue["status"]> = { todo: "ready", in_progress: "d
 export function applyIssue(cur: Issue | null, patch: IssuePatch): { next: Partial<Issue> } | { error: string } {
   const next = { ...(cur ?? {}), ...patch } as Issue;
   next.status = LEGACY[next.status] ?? next.status;
-  if (next.status !== "needs_you") next.needsWhere = null;
+  if (next.status !== "needs_you") Object.assign(next, { needsWhere: null, needsStep: "", needsChoices: [] });
+  if (next.status !== "ready") next.answered = null;
   const entering = (s: Issue["status"]) => next.status === s && cur?.status !== s;
   if (entering("dropped") && !next.resolution && !next.supersededBy && !next.external)
     return { error: `Say why ${next.key} is dropped, or name the task that supersedes it` };
@@ -189,6 +190,21 @@ export function needsYouByPlace(issues: Issue[]): [string, Issue[]][] {
   }
   return [...groups.entries()].sort(([a], [b]) => (a === "Anywhere" ? 1 : b === "Anywhere" ? -1 : a.localeCompare(b)));
 }
+
+/** Days without a change, log entry or link after which a Doing task counts as stuck. The standup skill uses the same number. */
+export const STUCK_DAYS = 3;
+
+/** Doing tasks nobody has touched for a while, quietest first, with the days since. */
+export function stuckTasks(issues: Issue[], now = Date.now()): { issue: Issue; days: number }[] {
+  return issues
+    .filter((i) => i.status === "doing")
+    .map((issue) => ({ issue, days: Math.floor((now - Date.parse(issue.updatedAt)) / DAY) }))
+    .filter((x) => x.days >= STUCK_DAYS)
+    .sort((a, b) => b.days - a.days);
+}
+
+/** The note an answer leaves on its task, as the server words it. */
+export const answerNote = (a: { step: string; answer: string }) => `**Answered** ${a.answer}${a.step ? `\n**Step** ${a.step}` : ""}`;
 
 /** Which first steps are done: an agent has called in, a project of your own exists, agents can read how you work. */
 export function startSteps(s: {

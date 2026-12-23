@@ -29,8 +29,16 @@ What your agents do shows up here, and everywhere else in the app, within a few 
   come, each with a suggested move.
 - **Today** holds a short *Must* and *Stretch* list. Unfinished items carry over: `↻2` means two days late. Press `t` on
   any task to add it.
-- **Needs you** groups the steps only you can do by where they happen: a device, an account, or *Decide*. Tasks waiting
-  for you to check the evidence sit under **Verify**.
+- **Needs you** groups the steps only you can do by where they happen: a device, an account, or *Decide*. Click a
+  choice or **Done my part**, or write a **Reply**. The task goes back to Ready and the next agent session sees your answer.
+  Tasks waiting for you to check the evidence sit under **Verify**.
+- **Stuck in Doing** lists tasks nobody has touched for 3 days.
+
+## Get a notification when an agent needs you
+
+In **Settings**, under **Notifications**, choose **Turn on here** on each computer or phone you use. You then hear about
+each new step, with its text, even when Pivot is closed. Click it to open the task. On iPhone and iPad, add Pivot to your
+Home Screen first. To mute a project, clear **Notify me when an agent needs me here** in its **Project** tab.
 
 ## Work through a project
 
@@ -57,7 +65,7 @@ dropped tasks don't appear here.
   <img src="images/task-light.webp" alt="A task open beside the list, with Done-when checks and fields">
 </picture>
 
-The panel holds the status (and *where*, when it needs you), **Done when** checks with their evidence, links to PRs and
+The panel holds the status (and the step and *where*, when it needs you), **Done when** checks with their evidence, links to PRs and
 commits, what blocks what, and the activity: your notes and each agent's *did / found / next* log. `j` and `k` move to the
 next task with the panel open.
 
@@ -92,12 +100,31 @@ touching CI") and an optional persona. Agents get all three from `checkin` and `
 ## See what changed
 
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/river-dark.webp">
+  <img src="images/river-light.webp" alt="History: a sentence with what happened since you last looked, and a lane for each project with a capsule for each agent session">
+</picture>
+
+**History** in the sidebar (`g y`) shows what your agents did, across all projects. Each project has a lane, newest on top, and
+each capsule in it is one session, with its summary beside it.
+
+- **A longer capsule** ran longer. A **hollow** one never wrapped up. A **round** one is you.
+- **A dashed orange line** means that project was waiting for you, from when an agent asked until you answered.
+- **The sentence on top** says what happened since you last looked. Press a part of it, such as "4 tasks finished", to see
+  only the sessions it counts. Press it again to see everything.
+- **Press a session** to open it: the tasks it touched, then every change to a task, with before and after.
+- **Copy as a question for your agent** gives you the same question to paste to an agent, for an answer in words.
+
+Sessions from before your Pivot kept history have their summary, but not what they changed.
+
+### One project, or one task
+
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/history-dark.webp">
   <img src="images/history-light.webp" alt="The History tab: changes by Claude Code and by you, under the day they happened">
 </picture>
 
 A project's **History** tab lists every change under its day: who made it (you, or which agent), and what it was before.
-**History** in the sidebar (`g y`) shows all projects together, and a task's own history folds out at the end of its panel.
+A task's own history folds out at the end of its panel.
 Or ask an agent: "what changed on this project since Monday?"
 
 - History starts when your Pivot is updated to a version that has it. Earlier changes weren't recorded.
@@ -151,6 +178,7 @@ is for mistakes: it can't be undone.
 and `?` lists every shortcut.
 
 **Settings → Appearance** switches between Light, Dark and System (follows your computer). It's saved per device.
+The bottom of Settings shows the version you're running, with a link to the [release notes](../CHANGELOG.md).
 
 ## Connect an agent
 

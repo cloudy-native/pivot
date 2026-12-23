@@ -567,6 +567,10 @@ function About(props: { project: Project }) {
           <input type="checkbox" checked={p().checkWarnings} onChange={(e) => updateProject(p().id, { checkWarnings: e.currentTarget.checked })} />
           Ask before closing a task whose Done-when checks lack evidence
         </label>
+        <label class="check">
+          <input type="checkbox" checked={p().notify !== false} onChange={(e) => updateProject(p().id, { notify: e.currentTarget.checked })} />
+          Notify me when an agent needs me here (on devices turned on in Settings)
+        </label>
       </section>
 
       <section class="box">

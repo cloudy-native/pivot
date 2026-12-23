@@ -300,7 +300,7 @@ pub async fn update_issue(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Result<
         return Err(bad("patch must be an object"));
     }
     in_ws!(db, ctx, |tx| async {
-        json(
+        let saved: Value = json(
             tx.query(
                 "WITH j AS (SELECT CAST(:patch AS jsonb) AS b)
                  UPDATE issues SET
@@ -319,6 +319,9 @@ pub async fn update_issue(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Result<
                    track_id = CASE WHEN b ? 'trackId' THEN CAST(b->>'trackId' AS uuid) ELSE track_id END,
                    milestone_id = CASE WHEN b ? 'milestoneId' THEN CAST(b->>'milestoneId' AS uuid) ELSE milestone_id END,
                    needs_where = CASE WHEN b ? 'needsWhere' THEN b->>'needsWhere' ELSE needs_where END,
+                   needs_step = CASE WHEN b ? 'needsStep' THEN COALESCE(b->>'needsStep', '') ELSE needs_step END,
+                   needs_choices = CASE WHEN b ? 'needsChoices' THEN COALESCE(b->'needsChoices', '[]') ELSE needs_choices END,
+                   answered = CASE WHEN b ? 'answered' THEN NULLIF(b->'answered', 'null') || jsonb_build_object('at', iso(now())) ELSE answered END,
                    done_when = CASE WHEN b ? 'doneWhen' THEN COALESCE(b->'doneWhen', '[]') ELSE done_when END,
                    resolution = CASE WHEN b ? 'resolution' THEN COALESCE(b->>'resolution', '') ELSE resolution END,
                    superseded_by = CASE WHEN b ? 'supersededBy' THEN CAST(b->>'supersededBy' AS uuid) ELSE superseded_by END,
@@ -329,8 +332,46 @@ pub async fn update_issue(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Result<
                 &[("patch", p(patch)), ("id", p(id))],
             )
             .await?,
-        )
+        )?;
+        if patch["answered"].is_object() {
+            log_answer(tx, ctx, id, &patch["answered"]).await?;
+        }
+        Ok(saved)
     })
+}
+
+/// Keep the human's answer to a Needs you step with the task: a note if they
+/// answered in the app, a log entry if their agent wrote it down. Answering
+/// again after an undo adds nothing.
+async fn log_answer(tx: &mut dyn Tx, ctx: Ctx, issue: Uuid, answered: &Value) -> Result<()> {
+    let text = |k: &str| answered[k].as_str().unwrap_or("").trim().to_owned();
+    let (step, answer) = (text("step"), text("answer"));
+    if answer.is_empty() {
+        return Err(bad("an answer needs some text"));
+    }
+    let mut body = format!("**Answered** {answer}");
+    if !step.is_empty() {
+        body.push_str(&format!("\n**Step** {step}"));
+    }
+    tx.exec(
+        "INSERT INTO comments (issue_id, author_id, body, kind, session_id)
+         SELECT CAST(:issue AS uuid), CAST(:me AS uuid), :body, :kind,
+           (SELECT id FROM sessions WHERE id = CAST(:session AS uuid))
+         WHERE NOT EXISTS (SELECT 1 FROM comments WHERE issue_id = CAST(:issue AS uuid) AND body = :body
+           AND created_at > now() - interval '1 hour')",
+        &[
+            ("issue", p(issue)),
+            ("me", p(ctx.me)),
+            ("body", p(&body)),
+            ("kind", p(if ctx.agent.is_some() { "log" } else { "note" })),
+            (
+                "session",
+                ctx.agent.and_then(|a| a.session).map(|s| s.to_string()),
+            ),
+        ],
+    )
+    .await?;
+    Ok(())
 }
 
 /// Delete a task. It stays in the trash, whole, for 30 days (0010_trash.sql).
@@ -376,12 +417,14 @@ pub async fn restore_issue(db: &Db, ctx: Ctx, id: Uuid, issue: &Value) -> Result
                 "WITH j AS (SELECT CAST(:issue AS jsonb) AS b)
                  INSERT INTO issues (id, project_id, key, type, summary, description, status, priority,
                    assignee_id, reporter_id, parent_id, sprint_id, points, track_id, milestone_id, needs_where,
+                   needs_step, needs_choices, answered,
                    done_when, resolution, superseded_by, labels, rank, created_at, updated_at)
                  SELECT CAST(b->>'id' AS uuid), CAST(b->>'projectId' AS uuid), b->>'key', b->>'type',
                    b->>'summary', COALESCE(b->>'description', ''), b->>'status', b->>'priority',
                    CAST(b->>'assigneeId' AS uuid), CAST(b->>'reporterId' AS uuid), CAST(b->>'parentId' AS uuid),
                    CAST(b->>'sprintId' AS uuid), CAST(b->>'points' AS numeric),
                    CAST(b->>'trackId' AS uuid), CAST(b->>'milestoneId' AS uuid), b->>'needsWhere',
+                   COALESCE(b->>'needsStep', ''), COALESCE(NULLIF(b->'needsChoices', 'null'), '[]'), NULLIF(b->'answered', 'null'),
                    COALESCE(b->'doneWhen', '[]'), COALESCE(b->>'resolution', ''), CAST(b->>'supersededBy' AS uuid),
                    ARRAY(SELECT jsonb_array_elements_text(COALESCE(b->'labels', '[]'))), CAST(b->>'rank' AS float8),
                    COALESCE(CAST(b->>'createdAt' AS timestamptz), now()), now()
@@ -409,7 +452,7 @@ pub async fn list_comments(db: &Db, ctx: Ctx, issue: Uuid) -> Result<Value> {
 
 pub async fn add_comment(db: &Db, ctx: Ctx, issue: Uuid, body: &str) -> Result<Value> {
     in_ws!(db, ctx, |tx| async {
-        json(
+        let c = json(
             tx.query(
                 "INSERT INTO comments (issue_id, author_id, body)
                  VALUES (CAST(:issue AS uuid), CAST(:me AS uuid), :body)
@@ -417,7 +460,9 @@ pub async fn add_comment(db: &Db, ctx: Ctx, issue: Uuid, body: &str) -> Result<V
                 &[("issue", p(issue)), ("me", p(ctx.me)), ("body", p(body))],
             )
             .await?,
-        )
+        )?;
+        pivot::touch_issue(tx, issue).await?;
+        Ok(c)
     })
 }
 

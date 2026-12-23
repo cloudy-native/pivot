@@ -14,7 +14,7 @@ Runs in your own AWS account: see [Deploy to AWS](#deploy-to-aws). Serverless; i
 - **Places**: where a project's work lives (local folder per device, git remote, iCloud/OneDrive folder, S3, live site), each with a description. Agents check in by git remote, then by path.
 - **Artifacts**: outputs worth finding again (builds, docs, videos, sites), tied to a task, milestone and session, with status and expiry.
 - **Sessions** and the **work log**: each agent session, what it did, on which device and branch, and what it cost. **Today**: a must/stretch plan; unfinished items carry over.
-- **History**: what changed, when, and which person or agent did it, with the values before and after. A project or the whole workspace **exports** as JSON or CSV.
+- **History**: a river of agent sessions across all projects, with what waited for you, down to each change: when, which person or agent did it, and the values before and after. A project or the whole workspace **exports** as JSON or CSV.
 
 ## Connect an agent (MCP)
 
@@ -26,7 +26,7 @@ claude mcp add --transport http pivot https://<your Pivot>/mcp --header "Authori
 
 claude.ai and other clients that sign in through a browser use OAuth instead: add `https://<your Pivot>/mcp` as a custom connector, sign in, and allow it ([steps](docs/agents.md#claudeai-web-mobile-claude-desktop)). Pivot is its own authorization server (`services/api/src/oauth.rs`), because Cognito has no dynamic client registration; people still sign in with Cognito, on the app's `/oauth/authorize` page. Access tokens last an hour, refresh tokens rotate, and only hashes are stored.
 
-Tools: `checkin` (find the project by repo, start a session, get brief, rules, places and what's next), `whats_next`, `capture`, `get`, `start`, `log`, `link`, `needs_you`, `verify`, `done`, `drop`, `update`, `block`, `plan_day`, `project_stage`, `project_update`, `track_add`, `milestone_add`, `search`, `place_add`, `where`, `artifact`, `projects`, `standup`, `changes` (what changed since "monday", or one task's whole history), `merge_projects`, `wrap_up`, and clean-up tools marked destructive: `delete_task`, `delete_project` (spark, abandoned or retired only; both need the key typed back), `unlink`, `place_remove`, `artifact_remove`. Tasks from paused, abandoned and retired projects stay out of Needs you, Verify and Today. Resources: `pivot://today`, `pivot://needs-you`, `pivot://project/{key}/brief|rules|places`. Prompts: `standup`, `plan-my-day`, `wrap-up`, `triage-ideas`, `revive-project`. Read-only tokens see only the read tools.
+Tools: `checkin` (find the project by repo, start a session, get brief, rules, places and what's next), `whats_next`, `capture`, `get`, `start`, `log`, `link`, `needs_you`, `answer`, `verify`, `done`, `drop`, `update`, `block`, `plan_day`, `project_stage`, `project_update`, `track_add`, `milestone_add`, `search`, `place_add`, `where`, `artifact`, `projects`, `standup`, `changes` (what each session did and what changed since "monday", or one task's whole history), `merge_projects`, `wrap_up`, and clean-up tools marked destructive: `delete_task`, `delete_project` (spark, abandoned or retired only; both need the key typed back), `unlink`, `place_remove`, `artifact_remove`. Tasks from paused, abandoned and retired projects stay out of Needs you, Verify and Today. Resources: `pivot://today`, `pivot://needs-you`, `pivot://project/{key}/brief|rules|places`. Prompts: `standup`, `plan-my-day`, `wrap-up`, `triage-ideas`, `revive-project`. Read-only tokens see only the read tools.
 
 ## Deploy to AWS
 
@@ -56,6 +56,7 @@ cp .env.example .env
 |---|---|
 | `PIVOT_REGION` | Region for the app, default `us-east-1`. Pick the one nearest you that has Aurora Serverless v2 and Cognito. A region that is off by default has to be enabled in the account first. |
 | `PIVOT_DOMAIN` | Optional: [the app's own address](#use-your-own-domain). Without it, the app answers on its CloudFront address |
+| `PIVOT_DB_SIZE` | Optional: [the size of the database](#choose-the-database-size), `nano`, `small` or `large` (the default) |
 | `PIVOT_STACK` | Optional: the stack's name, default `Pivot`. Another name, such as `Pivot-test`, is [a separate copy](#try-a-change-on-a-copy) |
 
 ### 3. Deploy
@@ -80,7 +81,23 @@ Any domain or subdomain works, such as `pivot.example.com`, if its DNS is a publ
 - The name must not already have an A or AAAA record in the zone.
 - To go back, set it to `none` and deploy. If you just leave it out, the script stops rather than take your address away.
 
+### Choose the database size
+
+Set `PIVOT_DB_SIZE` in `infra/.env` and run `bun run deploy`.
+
+| Size | Scales up to | Pauses after |
+|---|---|---|
+| `nano` | 1 ACU (about 2 GB of memory) | 5 minutes idle |
+| `small` | 2 ACUs (about 4 GB) | 15 minutes idle |
+| `large` (default) | 4 ACUs (about 8 GB) | 30 minutes idle |
+
+All three cost nothing for compute while paused. `nano` is the least Aurora allows. It bills the shortest tail after each visit, but you see "Waking the database" more often, and big imports and exports run slower.
+
+You can change size at any time, up or down. The same cluster is updated in place, with its data and address, and without an interruption; if it was paused, the change wakes it. If you leave the setting out, the next deploy goes back to `large`. Aurora sets its connection limit from the size only when the instance restarts, which a deploy doesn't do. Pivot doesn't come near that limit.
+
 ### Update
+
+[CHANGELOG.md](CHANGELOG.md) says what is new in each version, also on [the website](https://pivot.dinsor.org/releases/). `GET /api/health` and the bottom of Settings show the version you run.
 
 ```bash
 git pull
@@ -101,7 +118,7 @@ This deploys `Pivot-test`: the same app with its own empty database and logins, 
 
 ### What it costs
 
-About $1 a month when idle (storage and two secrets), plus roughly $0.09 for each hour the database is awake, depending on the region. Your own domain adds the Route 53 zone ($0.50 a month) if you don't already have one. For peace of mind, set an [AWS budget alert](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-create.html).
+About $1 a month when idle (storage and two secrets), plus roughly $0.09 for each hour the database is awake, depending on the region. Under load it scales up and an hour costs more, up to the limit of [its size](#choose-the-database-size); a smaller size also pauses sooner. Your own domain adds the Route 53 zone ($0.50 a month) if you don't already have one. For peace of mind, set an [AWS budget alert](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-create.html).
 
 ### If something goes wrong
 
@@ -151,21 +168,23 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 | `services/db` | Data layer: Aurora via the RDS Data API, SQL migrations, demo seed, row-level security by workspace |
 | `services/ops` | Rust ops Lambda: runs migrations (each stack update, via a CDK Trigger), nightly JSON export and restore |
 | `services/worker` | Rust SQS worker for domain events (partial batch failures, DLQ). Nothing publishes events yet |
+| `services/push` | Web Push: encrypts a notification for one browser and posts it to that browser's push service; reaches no other host |
 | `services/jira` | Read-only Jira Cloud client: GET-only transport, endpoint allowlist, ADF to Markdown, mapping rules, token sealing |
 | `services/importer` | Jira import jobs (shared with the API) and the importer Lambda (SQS, resumable steps) |
 | `services/live` | Live updates (shared with the API and the importer) and the Lambda that lets a browser onto the WebSocket |
 | `infra` | AWS CDK (TypeScript): one stack, `Pivot` |
-| `website` | The public website, [pivot.dinsor.org](https://pivot.dinsor.org): home page, docs, skills, blog. Static Astro, no sign-in, its own stack (`PivotWebsite`) |
+| `website` | The public website, [pivot.dinsor.org](https://pivot.dinsor.org): home page, docs, skills, blog, release notes. Static Astro, no sign-in, its own stack (`PivotWebsite`) |
 | `docs` | The docs, written once as Markdown and published by `website`, plus the technical design, [`design.md`](docs/design.md) |
 | `blog` | Blog posts, as Markdown, published by `website` |
 | `skills` | Agent skills, published by `website` |
+| `CHANGELOG.md`, `VERSION`, `scripts` | Release notes (published by `website`), the current version, and the script that writes both ([how](docs/design.md#versions-and-releases)) |
 | `web` | SolidJS 2 SPA (Vite, Amplify Auth): sign-in, MFA, passkeys, and Pivot (Home, projects, board, Ideas, Shelf, task panel, command bar, agent tokens) on the API, or offline on IndexedDB |
 
 ## What the stack holds
 
 - CloudFront + private S3 (OAC) for the SPA; `/api/*` proxied to the HTTP API (same origin, no CORS)
 - API Gateway HTTP API, throttled, to the API Lambda (arm64, `provided.al2023`). `GET /api/health` is public; `/mcp`, `/oauth/*` and `/.well-known/*` are checked by the Lambda; the rest of `/api` needs a Cognito ID token (JWT authorizer)
-- Aurora Serverless v2 PostgreSQL 17 (pgvector), 0 ACU minimum with auto-pause after 30 min, Data API only: Lambdas stay out of the VPC (isolated subnets, no NAT). First request after a pause gets a 503 for ~15 s; the SPA shows "Waking the database" and retries, and `/mcp` and token requests wait it out
+- Aurora Serverless v2 PostgreSQL 17 (pgvector), 0 ACU minimum, up to 4 ACUs with auto-pause after 30 min (less with [a smaller size](#choose-the-database-size)), Data API only: Lambdas stay out of the VPC (isolated subnets, no NAT). First request after a pause gets a 503 for ~15 s; the SPA shows "Waking the database" and retries, and `/mcp` and token requests wait it out
 - Row-level security: request traffic runs as role `pivot_app` with `app.ws` set per transaction. An account's first API call creates its workspace, empty until the person adds a project or asks for the demo ones
 - EventBridge bus `pivot`; rule `source: pivot.*` to an SQS work queue + DLQ, drained by the worker. In place for later: nothing publishes to it yet
 - Cognito user pool (Essentials plan, free to 10k MAU): email sign-up, password or passkey sign-in, optional TOTP MFA. Passkey relying party is the app's own domain, or the CloudFront one without it. The SPA reads pool ids from `/config.json`, written by CDK
@@ -219,9 +238,9 @@ For a lost cluster, restore Aurora from its automated backups or final snapshot 
 
 **Pivot never changes anything in Jira.** This is enforced in code, not just promised:
 
-- `services/jira` is the only crate allowed an HTTP client, and its transport (`src/http.rs`) has a single call: `GET`. No other verb, no request body, no redirects.
+- Only `services/jira` and `services/push` (notifications, which can reach browsers' push services and nothing else) are allowed an HTTP client, and the Jira transport (`src/http.rs`) has a single call: `GET`. No other verb, no request body, no redirects.
 - Every request is a `ReadRequest`, which can only be built for this allowlist of read endpoints: `/rest/api/3/myself`, `/field`, `/project/search`, `/project/{key}`, `/search/jql` (the GET form, paged by `nextPageToken`; no POST needed), `/issue/{id}/comment`, `/rest/agile/1.0/board`, `/board/{id}/sprint`.
-- `services/jira/tests/read_only.rs` fails if any source file uses an HTTP client outside that transport, if the transport gains another verb, or if the `Transport` trait gains another operation. The import tests also assert every request they made was an allowlisted read.
+- `services/jira/tests/read_only.rs` fails if any other source file uses an HTTP client, if the notification transport could reach another host, if the Jira transport gains another verb, or if the `Transport` trait gains another operation. The import tests also assert every request they made was an allowlisted read.
 
 Connect with a Jira Cloud site (`https://<name>.atlassian.net` only), an account email and an [API token](https://id.atlassian.com/manage-profile/security/api-tokens). An API token carries that account's own permissions (Jira has no read-only token scopes for basic auth), so **use a read-only account** that can only browse the projects you import. With OAuth 2.0 (3LO, a follow-up) the scopes would be `read:jira-work` and `read:jira-user` (plus `read:board-scope:jira-software`, `read:sprint:jira-software` for sprints). The token is sealed with AES-256-GCM (workspace id as associated data) under a key from Secrets Manager; the database only holds ciphertext. Disconnect deletes it.
 

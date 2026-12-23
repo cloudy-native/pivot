@@ -14,6 +14,24 @@ export function dbNames(env: Env = process.env): DbNames {
   return { name: env.PIVOT_DB_NAME || "pivot", admin: env.PIVOT_DB_ADMIN || "pivot_admin" };
 }
 
+interface DbCapacity {
+  maxAcu: number;
+  autoPause: Duration;
+}
+
+/**
+ * Aurora Serverless v2 sizes. All pause compute at 0 ACU when idle (~15 s resume); they differ in how far they
+ * scale up and how long they wait before pausing. Changing size updates the cluster in place.
+ * nano is the least Aurora accepts: a maximum of 1 ACU and 5 minutes to pause.
+ */
+const DB_SIZES = {
+  nano: { maxAcu: 1, autoPause: Duration.minutes(5) },
+  small: { maxAcu: 2, autoPause: Duration.minutes(15) },
+  large: { maxAcu: 4, autoPause: Duration.minutes(30) },
+} satisfies Record<string, DbCapacity>;
+
+export type DbSize = keyof typeof DB_SIZES;
+
 /** One configuration for every deployment: a copy to try things on is the same app under another stack name. */
 export interface AppConfig {
   /** The stack's name in lower case: prefixes the names AWS wants unique per region or account. */
@@ -23,11 +41,8 @@ export interface AppConfig {
   apiThrottle: { rateLimit: number; burstLimit: number };
   apiMemoryMb: number;
   apiTimeout: Duration;
-  /**
-   * Aurora Serverless v2: 0 ACU min pauses compute when idle (~15 s resume).
-   * backupDays: automated snapshots and point-in-time restore (35 is the max).
-   */
-  db: { maxAcu: number; autoPause: Duration; backupDays: number } & DbNames;
+  /** backupDays: automated snapshots and point-in-time restore (35 is the max). */
+  db: DbCapacity & DbNames & { backupDays: number };
   /** Nightly JSON exports: days kept, and days a replaced or deleted version is kept. */
   exports: { keepDays: number; noncurrentDays: number };
 }
@@ -54,7 +69,16 @@ export function appDomain(env: Env = process.env): string | undefined {
   return domain;
 }
 
-export function appConfig(stack: string, env: Env = process.env): AppConfig {
+/** The database's size: PIVOT_DB_SIZE, or "large". */
+export function dbSize(env: Env = process.env): DbSize {
+  const size = env.PIVOT_DB_SIZE?.trim().toLowerCase() || "large";
+  if (!Object.hasOwn(DB_SIZES, size)) {
+    throw new Error(`PIVOT_DB_SIZE must be ${Object.keys(DB_SIZES).join(", ")}, not "${size}"`);
+  }
+  return size as DbSize;
+}
+
+export function appConfig(stack: string, size: DbSize = "large", names = dbNames()): AppConfig {
   return {
     name: stack.toLowerCase(),
     logRetention: RetentionDays.THREE_MONTHS,
@@ -62,7 +86,7 @@ export function appConfig(stack: string, env: Env = process.env): AppConfig {
     apiMemoryMb: 512,
     // Long enough to wait out a database resume for agents (mcp.rs); API Gateway gives up at 30.
     apiTimeout: Duration.seconds(29),
-    db: { maxAcu: 4, autoPause: Duration.minutes(30), backupDays: 35, ...dbNames(env) },
+    db: { ...DB_SIZES[size], ...names, backupDays: 35 },
     exports: { keepDays: 365, noncurrentDays: 30 },
   };
 }

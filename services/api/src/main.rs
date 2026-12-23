@@ -23,6 +23,7 @@ mod import;
 mod live;
 mod mcp;
 mod oauth;
+mod push;
 mod routes;
 
 #[derive(Clone)]
@@ -34,6 +35,8 @@ struct App {
     import: Option<importer::Services>,
     /// Live updates for open tabs; None where not configured.
     live: Option<::live::Live>,
+    /// Notifications on the human's devices; None where not configured.
+    push: Option<push::Push>,
     /// Cognito sub -> workspace context, so warm requests skip the lookup.
     ctx_cache: Arc<Mutex<HashMap<String, repo::Ctx>>>,
 }
@@ -56,6 +59,7 @@ fn router(app: App) -> Router {
         .route("/api/admin/reset", post(reset))
         .merge(import::routes())
         .merge(live::routes())
+        .merge(push::routes())
         .merge(routes::routes())
         .merge(mcp::routes())
         .merge(oauth::routes())
@@ -147,10 +151,13 @@ impl FromRequestParts<App> for Caller {
 
 // ---------- Handlers ----------
 
+/// The release this was built from. The release workflow keeps it, not Cargo.toml.
+pub(crate) const VERSION: &str = include_str!("../../../VERSION").trim_ascii();
+
 async fn health() -> Json<Value> {
     Json(json!({
         "status": "ok",
-        "version": env!("CARGO_PKG_VERSION"),
+        "version": VERSION,
     }))
 }
 
@@ -270,11 +277,21 @@ async fn main() -> Result<(), lambda_http::Error> {
         Ok(_) => Some(importer::aws::services_from_env().await?),
         Err(_) => None,
     };
+    let live = ::live::aws::from_env().await?;
+    let push = match (&live, &import) {
+        (Some(live), Some(import)) => Some(push::Push::new(
+            live.store.clone(),
+            import.keys.clone(),
+            Arc::new(::push::http::Http::new()?),
+        )),
+        _ => None,
+    };
     lambda_http::run(router(App {
         db,
         url: std::env::var("PIVOT_URL")?.into(),
         import,
-        live: ::live::aws::from_env().await?,
+        live,
+        push,
         ctx_cache: Default::default(),
     }))
     .await

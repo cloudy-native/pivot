@@ -1,5 +1,5 @@
 import type { Repository } from "./repo";
-import { applyIssue, applyStage, PROJECT_COLORS, projectKey, projectShort, refKind, SHORT_RE, todayIn, withBadges } from "./rules";
+import { answerNote, applyIssue, applyStage, PROJECT_COLORS, projectKey, projectShort, refKind, SHORT_RE, todayIn, withBadges } from "./rules";
 import { seed } from "./seed";
 import type { Artifact, Comment, DayPlan, ExportPart, Issue, IssueDetail, Milestone, Place, PlanItem, Project, Ref, Session, Track, User } from "./types";
 
@@ -267,6 +267,7 @@ export function createIdbRepository(): Repository {
           createdAt: t,
           activeAt: t,
           checkWarnings: true,
+          notify: true,
           demo: false,
         };
         s.projects.put(p);
@@ -346,6 +347,9 @@ export function createIdbRepository(): Repository {
           trackId: null,
           milestoneId: null,
           needsWhere: null,
+          needsStep: "",
+          needsChoices: [],
+          answered: null,
           doneWhen: [],
           resolution: "",
           supersededBy: null,
@@ -367,12 +371,18 @@ export function createIdbRepository(): Repository {
     },
 
     updateIssue(id, patch) {
-      return tx(["issues", "projects"], "readwrite", async (s) => {
+      return tx(["meta", "comments", "issues", "projects"], "readwrite", async (s) => {
         const cur = (await get<Issue>(s.issues, id)) ?? fail(`Issue ${id} not found`);
         const r = applyIssue(cur, patch);
         if ("error" in r) return fail(r.error);
         const next = { ...(r.next as Issue), updatedAt: now() };
         s.issues.put(next);
+        if (patch.answered) {
+          // As on the server: answering again after an undo adds nothing.
+          const body = answerNote(patch.answered);
+          if (!(await all<Comment>(s.comments)).some((c) => c.issueId === id && c.body === body))
+            s.comments.put({ id: crypto.randomUUID(), issueId: id, authorId: await me(s), body, kind: "note", sessionId: null, createdAt: now() } satisfies Comment);
+        }
         await touch(s, next.projectId);
         return next;
       });
@@ -408,7 +418,10 @@ export function createIdbRepository(): Repository {
         const c: Comment = { id: crypto.randomUUID(), issueId, authorId: await me(s), body, kind: "note", sessionId: null, createdAt: now() };
         s.comments.put(c);
         const i = await get<Issue>(s.issues, issueId);
-        if (i) await touch(s, i.projectId);
+        if (i) {
+          s.issues.put({ ...i, updatedAt: c.createdAt });
+          await touch(s, i.projectId);
+        }
         return c;
       });
     },
@@ -453,6 +466,7 @@ export function createIdbRepository(): Repository {
     },
 
     tokens: null,
+    push: null,
     history: null,
 
     exportPart: (part, project) =>

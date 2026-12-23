@@ -111,12 +111,14 @@ export interface Project {
   activeAt: string;
   /** Warn when a task closes with Done-when checks that lack evidence. */
   checkWarnings: boolean;
+  /** Needs you steps here send notifications. */
+  notify: boolean;
   /** Example data the person asked for; removable in one step. */
   demo: boolean;
 }
 
 export type ProjectPatch = Partial<
-  Pick<Project, "name" | "short" | "color" | "stage" | "stageNote" | "wakeOn" | "idleDays" | "brief" | "rules" | "checkWarnings">
+  Pick<Project, "name" | "short" | "color" | "stage" | "stageNote" | "wakeOn" | "idleDays" | "brief" | "rules" | "checkWarnings" | "notify">
 >;
 export type NewProject = Partial<Pick<Project, "key" | "short" | "color" | "stage" | "stageNote" | "brief" | "rules" | "idleDays">> & {
   id?: string;
@@ -189,6 +191,12 @@ export interface Issue {
   milestoneId: string | null;
   /** For needs_you: where the human step happens ("Windows laptop"). */
   needsWhere: string | null;
+  /** For needs_you: what the human must do, or the question to decide. */
+  needsStep: string;
+  /** Answers an agent offered for a decision. */
+  needsChoices: string[];
+  /** The human's reply to the step, until an agent picks the task up again. */
+  answered: { step: string; answer: string; at: string } | null;
   doneWhen: DoneCheck[];
   /** Why it was dropped, or why it closed with unmet checks. */
   resolution: string;
@@ -270,6 +278,9 @@ export type IssuePatch = Partial<
     | "trackId"
     | "milestoneId"
     | "needsWhere"
+    | "needsStep"
+    | "needsChoices"
+    | "answered"
     | "doneWhen"
     | "resolution"
     | "supersededBy"
@@ -338,13 +349,19 @@ export interface Change {
   /** The task's or project's key at the time. */
   key: string;
   title: string;
+  /** The title of the task it belongs to, when the entry is about something else (a note, a link). */
+  task?: string | null;
   /** Names, not ids; long texts are cut in lists and whole in an export. */
   fields: { field: string; from: unknown; to: unknown }[];
 }
 
+/** Kinds of change to ask for; the counts in HistorySummary are the same ones. */
+export type HistoryKind = "finished" | "builds" | "waiting" | "stopped";
+
 export interface ChangeQuery {
   project?: string;
   issue?: string;
+  kind?: HistoryKind;
   /** "monday", "yesterday", "7d", a date or an ISO time. */
   since?: string;
   before?: string;
@@ -356,6 +373,51 @@ export interface ChangePage {
   /** The next page's `before`, or null at the end. */
   next: string | null;
   /** When the history starts, or null while it is empty. */
+  recordedFrom: string | null;
+}
+
+/** A session, or a run of changes made outside one: yours in the app, an import's. */
+export interface HistoryItem {
+  id: string;
+  type: "session" | "human" | "agent" | "import" | "system";
+  projectId: string | null;
+  memberId: string | null;
+  agent: string;
+  summary: string;
+  /** stopped: it went quiet, or was closed, without wrapping up. */
+  state: "wrapped" | "running" | "stopped";
+  startedAt: string;
+  lastAt: string;
+  /** How many changes it made; `changes` has the latest ones, oldest first. */
+  total: number;
+  changes: Change[];
+}
+
+/** A task's stay in Needs you. */
+export interface Wait {
+  key: string;
+  title: string;
+  issueId: string;
+  projectId: string;
+  since: string;
+  /** When it was answered, or null while it still waits. */
+  until: string | null;
+}
+
+/** What happened since `since`. Waiting counts everything that waits now. */
+export interface HistorySummary extends Record<HistoryKind, number> {
+  since: string;
+  changes: number;
+}
+
+export interface HistoryPage {
+  items: HistoryItem[];
+  next: string | null;
+  waits: Wait[];
+  /** On the first page. */
+  summary?: HistorySummary;
+  /** When the person last had History open, before this visit. */
+  lastLooked: string | null;
   recordedFrom: string | null;
 }
 

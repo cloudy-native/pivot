@@ -1,0 +1,18 @@
+[package]
+name = "push"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+# Web Push: encrypts a message for one browser and posts it to that browser's
+# push service. Its transport reaches no other host.
+
+[dependencies]
+async-trait.workspace = true
+aws-lc-rs = "1"
+base64 = "0.22"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+url.workspace = true

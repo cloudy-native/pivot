@@ -2,6 +2,7 @@ import { createMemo, createSignal, createStore, flush, reconcile, snapshot } fro
 import { createRepository, liveCaller, onWaking, quietRepository } from "../data/backend";
 import { TAB } from "../data/http";
 import { startLive } from "../data/live";
+import { keepOn } from "../data/push";
 import { withLatency, type Repository } from "../data/repo";
 import { applyIssue, applyStage, pulse, todayIn, unmetChecks, withBadges } from "../data/rules";
 import type {
@@ -285,6 +286,31 @@ export function openIssue(id: string, focus: PanelFocus | null = null) {
   setPanelFocus(focus);
 }
 
+/** A clicked notification names its task: in the address of a new tab, or in a message to an open one. Returns a function that stops. */
+export function followNotifications(): () => void {
+  if (repo.push) keepOn(repo.push).catch((e) => console.warn("notifications not renewed", e));
+  const show = async (id: string) => {
+    // It may be newer than what is on screen.
+    if (!db.issues[id]) await refresh();
+    const i = db.issues[id];
+    if (!i) return void toast("That task isn't here any more");
+    openProject(i.projectId, "work");
+    openIssue(id);
+  };
+  const asked = new URLSearchParams(location.search).get("task");
+  if (asked) {
+    window.history.replaceState(null, "", location.pathname);
+    void show(asked);
+  }
+  const heard = (e: MessageEvent) => {
+    const id = (e.data as { openTask?: unknown } | null)?.openTask;
+    if (typeof id === "string" && id) void show(id);
+  };
+  const sw = navigator.serviceWorker as ServiceWorkerContainer | undefined;
+  sw?.addEventListener("message", heard);
+  return () => sw?.removeEventListener("message", heard);
+}
+
 // ---------- Derived ----------
 
 export const me = () => db.users[db.me];
@@ -454,7 +480,16 @@ export function updateIssue(
       !opts.silent,
       () => updateIssue(id, patch, { undo: false, confirmed: true }),
     );
-  return sync(repo.updateIssue(id, patch), revert, `update ${cur.key}`);
+  // An answer also leaves a note: show it if the task is open.
+  const saved = repo.updateIssue(id, patch).then((v) => (patch.answered && openId() === id && void loadDetail(id), v));
+  return sync(saved, revert, `update ${cur.key}`);
+}
+
+/** Answer a step an agent handed over: the task is ready again, and the next session sees the answer. */
+export function answerStep(id: string, answer: string) {
+  const i = db.issues[id];
+  if (!i) return;
+  return updateIssue(id, { status: "ready", answered: { step: i.needsStep ?? "", answer, at: now() } }, { undo: `Answered ${i.key}` });
 }
 
 /** Optimistic create; the key is provisional until the repository answers. */
@@ -474,6 +509,9 @@ export function createIssue(input: NewIssue, opts: { undo?: boolean } = {}): Iss
     trackId: null,
     milestoneId: null,
     needsWhere: null,
+    needsStep: "",
+    needsChoices: [],
+    answered: null,
     doneWhen: [],
     resolution: "",
     supersededBy: null,
@@ -567,6 +605,7 @@ export function addComment(issueId: string, body: string) {
   const list = (f: (c: Comment[]) => Comment[]) =>
     setDb((d) => void (d.details[issueId] && (d.details[issueId].comments = f(d.details[issueId].comments))));
   list((c) => [...c, tmp]);
+  setDb((d) => void (d.issues[issueId] && (d.issues[issueId].updatedAt = tmp.createdAt)));
   return sync(
     repo.addComment(issueId, body).then((saved) => list((c) => c.map((x) => (x.id === tmp.id ? saved : x)))),
     () => list((c) => c.filter((x) => x.id !== tmp.id)),

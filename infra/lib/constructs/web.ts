@@ -119,7 +119,7 @@ export class Web extends Construct {
       sources: [Source.asset(siteDir), Source.jsonData("config.json", runtimeConfig)],
       destinationBucket: this.bucket,
       distribution: this.distribution,
-      distributionPaths: ["/index.html", "/config.json"],
+      distributionPaths: ["/index.html", "/config.json", "/sw.js", "/manifest.json"],
       cacheControl: [],
       memoryLimit: 256,
     });

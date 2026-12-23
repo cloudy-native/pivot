@@ -31,8 +31,9 @@ us-east-1, and the public website is a separate stack, `PivotWebsite`.
 
 Choices everything else depends on:
 
-- **Idle costs nothing much.** Aurora pauses after 30 minutes without a query and takes about 15 seconds to wake. So an
-  open tab may never query it on a timer. The one scheduled job is the nightly export.
+- **Idle costs nothing much.** Aurora pauses after 30 minutes without a query (5 or 15 with a smaller
+  [size](#database-size)) and takes about 15 seconds to wake. So an open tab may never query it on a
+  timer. The one scheduled job is the nightly export.
 - **One API program.** The app's REST routes and the MCP tools are in the same Rust Lambda and use the same data layer
   (`services/db`), so a rule is written once.
 - **No AI inside.** Agents connect to Pivot. It calls no model.
@@ -41,6 +42,20 @@ Choices everything else depends on:
   also suit the code that is still running.
 
 An EventBridge bus, a queue and a worker Lambda are deployed for domain events, but nothing publishes to them yet.
+
+### Database size
+
+`PIVOT_DB_SIZE` picks one of three scaling ranges at deploy (`DB_SIZES` in `infra/lib/config.ts`):
+
+| Size | ACUs | Pauses after |
+| --- | --- | --- |
+| `nano` | 0 to 1 | 5 minutes |
+| `small` | 0 to 2 | 15 minutes |
+| `large` (default) | 0 to 4 | 30 minutes |
+
+`nano` is Aurora's floor: a maximum has to be above 0.5 ACU, AWS says to use 1 or more, and 300 seconds is the shortest pause.
+A size changes nothing else about the cluster, so CloudFormation updates it in place, and a test holds that. All of them
+start from 0 ACU, because any other minimum turns pausing off.
 
 ## A change from the app
 
@@ -58,8 +73,31 @@ wait up to about 20 seconds instead, because agents don't retry well.
 anything else, and refuses every tool outside `READ_ONLY` (`services/api/src/mcp.rs`) for a read-only one. `initialize` with a
 write token opens a session, whose id comes back in `Mcp-Session-Id`; log entries, links and artifacts are tied to it, and so is the [history](#history) of what it changed.
 
+Clients keep that id for as long as they are connected, which can be days. So it names the connection, and
+`pivot::live_session` finds the session that is live on it. `checkin` after `wrap_up` starts a new session on the same
+connection (`sessions.connection`), so each keeps its own summary, log and links. `DELETE /mcp` ends the live one and never
+wipes a summary.
+
 `capture` can set the priority, Done-when checks, links and blockers of a new task in the same call. They are saved in one
 transaction, so a bad link or blocker leaves no half-filed task.
+
+## Handoffs
+
+Work passes from one session to the next, and between agents and you. These rules live in the database and `pivot.rs`, so
+the app and every agent get the same answer.
+
+- **Where work stopped.** `checkin` returns the last ended session's summary, and for each Doing task its latest `next`, days
+  without activity and linked PRs. A change, note, log entry or link counts as activity (`issues.updated_at`).
+- **A step for you** is stored on the task: `needs_step`, `needs_where` and up to 4 `needs_choices`. `normalize_issue()` clears
+  them when the task leaves Needs you.
+- **Your answer** goes in `answered` and sends the task back to Ready in the same write. It is kept as a note too (a log entry
+  if you told an agent). Agents see it in `checkin` and `start`; it clears once work starts.
+- **Ready work** has one order everywhere: today's plan, priority, then rank. Tasks with an open blocker are left out and
+  counted.
+- **Two agents, one task.** `start` warns if another open session worked on the task in the last 24 hours. It warns rather
+  than refuses, because clients often vanish without ending their session.
+
+Pivot doesn't ask GitHub whether a PR was merged. The agent checks with its own access and proposes Verify.
 
 ## Sign-in and tokens
 
@@ -136,6 +174,31 @@ outside `READ_ONLY`, and the importer after each step. An open History view read
 Rejected: polling, which would keep Aurora awake at about $0.09 an hour, and server-sent events from Lambda, which bill for as
 long as a tab is open.
 
+## Notifications
+
+When an agent hands you a step, each device you turned notifications on for hears within seconds, with Pivot closed or open.
+They are standard Web Push: free, with no app, email or chat account to set up.
+
+1. **Turning it on** (Settings) asks the browser for an address at its maker's push service (Google, Mozilla, Apple or
+   Microsoft). The API keeps it in the live-updates table, so nothing about devices needs Aurora.
+2. **`needs_you`** (or an `update` to that status) saves the step, then encrypts the message for each device and posts it
+   (`services/api/src/push.rs`, `services/push`). The agent's call waits 4 seconds at most, and a failure is only logged.
+3. **The service worker** (`web/public/sw.js`) shows it. Clicking it opens the task.
+
+- **The push service can't read it.** The message is encrypted for that one browser (RFC 8291). The service sees the address,
+  the time, the size and a random task id.
+- **No database wake-up.** The agent's own write has it awake already. Without devices, the database isn't asked at all.
+- **Muting** is per project (`projects.notify`). Shelved projects are quiet too. Changes you make yourself send nothing.
+- **The signing key** (VAPID) is derived from the sealing secret, under its own name. Replacing that secret ends every
+  device's notifications until it opens Pivot and signs up again.
+- **Only push services are called.** The address comes from the browser, so the server checks it against a fixed list, when it
+  is saved and again when sending.
+- **Devices are forgotten** when you turn them off or sign out, when the push service says they are gone, or after 180 days
+  without opening Pivot there.
+
+Rejected: email, where every new account would have to be verified before it could get one, and Slack, which needs an app
+installed per workspace.
+
 ## History
 
 Every change leaves an entry in the `changes` table: what it was, when, who did it, and the values before and after. The app's
@@ -155,6 +218,30 @@ Every change leaves an entry in the `changes` table: what it was, when, who did 
 `changes` over MCP returns the net effect on each task rather than every step, so "what changed since Monday" fits in an
 agent's context. "Monday" and "3d" are read in SQL (`history_time`), in the member's time zone.
 
+### By session
+
+The same entries, told by who sat down to do what (`services/db/src/sessions.rs`, `0015_sessions.sql`). `GET /api/history`
+returns it a page at a time for the app, and `changes` nests it under `sessions`.
+
+- **An item is a session**, with its changes, or a run of changes made outside one: the person's in the app, or an import's.
+  A run ends after 30 quiet minutes.
+- **State** is worked out when read: `wrapped` if it left a summary, `running` if it was heard from in the last hour, else
+  `stopped`. A session that changed nothing and left no summary is left out: clients open one each time they connect.
+- **Sessions from before history was kept** have a summary and no changes.
+- **Waits** run from the moment a task goes to Needs you until its next change of status. A task that was there before
+  history was kept has waited since its last update at least.
+- **`by` and `kind`** filter the entries first (`made_by` and `change_is` in SQL), and the items are what is left. The counts
+  in `summary` use the same functions, so a count and its filter can't disagree.
+- **Last looked** is when the person last had History open (`POST /api/history/seen`, on opening and leaving it). Coming back
+  within 30 minutes is the same visit, so a reload doesn't empty "since you last looked". It isn't a change: nothing is
+  recorded and no other tab is told.
+- **The app** draws it as the river (`web/src/app/River.tsx`; the words and lanes are plain functions in
+  `web/src/data/river.ts`). The sentence on top is made from the counts, with no AI, and pressing a count asks the API for that
+  `kind`. The page sends back the moment it began counting from (`looked`), so a long visit doesn't start over when a live
+  update arrives. Project **History** tabs and a task's own history list the entries one by one.
+- **Agent names** are shown without the version that clients send ("claude-code 2.1.357" is "Claude Code"). The table keeps
+  what was sent.
+
 ## Export
 
 `GET /api/export` returns one part (tasks, notes, history and so on) a page at a time, because a Lambda reply is capped. The
@@ -168,6 +255,22 @@ This is separate from the nightly backup, which holds every workspace and is for
 
 The API puts a job on a queue. The importer reads Jira page by page, saves its place with each page, and queues itself again
 before it runs out of time. It can only send `GET`. The README has [the rules and the mapping](../README.md#import-from-jira-read-only).
+
+## Versions and releases
+
+`VERSION` holds the current version. The API reports it (`/api/health` and MCP's `serverInfo`) and the app shows it in
+Settings; the versions in `Cargo.toml` and the `package.json` files mean nothing. `CHANGELOG.md` holds the notes, and the
+website turns it into `/releases/`.
+
+Every day at 16:00 UTC a GitHub workflow (`release.yml`) runs `scripts/release.ts`:
+
+1. It finds the pull requests merged since `VERSION` last changed and takes the bullets under **Release notes** in each
+   description, as they read at that moment. "None" adds nothing. Without the section, the title stands in.
+2. With no notes there is no release. If every note starts with "Fix" the patch number goes up, otherwise the minor one.
+   A major version is started by hand: Actions, release, Run workflow.
+3. It commits `CHANGELOG.md` and `VERSION` straight to `main`, then tags `v1.2.3` and makes a GitHub release.
+
+A release deploys nothing. The app and the website change when their owner next deploys them.
 
 ## Where data is
 

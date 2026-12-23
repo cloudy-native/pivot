@@ -64,7 +64,22 @@ PIVOT_DOMAIN=pivot.example.com
 The certificate and DNS records are made for you. Passkeys are tied to the address, so if you change it later, sign in with
 your password and add a new one.
 
+## Choose the database size
+
+Optional. Set `PIVOT_DB_SIZE` in `infra/.env` and deploy again:
+
+| Size | Scales up to | Pauses after |
+| --- | --- | --- |
+| `nano` | 1 ACU (about 2 GB of memory) | 5 minutes idle |
+| `small` | 2 ACUs (about 4 GB) | 15 minutes idle |
+| `large` (default) | 4 ACUs (about 8 GB) | 30 minutes idle |
+
+`nano` costs the least and is the smallest Aurora allows, but you wait for the database to wake more often. You can change
+size whenever you like: your data stays where it is.
+
 ## Update it
+
+The [release notes](../CHANGELOG.md) say what is new. The version you are running is at the bottom of **Settings**.
 
 ```sh
 git pull
@@ -80,7 +95,7 @@ keep updating that one, and rename `PIVOT_DOMAIN_PROD` to `PIVOT_DOMAIN`.
 
 Everything bills for use and the database switches off when idle. Expect about $1 a month in fixed costs (storage and two
 secrets) plus roughly $0.09 for each hour the database is awake; the exact price depends on the region. Light use comes to
-a few dollars a month.
+a few dollars a month, and less with a [smaller database](#choose-the-database-size), which switches off sooner.
 
 ## Your data
 

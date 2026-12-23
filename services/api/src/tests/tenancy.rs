@@ -61,6 +61,7 @@ async fn attack() -> Option<Attack> {
             connect: importer::fixtures::Fixtures::new().connector(),
         }),
         live: None,
+        push: None,
         ctx_cache: Default::default(),
     });
     // B shares A's Lambda instance, and so its workspace cache.
@@ -429,6 +430,7 @@ async fn rest_gives_nothing_across_workspaces() {
     let history = [
         format!("/api/changes?project={}", id("project")),
         format!("/api/changes?issue={}", id("issue")),
+        format!("/api/history?project={}", id("project")),
         format!("/api/changes?issue={}", id("trashed")),
     ];
     let quiet: Vec<(&str, &str, Vec<String>, Option<Value>)> = vec![
@@ -453,9 +455,11 @@ async fn rest_gives_nothing_across_workspaces() {
         ("GET", "/api/tokens", vec![], None),
         ("GET", "/api/import/jira", vec![], None),
         ("GET", "/api/changes", vec![], None),
+        ("GET", "/api/history", vec![], None),
         ("GET", &history[0], vec![], None),
         ("GET", &history[1], vec![], None),
         ("GET", &history[2], vec![], None),
+        ("GET", &history[3], vec![], None),
         ("DELETE", "/api/import/jira/connection", vec![], None),
     ];
 
@@ -579,6 +583,7 @@ async fn mcp_gives_nothing_across_workspaces() {
             ("log", json!({ "task": t, "did": "x" })),
             ("link", json!({ "task": t, "url": "https://example.com" })),
             ("needs_you", json!({ "task": t, "step": "x", "where": "x" })),
+            ("answer", json!({ "task": t, "answer": "x" })),
             ("verify", json!({ "task": t })),
             ("done", json!({ "task": t })),
             ("drop", json!({ "task": t, "reason": "x" })),

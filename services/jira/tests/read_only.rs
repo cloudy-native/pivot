@@ -2,7 +2,9 @@
 //! fail if any code could send Jira anything but a GET to an allowlisted
 //! read endpoint:
 //! - only `jira/src/http.rs` may use an HTTP client crate, and only `jira`
-//!   may depend on one;
+//!   may depend on one. The one exception is `push` (notifications), whose
+//!   transport posts to browsers' push services and refuses every other host;
+//!   it knows nothing of Jira, and neither Jira crate can use it;
 //! - that file calls the client exactly once, with `.get(`, never another verb
 //!   or a custom method, and does not follow redirects;
 //! - the `Transport` trait has exactly one operation, `get`, taking a
@@ -65,7 +67,10 @@ fn only_the_jira_transport_uses_an_http_client() {
     assert!(files.len() > 10, "found the workspace sources");
     let transport = root.join("jira/src/http.rs");
     for f in &files {
-        if *f == transport || f.ends_with("jira/tests/read_only.rs") {
+        if *f == transport
+            || *f == root.join("push/src/http.rs")
+            || f.ends_with("jira/tests/read_only.rs")
+        {
             continue;
         }
         let src = squash(&fs::read_to_string(f).unwrap());
@@ -84,7 +89,7 @@ fn only_the_jira_crate_depends_on_an_http_client() {
     let root = services();
     for e in fs::read_dir(&root).unwrap().flatten() {
         let toml = e.path().join("Cargo.toml");
-        if !toml.exists() || e.file_name() == "jira" {
+        if !toml.exists() || e.file_name() == "jira" || e.file_name() == "push" {
             continue;
         }
         let src = fs::read_to_string(&toml).unwrap();
@@ -104,6 +109,27 @@ fn only_the_jira_crate_depends_on_an_http_client() {
         !ws.contains("reqwest"),
         "reqwest stays a jira-only dependency"
     );
+}
+
+#[test]
+fn notifications_cannot_reach_jira() {
+    let root = services();
+    let src = squash(&fs::read_to_string(root.join("push/src/http.rs")).unwrap());
+    let guard = src.find("if!allowed(&m.endpoint){returnErr(").unwrap();
+    let post = src.find(".post(&m.endpoint)").unwrap();
+    assert!(guard < post, "the host is checked first");
+    assert_eq!(src.matches(".send()").count(), 1, "one request");
+    assert!(src.contains("redirect::Policy::none()"));
+    for verb in [".get(", ".put(", ".patch(", ".delete(", ".request("] {
+        assert!(!src.contains(verb), "{verb}");
+    }
+    let lib = fs::read_to_string(root.join("push/src/lib.rs")).unwrap();
+    assert!(!lib.contains("atlassian"));
+    let toml = |c: &str| fs::read_to_string(root.join(c).join("Cargo.toml")).unwrap();
+    assert!(!toml("push").contains("\njira"));
+    for c in ["jira", "importer"] {
+        assert!(!toml(c).contains("\npush"), "{c}");
+    }
 }
 
 #[test]

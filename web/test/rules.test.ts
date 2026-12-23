@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { applyIssue, applyStage, liveIssues, needsYouByPlace, projectKey, projectShort, pulse, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps } from "../src/data/rules";
+import { applyIssue, applyStage, liveIssues, needsYouByPlace, projectKey, projectShort, pulse, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
 import { seed } from "../src/data/seed";
 import type { Issue, Project } from "../src/data/types";
 
@@ -109,4 +109,28 @@ describe("Get started", () => {
     expect(steps(null)).toEqual({ agent: false, project: true, style: true });
     expect(steps("2026-12-22T00:00:00Z").agent).toBe(true);
   });
+});
+
+describe("Steps for you", () => {
+  const asked = s.issues.find((i) => i.needsChoices.length)!;
+  test("an answer sends the task back to Ready, and undo asks again", () => {
+    const answered = { step: asked.needsStep, answer: asked.needsChoices[0], at: "2026-12-23T00:00:00Z" };
+    const r = applyIssue(asked, { status: "ready", answered }) as { next: typeof asked };
+    expect(r.next).toMatchObject({ status: "ready", needsWhere: null, needsStep: "", needsChoices: [], answered });
+    const { status, needsWhere, needsStep, needsChoices } = asked;
+    const back = applyIssue(r.next, { status, needsWhere, needsStep, needsChoices, answered: null }) as { next: typeof asked };
+    expect(back.next).toEqual(asked);
+    // The agent has it once work starts.
+    expect((applyIssue(r.next, { status: "doing" }) as { next: typeof asked }).next.answered).toBe(null);
+  });
+  test("the note says what was asked", () => {
+    expect(answerNote({ step: "Which?", answer: "This" })).toBe("**Answered** This\n**Step** Which?");
+    expect(answerNote({ step: "", answer: "Done" })).toBe("**Answered** Done");
+  });
+});
+
+test("Doing tasks quiet for 3 days are stuck, quietest first", () => {
+  const now = Date.parse("2026-12-23T12:00:00Z");
+  const at = (status: "doing" | "ready", days: number) => ({ ...s.issues[0], status, updatedAt: new Date(now - days * 86400e3).toISOString() });
+  expect(stuckTasks([at("doing", 2.9), at("doing", 3), at("ready", 9), at("doing", 8)], now).map((x) => x.days)).toEqual([8, 3]);
 });

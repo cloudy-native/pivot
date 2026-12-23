@@ -137,6 +137,8 @@ interface TaskRow {
   priority?: Priority;
   milestone?: boolean;
   needsWhere?: string;
+  needsStep?: string;
+  needsChoices?: string[];
   doneWhen?: DoneCheck[];
   resolution?: string;
   description?: string;
@@ -156,6 +158,7 @@ const TASKS: TaskRow[] = [
     priority: "highest",
     milestone: true,
     needsWhere: "Windows laptop",
+    needsStep: "Install the release build and open the VST3 and the CLAP in Reaper. Do both load?",
     description:
       "**Symptom**\n\nReaper fails to load the VST3 on Windows.\n\n**Cause**\n\nHosts that use plain LoadLibrary don't search the plugin's folder, so the Rust DLL wasn't found.\n\n**Fix**\n\nDelay-load the DLL and load it from beside the plugin (PR 93).",
     doneWhen: [
@@ -168,7 +171,7 @@ const TASKS: TaskRow[] = [
   { project: "p1", track: "t1", summary: "Editor scales to fit low-resolution screens", status: "done", milestone: true, doneWhen: [{ text: "Checked at 1366x768 on Windows and macOS", evidence: "Screenshots attached to the PR" }], ageDays: 12, touched: 3 },
   { project: "p1", track: "t1", summary: "Build signed release artifacts from the 2.0.0 tag", status: "doing", priority: "high", milestone: true, ageDays: 20, touched: 0 },
   { project: "p1", track: "t1", type: "bug", summary: "Windows build copies the VST3 to Program Files (x86)", status: "ready", priority: "medium", ageDays: 12, touched: 4 },
-  { project: "p1", track: "t1", summary: "macOS regression check for the DLL fix", status: "needs_you", needsWhere: "Mac", milestone: true, ageDays: 10, touched: 1 },
+  { project: "p1", track: "t1", summary: "macOS regression check for the DLL fix", status: "needs_you", needsWhere: "Mac", needsStep: "Open the 2.0 build in Logic and Reaper on the Mac and play a preset.", milestone: true, ageDays: 10, touched: 1 },
   { project: "p1", track: "t1", summary: "Run the manual release test plan on the 2.0 builds", status: "ready", priority: "high", milestone: true, ageDays: 20, touched: 2 },
   { project: "p1", track: "t1", summary: "Add AUv3 format", status: "dropped", resolution: "Too few hosts use it; revisit after 2.0.", ageDays: 25, touched: 15 },
   // Tidepool: patch generator
@@ -178,7 +181,7 @@ const TASKS: TaskRow[] = [
   // Tidepool: website
   { project: "p1", track: "t3", summary: "Website docs for the resizable editor", status: "done", milestone: true, ageDays: 10, touched: 6 },
   { project: "p1", track: "t3", summary: "Take new screenshots for the docs", status: "ready", milestone: true, ageDays: 6, touched: 1 },
-  { project: "p1", track: "t3", summary: "Approve the store listing copy", status: "needs_you", needsWhere: "Decide", milestone: true, ageDays: 15, touched: 2 },
+  { project: "p1", track: "t3", summary: "Approve the store listing copy", status: "needs_you", needsWhere: "Decide", needsStep: "Which opening line should the listing use?", needsChoices: ["Patches that surprise you", "A synth that writes its own patches"], milestone: true, ageDays: 15, touched: 2 },
   // Tidepool: launch media
   { project: "p1", track: "t4", summary: "Hero loop: refresh the 10 s teaser", status: "ready", ageDays: 15, touched: 5 },
   { project: "p1", track: "t4", summary: "Long form walkthrough, about 5 minutes", status: "doing", ageDays: 15, touched: 1 },
@@ -192,7 +195,7 @@ const TASKS: TaskRow[] = [
   { project: "p3", track: "t5", summary: "Sort 2026 photos by month and drop near-duplicates", status: "done", ageDays: 40, touched: 20 },
   { project: "p3", track: "t5", summary: "Caption the best 200 photos", status: "doing", ageDays: 30, touched: 19 },
   { project: "p3", track: "t6", summary: "Pick a print service and page size", status: "ready", ageDays: 30, touched: 19 },
-  { project: "p3", track: "t6", summary: "Choose the cover photo", status: "needs_you", needsWhere: "Decide", ageDays: 25, touched: 19 },
+  { project: "p3", track: "t6", summary: "Choose the cover photo", status: "needs_you", needsWhere: "Decide", needsStep: "Pick one of the three cover photos in the Covers folder.", ageDays: 25, touched: 19 },
   // Chess
   { project: "p4", summary: "Self-play data generator", status: "done", ageDays: 70, touched: 35 },
   { project: "p4", summary: "Train the first NNUE net", status: "ready", ageDays: 60, touched: 30 },
@@ -235,6 +238,7 @@ export function seed(): Seed {
     createdAt: iso(t0 - p.ageDays * day),
     activeAt: iso(t0 - p.idle * day + 9 * hour),
     checkWarnings: true,
+    notify: true,
     demo: true,
   })));
   const byId = Object.fromEntries(projects.map((p) => [p.id, p]));
@@ -268,6 +272,9 @@ export function seed(): Seed {
       trackId: t.track ?? null,
       milestoneId: t.milestone ? "m1" : null,
       needsWhere: t.status === "needs_you" ? (t.needsWhere ?? null) : null,
+      needsStep: t.status === "needs_you" ? (t.needsStep ?? "") : "",
+      needsChoices: t.status === "needs_you" ? (t.needsChoices ?? []) : [],
+      answered: null,
       doneWhen: t.doneWhen ?? [],
       resolution: t.resolution ?? "",
       supersededBy: null,

@@ -146,6 +146,7 @@ pub async fn update_project(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Resul
             "brief",
             "rules",
             "checkWarnings",
+            "notify",
         ],
     )?;
     badge(patch)?;
@@ -164,7 +165,8 @@ pub async fn update_project(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Resul
                    idle_days = CASE WHEN b ? 'idleDays' THEN CAST(b->>'idleDays' AS integer) ELSE idle_days END,
                    brief = CASE WHEN b ? 'brief' THEN COALESCE(b->>'brief', '') ELSE brief END,
                    rules = CASE WHEN b ? 'rules' THEN COALESCE(b->>'rules', '') ELSE rules END,
-                   check_warnings = CASE WHEN b ? 'checkWarnings' THEN CAST(b->>'checkWarnings' AS boolean) ELSE check_warnings END
+                   check_warnings = CASE WHEN b ? 'checkWarnings' THEN CAST(b->>'checkWarnings' AS boolean) ELSE check_warnings END,
+                   notify = CASE WHEN b ? 'notify' THEN CAST(b->>'notify' AS boolean) ELSE notify END
                  FROM j WHERE id = CAST(:id AS uuid)
                  RETURNING CAST(project_json(projects) AS text)",
                 &[("patch", p(patch)), ("id", p(id))],
@@ -212,6 +214,23 @@ pub async fn check_warnings(db: &Db, ctx: Ctx, project: Uuid) -> Result<bool> {
             .await?,
         )?;
         Ok(v != Value::Bool(false))
+    })
+}
+
+/// Do its Needs you steps send notifications? Not if it's muted or shelved.
+pub async fn notifies(db: &Db, ctx: Ctx, project: Uuid) -> Result<bool> {
+    in_ws!(db, ctx, |tx| async {
+        let v: Value = json(
+            tx.query(
+                &format!(
+                    "SELECT CAST(to_jsonb(notify AND stage NOT IN {SHELVED}) AS text)
+                     FROM projects WHERE id = CAST(:id AS uuid)"
+                ),
+                &[("id", p(project))],
+            )
+            .await?,
+        )?;
+        Ok(v == Value::Bool(true))
     })
 }
 
@@ -541,7 +560,11 @@ async fn detail(tx: &mut dyn Tx, id: Uuid) -> Result<Value> {
 
 /// `{kind, url, title?, sessionId?}`; a repeat of the same kind and URL is a no-op.
 pub async fn add_ref(db: &Db, ctx: Ctx, issue: Uuid, body: &Value) -> Result<Value> {
-    in_ws!(db, ctx, |tx| insert_ref(tx, issue, body))
+    in_ws!(db, ctx, |tx| async {
+        let r = insert_ref(tx, issue, body).await?;
+        touch_issue(tx, issue).await?;
+        Ok(r)
+    })
 }
 
 pub(crate) async fn insert_ref(tx: &mut dyn Tx, issue: Uuid, body: &Value) -> Result<Value> {
@@ -560,6 +583,16 @@ pub(crate) async fn insert_ref(tx: &mut dyn Tx, issue: Uuid, body: &Value) -> Re
         )
         .await?,
     )
+}
+
+/// A log entry, note or link is activity on its task, as an edit is.
+pub(crate) async fn touch_issue(tx: &mut dyn Tx, issue: Uuid) -> Result<()> {
+    tx.exec(
+        "UPDATE issues SET updated_at = now() WHERE id = CAST(:issue AS uuid)",
+        &[("issue", p(issue))],
+    )
+    .await?;
+    Ok(())
 }
 
 /// `from` blocks `to` (or clears it).
@@ -599,7 +632,7 @@ pub async fn add_log(
     session: Option<Uuid>,
 ) -> Result<Value> {
     in_ws!(db, ctx, |tx| async {
-        json(
+        let c = json(
             tx.query(
                 "INSERT INTO comments (issue_id, author_id, body, kind, session_id)
                  VALUES (CAST(:issue AS uuid), CAST(:me AS uuid), :body, 'log', CAST(:session AS uuid))
@@ -612,24 +645,75 @@ pub async fn add_log(
                 ],
             )
             .await?,
-        )
+        )?;
+        touch_issue(tx, issue).await?;
+        Ok(c)
     })
 }
 
 // ---------- Sessions ----------
 
-/// `{agent, model, repo, branch, device, projectId}` (all optional).
+/// The newest session on the connection a client names with its `Mcp-Session-Id`:
+/// the one `initialize` opened, or a later check-in's.
+pub async fn live_session(db: &Db, ctx: Ctx, connection: Uuid) -> Result<Option<Uuid>> {
+    in_ws!(db, ctx, |tx| async {
+        let v: Value = json(
+            tx.query(
+                "SELECT CAST(jsonb_build_object('id', (SELECT id FROM sessions
+                   WHERE (id = CAST(:c AS uuid) OR connection = CAST(:c AS uuid)) AND member_id = CAST(:me AS uuid)
+                   ORDER BY started_at DESC LIMIT 1)) AS text)",
+                &[("c", p(connection)), ("me", p(ctx.me))],
+            )
+            .await?,
+        )?;
+        Ok(v["id"].as_str().and_then(|s| s.parse().ok()))
+    })
+}
+
+/// Another session that has this Doing task: it wrote the task's newest log
+/// entry from a session, in the last day, and hasn't wrapped up.
+pub async fn held_by(db: &Db, ctx: Ctx, issue: Uuid, mine: Option<Uuid>) -> Result<Value> {
+    in_ws!(db, ctx, |tx| async {
+        json(
+            tx.query(
+                "SELECT CAST(COALESCE((SELECT jsonb_build_object('agent', s.agent, 'model', s.model,
+                     'branch', s.branch, 'device', s.device, 'startedAt', iso(s.started_at), 'lastActivity', iso(c.created_at))
+                   FROM (SELECT session_id, created_at FROM comments
+                     WHERE issue_id = CAST(:issue AS uuid) AND kind = 'log' AND session_id IS NOT NULL
+                     ORDER BY created_at DESC LIMIT 1) c
+                     JOIN sessions s ON s.id = c.session_id
+                     JOIN issues i ON i.id = CAST(:issue AS uuid)
+                   WHERE i.status = 'doing' AND s.ended_at IS NULL AND s.id IS DISTINCT FROM CAST(:mine AS uuid)
+                     AND c.created_at > now() - interval '24 hours'), 'null') AS text)",
+                &[("issue", p(issue)), ("mine", mine.map(|s| s.to_string()))],
+            )
+            .await?,
+        )
+    })
+}
+
+/// `{agent, model, repo, branch, device, projectId, connection}` (all optional).
+/// On a connection's later sessions the agent is the first one's.
 pub async fn start_session(db: &Db, ctx: Ctx, body: &Value) -> Result<Value> {
     only(
         body,
-        &["agent", "model", "repo", "branch", "device", "projectId"],
+        &[
+            "agent",
+            "model",
+            "repo",
+            "branch",
+            "device",
+            "projectId",
+            "connection",
+        ],
     )?;
     in_ws!(db, ctx, |tx| async {
         json(
             tx.query(
                 "WITH j AS (SELECT CAST(:body AS jsonb) AS b)
-                 INSERT INTO sessions (member_id, project_id, agent, model, repo, branch, device)
-                 SELECT CAST(:me AS uuid), CAST(b->>'projectId' AS uuid), COALESCE(b->>'agent', ''),
+                 INSERT INTO sessions (member_id, project_id, connection, agent, model, repo, branch, device)
+                 SELECT CAST(:me AS uuid), CAST(b->>'projectId' AS uuid), CAST(b->>'connection' AS uuid),
+                   COALESCE(b->>'agent', (SELECT agent FROM sessions WHERE id = CAST(b->>'connection' AS uuid)), ''),
                    COALESCE(b->>'model', ''), COALESCE(b->>'repo', ''), COALESCE(b->>'branch', ''),
                    COALESCE(b->>'device', '')
                  FROM j
@@ -641,7 +725,8 @@ pub async fn start_session(db: &Db, ctx: Ctx, body: &Value) -> Result<Value> {
     })
 }
 
-/// Close a session with a summary and its cost.
+/// Close a session with a summary and its cost. An empty summary (the client
+/// only hung up) keeps what a wrap-up saved.
 pub async fn end_session(
     db: &Db,
     ctx: Ctx,
@@ -652,7 +737,8 @@ pub async fn end_session(
     in_ws!(db, ctx, |tx| async {
         json(
             tx.query(
-                "UPDATE sessions SET ended_at = now(), summary = :summary,
+                "UPDATE sessions SET ended_at = CASE WHEN :summary = '' THEN COALESCE(ended_at, now()) ELSE now() END,
+                   summary = CASE WHEN :summary = '' THEN summary ELSE :summary END,
                    cost_usd = COALESCE(CAST(:cost AS numeric), cost_usd)
                  WHERE id = CAST(:id AS uuid)
                  RETURNING CAST(session_json(sessions) AS text)",
@@ -777,7 +863,8 @@ pub async fn home(db: &Db, ctx: Ctx, day: Option<&str>) -> Result<Value> {
                     "WITH d AS (SELECT COALESCE(CAST(:day AS date), {TODAY}) AS day)
                  SELECT CAST(jsonb_build_object(
                    'needsYou', COALESCE((SELECT jsonb_agg(jsonb_build_object('issueId', i.id, 'key', i.key,
-                       'summary', i.summary, 'where', COALESCE(i.needs_where, ''), 'projectId', i.project_id,
+                       'summary', i.summary, 'step', i.needs_step, 'choices', i.needs_choices,
+                       'where', COALESCE(i.needs_where, ''), 'since', iso(waiting_since(i)), 'projectId', i.project_id,
                        'project', p.name) ORDER BY COALESCE(i.needs_where, ''), i.rank)
                      FROM issues i JOIN projects p ON p.id = i.project_id
                      WHERE i.status = 'needs_you' AND p.stage NOT IN {SHELVED}), '[]'),
@@ -785,6 +872,10 @@ pub async fn home(db: &Db, ctx: Ctx, day: Option<&str>) -> Result<Value> {
                        'summary', i.summary, 'projectId', i.project_id, 'project', p.name) ORDER BY i.updated_at)
                      FROM issues i JOIN projects p ON p.id = i.project_id
                      WHERE i.status = 'verify' AND p.stage NOT IN {SHELVED}), '[]'),
+                   'doing', COALESCE((SELECT jsonb_agg(doing_json(i) || jsonb_build_object('project', p.name)
+                       ORDER BY i.updated_at)
+                     FROM issues i JOIN projects p ON p.id = i.project_id
+                     WHERE i.status = 'doing' AND p.stage NOT IN {SHELVED}), '[]'),
                    'projects', COALESCE((SELECT jsonb_agg(project_json(p) || jsonb_build_object(
                        'idle', (d.day - CAST(p.active_at AS date)),
                        'stale', (d.day - CAST(p.active_at AS date)) >= p.idle_days,
@@ -811,6 +902,23 @@ pub async fn home(db: &Db, ctx: Ctx, day: Option<&str>) -> Result<Value> {
         Ok(v)
     })
 }
+
+/// What the standup says about each project.
+const STANDUP_PROJECT: &[&str] = &[
+    "id",
+    "key",
+    "name",
+    "stage",
+    "stageNote",
+    "wakeOn",
+    "activeAt",
+    "idle",
+    "idleDays",
+    "stale",
+    "open",
+    "sessionsToday",
+    "nextMilestone",
+];
 
 /// What the daily standup reads: home, plus a recommendation for each stale
 /// project and each paused project due to wake.
@@ -840,14 +948,23 @@ pub async fn standup(db: &Db, ctx: Ctx, day: Option<&str>) -> Result<Value> {
         }));
     }
     h["recommendations"] = Value::Array(recs);
+    // Briefs and rules come with checkin; here they would grow with every project.
+    for list in ["projects", "waking"] {
+        for p in h[list].as_array_mut().into_iter().flatten() {
+            if let Some(p) = p.as_object_mut() {
+                p.retain(|k, _| STANDUP_PROJECT.contains(&k.as_str()));
+            }
+        }
+    }
     Ok(h)
 }
 
 /// A project's brief for an agent: what it is, stage, rules, places,
-/// milestones, tracks, what needs the human, and the next ready work.
+/// milestones, tracks, where the last session stopped, what needs the human,
+/// what they answered, what is in Doing and the next ready work.
 pub async fn brief(db: &Db, ctx: Ctx, project: Uuid) -> Result<Value> {
     in_ws!(db, ctx, |tx| async {
-        json(
+        let mut v: Value = json(
             tx.query(
                 "SELECT CAST(jsonb_build_object(
                    'project', jsonb_build_object('id', p.id, 'key', p.key, 'name', p.name, 'stage', p.stage,
@@ -857,19 +974,29 @@ pub async fn brief(db: &Db, ctx: Ctx, project: Uuid) -> Result<Value> {
                      FROM milestones m WHERE m.project_id = p.id AND m.state = 'open'), '[]'),
                    'tracks', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name) ORDER BY t.ord)
                      FROM tracks t WHERE t.project_id = p.id AND t.state = 'active'), '[]'),
+                   'lastSession', (SELECT jsonb_build_object('agent', s.agent, 'model', s.model, 'branch', s.branch,
+                       'device', s.device, 'endedAt', iso(s.ended_at), 'summary', left(s.summary, 2000))
+                     FROM sessions s WHERE s.project_id = p.id AND s.ended_at IS NOT NULL AND s.summary <> ''
+                     ORDER BY s.ended_at DESC LIMIT 1),
                    'needsYou', COALESCE((SELECT jsonb_agg(jsonb_build_object('key', i.key, 'summary', i.summary,
-                     'where', i.needs_where)) FROM issues i WHERE i.project_id = p.id AND i.status = 'needs_you'), '[]'),
-                   'doing', COALESCE((SELECT jsonb_agg(jsonb_build_object('key', i.key, 'summary', i.summary) ORDER BY i.rank)
-                     FROM issues i WHERE i.project_id = p.id AND i.status = 'doing'), '[]'),
-                   'next', COALESCE((SELECT jsonb_agg(x) FROM (SELECT jsonb_build_object('key', i.key, 'type', i.type,
-                     'summary', i.summary) AS x FROM issues i WHERE i.project_id = p.id AND i.status = 'ready'
-                     ORDER BY i.rank LIMIT 5) n), '[]')
+                     'step', i.needs_step, 'choices', i.needs_choices, 'where', i.needs_where,
+                     'since', iso(waiting_since(i))) ORDER BY i.rank)
+                     FROM issues i WHERE i.project_id = p.id AND i.status = 'needs_you'), '[]'),
+                   'answered', COALESCE((SELECT jsonb_agg(jsonb_build_object('key', i.key, 'summary', i.summary)
+                     || i.answered ORDER BY i.answered->>'at')
+                     FROM issues i WHERE i.project_id = p.id AND i.answered IS NOT NULL), '[]'),
+                   'doing', COALESCE((SELECT jsonb_agg(doing_json(i) ORDER BY i.updated_at DESC)
+                     FROM issues i WHERE i.project_id = p.id AND i.status = 'doing'), '[]')
                  ) AS text)
                  FROM projects p WHERE p.id = CAST(:id AS uuid)",
                 &[("id", p(project))],
             )
             .await?,
-        )
+        )?;
+        let next = ready(tx, ctx, Some(project), 5, true).await?;
+        v["next"] = next["items"].clone();
+        v["blocked"] = next["blocked"].clone();
+        Ok(v)
     })
 }
 
@@ -988,40 +1115,56 @@ pub async fn resolve_track(
     })
 }
 
-/// Ready work, ranked: today's plan first, then rank. One project or all.
+/// Ready work with nothing in its way, best first: today's plan, then
+/// priority, then rank. `{items, blocked}`, where `blocked` counts the ready
+/// tasks left out because another task must finish first.
 pub async fn whats_next(db: &Db, ctx: Ctx, project: Option<Uuid>, limit: i64) -> Result<Value> {
-    in_ws!(db, ctx, |tx| async {
-        json(
-            tx.query(
-                &format!(
-                    "WITH d AS (SELECT {TODAY} AS day)
-                 SELECT CAST(COALESCE(jsonb_agg(x), '[]') AS text) FROM (
-                   SELECT jsonb_build_object('key', i.key, 'type', i.type, 'summary', i.summary,
-                     'project', p.name, 'track', t.name, 'planned', dp.slot,
-                     'blockedBy', (SELECT jsonb_agg(o.key) FROM issue_links l JOIN issues o ON o.id = l.from_id
-                       WHERE l.to_id = i.id AND l.kind = 'blocks' AND o.status NOT IN ('done', 'dropped'))) AS x
-                   FROM issues i JOIN projects p ON p.id = i.project_id
-                     LEFT JOIN tracks t ON t.id = i.track_id
-                     LEFT JOIN day_plan dp ON dp.issue_id = i.id AND dp.day = (SELECT day FROM d)
-                   WHERE i.status = 'ready' AND p.stage IN ('exploring', 'building', 'shipped')
-                     AND (CAST(:project AS uuid) IS NULL OR i.project_id = CAST(:project AS uuid))
-                   ORDER BY (dp.slot = 'must') DESC NULLS LAST, (dp.slot IS NOT NULL) DESC,
-                     (i.priority IN ('highest', 'high')) DESC, i.rank
-                   LIMIT CAST(:limit AS integer)) n"
-                ),
-                &[
-                    ("me", p(ctx.me)),
-                    ("project", project.map(|u| u.to_string())),
-                    ("limit", p(limit.clamp(1, 50))),
-                ],
-            )
-            .await?,
-        )
-    })
+    in_ws!(db, ctx, |tx| ready(tx, ctx, project, limit, false))
 }
 
-/// Words in key, summary or description, or an exact earlier key; optional
-/// project and statuses.
+/// `whats_next`, optionally on a shelved project too (someone checked in to it).
+async fn ready(
+    tx: &mut dyn Tx,
+    ctx: Ctx,
+    project: Option<Uuid>,
+    limit: i64,
+    shelved: bool,
+) -> Result<Value> {
+    json(
+        tx.query(
+            &format!(
+                "WITH d AS (SELECT {TODAY} AS day),
+                   r AS (SELECT i.*, p.name AS project, EXISTS (SELECT 1 FROM issue_links l JOIN issues o ON o.id = l.from_id
+                       WHERE l.to_id = i.id AND l.kind = 'blocks' AND o.status NOT IN ('done', 'dropped')) AS blocked
+                     FROM issues i JOIN projects p ON p.id = i.project_id
+                     WHERE i.status = 'ready' AND (CAST(:shelved AS boolean) OR p.stage IN ('exploring', 'building', 'shipped'))
+                       AND (CAST(:project AS uuid) IS NULL OR i.project_id = CAST(:project AS uuid)))
+                 SELECT CAST(jsonb_build_object(
+                   'items', COALESCE((SELECT jsonb_agg(x) FROM (
+                     SELECT jsonb_build_object('key', r.key, 'type', r.type, 'summary', r.summary, 'priority', r.priority,
+                       'project', r.project, 'track', t.name, 'planned', dp.slot, 'answered', r.answered) AS x
+                     FROM r LEFT JOIN tracks t ON t.id = r.track_id
+                       LEFT JOIN day_plan dp ON dp.issue_id = r.id AND dp.day = (SELECT day FROM d)
+                     WHERE NOT r.blocked
+                     ORDER BY (dp.slot = 'must') DESC NULLS LAST, (dp.slot IS NOT NULL) DESC,
+                       (r.priority IN ('highest', 'high')) DESC, r.rank
+                     LIMIT CAST(:limit AS integer)) n), '[]'),
+                   'blocked', (SELECT count(*) FROM r WHERE r.blocked)) AS text)"
+            ),
+            &[
+                ("me", p(ctx.me)),
+                ("project", project.map(|u| u.to_string())),
+                ("shelved", p(shelved)),
+                ("limit", p(limit.clamp(1, 50))),
+            ],
+        )
+        .await?,
+    )
+}
+
+/// Words in a task's title, description, notes or work log, or its key (an
+/// earlier one too); optional project and statuses. `{total, items}`: `total`
+/// counts every match, `items` holds the first `limit`.
 pub async fn search(
     db: &Db,
     ctx: Ctx,
@@ -1033,19 +1176,25 @@ pub async fn search(
     in_ws!(db, ctx, |tx| async {
         json(
             tx.query(
-                "SELECT CAST(COALESCE(jsonb_agg(x), '[]') AS text) FROM (
-                   SELECT jsonb_build_object('key', i.key, 'type', i.type, 'summary', i.summary,
-                     'status', i.status, 'project', p.name)
-                     || CASE WHEN i.aliases = '{}' THEN '{}' ELSE jsonb_build_object('aliases', to_jsonb(i.aliases)) END AS x
+                "WITH m AS (
+                   SELECT i.*, p.name AS project,
+                     (upper(i.key) = upper(:text)) AS is_key, (i.aliases @> ARRAY[upper(:text)]) AS was_key
                    FROM issues i JOIN projects p ON p.id = i.project_id
                    WHERE (CAST(:project AS uuid) IS NULL OR i.project_id = CAST(:project AS uuid))
                      AND (jsonb_array_length(CAST(:statuses AS jsonb)) = 0
                        OR i.status IN (SELECT jsonb_array_elements_text(CAST(:statuses AS jsonb))))
                      AND (:text = '' OR upper(i.key) = upper(:text) OR i.aliases @> ARRAY[upper(:text)]
-                       OR NOT EXISTS (SELECT 1 FROM regexp_split_to_table(lower(:text), '\\s+') w
-                         WHERE w <> '' AND position(w IN lower(i.summary || ' ' || i.description)) = 0))
-                   ORDER BY (upper(i.key) = upper(:text)) DESC, (i.aliases @> ARRAY[upper(:text)]) DESC, i.updated_at DESC
-                   LIMIT CAST(:limit AS integer)) n",
+                       OR (SELECT bool_and(position(w IN said) > 0)
+                         FROM (SELECT lower(i.summary || ' ' || i.description || ' ' || COALESCE(
+                             (SELECT string_agg(c.body, ' ') FROM comments c WHERE c.issue_id = i.id), '')) AS said) s,
+                           regexp_split_to_table(lower(:text), '\\s+') w)))
+                 SELECT CAST(jsonb_build_object('total', (SELECT count(*) FROM m), 'items', COALESCE((
+                   SELECT jsonb_agg(x) FROM (
+                     SELECT jsonb_build_object('key', m.key, 'type', m.type, 'summary', m.summary,
+                       'status', m.status, 'project', m.project)
+                       || CASE WHEN m.aliases = '{}' THEN '{}' ELSE jsonb_build_object('aliases', to_jsonb(m.aliases)) END AS x
+                     FROM m ORDER BY is_key DESC, was_key DESC, m.updated_at DESC
+                     LIMIT CAST(:limit AS integer)) n), '[]')) AS text)",
                 &[
                     ("text", p(text.trim())),
                     ("project", project.map(|u| u.to_string())),

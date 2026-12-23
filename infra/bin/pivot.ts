@@ -3,7 +3,7 @@ import { App } from "aws-cdk-lib";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { CertStack } from "../lib/cert-stack";
-import { appConfig, appDomain, stackName } from "../lib/config";
+import { appConfig, appDomain, dbSize, stackName } from "../lib/config";
 import { PivotStack } from "../lib/pivot-stack";
 
 const app = new App();
@@ -38,7 +38,7 @@ if (domainName) {
 }
 new PivotStack(app, name, {
   env,
-  cfg: appConfig(name),
+  cfg: appConfig(name, dbSize()),
   apiCodeDir: lambdaDir("api"),
   workerCodeDir: lambdaDir("worker"),
   opsCodeDir: lambdaDir("ops"),

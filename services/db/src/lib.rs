@@ -22,6 +22,7 @@ pub mod pg;
 pub mod pivot;
 pub mod repo;
 pub mod seed;
+pub mod sessions;
 pub mod sqlsplit;
 
 pub use data_api::DataApi;

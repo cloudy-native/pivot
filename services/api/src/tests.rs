@@ -11,9 +11,11 @@ use lambda_http::aws_lambda_events::apigw::{
 };
 use tower::ServiceExt;
 
+mod handoffs;
 mod history;
 mod live;
 mod oauth;
+mod push;
 mod tenancy;
 
 const URL: &str = "https://pivot.example.com";
@@ -24,6 +26,7 @@ fn app(url: &str) -> Router {
         url: URL.into(),
         import: None,
         live: None,
+        push: None,
         ctx_cache: Default::default(),
     })
 }
@@ -1031,6 +1034,7 @@ async fn jira_connect_and_start_a_dry_run() {
             connect: fake.connector(),
         }),
         live: None,
+        push: None,
         ctx_cache: Default::default(),
     });
 
@@ -1221,6 +1225,7 @@ async fn mcp_session_end_to_end() {
     assert_eq!(s, StatusCode::OK, "{init}");
     assert_eq!(init["result"]["protocolVersion"], "2025-06-18");
     assert_eq!(init["result"]["serverInfo"]["name"], "pivot");
+    assert_eq!(init["result"]["serverInfo"]["version"], crate::VERSION);
     let sid = sid.expect("a session id");
     let (s, _, _) = mcp(
         &c.app,
@@ -1405,8 +1410,8 @@ async fn mcp_session_end_to_end() {
         json!({ "project": "TIDE" }),
     )
     .await;
-    assert!(!next.as_array().unwrap().is_empty());
-    let first = next[0]["key"].as_str().unwrap().to_owned();
+    assert!(!next["items"].as_array().unwrap().is_empty());
+    let first = next["items"][0]["key"].as_str().unwrap().to_owned();
     let (_, plan) = tool(
         &c.app,
         &token,
@@ -1574,7 +1579,10 @@ async fn mcp_hides_shelved_projects_from_the_standup() {
     };
     let (_, tide) = call("search", json!({ "project": "TIDE", "status": ["ready"] })).await;
     let (_, book) = call("search", json!({ "project": "BOOK", "status": ["ready"] })).await;
-    let (t, b) = (keys(&tide)[0].clone(), keys(&book)[0].clone());
+    let (t, b) = (
+        keys(&tide["items"])[0].clone(),
+        keys(&book["items"])[0].clone(),
+    );
     call(
         "plan_day",
         json!({ "items": [{ "task": t }, { "task": b }] }),
@@ -1732,16 +1740,16 @@ async fn mcp_ranks_and_cleans_up() {
     .await;
     let key = made["key"].as_str().unwrap().to_owned();
     let (_, next) = call("whats_next", json!({ "project": "BOOK", "limit": 50 })).await;
-    assert_eq!(keys(&next)[0], key, "{next}");
+    assert_eq!(keys(&next["items"])[0], key, "{next}");
     // Move it below the other ready task, then back above it.
-    let other = keys(&next)[1].clone();
+    let other = keys(&next["items"])[1].clone();
     let (err, r) = call("update", json!({ "task": key, "after": other })).await;
     assert!(!err, "{r}");
     let (_, next) = call("whats_next", json!({ "project": "BOOK", "limit": 50 })).await;
-    assert_eq!(keys(&next)[..2], [other.clone(), key.clone()]);
+    assert_eq!(keys(&next["items"])[..2], [other.clone(), key.clone()]);
     call("update", json!({ "task": key, "before": other })).await;
     let (_, next) = call("whats_next", json!({ "project": "BOOK", "limit": 50 })).await;
-    assert_eq!(keys(&next)[..2], [key.clone(), other.clone()]);
+    assert_eq!(keys(&next["items"])[..2], [key.clone(), other.clone()]);
 
     // Links, places and artifacts can be removed.
     call(

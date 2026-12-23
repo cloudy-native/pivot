@@ -16,8 +16,8 @@ Start every working session here, before touching code.
    - `device`: the machine name (`scutil --get ComputerName` on macOS, `hostname` elsewhere).
    - `model`: the model you are running as.
    - `ephemeral: true` if you are in a cloud sandbox, CI runner or throwaway container.
-2. Call `checkin` with those. It returns the project's brief, rules, places, what needs the human, Doing tasks and
-   the next ready tasks.
+2. Call `checkin` with those. It returns the project's brief, rules, places, what needs the human, what
+   they answered (`answered`), where the last session stopped (`lastSession`), Doing tasks and the next ready tasks.
 3. If no project matches, ask the human which project this repo belongs to (offer the names from `projects`), then
    call `checkin` again with `project` set. If it is a new project, use the pivot-new-project skill.
 
@@ -31,16 +31,22 @@ project rule wins where the two differ.
 
 ## 3. Pick the work
 
-Tell the human in four lines at most:
+First check the PRs of the Doing tasks (`doing[].prs`) with your GitHub access, such as `gh pr view <url> --json state`. Skip
+this if you have none.
 
-- The project and its stage.
-- What needs them in this project (if anything).
-- What is already in Doing.
+Tell the human in five lines at most:
+
+- **Where work stopped**: the last session's summary, or the `next` of the Doing task it left. Always open with this.
+- What needs them in this project (if anything), with the step.
+- What they answered since, and the task it frees.
+- What is in Doing. Say so if a task's PRs have all merged, and propose moving it to Verify; `verify` it only if they agree.
 - The top three ready tasks.
 
 Then ask: **"Pick one of these, continue the Doing task, or something else?"**
 
 - If they pick a task: `get` it, read its Done-when checks, then `start` it.
+  If `start` returns a `warning`, another agent may be on it: tell the human who, and since when, and ask before going on. If
+  it returns `answered`, follow the answer.
 - If they describe new work: `capture` it first (with Done-when checks if they gave any), then `start` it.
 
 ## 4. While working
@@ -48,7 +54,8 @@ Then ask: **"Pick one of these, continue the Doing task, or something else?"**
 - `log` after each meaningful step: `did`, `found`, `next`.
 - `link` every PR, commit, branch or deploy to the task.
 - `artifact` for outputs worth finding again.
-- When a step needs the human (a device, an account, a decision), call `needs_you` with `where`, and tell them.
+- When a step needs the human (a device, an account, a decision), call `needs_you` with `where`, and tell them. Write the
+  step so they can act on it alone. For a decision, give 2 to 4 short `choices`.
 - Ideas that don't belong to this task: `capture` with `kind: "spark"`, and keep going.
 
 End the session with the pivot-wrap-up skill.
