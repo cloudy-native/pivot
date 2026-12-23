@@ -14,7 +14,7 @@ Runs in your own AWS account: see [Deploy to AWS](#deploy-to-aws). Serverless; i
 - **Places**: where a project's work lives (local folder per device, git remote, iCloud/OneDrive folder, S3, live site), each with a description. Agents check in by git remote, then by path.
 - **Artifacts**: outputs worth finding again (builds, docs, videos, sites), tied to a task, milestone and session, with status and expiry.
 - **Sessions** and the **work log**: each agent session, what it did, on which device and branch, and what it cost. **Today**: a must/stretch plan; unfinished items carry over.
-- **History**: what changed, when, and which person or agent did it, with the values before and after. A project or the whole workspace **exports** as JSON or CSV.
+- **History**: a river of agent sessions across all projects, with what waited for you, down to each change: when, which person or agent did it, and the values before and after. A project or the whole workspace **exports** as JSON or CSV.
 
 ## Connect an agent (MCP)
 
