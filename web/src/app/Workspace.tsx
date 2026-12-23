@@ -5,13 +5,13 @@ import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
 import { HELP_LINKS } from "../links";
 import { Avatar, Icon, type IconName, isMac, Kbd, Modal, MOD, ProjBadge } from "./bits";
 import { isRedoKey, isUndoKey } from "./history";
-import { Changes } from "./Changes";
 import { CommandBar } from "./CommandBar";
 import { Home, ProjectShelf } from "./Home";
 import { Import } from "./Import";
 import { IssuePanel } from "./IssuePanel";
 import { ProjectView } from "./ProjectView";
 import { DoneWarning, DropDialog, NewProject, OffScreenWarning, QuickCreate, StageDialog } from "./QuickCreate";
+import { River } from "./River";
 import { Settings } from "./Settings";
 import {
   current,
@@ -194,7 +194,7 @@ export function Workspace(props: WorkspaceProps) {
               <ProjectShelf kind="shelf" />
             </Match>
             <Match when={route().view === "history"}>
-              <Changes />
+              <River />
             </Match>
             <Match when={route().view === "settings"}>
               <Settings />

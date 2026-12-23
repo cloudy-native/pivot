@@ -6,6 +6,7 @@ import type {
   DayPlan,
   ExportPage,
   ExportPart,
+  HistoryPage,
   Issue,
   IssueDetail,
   IssuePatch,
@@ -86,7 +87,13 @@ export interface Repository {
     revoke(id: string): Promise<void>;
   } | null;
   /** What changed and who did it, newest first; null offline, where nothing records it. */
-  history: { list(q: ChangeQuery): Promise<ChangePage> } | null;
+  history: {
+    list(q: ChangeQuery): Promise<ChangePage>;
+    /** The same by session. `looked` is the moment to count from, when a visit has one already. */
+    sessions(q: ChangeQuery & { looked?: string }): Promise<HistoryPage>;
+    /** Remember that the person has History open, or just left it. */
+    seen(): Promise<void>;
+  } | null;
   /** A page of one part of an export (see data/export.ts). */
   exportPart(part: ExportPart, project?: string, after?: string): Promise<ExportPage>;
   /** Add the demo projects (refused unless there are no projects). */

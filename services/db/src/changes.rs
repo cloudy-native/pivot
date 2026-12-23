@@ -180,6 +180,7 @@ pub async fn digest(db: &Db, ctx: Ctx, f: &Filter<'_>, limit: usize) -> Result<V
         changes: SESSION_MAX,
         clip: DIGEST_CLIP,
         only_sessions: true,
+        looked: None,
     };
     let by_session = sessions::list(db, ctx, f, page).await?;
     let mut out = if f.before.is_none() {

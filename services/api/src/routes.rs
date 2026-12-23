@@ -274,6 +274,7 @@ struct ChangesQ {
     before: Option<Uuid>,
     by: Option<String>,
     kind: Option<String>,
+    looked: Option<String>,
     limit: Option<i64>,
 }
 
@@ -313,6 +314,7 @@ async fn history(
         changes: 100,
         clip: 400,
         only_sessions: false,
+        looked: q.looked.as_deref(),
     };
     Ok(Json(sessions::list(&app.db, ctx, &q.filter(), page).await?))
 }

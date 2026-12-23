@@ -193,6 +193,10 @@ returns it a page at a time for the app, and `changes` nests it under `sessions`
 - **Last looked** is when the person last had History open (`POST /api/history/seen`, on opening and leaving it). Coming back
   within 30 minutes is the same visit, so a reload doesn't empty "since you last looked". It isn't a change: nothing is
   recorded and no other tab is told.
+- **The app** draws it as the river (`web/src/app/River.tsx`; the words and lanes are plain functions in
+  `web/src/data/river.ts`). The sentence on top is made from the counts, with no AI, and pressing a count asks the API for that
+  `kind`. The page sends back the moment it began counting from (`looked`), so a long visit doesn't start over when a live
+  update arrives. Project **History** tabs and a task's own history list the entries one by one.
 - **Agent names** are shown without the version that clients send ("claude-code 2.1.357" is "Claude Code"). The table keeps
   what was sent.
 
