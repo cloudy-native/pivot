@@ -17,6 +17,8 @@ flowchart LR
   API -->|import jobs| Q[SQS] --> Importer[Importer Lambda]
   Importer -->|Data API| DB
   Importer -->|GET only| Jira
+  API -->|reads pull requests| GitHub
+  GitHub -->|webhooks| CF
   API --> Live[(DynamoDB: live updates)]
   Importer --> Live
   Browser <-->|WebSocket| WS[WebSocket API]
@@ -62,7 +64,8 @@ start from 0 ACU, because any other minimum turns pausing off.
 The app is one page, so CloudFront answers any path without a file extension with `index.html`, and the app reads the
 path (`web/src/app/store.ts`, *Addresses*). `/t/KEY` opens a task on its project's Tasks tab; `/p/KEY`, `/p/KEY/board`,
 `/p/KEY/history` and `/p/KEY/project` open a project's tabs; `/history`, `/ideas`, `/shelf`, `/settings`, `/import` and
-`/security` the other screens. Keys match in any case, and a task's old Jira key still finds it. A bare `/` opens the
+`/security` the other screens. `/github/registered` and `/github/installed`, where [GitHub](#github) sends people back, open
+Settings. Keys match in any case, and a task's old Jira key still finds it. A bare `/` opens the
 screen last shown on this device.
 
 Moving to another screen or opening a task adds a browser history entry, which also holds the exact screen, so Back
@@ -114,7 +117,8 @@ the app and every agent get the same answer.
   their session. `takeOver: true` replaces a live claim, for when the human says so; the work log records whom it was taken
   from. Leaving Doing by any path drops the claim (a trigger), and a person moving a task in the app claims nothing.
 
-Pivot doesn't ask GitHub whether a PR was merged. The agent checks with its own access and proposes Verify.
+With [GitHub](#github) connected, `checkin` and `standup` say how each linked PR stands, and a merge moves the task to Verify.
+Without it, the agent checks with its own access and proposes Verify.
 
 ## Sign-in and tokens
 
@@ -124,6 +128,7 @@ Pivot doesn't ask GitHub whether a PR was merged. The agent checks with its own 
 | An agent with a token | `pvt_…`, made in Settings | the API Lambda | `/mcp` |
 | An app that signs in, such as claude.ai | `pvto_…`, from OAuth | the API Lambda | `/mcp` |
 | A tab opening the WebSocket | one-time ticket | the connect Lambda | live updates |
+| GitHub, with news | a signature made with the webhook secret | the API Lambda | `/hooks/github` |
 
 Pivot is its own OAuth 2.1 server for `/mcp` (`services/api/src/oauth.rs`), because Cognito has no dynamic client
 registration and claude.ai needs it. People still sign in with Cognito.
@@ -216,6 +221,58 @@ They are standard Web Push: free, with no app, email or chat account to set up.
 Rejected: email, where every new account would have to be verified before it could get one, and Slack, which needs an app
 installed per workspace.
 
+## GitHub
+
+Tasks show how their pull requests stand: draft, open, merged or closed, and whether checks pass. It is read-only and it isn't
+issue sync: GitHub issues, boards and labels stay on GitHub. The client is `services/github`, the routes and timing are in
+`services/api/src/github.rs`, and what it means for tasks is in `services/db/src/github.rs` (`0018_github.sql`).
+
+```mermaid
+sequenceDiagram
+  participant G as GitHub
+  participant A as API Lambda
+  participant D as DynamoDB
+  participant T as Open tab
+  participant P as Aurora
+  G->>A: POST /hooks/github/{id}, signed
+  A->>D: mark: there is news
+  A-->>T: { github: true }, over the WebSocket
+  T->>A: POST /api/github/refresh
+  A->>D: take the mark (one tab gets it)
+  A->>G: read pull requests and checks
+  A->>P: save, link, move to Verify
+  A-->>T: { v }, as for any change
+```
+
+- **Each workspace has its own GitHub App**, private to its owner. Settings posts a filled-in form to GitHub (an app
+  manifest) with a one-time state tied to the workspace, and GitHub sends back a code that the API trades for the app's keys. The app may
+  read pull requests, checks and repository names, and has no write permission.
+- **The keys** are sealed with the workspace id, like the Jira token. To read, the API signs a token with the private key and trades it
+  for one that lasts an hour, which it doesn't keep.
+- **The client can send six kinds of request** (`guard.rs`), all to `api.github.com`, with no redirects. Four read. The other two, `POST`s without a body, trade the setup
+  code and get the hour-long token.
+- **When it reads**: the app opens, an agent calls `checkin` or `standup`, or a webhook said there is news. At most once a
+  minute without news. An agent waits 3 seconds at most and then gets what was known. There is no timer.
+- **Webhooks never touch Aurora.** GitHub gives up after 10 seconds and doesn't send again, and Aurora may need 15 to wake. So a webhook
+  leaves a mark in the live-updates table and tells open tabs. With none open, the mark waits for whoever comes next. The
+  table can be lost: each read writes the webhook's secret there again.
+- **What it reads**: the 50 pull requests that changed last in each repository that is a Git place of a live project, linked ones
+  still open besides, and the checks of the open ones it keeps. It keeps those on a task and those that wait for you.
+- **Links by key.** A task's key in a pull request's title or branch links it, if the task's project has that repository. The
+  description isn't searched, since those mention other tasks. A link you remove stays removed (`github_links`).
+- **Moving to Verify** takes a merge after GitHub was connected and after the task was made, on a task in Ready or Doing, with no other linked pull request
+  open. Each merge counts once, so a task you take back to Doing stays there. History says GitHub did it. Done-when checks
+  are left alone.
+- **What waits for you** is an open pull request, not a draft, that asks for your review, is assigned to you, or was opened
+  in your name (as agents do) with nobody else asked.
+- **Strangers get no say.** Anyone can open a pull request from a fork, so those never link themselves, and their webhooks are
+  dropped. Agents never get a pull request's title, because it could carry instructions.
+- **The copy isn't history.** `github_prs` can be read again at any time, so its changes leave no entries. Links and moves do,
+  except in the first read, which fills in the past.
+
+Rejected: a personal token (it can't read checks when fine-grained, and can write when it isn't), polling on a timer, and one
+shared app, which would put every deployment behind one key.
+
 ## History
 
 Every change leaves an entry in the `changes` table: what it was, when, who did it, and the values before and after. The app's
@@ -224,13 +281,13 @@ Every change leaves an entry in the `changes` table: what it was, when, who did 
 - **Triggers write it** (`0013_changes.sql`), in the transaction that makes the change. A write path can't forget it, and a
   change that is rolled back leaves nothing. A new table people or agents write to needs a trigger there.
 - **Who** comes from the transaction. `Db::begin_as` takes the caller and sets the member, the token and the MCP session for the
-  triggers to read. `begin_ws`, for work nobody asked for, records "system".
+  triggers to read. `begin_ws`, for work nobody asked for, records "system", and `begin_github` records "github".
 - **Append only.** The request role may add and read entries, not edit or delete them.
 - **It outlives what it describes.** An entry holds names, not only ids, and no foreign key to the project or task. Deleting a
   task leaves its history, text included, until the workspace itself goes.
 - **One entry for one act.** Deleting a project is one entry, not one per task in it. A Jira import is one entry
   (`Db::begin_bulk` turns the triggers off, and `changes::imported` adds the line). Demo projects leave none when they are added.
-- **Not recorded**: reordering, Today, your own preferences, the Jira connection, and reading.
+- **Not recorded**: reordering, Today, your own preferences, the Jira and GitHub connections, how pull requests stand, and reading.
 
 `changes` over MCP returns the net effect on each task rather than every step, so "what changed since Monday" fits in an
 agent's context. "Monday" and "3d" are read in SQL (`history_time`), in the member's time zone.
@@ -263,7 +320,7 @@ returns it a page at a time for the app, and `changes` nests it under `sessions`
 
 `GET /api/export` returns one part (tasks, notes, history and so on) a page at a time, because a Lambda reply is capped. The
 browser puts the pages together as JSON or CSV (`web/src/data/export.ts`) and nothing is stored on the way. The parts are a fixed
-list with no tokens or Jira credentials in it. Changes made while an export runs may or may not be in it. There is no MCP
+list with no tokens, Jira credentials or GitHub keys in it. Changes made while an export runs may or may not be in it. There is no MCP
 tool for it: a whole project would flood an agent's context.
 
 This is separate from the nightly backup, which holds every workspace and is for restoring.

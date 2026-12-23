@@ -85,6 +85,10 @@ async fn fill(db: &Db, ctx: repo::Ctx) {
         "INSERT INTO jira_connections (site, email, secret, created_by) SELECT 's', 'e', 'x', id FROM members LIMIT 1",
         "INSERT INTO import_jobs (site, projects, dry_run, created_by) SELECT 's', '{DIN}', true, id FROM members LIMIT 1",
         "INSERT INTO api_tokens (member_id, name, token_hash) SELECT id, 't', CAST(gen_random_uuid() AS text) FROM members LIMIT 1",
+        "INSERT INTO github_connections (app_id, slug, owner, login, secret, hook, created_by)
+           SELECT 1, 's', 'o', 'o', 'x', gen_random_uuid(), id FROM members LIMIT 1",
+        "INSERT INTO github_prs (ref, url, state) VALUES ('o/r/pull/1', 'https://github.com/o/r/pull/1', 'open')",
+        "INSERT INTO github_links (issue_id, ref) SELECT id, 'o/r/pull/1' FROM issues LIMIT 1",
         "INSERT INTO issue_trash (issue_id, project_id, data) SELECT gen_random_uuid(), id, '{}' FROM projects LIMIT 1",
     ] {
         tx.exec(sql, &[]).await.unwrap();
@@ -301,7 +305,9 @@ fn owner_access_is_listed() {
         .parent()
         .unwrap();
     let mut found = Vec::new();
-    for krate in ["api", "db", "importer", "jira", "live", "ops", "worker"] {
+    for krate in [
+        "api", "db", "github", "importer", "jira", "live", "ops", "push", "worker",
+    ] {
         for f in std::fs::read_dir(root.join(krate).join("src")).unwrap() {
             let path = f.unwrap().path();
             // api/src/tests/

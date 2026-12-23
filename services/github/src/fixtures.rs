@@ -1,0 +1,115 @@
+//! A stand-in for GitHub with one app, installed on one account.
+
+use crate::{Reply, Request, Result, Transport};
+use aws_lc_rs::{encoding::AsDer, hmac, rsa::KeySize, signature::RsaKeyPair};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+
+/// A private key as GitHub hands it out, made on first use.
+pub fn pem() -> &'static str {
+    static PEM: OnceLock<String> = OnceLock::new();
+    PEM.get_or_init(|| {
+        let pair = RsaKeyPair::generate(KeySize::Rsa2048).unwrap();
+        let der: aws_lc_rs::encoding::Pkcs8V1Der = pair.as_der().unwrap();
+        format!(
+            "-----BEGIN KEY-----\n{}\n-----END KEY-----\n",
+            STANDARD.encode(der.as_ref())
+        )
+    })
+}
+
+/// `X-Hub-Signature-256` for a body.
+pub fn sign(secret: &str, body: &[u8]) -> String {
+    let tag = hmac::sign(&hmac::Key::new(hmac::HMAC_SHA256, secret.as_bytes()), body);
+    let hex: String = tag.as_ref().iter().map(|b| format!("{b:02x}")).collect();
+    format!("sha256={hex}")
+}
+
+/// An open pull request of `me/app`, by someone called "me".
+pub fn pull(number: u64, title: &str, branch: &str) -> Value {
+    json!({
+        "number": number, "html_url": format!("https://github.com/me/app/pull/{number}"), "title": title,
+        "state": "open", "draft": false, "merged_at": null, "updated_at": "2026-12-23T10:00:00Z",
+        "user": { "login": "me" }, "assignees": [], "requested_reviewers": [],
+        "head": { "ref": branch, "sha": format!("sha{number}"), "repo": { "id": 1 } },
+        "base": { "ref": "main", "sha": "base", "repo": { "id": 1 } },
+    })
+}
+
+#[derive(Default)]
+pub struct Fake {
+    /// Pull requests by number, all in `me/app`.
+    pub pulls: Mutex<HashMap<u64, Value>>,
+    /// Conclusion of the one check on each commit; "" while it runs.
+    pub checks: Mutex<HashMap<String, String>>,
+    pub installed: Mutex<bool>,
+    /// The app was deleted on GitHub.
+    pub deleted: Mutex<bool>,
+    pub log: Mutex<Vec<String>>,
+}
+
+impl Fake {
+    /// Requests since the last call.
+    pub fn take(&self) -> Vec<String> {
+        std::mem::take(&mut self.log.lock().unwrap())
+    }
+
+    fn answer(&self, req: &Request, bearer: Option<&str>) -> Option<Value> {
+        let parts: Vec<&str> = req.path().trim_start_matches('/').split('/').collect();
+        let signed_in = bearer == Some("installation-token");
+        match parts.as_slice() {
+            ["app-manifests", "good-code", "conversions"] => Some(json!({
+                "id": 7, "slug": "pivot-test", "name": "Pivot test", "html_url": "https://github.com/apps/pivot-test",
+                "owner": { "login": "me" }, "pem": pem(), "webhook_secret": "hook-secret",
+            })),
+            ["app", "installations"] => Some(if *self.installed.lock().unwrap() {
+                json!([{ "id": 9, "suspended_at": null }])
+            } else {
+                json!([])
+            }),
+            ["app", "installations", "9", "access_tokens"] => {
+                Some(json!({ "token": "installation-token" }))
+            }
+            ["repos", "me", "app", "pulls"] if signed_in => {
+                Some(self.pulls.lock().unwrap().values().cloned().collect())
+            }
+            ["repos", "me", "app", "pulls", n] if signed_in => {
+                self.pulls.lock().unwrap().get(&n.parse().ok()?).cloned()
+            }
+            ["repos", "me", "app", "commits", sha, "check-runs"] if signed_in => {
+                let checks = self.checks.lock().unwrap();
+                let runs: Vec<Value> = checks
+                    .get(*sha)
+                    .map(|c| match c.as_str() {
+                        "" => json!({ "status": "in_progress", "conclusion": null }),
+                        c => json!({ "status": "completed", "conclusion": c }),
+                    })
+                    .into_iter()
+                    .collect();
+                Some(json!({ "total_count": runs.len(), "check_runs": runs }))
+            }
+            _ => None,
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl Transport for Fake {
+    async fn send(&self, req: &Request, bearer: Option<&str>) -> Result<Reply> {
+        self.log.lock().unwrap().push(req.path().to_owned());
+        let reply = |status, body: String| Reply {
+            status,
+            limited: false,
+            body,
+        };
+        if *self.deleted.lock().unwrap() {
+            return Ok(reply(401, "{}".into()));
+        }
+        Ok(match self.answer(req, bearer) {
+            Some(v) => reply(200, v.to_string()),
+            None => reply(404, "{}".into()),
+        })
+    }
+}

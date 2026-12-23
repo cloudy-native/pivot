@@ -65,6 +65,8 @@ pub async fn announce(State(app): State<App>, req: Request, next: Next) -> Respo
     // None of these is a change anyone else would see.
     let quiet = [
         "/api/live",
+        // Says so itself, if GitHub had anything new.
+        "/api/github/refresh",
         "/api/history/seen",
         "/api/push",
         "/api/push/test",

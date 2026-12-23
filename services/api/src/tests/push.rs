@@ -40,6 +40,7 @@ fn with_push(sent: Arc<Sent>) -> Router {
             Arc::new(importer::StaticKeys(Arc::new(sealer))),
             sent,
         )),
+        github: None,
         ctx_cache: Default::default(),
     })
 }

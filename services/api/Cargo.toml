@@ -6,6 +6,7 @@ publish.workspace = true
 
 [dependencies]
 db.workspace = true
+github.workspace = true
 importer.workspace = true
 jira.workspace = true
 live.workspace = true
@@ -24,6 +25,7 @@ uuid.workspace = true
 
 [dev-dependencies]
 async-trait.workspace = true
+github = { workspace = true, features = ["fixtures"] }
 importer = { workspace = true, features = ["fixtures"] }
 live = { workspace = true, features = ["fixtures"] }
 db = { workspace = true, features = ["pg"] }

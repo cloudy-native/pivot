@@ -231,6 +231,38 @@ export interface Ref {
   title: string;
   sessionId: string | null;
   createdAt: string;
+  /** A pull request on a connected GitHub. */
+  pr?: PrStatus;
+}
+
+export type Checks = "none" | "running" | "passed" | "failed";
+export interface PrStatus {
+  state: "draft" | "open" | "merged" | "closed";
+  checks: Checks;
+}
+
+/** An open pull request that waits for you, to review or to merge. */
+export interface Review {
+  url: string;
+  title: string;
+  checks: Checks;
+  projectId: string | null;
+  /** Keys of the tasks it is on. */
+  tasks: string[];
+}
+
+/** The workspace's GitHub connection, for Settings. */
+export interface GitHubConnection {
+  /** The app's name in its GitHub address. */
+  slug: string;
+  owner: string;
+  login: string;
+  installed: boolean;
+  error: string | null;
+  readAt: string | null;
+  connectedAt: string;
+  /** How many repositories your projects have on GitHub. */
+  repos: number;
 }
 
 export interface Session {
@@ -315,6 +347,8 @@ export interface Snapshot {
   places: Place[];
   artifacts: Artifact[];
   issues: Issue[];
+  /** Absent offline. */
+  reviews?: Review[];
   /** How many changes this includes (live updates); absent offline. */
   version?: number | null;
 }
@@ -336,8 +370,8 @@ export interface Change {
   id: string;
   at: string;
   memberId: string | null;
-  /** app: a person here. agent: over MCP. import: a Jira import. system: Pivot itself. */
-  via: "app" | "agent" | "import" | "system";
+  /** app: a person here. agent: over MCP. import: a Jira import. system: Pivot itself. github: a merge there. */
+  via: "app" | "agent" | "import" | "system" | "github";
   agent: string;
   sessionId: string | null;
   kind: "project" | "task" | "track" | "milestone" | "place" | "artifact" | "note" | "log" | "link" | "block" | "token" | "import";
@@ -379,7 +413,7 @@ export interface ChangePage {
 /** A session, or a run of changes made outside one: yours in the app, an import's. */
 export interface HistoryItem {
   id: string;
-  type: "session" | "human" | "agent" | "import" | "system";
+  type: "session" | "human" | "agent" | "import" | "system" | "github";
   projectId: string | null;
   memberId: string | null;
   agent: string;

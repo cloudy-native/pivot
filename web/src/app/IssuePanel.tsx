@@ -1,10 +1,10 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
 import type { DoneCheck, Issue, IssuePatch } from "../data/types";
-import { webUrl } from "../data/rules";
+import { prName, webUrl } from "../data/rules";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
 import { TaskHistory } from "./Changes";
 import { Step } from "./Step";
-import { Avatar, Icon, relTime, StatusPill, TypeIcon } from "./bits";
+import { Avatar, Icon, PrPill, relTime, StatusPill, TypeIcon } from "./bits";
 import {
   addComment,
   addRef,
@@ -383,8 +383,9 @@ function Links(props: { issue: Issue }) {
             <li>
               <span class="kind">{r.kind}</span>
               <a href={r.url} target="_blank" rel="noopener noreferrer" class="ellipsis">
-                {r.title || r.url}
+                {r.title || prName(r.url) || r.url}
               </a>
+              <Show when={r.pr}>{(pr) => <PrPill pr={pr()} />}</Show>
               <button class="link muted" aria-label={`Remove link ${r.title || r.url}`} title="Remove link" onClick={() => removeRef(props.issue.id, { ...r })}>
                 ×
               </button>

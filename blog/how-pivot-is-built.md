@@ -36,7 +36,7 @@ I'd rather remove a risk than write a policy about it. These are the choices tha
 AWS's Data API, which needs both an AWS permission and the database secret. Storage is encrypted.
 
 **Requests are checked before the code runs.** API Gateway verifies the Cognito sign-in on every app request. Only a
-health check is public. The MCP address takes access tokens instead, and the program checks those itself, first thing, on every
+health check is public. The MCP address takes access tokens instead, and GitHub signs its messages. The program checks those itself, first thing, on every
 request.
 
 **Agents get their own tokens.** A token is random and shown once, and only its SHA-256 hash is stored. Apps such as claude.ai
@@ -55,6 +55,11 @@ tidy away its own tracks. The record stays when a task is deleted, along with th
 **The Jira import can only read.** Its HTTP client can send one kind of request, a `GET`, to a short list of addresses on
 `atlassian.net`. It follows no redirects. [A test](../services/jira/tests/read_only.rs) fails if anyone adds another verb. Your Jira token is encrypted
 with AES-256-GCM before it's stored, and the key is kept outside the database.
+
+**GitHub is read-only too.** If you connect it, GitHub makes an app that belongs to you alone and may only read pull requests, checks and
+repository names. Pivot's client can send six kinds of request, all to `api.github.com`: four read, and two are for signing in. The app's keys are encrypted like the
+Jira token. GitHub's own messages to Pivot count only if they are signed with your app's secret, and they carry nothing into the
+database: they only say that it's time to look. Pull request titles are never shown to your agents, because a stranger could write one.
 
 **Notifications are sealed.** If you ask to hear when an agent needs you, the message goes through your browser maker's push
 service. It is encrypted for that one browser first, so the service can't read it. The part of Pivot that sends it refuses every
@@ -77,7 +82,7 @@ written badly. There are four layers.
    that holds your data. If a query forgets to filter, it still sees only that workspace. If no workspace is set, it sees nothing.
 3. **Links can't cross.** The foreign keys between projects, tasks, comments and the rest include the workspace. A task
    can't point at another workspace's project, even by accident.
-4. **Secrets are tied to their workspace.** A stored Jira token copied into another workspace won't decrypt.
+4. **Secrets are tied to their workspace.** A stored Jira token or GitHub key copied into another workspace won't decrypt.
 
 [Tests](../services/api/src/tests/tenancy.rs) set one workspace against another. The attacker tries every app route that takes
 an id, and every MCP tool, with the other's ids. Nothing may come back and nothing may change. They run against a real

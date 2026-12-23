@@ -1,0 +1,28 @@
+[package]
+name = "github"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+# Read-only GitHub client: signs in as the workspace's own GitHub App and
+# reads pull requests and checks. Its transport can send only the requests
+# listed in src/guard.rs (tests/read_only.rs holds it to that).
+
+[dependencies]
+async-trait.workspace = true
+aws-lc-rs = "1"
+base64 = "0.22"
+futures-util.workspace = true
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[features]
+# A stand-in for GitHub, for tests.
+fixtures = []
+
+[dev-dependencies]
+github = { path = ".", features = ["fixtures"] }
+tokio = { version = "1", features = ["macros", "rt"] }
