@@ -162,7 +162,7 @@ export function Workspace(props: WorkspaceProps) {
             )}
           </For>
           <div class="navsep" />
-          <NavLink icon="import" label="Import from Jira" hint="g j" on={route().view === "import"} onClick={() => go({ view: "import" })} />
+          <NavLink icon="import" label="Import" hint="g j" on={route().view === "import"} onClick={() => go({ view: "import" })} />
           <NavLink icon="settings" label="Settings" hint="g ," on={route().view === "settings"} onClick={() => go({ view: "settings" })} />
           <AccountMenu email={props.email} onSignOut={props.onSignOut} security={!!props.security} />
         </nav>
@@ -307,7 +307,7 @@ const TITLES: Record<string, string> = {
   history: "History",
   cost: "History",
   settings: "Settings",
-  import: "Import from Jira",
+  import: "Import",
   security: "Security",
 };
 
@@ -408,7 +408,7 @@ const SHORTCUTS: [string, string][] = [
   ["g i", "Ideas"],
   ["g s", "Shelf"],
   ["g y", "History: what changed and who did it"],
-  ["g j", "Import from Jira (read-only)"],
+  ["g j", "Import from Jira, GitHub or Linear"],
   ["g ,", "Settings and agent tokens"],
   [`${MOD} Z`, "Undo"],
   [isMac ? "⇧⌘ Z" : "Ctrl ⇧ Z / Ctrl Y", "Redo"],

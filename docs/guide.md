@@ -249,3 +249,12 @@ Pivot only reads from Jira. Connect with a site, email and API token, choose pro
 nothing), then import. Epics become projects; stories with children become tracks. Importing again updates what earlier
 imports brought in, or starts fresh if you ask. Tasks keep their Jira keys unless you tick *Give tasks their project's
 key*; the old key still finds the task.
+
+## Import from GitHub or Linear
+
+**Import → GitHub** turns a repository's issues into tasks in a project of their own; **Import → Linear** does it for a team. Title,
+text, labels, state and Linear's priority come along, and each task links back. Tick *Closed issues too* for the finished ones.
+Import again to add new issues: tasks you already have stay as you left them.
+
+Issues opened by people outside the GitHub repository land in **Later**, so no agent works on a stranger's words before you've read
+them. Pivot only reads from GitHub and Linear, and doesn't store the token.

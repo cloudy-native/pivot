@@ -188,7 +188,8 @@ first, so that traffic without an account never reaches the database and one wor
   notes and log entries a task, 50 links a task, 20 places, 200 artifacts, 100 tracks and milestones a project, 3 agent
   connections. The refusal is SQLSTATE 53400, which the API returns as 403 with a message that says what to do.
 - **A Free stack** (`PIVOT_PLAN=free`) also counts each token's agent calls in the DynamoDB table, before any query: 60 a
-  minute and 2,000 a day, then 429 with `Retry-After`. It leaves out the Jira import and GitHub, allows 3 notification
+  minute and 2,000 a day, then 429 with `Retry-After`. It leaves out the Jira import and GitHub (the one-time
+  import of GitHub or Linear issues stays, and stops at the 300-task quota), allows 3 notification
   devices, holds the API Lambda to 20 at once, and keeps nightly exports 35 days.
 
 ## Live updates
@@ -398,6 +399,20 @@ This is separate from the nightly backup, which holds every workspace and is for
 
 The API puts a job on a queue. The importer reads Jira page by page, saves its place with each page, and queues itself again
 before it runs out of time. It can only send `GET`. The README has [the rules and the mapping](../README.md#import-from-jira-read-only).
+
+## GitHub and Linear import
+
+This is a one-time copy, so it has no job, queue or stored token. The browser asks `POST /api/import/issues` for a page (100 issues),
+then for the next until there is none, and sends the token each time. If the tab closes, what came in stays, and importing again
+goes on from there.
+
+- **No duplicates.** A task's id is derived from the workspace, the tracker and the issue's id there. `db::tracked` adds only ids
+  that aren't here, so it never changes a task that is.
+- **Read-only.** The `trackers` crate can send four requests, all reads. Linear's API is GraphQL, where a read is a `POST`, so the two
+  queries are constants and what varies goes in their variables ([the test](../services/trackers/tests/read_only.rs)).
+- **Strangers' issues wait.** Anyone can open an issue in a public repository, and agents work on what is Ready. An open issue by
+  someone who isn't an owner, member or collaborator lands in Later until you move it.
+- **History** gets one entry per page ("100 issues from GitHub (me/app)"), in the same transaction as the tasks.
 
 ## Logo and icons
 

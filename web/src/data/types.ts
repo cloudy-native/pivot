@@ -207,7 +207,7 @@ export interface Issue {
   createdAt: string;
   updatedAt: string;
   /** Where an imported issue came from (read-only reference). */
-  external?: { source: "jira"; key: string; url: string; attachments: number };
+  external?: { source: "jira" | "github" | "linear"; key: string; url: string; attachments: number };
   /** Earlier keys (a re-keyed import's Jira key); they still find the task. */
   aliases?: string[];
 }

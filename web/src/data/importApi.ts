@@ -119,6 +119,58 @@ export interface ImportApi {
   resume(id: string): Promise<ImportJob>;
 }
 
+/** Where issues can come from besides Jira. Read-only there too, and one-time: see services/api/src/trackers.rs. */
+export type Tracker = "github" | "linear";
+
+export interface LinearTeam {
+  id: string;
+  key: string;
+  name: string;
+}
+
+export interface IssuePage {
+  /** The project the issues are in; null when there were none. */
+  project: { id: string; key: string; name: string } | null;
+  found: number;
+  /** Of those, the ones that weren't here yet. */
+  added: number;
+  next: string | null;
+}
+
+export interface IssueSource {
+  tracker: Tracker;
+  /** Sent with each request, kept nowhere. */
+  token: string;
+  /** "owner/name", or a Linear team's id. */
+  from: string;
+  closed: boolean;
+}
+
+export interface TrackerApi {
+  teams(token: string): Promise<LinearTeam[]>;
+  page(source: IssueSource, after: string | null): Promise<IssuePage>;
+}
+
+export const createTrackerApi = (call: ApiCall): TrackerApi => ({
+  teams: (token) => call("POST", "/import/linear/teams", { token }),
+  page: (source, after) => call("POST", "/import/issues", { ...source, after }),
+});
+
+/** Every page in turn, telling `progress` the totals so far. */
+export async function importIssues(api: Pick<TrackerApi, "page">, source: IssueSource, progress: (p: IssuePage) => void): Promise<IssuePage> {
+  const total: IssuePage = { project: null, found: 0, added: 0, next: null };
+  do {
+    const p = await api.page(source, total.next);
+    if (p.next && p.next === total.next) throw new Error("The same page came twice. Try again.");
+    total.project = p.project ?? total.project;
+    total.found += p.found;
+    total.added += p.added;
+    total.next = p.next;
+    progress({ ...total });
+  } while (total.next);
+  return total;
+}
+
 export function createImportApi(call: ApiCall): ImportApi {
   const base = "/import/jira";
   return {

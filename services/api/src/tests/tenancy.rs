@@ -81,6 +81,7 @@ async fn attack() -> Option<Attack> {
             keys,
             live: ::live::fixtures::live().0,
         }),
+        trackers: None,
         ctx_cache: Default::default(),
         free: false,
     });

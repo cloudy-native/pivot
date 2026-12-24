@@ -48,7 +48,7 @@ export function GetStarted() {
           </button>{" "}
           or{" "}
           <button class="link" onClick={() => go({ view: "import" })}>
-            import from Jira
+            import from Jira, GitHub or Linear
           </button>
           .
         </>

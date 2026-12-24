@@ -11,14 +11,49 @@ import type {
   RekeyProject,
 } from "../data/importApi";
 import { STATUS_LABEL, type Status } from "../data/types";
+import { TrackerImport } from "./TrackerImport";
 import { go, load, openProject, toast } from "./store";
+
+type From = "jira" | "github" | "linear";
+const FROM: [From, string][] = [
+  ["jira", "Jira"],
+  ["github", "GitHub"],
+  ["linear", "Linear"],
+];
+
+/** Where to import from, then that import. */
+export function Import() {
+  const [from, setFrom] = createSignal<From>("jira");
+  return (
+    <div class="settings import">
+      <nav class="seg" aria-label="Import from">
+        <For each={FROM}>
+          {([id, name]) => (
+            <button class={{ on: from() === id }} aria-pressed={from() === id ? "true" : "false"} onClick={() => setFrom(id)}>
+              {name}
+            </button>
+          )}
+        </For>
+      </nav>
+      <Show when={from() === "jira"}>
+        <JiraImport />
+      </Show>
+      <Show when={from() === "github"}>
+        <TrackerImport tracker="github" />
+      </Show>
+      <Show when={from() === "linear"}>
+        <TrackerImport tracker="linear" />
+      </Show>
+    </div>
+  );
+}
 
 /**
  * Import from Jira Cloud: connect, choose projects, preview (dry run), then
  * import. Pivot only reads from Jira; the promise is enforced in the server's
  * Jira client (GET-only, allowlisted read endpoints) and stated up front.
  */
-export function Import() {
+function JiraImport() {
   const api = importApi();
   const [conn, setConn] = createSignal<JiraConnection | null>(null);
   const [ready, setReady] = createSignal(false);
@@ -154,7 +189,7 @@ export function Import() {
   const running = () => job()?.status === "queued" || job()?.status === "running";
 
   return (
-    <div class="settings import">
+    <>
       <section class="promise">
         <h2>Read-only, always</h2>
         <p>
@@ -422,7 +457,7 @@ export function Import() {
           </section>
         </Show>
       </Show>
-    </div>
+    </>
   );
 }
 

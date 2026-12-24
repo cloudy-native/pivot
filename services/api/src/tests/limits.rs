@@ -11,6 +11,7 @@ fn free_app(url: &str) -> Router {
         live: Some(live),
         push: None,
         github: None,
+        trackers: None,
         ctx_cache: Default::default(),
         free: true,
     })

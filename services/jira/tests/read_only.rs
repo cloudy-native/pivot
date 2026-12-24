@@ -4,8 +4,10 @@
 //! - only `jira/src/http.rs` may use an HTTP client crate, and only `jira`
 //!   may depend on one. The exceptions are `push` (notifications), whose
 //!   transport posts to browsers' push services and refuses every other host,
-//!   and `github` (pull request status), whose transport can only reach
-//!   api.github.com (github/tests/read_only.rs). They know nothing of Jira,
+//!   `github` (pull request status), whose transport can only reach
+//!   api.github.com (github/tests/read_only.rs), and `trackers` (issues to
+//!   import), whose transport can only read from GitHub and Linear
+//!   (trackers/tests/read_only.rs). They know nothing of Jira,
 //!   and neither Jira crate can use them;
 //! - that file calls the client exactly once, with `.get(`, never another verb
 //!   or a custom method, and does not follow redirects;
@@ -72,6 +74,7 @@ fn only_the_jira_transport_uses_an_http_client() {
         if *f == transport
             || *f == root.join("push/src/http.rs")
             || *f == root.join("github/src/http.rs")
+            || *f == root.join("trackers/src/http.rs")
             || f.ends_with("jira/tests/read_only.rs")
         {
             continue;
@@ -92,7 +95,7 @@ fn only_the_jira_crate_depends_on_an_http_client() {
     let root = services();
     for e in fs::read_dir(&root).unwrap().flatten() {
         let toml = e.path().join("Cargo.toml");
-        let allowed = ["jira", "push", "github"]
+        let allowed = ["jira", "push", "github", "trackers"]
             .iter()
             .any(|c| e.file_name() == *c);
         if !toml.exists() || allowed {
@@ -139,14 +142,16 @@ fn notifications_cannot_reach_jira() {
 }
 
 #[test]
-fn github_cannot_reach_jira() {
+fn github_and_linear_cannot_reach_jira() {
     let root = services();
-    let src = squash(&fs::read_to_string(root.join("github/src/http.rs")).unwrap());
-    assert!(!src.contains("atlassian"));
     let toml = |c: &str| fs::read_to_string(root.join(c).join("Cargo.toml")).unwrap();
-    assert!(!toml("github").contains("\njira"));
-    for c in ["jira", "importer"] {
-        assert!(!toml(c).contains("\ngithub"), "{c}");
+    for other in ["github", "trackers"] {
+        let http = root.join(other).join("src/http.rs");
+        assert!(!squash(&fs::read_to_string(http).unwrap()).contains("atlassian"));
+        assert!(!toml(other).contains("\njira"));
+        for c in ["jira", "importer"] {
+            assert!(!toml(c).contains(&format!("\n{other}")), "{c}");
+        }
     }
 }
 

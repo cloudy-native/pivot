@@ -26,6 +26,7 @@ mod mcp;
 mod oauth;
 mod push;
 mod routes;
+mod trackers;
 
 #[derive(Clone)]
 struct App {
@@ -40,6 +41,8 @@ struct App {
     push: Option<push::Push>,
     /// Pull request status; None where not configured.
     github: Option<github::GitHub>,
+    /// Reads issues to import; None where not configured.
+    trackers: Option<Arc<::trackers::Client>>,
     /// Cognito sub -> workspace context, so warm requests skip the lookup.
     ctx_cache: Arc<Mutex<HashMap<String, repo::Ctx>>>,
     /// A hosted Free stack (PIVOT_PLAN=free): agent calls are counted, and the Jira import and GitHub are off.
@@ -70,6 +73,7 @@ fn router(app: App) -> Router {
         .merge(live::routes())
         .merge(push::routes())
         .merge(routes::routes())
+        .merge(trackers::routes())
         .merge(mcp::routes())
         .merge(oauth::routes())
         .fallback(not_found)
@@ -311,6 +315,9 @@ async fn main() -> Result<(), lambda_http::Error> {
         live,
         push,
         github,
+        trackers: Some(Arc::new(::trackers::Client::new(
+            ::trackers::http::Http::new()?,
+        ))),
         ctx_cache: Default::default(),
         free: std::env::var("PIVOT_PLAN").is_ok_and(|p| p == "free"),
     }))
