@@ -1,5 +1,5 @@
 import { createMemo, createSignal, createStore, flush, reconcile, snapshot } from "solid-js";
-import { watchBuild } from "../data/build";
+import { lookForBuild, watchBuild } from "../data/build";
 import { createRepository, liveCaller, onWaking, quietRepository } from "../data/backend";
 import { TAB } from "../data/http";
 import { startLive } from "../data/live";
@@ -32,7 +32,7 @@ import { isOpen } from "../data/types";
 import { isGitHubPage, ROUTE_KEY } from "../routeKey";
 import { clock } from "./clock";
 import { animateChanges, trackReading } from "./motion";
-import { keepTyping, trackTyping } from "./typing";
+import { hasDraft, keepTyping, trackTyping } from "./typing";
 import { createHistory, offScreen, type Gate, type HistoryAction, type HistoryEntry } from "./history";
 
 /**
@@ -171,7 +171,7 @@ export function refresh(): Promise<void> {
       while (stale) {
         await sleep(GATHER_MS);
         stale = false;
-        if (!(await retrying(refreshOnce))) stale = true;
+        if (!(await retrying(() => refreshOnce()))) stale = true;
         await sleep(GAP_MS);
       }
     } catch (e) {
@@ -183,21 +183,73 @@ export function refresh(): Promise<void> {
   })());
 }
 
+/** You asked for a refresh, and it is on its way. */
+export const [refreshingNow, setRefreshingNow] = createSignal(false);
+/** Waking the database can take most of a minute. */
+const NOW_MAX_MS = 60_000;
+/** Long enough to see that something happened. */
+const NOW_MIN_MS = 600;
+
+/**
+ * Refresh because the person asked: pull to refresh, or Refresh in the menu. Reloads if a newer version of the app is
+ * out, else reads everything again. Unlike refresh(), it doesn't wait for more changes, shows the database waking, and
+ * says so if it fails.
+ */
+export async function refreshNow() {
+  if (refreshingNow()) return;
+  setRefreshingNow(true);
+  const until = Date.now() + NOW_MAX_MS;
+  const shown = sleep(NOW_MIN_MS);
+  const read = async () => {
+    // Saves on their way go first: a reload would cut them off.
+    while (pending() && Date.now() < until) await sleep(100);
+    const build = await lookForBuild();
+    if (build && !pending() && !hasDraft()) {
+      location.reload();
+      return true;
+    }
+    // Not over a note you haven't saved: the notice leaves it to you.
+    if (build) setNewBuild(build);
+    void quietRepository().github?.refresh().catch(() => {});
+    while (Date.now() < until) {
+      if (await refreshOnce(repo)) return true;
+      await sleep(100);
+    }
+    return false;
+  };
+  try {
+    if (!(await Promise.race([read(), sleep(NOW_MAX_MS).then(() => false)]))) throw new Error("timed out");
+  } catch (e) {
+    console.warn("refresh failed", e);
+    toast("Couldn't refresh. Check your connection and try again.", undefined, true);
+  }
+  await shown;
+  setRefreshingNow(false);
+}
+
+let lastRead: Promise<unknown> = Promise.resolve();
+/** One read at a time, so an older answer never replaces a newer one. */
+function refreshOnce(from?: Repository): Promise<boolean> {
+  const read = () => readAll(from ?? quietRepository());
+  const mine = lastRead.then(read, read);
+  lastRead = mine;
+  return mine;
+}
+
 /** False if a write got in the way: what was fetched may not have it. */
-async function refreshOnce(): Promise<boolean> {
+async function readAll(from: Repository): Promise<boolean> {
   if (pending()) return false;
   const before = writes;
-  const quiet = quietRepository();
   const open = openId();
   const about = (() => {
     const r = route();
     return r.view === "project" && r.tab === "about" ? r.id : null;
   })();
-  const s = await quiet.load();
+  const s = await from.load();
   const [plan, detail, sessions] = await Promise.all([
-    quiet.today(),
-    open && s.issues.some((i) => i.id === open) ? quiet.issueDetail(open).catch(() => null) : null,
-    about && s.projects.some((p) => p.id === about) ? quiet.sessions(about).catch(() => null) : null,
+    from.today(),
+    open && s.issues.some((i) => i.id === open) ? from.issueDetail(open).catch(() => null) : null,
+    about && s.projects.some((p) => p.id === about) ? from.sessions(about).catch(() => null) : null,
   ]);
   if (writes !== before || pending()) return false;
   const old = snapshot(db) as DB;

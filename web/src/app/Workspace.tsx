@@ -15,6 +15,7 @@ import { IssuePanel } from "./IssuePanel";
 import { ProjectView } from "./ProjectView";
 import { DoneWarning, DropDialog, NewProject, OffScreenWarning, QuickCreate, StageDialog } from "./QuickCreate";
 import { followClock } from "./clock";
+import { PullToRefresh } from "./PullToRefresh";
 import { River } from "./River";
 import { Settings } from "./Settings";
 import {
@@ -48,6 +49,7 @@ import {
   toasts,
   undoLast,
   redoLast,
+  refreshNow,
   updateIssue,
   waking,
   type Overlay,
@@ -234,6 +236,8 @@ export function Workspace(props: WorkspaceProps) {
         </main>
 
         <Show when={openId()}>{(id) => <IssuePanel id={id()} />}</Show>
+
+        <PullToRefresh />
 
         <Show when={overlay()}>{(o) => <Overlays o={o()} hasAuth={!!props.security} />}</Show>
 
@@ -569,6 +573,9 @@ function AccountMenu(props: { email?: string; onSignOut?: () => void; security: 
     <div class="mewrap" ref={el}>
       <Show when={open()}>
         <div class="popover" role="menu">
+          <button class="ghost menuitem" role="menuitem" onClick={pick(() => void refreshNow())}>
+            Refresh
+          </button>
           <button class="ghost menuitem" role="menuitem" onClick={pick(() => setOverlay({ kind: "help" }))}>
             Keyboard shortcuts <Kbd>?</Kbd>
           </button>

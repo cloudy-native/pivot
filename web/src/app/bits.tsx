@@ -307,6 +307,7 @@ const ICONS = {
   copy: "M9 9h11v11H9zM5 15H4V4h11v1",
   check: "M5 12l5 5L20 7",
   history: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2",
+  refresh: "M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7",
   link: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
 } as const;
 export type IconName = keyof typeof ICONS;
