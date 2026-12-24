@@ -25,9 +25,26 @@ registration and claude.ai needs it. People still sign in with Cognito.
 A connection is a row in `api_tokens`, like a personal token, in the workspace of whoever pressed Allow. It is listed and
 revoked in the same place. Only SHA-256 hashes of tokens are stored.
 
+## Who can make an account
+
+`PIVOT_SIGNUPS` decides. The default, whatever the plan, is `closed`; a public hosted stack sets `open`.
+
+The browser signs up with Cognito directly, not through the API, so the switch is in Cognito: closed, the user pool has
+`AllowAdminCreateUserOnly` and refuses `SignUp` from any client. That is the only way in from outside. Passkeys are added
+to an account that is signed in, codes by email only confirm an address or reset a password, and OAuth sign-in for agents
+starts from a signed-in person. `/config.json` carries the setting too, but only so that the sign-up screen can say that new
+accounts are closed.
+
+`bun run ops invite <email>` makes an account either way, with AWS credentials (`AdminCreateUser`). Cognito mails a
+temporary password, and the first sign-in asks for a new one. The address counts as verified, because the password was sent
+there, so an invited person can also take over a [released](../../README.md#commands) workspace.
+
+Closing changes nothing for accounts that exist, workspaces included. An account that signed up while it was open and hasn't
+entered its code yet can still do so.
+
 ## Workspaces
 
-Every verified sign-up gets its own workspace on its first call. It starts empty. Home offers the demo projects, which
+Every account gets its own workspace on its first call. It starts empty. Home offers the demo projects, which
 `projects.demo` marks so that they can be removed together; nothing adds them unasked.
 
 The workspace always comes from who is calling. Row-level security confines each transaction to it, and foreign keys between
@@ -36,7 +53,7 @@ the tests that hold it.
 
 ## Limits
 
-A stack that strangers can sign up to needs limits that hold without the operator watching. They come in layers, cheapest
+A stack that strangers can sign up to (`PIVOT_SIGNUPS=open`) needs limits that hold without the operator watching. They come in layers, cheapest
 first, so that traffic without an account never reaches the database and one workspace can't keep it scaled up.
 
 - **Request size.** The API refuses a body over 512 KB (`MAX_BODY` in `services/api/src/main.rs`).

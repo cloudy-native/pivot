@@ -12,7 +12,7 @@ import {
 import { createSignal, Match, Switch } from "solid-js";
 import { Card, Field } from "./ui";
 
-type Screen = "signIn" | "passkey" | "signUp" | "confirmSignUp" | "forgot" | "reset" | "totp";
+type Screen = "signIn" | "passkey" | "signUp" | "confirmSignUp" | "forgot" | "reset" | "totp" | "newPassword";
 
 const PASSWORD_HINT = "12+ characters with upper, lower and a digit.";
 
@@ -20,7 +20,7 @@ const PASSWORD_HINT = "12+ characters with upper, lower and a digit.";
  * Signed-out flows against the Cognito API (no hosted UI). On success Amplify
  * emits `signedIn` on the auth Hub and App switches to the signed-in view.
  */
-export function AuthScreens() {
+export function AuthScreens(props: { signUpsClosed: boolean }) {
   const [screen, setScreen] = createSignal<Screen>("signIn");
   const [notice, setNotice] = createSignal<string>();
   const [email, setEmail] = createSignal("");
@@ -45,6 +45,9 @@ export function AuthScreens() {
         return;
       case "CONFIRM_SIGN_IN_WITH_TOTP_CODE":
         return go("totp");
+      case "CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED":
+        setPassword("");
+        return go("newPassword", `Welcome. Choose a password of your own. ${PASSWORD_HINT}`);
       case "CONFIRM_SIGN_UP":
         await resendSignUpCode({ username: email() });
         return go("confirmSignUp", "Verify your email first. We sent a new code.");
@@ -107,6 +110,31 @@ export function AuthScreens() {
         >
           <Field label="Code" value={code()} onChange={setCode} autocomplete="one-time-code" inputmode="numeric" />
         </Card>
+      </Match>
+
+      <Match when={screen() === "newPassword"}>
+        <Card
+          title="Choose your password"
+          submit="Save and sign in"
+          notice={notice()}
+          onSubmit={async () => handle(await confirmSignIn({ challengeResponse: password() }))}
+          footer={link("Back", "signIn")}
+        >
+          <Field label="New password" type="password" value={password()} onChange={setPassword} autocomplete="new-password" />
+        </Card>
+      </Match>
+
+      <Match when={screen() === "signUp" && props.signUpsClosed}>
+        <div class="card">
+          <h2>New accounts are closed</h2>
+          <p class="notice">
+            This Stephen isn't taking sign-ups. Ask whoever runs it to invite you. If you have an account, sign in as usual.
+          </p>
+          <p class="notice">
+            Is it yours? Run <code>bun run ops invite</code> with your email address, in the <code>infra</code> folder.
+          </p>
+          <div class="footer">{link("Back to sign in", "signIn")}</div>
+        </div>
       </Match>
 
       <Match when={screen() === "signUp"}>

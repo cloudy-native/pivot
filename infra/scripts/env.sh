@@ -16,9 +16,9 @@ if [ -f "$env_file" ]; then
     fi
     # So is a misspelled one: PIIVOT_DB_SIZE=nano would leave the database large without a word.
     case $key in
-      PIVOT_REGION | PIVOT_DOMAIN | PIVOT_DOMAIN_PROD | PIVOT_DOMAIN_DEV | PIVOT_STACK | PIVOT_DB_SIZE | PIVOT_PLAN) ;;
-      PIVOT_* | *_DOMAIN | *_STACK | *_DB_SIZE | *_PLAN)
-        echo "infra/.env: $key is not a setting. The settings are PIVOT_REGION, PIVOT_DOMAIN, PIVOT_DB_SIZE, PIVOT_PLAN and PIVOT_STACK." >&2
+      PIVOT_REGION | PIVOT_DOMAIN | PIVOT_DOMAIN_PROD | PIVOT_DOMAIN_DEV | PIVOT_STACK | PIVOT_DB_SIZE | PIVOT_PLAN | PIVOT_SIGNUPS) ;;
+      PIVOT_* | *_DOMAIN | *_STACK | *_DB_SIZE | *_PLAN | *_SIGNUPS)
+        echo "infra/.env: $key is not a setting. The settings are PIVOT_REGION, PIVOT_DOMAIN, PIVOT_DB_SIZE, PIVOT_PLAN, PIVOT_SIGNUPS and PIVOT_STACK." >&2
         exit 1
         ;;
     esac

@@ -1,7 +1,7 @@
 # Install Stephen
 
-Stephen runs in your own AWS account. There is no hosted version and nothing to buy: you deploy it once, open the address it
-prints, and create your account.
+Stephen runs in your own AWS account. There is no hosted version and nothing to buy: you deploy it once, invite
+yourself, and sign in at the address it prints.
 
 ## What you need
 
@@ -43,16 +43,23 @@ Then deploy. This checks your tools, builds everything and creates the `Pivot` s
 bun run deploy
 ```
 
-When it finishes it prints a **WebUrl**. Open it, choose **Create account**, and confirm the code sent to your email. The
-first load after a quiet spell takes about 15 seconds while the database wakes.
+When it finishes it prints a **WebUrl**. Make your account:
+
+```sh
+bun run ops invite you@example.com
+```
+
+You get an email with a temporary password (check spam). Open the WebUrl, sign in with it, and choose your own. The first
+load after a quiet spell takes about 15 seconds while the database wakes.
 
 Your workspace starts empty. Home offers demo projects to look around in, which you can remove in one step, and shows what to
 do first. Then [connect an agent](agents.md).
 
 <img src="images/start.webp" alt="Home in a new workspace: an offer of demo projects, and three steps to get started">
 
-**Anyone who can open the address can create an account.** Each account gets a separate workspace that no other account can
-see, so friends can use your Stephen too; you pay the AWS bill for all of them.
+**Nobody else can create an account unless you invite them**, with the same command. Each account gets a separate workspace
+that no other account can see, so friends can use your Stephen too; you pay the AWS bill for all of them. To let anyone who
+opens the address sign up, set `PIVOT_SIGNUPS=open` in `infra/.env` and deploy again.
 
 ## Use your own domain
 
