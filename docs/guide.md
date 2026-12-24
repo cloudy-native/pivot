@@ -16,6 +16,8 @@ A tour of the app through the moments you meet most. The screens show the demo w
   by git remote, then by path.
 - **Artifact**: an output worth finding again (a build, doc, video or site), usable as Done-when evidence.
 
+[The words Pivot uses](words.md) explains these and all the others, with pictures.
+
 ## Start on Home
 
 <picture>

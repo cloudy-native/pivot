@@ -40,6 +40,8 @@ const VIEWPORTS = {
   shelf: NARROW,
   alltasks: { width: 1100, height: 620 },
   cost: { width: 1100, height: 640 },
+  "words-project": { width: 1100, height: 600 },
+  "words-task": { width: 1100, height: 1000 },
   import: { width: 1100, height: 760 },
   start: { width: 1240, height: 520 },
   "phone-home": PHONE,
@@ -53,6 +55,23 @@ const part = async (el, { last, pad = 0 } = {}) => {
   return { clip: { x: a.x - pad, y: a.y - pad, width: a.width + 2 * pad, height: (b ? b.y + b.height + 14 - a.y : a.height) + 2 * pad } };
 };
 const setting = (p, title) => p.locator(".settings > section", { has: p.locator(`h2:has-text("${title}")`) });
+
+/** Number things on screen, for the key below the picture: [n, locator] at its corner, or [n, locator, "left" or "right"]. */
+const number = async (p, marks) => {
+  for (const [n, el, side] of marks) {
+    const b = await el.boundingBox();
+    if (!b) throw new Error(`Nothing to number ${n}`);
+    await p.evaluate(
+      ([n, x, y]) => {
+        const i = document.createElement("i");
+        i.textContent = n;
+        i.style.cssText = `position:fixed;z-index:99;left:${x}px;top:${y}px;transform:translate(-50%,-50%);width:20px;height:20px;border-radius:50%;background:#ff7043;color:#1b1d21;font:700 12px/20px system-ui;text-align:center;box-shadow:0 0 0 2px #fff`;
+        document.body.append(i);
+      },
+      [n, side === "left" ? b.x - 14 : side === "right" ? b.x + b.width + 14 : b.x, side ? b.y + b.height / 2 : b.y],
+    );
+  }
+};
 
 /** name -> steps, returning what to capture (default: the window). */
 const SHOTS = {
@@ -217,6 +236,63 @@ const SHOTS = {
     await box(p, "Needs you").evaluate((e) => e.scrollIntoView({ block: "start" }));
   },
   "phone-task": (p) => task(p, "TIDE-13"),
+
+  // docs/words.md
+  "words-project": async (p) => {
+    await project(p, "Tidepool", "Tasks");
+    const row = (key) => p.locator(`li.row:has(.key:text-is("${key}"))`);
+    await number(p, [
+      [1, p.locator(".phead .pname")],
+      [2, p.locator(".phead .stagebtn")],
+      [3, p.locator(".trackgroup .trackname").first(), "left"],
+      [4, row("TIDE-1"), "left"],
+      [5, row("TIDE-3"), "left"],
+      [6, row("TIDE-3").locator(".mstone"), "left"],
+      [7, row("TIDE-3").locator(".meta + * + *"), "right"],
+    ]);
+  },
+  "words-task": async (p) => {
+    await after(p, {
+      change: { issues: { "TIDE-1": { doneWhen: [{ text: "macOS regression check passes", evidence: "CI run 4312: 212 tests passed" }, { text: "VST3 and CLAP load in Reaper from the release build", evidence: null }] } } },
+    });
+    await task(p, "TIDE-1");
+    const panel = p.locator(".panel");
+    await number(p, [
+      [1, panel.locator(".statusrow select")],
+      [2, panel.locator(".statusrow input.where")],
+      [3, panel.locator(".stepedit")],
+      [4, panel.locator(".donewhen li .tick").first(), "left"],
+      [5, panel.locator(".donewhen li .evidence").first(), "left"],
+    ]);
+    return part(panel, { last: panel.locator(".donewhen") });
+  },
+  "words-log": async (p) => {
+    await p.setViewportSize({ width: 1100, height: 1600 });
+    await task(p, "TIDE-1");
+    await p.waitForSelector(".panel .comments li");
+    return part(p.locator(".panel .comments"), { pad: 12 });
+  },
+  "words-places": async (p) => {
+    await project(p, "Tidepool", "Project");
+    return box(p, "Places");
+  },
+  "words-artifacts": async (p) => {
+    await project(p, "Tidepool", "Project");
+    return box(p, "Artifacts");
+  },
+  "words-sessions": async (p) => {
+    await after(p, {
+      add: {
+        sessions: [
+          { id: "se3", projectId: "p1", memberId: "u1", agent: "Claude Code", model: "claude-opus-5-5", repo: "github.com/example/tidepool", branch: "docs/walkthrough", device: "MacBook", summary: "", costUsd: null, startedAt: "@-0.6", endedAt: null },
+        ],
+      },
+    });
+    await project(p, "Tidepool", "Project");
+    await p.waitForSelector(".sessions li");
+    return box(p, "Agent sessions");
+  },
+  "words-today": async (p) => box(p, "Today"),
 };
 
 const only = process.argv.slice(2);
