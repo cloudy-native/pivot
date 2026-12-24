@@ -24,7 +24,7 @@ mkdirSync(out, { recursive: true });
 /** Callout -> the elements it frames in the hero shot, after the space to leave at their sides. */
 const HERO_SPOTS = {
   standup: [0, ".recs"],
-  today: [0, ".homegrid > .box:first-child"],
+  today: [0, ".homecol > .box:first-child"],
   needs: [12, ".homegrid > .box:last-child > header", ".homegrid .place:last-of-type"],
   verify: [12, '.homegrid h3.sub:text-is("Verify")', '.homegrid h3.sub:text-is("Verify") + .tlist'],
   recent: [0, ".recent"],
@@ -99,7 +99,7 @@ const SHOTS = {
   tasks: (p) => project(p, "Tidepool", "Tasks"),
   board: async (p) => {
     await project(p, "Tidepool", "Board");
-    await p.click(".boardbar input");
+    await p.selectOption(".boardbar .groupby", "track");
   },
   task: async (p) => {
     await project(p, "Tidepool", "Tasks");

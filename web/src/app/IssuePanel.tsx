@@ -1,9 +1,10 @@
 import { createEffect, createSignal, flush, For, Show } from "solid-js";
 import type { DoneCheck, Issue, IssuePatch } from "../data/types";
-import { prName, readyToClose, webUrl } from "../data/rules";
+import { byDue, prName, readyToClose, webUrl } from "../data/rules";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
 import { TaskHistory } from "./Changes";
 import { Markdown } from "./Markdown";
+import { MilestoneNote, shortDate } from "./Milestones";
 import { Step } from "./Step";
 import { Avatar, CopyButton, Icon, PrPill, relTime, StatusPill, TypeIcon } from "./bits";
 import {
@@ -219,9 +220,17 @@ export function IssuePanel(props: { id: string }) {
               <span>Milestone</span>
               <select value={i().milestoneId ?? ""} onChange={(e) => choose(e.currentTarget, i().milestoneId ?? "", { milestoneId: e.currentTarget.value || null }, `${i().key} milestone changed`)}>
                 <option value="">None</option>
-                <For each={Object.values(db.milestones).filter((m) => m.projectId === i().projectId)}>{(m) => <option value={m.id}>{m.name}</option>}</For>
+                <For each={Object.values(db.milestones).filter((m) => m.projectId === i().projectId && (m.state === "open" || m.id === i().milestoneId)).sort(byDue)}>
+                  {(m) => (
+                    <option value={m.id}>
+                      {m.name}
+                      {m.state === "open" ? (m.due ? ` · ${shortDate(m.due)}` : "") : ` (${m.state})`}
+                    </option>
+                  )}
+                </For>
               </select>
             </label>
+            <Show when={db.milestones[i().milestoneId ?? ""]}>{(m) => <MilestoneNote milestone={m()} />}</Show>
             <label class="field">
               <span>Type</span>
               <select value={i().type} onChange={(e) => choose(e.currentTarget, i().type, { type: e.currentTarget.value as Issue["type"] }, `${i().key} type changed`)}>

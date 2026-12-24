@@ -31,7 +31,7 @@ import type {
 export type NewTrack = Pick<Track, "projectId" | "name"> & Partial<Pick<Track, "description" | "order">>;
 export type TrackPatch = Partial<Pick<Track, "name" | "description" | "state" | "supersededBy" | "order">>;
 export type NewMilestone = Pick<Milestone, "projectId" | "name"> & Partial<Pick<Milestone, "due">>;
-export type MilestonePatch = Partial<Pick<Milestone, "name" | "due" | "state">>;
+export type MilestonePatch = Partial<Pick<Milestone, "name" | "description" | "due" | "state">>;
 export type NewPlace = Pick<Place, "projectId" | "kind" | "location"> & Partial<Pick<Place, "description" | "paths">>;
 export type PlacePatch = Partial<Pick<Place, "kind" | "location" | "description" | "paths">>;
 export type NewArtifact = Pick<Artifact, "projectId" | "name" | "location"> &

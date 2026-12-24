@@ -324,12 +324,12 @@ app, for a message to you or a pull request description.
 
 | Tool | What it does |
 | --- | --- |
-| `checkin` ✎ | Start of every session. Finds the project by git remote, then path (or `project`), and returns its brief, rules, places, how you work (`human`: your work style, priorities and persona from Settings), what needs you, what you answered (`answered`), where the last session stopped (`lastSession`), Doing tasks with their latest `next`, quiet days and PRs, the next ready ones and today's plan. With [GitHub connected](guide.md#connect-github), `prStatus` says how each PR stands (`state`, `checks`) and `reviews` lists open PRs that wait for you. Pass `ephemeral: true` in a cloud sandbox or CI so the throwaway path isn't saved. |
-| `whats_next` | Ready tasks, ranked: today's plan first, then priority and your order. Tasks waiting on another task are left out; `blocked` counts them. |
+| `checkin` ✎ | Start of every session. Finds the project by git remote, then path (or `project`), and returns its brief, rules, places, open milestones with days left and progress, how you work (`human`: your work style, priorities and persona from Settings), what needs you, what you answered (`answered`), where the last session stopped (`lastSession`), Doing tasks with their latest `next`, quiet days and PRs, the next ready ones and today's plan. With [GitHub connected](guide.md#connect-github), `prStatus` says how each PR stands (`state`, `checks`) and `reviews` lists open PRs that wait for you. Pass `ephemeral: true` in a cloud sandbox or CI so the throwaway path isn't saved. |
+| `whats_next` | Ready tasks, ranked: today's plan first, then high priority, then those whose milestone is late or due within 7 days, then your order. Each names its open `milestone` and its `due` date. Tasks waiting on another task are left out; `blocked` counts them. |
 | `get` | One task with description, Done-when checks, work log, links, blocks and artifacts. |
-| `search` | Find tasks by key or by words in the title, description, labels, notes or work log, by project and status. `total` counts every match; `limit` (20, at most 50) sets how many come back. |
+| `search` | Find tasks by key or by words in the title, description, labels, notes or work log, by project, milestone and status. `total` counts every match; `limit` (20, at most 50) sets how many come back. |
 | `projects` | Projects, filtered by stage. |
-| `standup` | Needs-you steps by place and since when each has waited, tasks to verify, Doing tasks with quiet days and PRs (and `prStatus` and `reviews`, as in `checkin`), active projects with idle days (no briefs or rules; `checkin` has those), waking projects, and a recommendation for each stale one. |
+| `standup` | Needs-you steps by place and since when each has waited, tasks to verify, Doing tasks with quiet days and PRs (and `prStatus` and `reviews`, as in `checkin`), active projects with idle days (no briefs or rules; `checkin` has those), open `milestones` with days left and progress, waking projects, and a recommendation for each stale project and each milestone that is late, due within 7 days with open work, or finished but still open. |
 | `changes` | What changed since a moment (`since`: "monday", "yesterday", "3d", a date, or "last looked", when you last had History open), on one project or all: what each session did, unfinished ones too, the net effect on each task with who did it, other changes, and what waited for you and how long. [Narrow it](#ask-what-changed) with `by` and `kind`. With `task`, that task's full history, before and after, even if it was deleted. |
 | `where` | Where a project's work lives, and whether this device can reach it. |
 | `capture` ✎ | A task or bug from one sentence (with optional Done-when checks, track, milestone, `priority`, `links` to attach and the task keys it is `blockedBy`), or a new idea (`kind: "spark"`). It files everything or nothing. |
@@ -344,9 +344,10 @@ app, for a message to you or a pull request description.
 | `plan_day` ✎ | Read today's Must and Stretch with carry-over counts, or replace them. |
 | `project_stage` ✎ | Spark, exploring, building, shipped, paused (wake date or note), abandoned (note), retired. |
 | `project_update` ✎ | Name, badge, colour, brief, rules, idle window. |
-| `track_add` ✎ / `milestone_add` ✎ | Add a track or a dated milestone. |
+| `track_add` ✎ | Add a track. |
+| `milestone_add` ✎ / `milestone_update` ✎ | Add a milestone with what done looks like and an optional date, or change those, rename it, or close it (`state`: done or dropped), which returns the `openTasks` left in it and its `artifacts`. An unknown name is refused, with the names there are. When `capture` or `update` makes a milestone because the name is new, the reply says so (`newMilestone`). |
 | `place_add` ✎ / `place_remove` ✎ | Record or remove where the work lives (local folder per device, git remote, synced folder, cloud, site, app). |
-| `artifact` ✎ / `artifact_remove` ✎ | Record or remove an output worth finding again (build, release, doc, video, site, dataset, model). |
+| `artifact` ✎ / `artifact_remove` ✎ | Record or remove an output worth finding again (build, release, doc, video, site, dataset, model). It goes under its task's milestone unless you name another. |
 | `merge_projects` ✎ | Fold one project into another. |
 | `delete_task` ✎ / `delete_project` ✎ | Remove mistakes for good. The key must be typed back, and only a spark, abandoned or retired project can go. Marked destructive, so good clients ask first. |
 | `wrap_up` ✎ | End the session with a summary and cost, and optionally propose tomorrow's plan. |
