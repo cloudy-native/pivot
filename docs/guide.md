@@ -239,6 +239,9 @@ The bottom of Settings shows the version you're running, with a link to the [rel
 **Settings → Connect an agent (MCP)** has the address to add to claude.ai, which then asks you to sign in and allow it.
 For Claude Code and others it makes a token and shows the command to paste. It's shown once. Steps for each client, the tools and the ready-made skills are in [Connect your agents](agents.md).
 
+On a hosted Free Pivot, a workspace holds 3 active projects, 300 tasks and 3 agent connections, and leaves out GitHub and
+the Jira import. When something is full, Pivot says what and how to make room. Your own Pivot stack has no such limits.
+
 ## Import from Jira
 
 Pivot only reads from Jira. Connect with a site, email and API token, choose projects, run the preview (it writes

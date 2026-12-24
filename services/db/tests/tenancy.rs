@@ -293,7 +293,8 @@ fn owner_access_is_listed() {
         ("db/src/repo.rs", 7),
         // Export and restore.
         ("db/src/backup.rs", 2),
-        ("db/src/migrate.rs", 1),
+        // Migrations, and the plan a new workspace starts on.
+        ("db/src/migrate.rs", 2),
         // Which workspace an OAuth code or refresh token belongs to.
         ("db/src/oauth.rs", 1),
         // Token lookup by hash.

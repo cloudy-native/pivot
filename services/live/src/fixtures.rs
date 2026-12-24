@@ -44,6 +44,11 @@ impl Store for Memory {
         self.put(pk, sk, &n.to_string(), u64::MAX).await?;
         Ok(n)
     }
+    async fn tally(&self, pk: &str, sk: &str, expires: u64) -> Result<u64> {
+        let n = self.counter(pk, sk).await? + 1;
+        self.put(pk, sk, &n.to_string(), expires).await?;
+        Ok(n)
+    }
     async fn counter(&self, pk: &str, sk: &str) -> Result<u64> {
         Ok(self
             .get(pk, sk)

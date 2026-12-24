@@ -54,6 +54,8 @@ pub trait Store: Send + Sync {
     /// Add one to a counter and return it.
     async fn bump(&self, pk: &str, sk: &str) -> Result<u64>;
     async fn counter(&self, pk: &str, sk: &str) -> Result<u64>;
+    /// Add one to a counter that the table deletes after `expires` (Unix seconds), and return it.
+    async fn tally(&self, pk: &str, sk: &str, expires: u64) -> Result<u64>;
 }
 
 pub struct Row {

@@ -47,6 +47,16 @@ impl From<importer::Error> for ApiError {
     }
 }
 
+/// Free Pivot leaves the import out: the two import slots are shared by every workspace.
+fn not_on_free(app: &App) -> ApiResult<()> {
+    if app.free {
+        return Err(ApiError(Error::Forbidden(
+            "Importing from Jira needs your own Pivot stack".into(),
+        )));
+    }
+    Ok(())
+}
+
 fn svc(app: &App) -> ApiResult<&Services> {
     app.import
         .as_ref()
@@ -75,6 +85,7 @@ async fn connect(
     Caller(ctx): Caller,
     Json(c): Json<Connect>,
 ) -> ApiResult<Json<Value>> {
+    not_on_free(&app)?;
     let svc = svc(&app)?;
     let site = jira::site::normalize(&c.site).map_err(importer::Error::from)?;
     let (email, token) = (c.email.trim(), c.token.trim());
@@ -151,6 +162,7 @@ async fn start(
     Caller(ctx): Caller,
     Json(s): Json<Start>,
 ) -> ApiResult<(StatusCode, Json<Value>)> {
+    not_on_free(&app)?;
     let svc = svc(&app)?;
     let mut keys: Vec<String> = s
         .projects
