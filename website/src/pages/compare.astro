@@ -1,0 +1,114 @@
+---
+/** Pivot beside the alternatives. The facts, their date and their sources are in lib/compare.ts. */
+import Base from "../layouts/Base.astro";
+import { longDate } from "../lib/blog";
+import { CHECKED, GROUPS, KINDS, PRICES, PRODUCTS, SOURCES, type Mark } from "../lib/compare";
+import "../styles/compare.css";
+
+const WORDS: Record<Mark, string> = { y: "Yes", p: "Partly", n: "No", "?": "Not found in their docs" };
+const marks = (s: string) => [...s] as Mark[];
+---
+<Base title="How Pivot compares" class="compare" description="Pivot beside Linear, GitHub Issues, Jira, Beads, Backlog.md, Task Master, Done, Weft and Hamloy: what each does for one person running AI agents, with sources.">
+  <h1>How Pivot compares</h1>
+  <p class="lede">
+    Pivot is for one person running AI agents across many projects. Here it is beside nine other places to keep that work,
+    including where they do more.
+  </p>
+  <p>
+    <b>We make Pivot, and we chose the rows.</b> They are what we think this job needs, so the grid flatters Pivot. Judge by
+    the rows you care about. We read each product's public pages on <time datetime={CHECKED}>{longDate(CHECKED)}</time> and
+    link them <a href="#sources">below</a>. We haven't used them all, and they change quickly.
+  </p>
+
+  <h2 id="grid">Feature by feature</h2>
+  <ul class="key" aria-label="What the marks mean">
+    {(["y", "p", "n", "?"] as const).map((m) => <li><i class="mark" data-mark={m} aria-hidden="true" /> {WORDS[m]}</li>)}
+  </ul>
+  <!-- The roles keep it a table for screen readers when a phone lays its rows out as grids. -->
+  <table class="grid" role="table" aria-label="Features by product" style={`--products: ${PRODUCTS.length}`}>
+    <thead role="rowgroup">
+      <tr role="row">
+        <th role="columnheader" scope="col" class="feature">Feature</th>
+        {PRODUCTS.map((p) => <th role="columnheader" scope="col"><span set:html={p.replace(".", "<wbr>.")} /></th>)}
+      </tr>
+    </thead>
+    {GROUPS.map((g) => (
+      <tbody role="rowgroup">
+        <tr role="row" class="group"><th role="rowheader" scope="rowgroup" colspan={PRODUCTS.length + 1}>{g.name}</th></tr>
+        {g.rows.map((r) => (
+          <tr role="row">
+            <th role="rowheader" scope="row" class="feature">{r.feature}{r.note && <small>{r.note}</small>}</th>
+            {marks(r.marks).map((m) => <td role="cell"><i class="mark" data-mark={m} role="img" aria-label={WORDS[m]} /></td>)}
+          </tr>
+        ))}
+      </tbody>
+    ))}
+  </table>
+
+  <h2 id="kinds">Three kinds of alternative</h2>
+  <div class="cards">
+    {KINDS.map((k) => <section><h3>{k.name}</h3><p class="who">{k.products}</p><p>{k.text}</p></section>)}
+  </div>
+  <p>
+    A fourth kind runs the agents and shows you their changes. Vibe Kanban is a well-known one, but its company
+    <a href="https://vibekanban.com/blog/shutdown">announced its shutdown in April 2026</a> and left the project to its community, so it isn't in the grid.
+  </p>
+
+  <h2 id="when">When to pick something else</h2>
+  <ul>
+    <li><b>You work in a team.</b> Pivot has no shared projects, roles or sprints. Use Linear, Jira or GitHub Issues.</li>
+    <li><b>All your work is in one repo.</b> GitHub Issues is already there. Beads and Backlog.md work offline and need no server.</li>
+    <li><b>You want to start this minute.</b> Pivot has to be deployed to your own AWS account first. Done, Weft and Hamloy only need a sign-up.</li>
+    <li><b>You want the tracker to run your agents.</b> Pivot doesn't. Your agents run where they already do, and report to it.</li>
+  </ul>
+
+  <h2 id="why">What Pivot is built around</h2>
+  <p>It isn't your 1990s ticket tracker with a chat box added. It is built for the agentic age, around four things:</p>
+  <div class="cards two">
+    <section>
+      <h3>Everything you have going</h3>
+      <p>Projects go from Spark to Retired. The standup asks about the ones that went quiet, and the Shelf keeps the ones you let go, with the reason.</p>
+      <p class="near">Closest: Linear's project updates, which remind a team's project lead.</p>
+    </section>
+    <section>
+      <h3>The steps only you can do</h3>
+      <p>Needs you groups them by where they happen: a device, an account, a decision. You get a push, answer there, and the next session has your answer.</p>
+      <p class="near">Closest: Done, Weft, Hamloy and Backlog.md all have a queue of agent questions.</p>
+    </section>
+    <section>
+      <h3>Proof, not a ticked box</h3>
+      <p>Each check on a task wants evidence: a link, a test run, a note. Without it, Pivot asks before the task closes.</p>
+      <p class="near">Closest: Done, where you approve work from its receipts.</p>
+    </section>
+    <section>
+      <h3>Yours to run and change</h3>
+      <p>Free, with the source, in your own AWS account. Pivot runs no AI, so there are no AI credits to buy.</p>
+      <p class="near">Closest: Beads and Backlog.md, which are free and run on your computer.</p>
+    </section>
+  </div>
+
+  <h2 id="prices">What they cost</h2>
+  <p>List prices in the currency each one shows, before tax. Your agents' own subscriptions come on top of all of them.</p>
+  <table class="prices" role="table" aria-label="Prices by product">
+    <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Product</th><th role="columnheader" scope="col">Free</th><th role="columnheader" scope="col">Paid</th></tr></thead>
+    <tbody role="rowgroup">
+      {PRICES.map((p) => (
+        <tr role="row"><th role="rowheader" scope="row">{p.product}</th><td role="cell" data-label="Free">{p.free}</td><td role="cell" data-label="Paid">{p.paid}</td></tr>
+      ))}
+    </tbody>
+  </table>
+
+  <h2 id="sources">Sources</h2>
+  <p>
+    Read on {longDate(CHECKED)}. Pivot's column comes from <a href="/docs/">its docs</a>. A question mark means we didn't find
+    it, not that it's missing. Something wrong or out of date? <a href="/support/">Tell us</a> and we'll fix it.
+  </p>
+  <dl class="sources">
+    {SOURCES.map((s) => (
+      <div>
+        <dt>{s.product}</dt>
+        <dd>{s.links.map(([label, url]) => <a href={url}>{label}</a>)}</dd>
+      </div>
+    ))}
+  </dl>
+</Base>

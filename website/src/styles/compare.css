@@ -1,0 +1,58 @@
+/* The comparison page: a wide grid that keeps its product names in view, and never scrolls sideways. */
+.site.compare { max-width: 1108px; }
+.compare > :is(p, ul:not(.key)) { max-width: 72ch; }
+
+.mark { display: inline-block; width: 16px; height: 16px; border-radius: 50%; vertical-align: -3px; border: 2px solid var(--link); font: 700 14px/1 system-ui, sans-serif; }
+.mark[data-mark="y"] { background: var(--link); }
+.mark[data-mark="p"] { background: linear-gradient(90deg, var(--link) 50%, transparent 50%); }
+.mark[data-mark="n"] { border-color: var(--muted); }
+.mark[data-mark="?"] { border: 0; text-align: center; line-height: 16px; vertical-align: 0; color: var(--muted); }
+.mark[data-mark="?"]::before { content: "?"; }
+.site .key { display: flex; flex-wrap: wrap; gap: 6px 20px; list-style: none; padding: 0; margin: 0 0 14px; font-size: 14px; color: var(--muted); }
+.site .key li { margin: 0; }
+
+.compare .grid { table-layout: fixed; font-size: 15px; }
+.compare .grid :is(th, td) { padding: 9px 4px; text-align: center; font-weight: 400; overflow-wrap: normal; }
+.compare .grid thead th { position: sticky; top: 0; z-index: 1; background: var(--bg); font-size: 13px; font-weight: 600; line-height: 1.25; vertical-align: bottom; }
+.compare .grid .feature { width: 34%; padding-left: 0; padding-right: 16px; text-align: left; }
+.compare .grid tbody .feature { font-weight: 600; }
+.grid small { display: block; font-size: 13px; line-height: 1.45; font-weight: 400; color: var(--muted); }
+.compare .grid .group th { padding: 26px 0 8px; text-align: left; font-size: 17px; font-weight: 700; }
+/* Pivot's column. */
+.grid tr:not(.group) > :nth-child(2) { background: color-mix(in srgb, var(--accent) 12%, var(--bg)); }
+
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 36px; }
+.cards.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.site .cards h3 { margin: 16px 0 4px; }
+.cards p { margin: 0 0 8px; }
+.cards :is(.who, .near) { font-size: 14px; color: var(--muted); }
+
+.compare .prices th { width: 9em; }
+.compare .prices td { width: auto; }
+.sources { margin: 0; }
+.sources div { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.sources dt { font-weight: 600; }
+.sources dd { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 18px; }
+
+/* A phone: the feature takes a line of its own, with its marks below, under names that read upwards. */
+@media (max-width: 900px) {
+  .cards, .cards.two { grid-template-columns: minmax(0, 1fr); }
+  .compare .grid, .compare .grid tbody { display: block; }
+  .compare .grid thead { display: block; position: sticky; top: 0; z-index: 1; background: var(--bg); }
+  .compare .grid tr { display: grid; grid-template-columns: repeat(var(--products), minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+  .compare .grid :is(th, td) { border: 0; padding: 6px 0 10px; }
+  .compare .grid :is(.feature, .group th) { grid-column: 1 / -1; width: auto; }
+  .compare .grid tbody .feature { padding: 12px 0 4px; }
+  .compare .grid thead .feature { display: none; }
+  .compare .grid thead th { position: static; display: grid; place-items: center; align-items: end; }
+  .compare .grid thead span { writing-mode: vertical-rl; rotate: 180deg; white-space: nowrap; }
+  .grid tr:not(.group) > :nth-child(2) { border-radius: 6px; }
+
+  .compare .prices, .compare .prices tbody, .compare .prices tr { display: block; }
+  .compare .prices thead { display: none; }
+  .compare .prices tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .compare .prices :is(th, td) { display: block; width: auto; border: 0; padding: 0; }
+  .compare .prices td::before { content: attr(data-label) ": "; color: var(--muted); }
+  .sources div { grid-template-columns: minmax(0, 1fr); }
+  .sources a { padding: 4px 0; }
+}
