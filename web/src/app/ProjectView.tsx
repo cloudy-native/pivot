@@ -502,8 +502,10 @@ function Board(props: { project: Project }) {
                     <Show when={i.status === "needs_you" && i.needsWhere}>
                       <span class="where small">@ {i.needsWhere}</span>
                     </Show>
-                    <Show when={i.labels.length}>
+                    {/* Beside the labels, where it can wrap: the footer is one line. */}
+                    <Show when={i.labels.length || (boardGroup() !== "milestone" && db.milestones[i.milestoneId ?? ""])}>
                       <div class="tasklabels">
+                        <Show when={boardGroup() !== "milestone" && db.milestones[i.milestoneId ?? ""]}>{(m) => <MilestoneChip milestone={m()} />}</Show>
                         <For each={i.labels}>{(l) => <span class="tasklabel">{l}</span>}</For>
                       </div>
                     </Show>
@@ -511,7 +513,6 @@ function Board(props: { project: Project }) {
                       <TypeIcon type={i.type} />
                       <span class="key">{i.key}</span>
                       <span class="spacer" />
-                      <Show when={boardGroup() !== "milestone" && i.milestoneId ? db.milestones[i.milestoneId] : undefined}>{(m) => <MilestoneChip milestone={m()} />}</Show>
                       <Show when={lane().key === "*" && i.trackId ? db.tracks[i.trackId] : undefined}>{(t) => <span class="muted small ellipsis">{t().name}</span>}</Show>
                       <PriorityIcon priority={i.priority} />
                     </footer>
