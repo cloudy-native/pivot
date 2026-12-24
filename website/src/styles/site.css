@@ -1,15 +1,15 @@
-/* The website's look: the app's colours and type, following the system theme. */
+/* The website's look: the app's colours and type in its light theme, whatever the device is set to. */
 :root {
-  color-scheme: light dark;
-  --fg: light-dark(#1b1d21, #e8e9ec);
-  --muted: light-dark(#5e6673, #a3aab6);
-  --bg: light-dark(#f4f5f7, #111318);
-  --card: light-dark(#ffffff, #1b1d21);
-  --line: light-dark(#e1e4ea, #262b33);
+  color-scheme: light;
+  --fg: #1b1d21;
+  --muted: #5e6673;
+  --bg: #f4f5f7;
+  --card: #ffffff;
+  --line: #e1e4ea;
   --accent: #3b5bdb;
-  --logo: light-dark(#3b5bdb, #8da2fb);
-  --logo-dot: light-dark(#f08c00, #ffc04d);
-  --link: light-dark(#3b5bdb, #91a7ff);
+  --logo: #3b5bdb;
+  --logo-dot: #f08c00;
+  --link: #3b5bdb;
   font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--fg);
   background: var(--bg);

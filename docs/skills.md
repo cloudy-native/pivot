@@ -42,10 +42,7 @@ answer.
 
 Home afterwards. The decision and the photo book are gone from it:
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/skill-standup-dark.webp">
-  <img src="images/skill-standup-light.webp" alt="Home without the Standup box: Today, Coming up, and two steps left under Needs you">
-</picture>
+<img src="images/skill-standup.webp" alt="Home without the Standup box: Today, Coming up, and two steps left under Needs you">
 
 ### pivot-plan-day
 
@@ -67,10 +64,7 @@ At most three Must and three Stretch, starting with what slipped.
 >
 > **Agent:** Saved. Must: TIDE-1, TIDE-3.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/skill-plan-day-dark.webp">
-  <img src="images/skill-plan-day-light.webp" width="560" alt="Today with two Must and two Stretch tasks">
-</picture>
+<img src="images/skill-plan-day.webp" width="560" alt="Today with two Must and two Stretch tasks">
 
 ### pivot-needs-you
 
@@ -86,10 +80,7 @@ The steps only you can do, one place at a time. Say where you are.
 
 The next session that takes the task sees your answer:
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/skill-needs-you-dark.webp">
-  <img src="images/skill-needs-you-light.webp" width="520" alt="TIDE-5, Ready again, with the line: You answered: Done. Plays in Logic and in Reaper.">
-</picture>
+<img src="images/skill-needs-you.webp" width="520" alt="TIDE-5, Ready again, with the line: You answered: Done. Plays in Logic and in Reaper.">
 
 ## Every session
 
@@ -107,10 +98,7 @@ The start of a session. The agent finds the project by its repository, reads the
 >
 > **Agent:** TIDE-12 is mine and in Doing. I'll batch the CI runs, as your rules say.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/skill-checkin-dark.webp">
-  <img src="images/skill-checkin-light.webp" alt="The Website track, with TIDE-12 in Doing">
-</picture>
+<img src="images/skill-checkin.webp" alt="The Website track, with TIDE-12 in Doing">
 
 ### pivot-capture
 
@@ -122,10 +110,7 @@ A sentence in, a task out, in the right project. It asks at most one question.
 
 It proposes the checks from what you said:
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/skill-capture-dark.webp">
-  <img src="images/skill-capture-light.webp" width="520" alt="TIDE-18, a bug with two Done-when checks">
-</picture>
+<img src="images/skill-capture.webp" width="520" alt="TIDE-18, a bug with two Done-when checks">
 
 "Idea: a lamp that follows the tide" makes an [idea](words.md#idea) instead.
 
@@ -139,10 +124,7 @@ Goes through the checks and closes the task only with proof it has seen.
 >
 > Both have evidence now. TIDE-8 is closed.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/skill-verify-task-dark.webp">
-  <img src="images/skill-verify-task-light.webp" width="520" alt="TIDE-8, Done, with evidence for both checks">
-</picture>
+<img src="images/skill-verify-task.webp" width="520" alt="TIDE-8, Done, with evidence for both checks">
 
 If a check fails, the task stays open and it tells you which. If only you can check, it becomes a step under Needs you.
 
@@ -160,10 +142,7 @@ The end of a session. The log, links and next step go into Pivot, so the next se
 >
 > **Agent:** Wrapped up. Waiting for you: TIDE-1 on the Windows laptop.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/skill-wrap-up-dark.webp">
-  <img src="images/skill-wrap-up-light.webp" width="620" alt="Agent sessions: the one that just ended, with its summary and cost">
-</picture>
+<img src="images/skill-wrap-up.webp" width="620" alt="Agent sessions: the one that just ended, with its summary and cost">
 
 ## Now and then
 
@@ -184,10 +163,7 @@ What happened, who did it and why. It only reads.
 
 The same question in the app's History, by pressing "4 tasks finished":
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/skill-whats-changed-dark.webp">
-  <img src="images/skill-whats-changed-light.webp" alt="History, showing only the sessions that finished a task">
-</picture>
+<img src="images/skill-whats-changed.webp" alt="History, showing only the sessions that finished a task">
 
 Also try "who changed the priority of TIDE-3?" or "did an agent delete anything this week?".
 
@@ -211,10 +187,7 @@ Every project once, then the focus for next week.
 >
 > **You:** tidepool, then recipe
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/skill-weekly-review-dark.webp">
-  <img src="images/skill-weekly-review-light.webp" alt="Projects on Home, with Recipe agent now in Building">
-</picture>
+<img src="images/skill-weekly-review.webp" alt="Projects on Home, with Recipe agent now in Building">
 
 ### pivot-milestone
 
@@ -236,10 +209,7 @@ Plans a version, a launch or a deadline, says whether it holds, or closes it. Th
 
 The project's tasks by milestone afterwards:
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/skill-milestone-dark.webp">
-  <img src="images/skill-milestone-light.webp" alt="Tidepool synth's tasks grouped by milestone, with TIDE-12 now under Launch week">
-</picture>
+<img src="images/skill-milestone.webp" alt="Tidepool synth's tasks grouped by milestone, with TIDE-12 now under Launch week">
 
 Also try "plan 2.1", which asks what done looks like and which tasks are in, or "we shipped 2.0", which asks where the open
 tasks go. [Head for a milestone](guide.md#head-for-a-milestone) shows the same in the app.
@@ -248,10 +218,7 @@ tasks go. [Head for a milestone](guide.md#head-for-a-milestone) shows the same i
 
 One idea at a time: explore it, fold it into a project, keep it, or let it go.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/skill-triage-ideas-dark.webp">
-  <img src="images/skill-triage-ideas-light.webp" alt="The Ideas page with four ideas, before the triage">
-</picture>
+<img src="images/skill-triage-ideas.webp" alt="The Ideas page with four ideas, before the triage">
 
 > **You:** triage my ideas
 >
@@ -293,10 +260,7 @@ A short interview. It writes the brief, rules, places and first tasks, so you do
 >
 > **Agent:** Set up, with this repository and folder as its places and three first tasks. Start with TRIP-1, "Train times for one route"?
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/skill-new-project-dark.webp">
-  <img src="images/skill-new-project-light.webp" alt="The new project's Project tab: brief, rules, a milestone and two places">
-</picture>
+<img src="images/skill-new-project.webp" alt="The new project's Project tab: brief, rules, a milestone and two places">
 
 ### pivot-shelve-project
 
@@ -312,10 +276,7 @@ Pause, abandon, retire or ship. It asks for the reason, because the reason is wh
 >
 > **You:** yes
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/skill-shelve-project-dark.webp">
-  <img src="images/skill-shelve-project-light.webp" alt="The Shelf with Family photo book, paused, with the reason and its wake date">
-</picture>
+<img src="images/skill-shelve-project.webp" alt="The Shelf with Family photo book, paused, with the reason and its wake date">
 
 ### pivot-revive-project
 
@@ -335,7 +296,4 @@ Catches you up on a project you left, then brings it back.
 >
 > **Agent:** Chess engine is in Building, with CHESS-3, "Measure a net against the last one over 200 games", on top.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/skill-revive-dark.webp">
-  <img src="images/skill-revive-light.webp" alt="Chess engine in Building, with the new task on top">
-</picture>
+<img src="images/skill-revive.webp" alt="Chess engine in Building, with the new task on top">

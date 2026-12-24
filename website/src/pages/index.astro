@@ -47,10 +47,7 @@ const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0
   <figure class="shot" style={`--ratio: ${hero.width} / ${hero.height}`}>
     <div class="view">
       <div class="pan">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="/docs/images/hero-dark.webp">
-          <img src="/docs/images/hero-light.webp" width={hero.width} height={hero.height} fetchpriority="high" alt="Pivot's Home screen with example projects: Standup, Today, Needs you, Coming up, Verify and Since yesterday">
-        </picture>
+        <img src="/docs/images/hero.webp" width={hero.width} height={hero.height} fetchpriority="high" alt="Pivot's Home screen with example projects: Standup, Today, Needs you, Coming up, Verify and Since yesterday">
         {CALLOUTS.map((c, i) => {
           const { x, y, w, h } = hero.spots[c.spot];
           return (

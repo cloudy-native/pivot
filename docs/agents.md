@@ -14,10 +14,7 @@ what they did, hand you the steps only you can do, and close work with evidence.
   pick a scope, and **Create token**. It starts with `pvt_` and is shown once. Send it on every request as
   `Authorization: Bearer pvt_...`. Revoke it from the same list; the list shows when each token was last used.
 
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="images/connect-dark.webp">
-    <img src="images/connect-light.webp" width="480" alt="Settings: a new token with the Claude Code command and mcp.json to copy">
-  </picture>
+  <img src="images/connect.webp" width="480" alt="Settings: a new token with the Claude Code command and mcp.json to copy">
 
 - **Scopes**:
   - **Read and write**: every tool. Use this for agents that do work.
@@ -73,18 +70,12 @@ Claude Desktop.
 4. **Add**, then **Connect**. Your Pivot opens: sign in, check that it says you'll be sent to **claude.ai**, choose the
    access, and **Allow**.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/consent-dark.webp">
-  <img src="images/consent-light.webp" width="340" alt="Pivot asks: let Claude use your Pivot? You will be sent to claude.ai. Read and write, or read only.">
-</picture>
+<img src="images/consent.webp" width="340" alt="Pivot asks: let Claude use your Pivot? You will be sent to claude.ai. Read and write, or read only.">
 
 In a chat, turn it on from **+ → Connectors**. To disconnect, press **Revoke** next to "Claude (claude.ai)" in Pivot's
 **Settings → Connect an agent (MCP)**, and remove the connector in claude.ai.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/tokens-dark.webp">
-  <img src="images/tokens-light.webp" width="560" alt="Settings: three connections with their access and when each was last used">
-</picture>
+<img src="images/tokens.webp" width="560" alt="Settings: three connections with their access and when each was last used">
 
 Only allow a connection you just started yourself. An app can call itself anything, so go by the address the page says
 you'll be sent to.

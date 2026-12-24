@@ -29,7 +29,8 @@ flowchart LR
 
 One CloudFormation stack holds all of it, named `Pivot` unless `PIVOT_STACK` says otherwise. There are no stages: a copy to
 try things on is the same stack under another name. An app with its own domain also has a small certificate stack in
-us-east-1, and the public website is a separate stack, `PivotWebsite`.
+us-east-1, and the public website is a separate stack, `PivotWebsite`. The website has one theme, light, so each picture in
+`docs/images` exists once; the light, dark and system setting is the app's alone.
 
 Choices everything else depends on:
 

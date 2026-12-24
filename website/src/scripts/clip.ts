@@ -33,7 +33,7 @@ function play(a: HTMLAnchorElement): HTMLVideoElement {
   v.height = img.height;
   v.poster = img.currentSrc || img.src;
   v.setAttribute("aria-label", img.alt);
-  v.src = matchMedia("(prefers-color-scheme: dark)").matches ? a.href.replace("-light.mp4", "-dark.mp4") : a.href;
+  v.src = a.href;
   a.replaceWith(v);
   void v.play().catch(() => {});
   return v;

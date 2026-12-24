@@ -1,7 +1,6 @@
 /**
- * Retake the docs screenshots (docs/images) from the offline demo, light
- * and dark. Used by docs/*.md, which the website publishes. Run it after a
- * visible UI change:
+ * Retake the docs screenshots (docs/images) from the offline demo. Used by
+ * docs/*.md, which the website publishes. Run it after a visible UI change:
  *
  *   bun run dev --port 5199                         # in one terminal
  *   npm i --no-save --prefix /tmp/shots playwright  # once, anywhere outside the repo
@@ -459,22 +458,20 @@ const SHOTS = {
 const only = process.argv.slice(2);
 const browser = await launch();
 const failed = [];
-const todo = Object.entries(SHOTS)
-  .filter(([name]) => !only.length || only.includes(name))
-  .flatMap(([name, steps]) => ["light", "dark"].map((colorScheme) => ({ name, steps, colorScheme })));
+const todo = Object.entries(SHOTS).filter(([name]) => !only.length || only.includes(name));
 const work = async () => {
   for (let t = todo.shift(); t; t = todo.shift()) {
-    const { name, steps, colorScheme } = t;
-    const p = await openDemo(browser, { colorScheme, viewport: VIEWPORTS[name], phone: VIEWPORTS[name] === PHONE });
+    const [name, steps] = t;
+    const p = await openDemo(browser, { viewport: VIEWPORTS[name], phone: VIEWPORTS[name] === PHONE });
     p.setDefaultTimeout(10000);
     try {
       const target = (await steps(p)) ?? p;
       await p.mouse.move(0, 0);
       await p.waitForTimeout(300);
       const png = await (target.clip ? p : target).screenshot({ animations: "disabled", caret: "hide", clip: target.clip });
-      writeFileSync(join(out, `${name}-${colorScheme}.webp`), await toWebp(p, png));
+      writeFileSync(join(out, `${name}.webp`), await toWebp(p, png));
     } catch (e) {
-      failed.push(`${name} (${colorScheme}): ${e.message.split("\n")[0]}`);
+      failed.push(`${name}: ${e.message.split("\n")[0]}`);
     }
     await p.context().close();
   }

@@ -1,7 +1,6 @@
 /**
  * Record the docs' short clips (docs/images/clip-*.mp4) from the offline demo,
- * light and dark, each with a still (.webp) for where a clip can't or shouldn't
- * play. Set up as for doc-shots.mjs, and it needs ffmpeg:
+ * each with a still (.webp) for where a clip can't or shouldn't play. Set up as for doc-shots.mjs, and it needs ffmpeg:
  *
  *   PLAYWRIGHT=/tmp/shots node scripts/doc-clips.mjs [name...]
  *
@@ -149,10 +148,10 @@ const CLIPS = {
   ],
 };
 
-async function record(browser, name, colorScheme) {
+async function record(browser, name) {
   const [ready, act] = CLIPS[name];
   const size = SIZES[name] ?? SIZE;
-  const p = await openDemo(browser, { colorScheme, viewport: size });
+  const p = await openDemo(browser, { viewport: size });
   const dir = mkdtempSync(join(tmpdir(), "clip-"));
   try {
     await ready(p);
@@ -177,14 +176,14 @@ async function record(browser, name, colorScheme) {
       return `file '${file}'\nduration ${Math.max(0.001, (frames[i + 1]?.at ?? end) - f.at).toFixed(4)}`;
     });
     writeFileSync(join(dir, "list"), `${list.join("\n")}\nfile '${join(dir, `${String(frames.length - 1).padStart(4, "0")}.jpg`)}'\n`);
-    const file = join(out, `clip-${name}-${colorScheme}`);
+    const file = join(out, `clip-${name}`);
     execFileSync("ffmpeg", [
       "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", join(dir, "list"),
       "-vf", `fps=30,scale=1536:-2:flags=lanczos,format=yuv420p`, "-c:v", "libx264", "-preset", "veryslow", "-crf", "27", "-movflags", "+faststart", `${file}.mp4`,
     ]);
     const shown = frames.filter((f) => f.at <= mark).at(-1) ?? frames[0];
     writeFileSync(`${file}.webp`, await toWebp(p, Buffer.from(shown.data, "base64")));
-    return { name, colorScheme, frames: frames.length, seconds: (end - frames[0].at).toFixed(1) };
+    return { name, frames: frames.length, seconds: (end - frames[0].at).toFixed(1) };
   } finally {
     rmSync(dir, { recursive: true, force: true });
     await p.context().close();
@@ -196,5 +195,5 @@ const only = process.argv.slice(2);
 const browser = await launch(["--force-device-scale-factor=2"]);
 // One at a time: recording is in real time.
 for (const name of Object.keys(CLIPS))
-  if (!only.length || only.includes(name)) for (const scheme of ["light", "dark"]) console.log(await record(browser, name, scheme));
+  if (!only.length || only.includes(name)) console.log(await record(browser, name));
 await browser.close();
