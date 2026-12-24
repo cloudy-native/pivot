@@ -3,6 +3,7 @@ import type { Issue, IssuePatch, Milestone, PlaceKind, Project, Status } from ".
 import { isFiltering, matches } from "../data/filter";
 import { byDue, openBlockers } from "../data/rules";
 import { FilterBar, projectFilter, setProjectFilter } from "./Filters";
+import { MilestoneChip, MilestoneHead, MilestoneStrip } from "./Milestones";
 import { placeIn } from "./order";
 import { ARTIFACT_KINDS, FLOW, isOpen, PLACE_KINDS, PLACE_LABEL, STAGE_LABEL, STATUS_LABEL } from "../data/types";
 import { badgeError, BadgeEditor, BlockedMark, Icon, PriorityIcon, ProjBadge, relDay, relTime, StagePill, StatusPill, TypeIcon } from "./bits";
@@ -76,6 +77,9 @@ export function ProjectView(props: { project: Project }) {
           <Show when={p().wakeOn}>{(w) => <> · wakes {relDay(w(), today())}</>}</Show>
         </p>
       </Show>
+      <Show when={tab() === "work" || tab() === "board"}>
+        <MilestoneStrip project={p()} />
+      </Show>
       <Switch>
         <Match when={tab() === "work"}>
           <WorkList project={p()} />
@@ -104,11 +108,30 @@ interface RowDnd {
   hover: (id: string, items: Issue[], upper: boolean) => void;
 }
 
-/** Tasks grouped by track; Later and closed work fold away. Drag a row to another track, or within one to reorder. */
+/** What the list and the board group by, remembered on this device. */
+const remembered = <T extends string>(key: string, start: T, all: readonly T[]) => {
+  const was = localStorage.getItem(key) as T;
+  const [get, set] = createSignal({ by: all.includes(was) ? was : start });
+  return [() => get().by, (by: T) => (set({ by }), localStorage.setItem(key, by))] as const;
+};
+const [listGroup, setListGroup] = remembered("pivot.list.group", "track", ["track", "milestone"]);
+const [boardGroup, setBoardGroup] = remembered("pivot.board.group", "none", ["none", "track", "milestone"]);
+
+/** The part of a task that says which group it is in. */
+const groupField = (by: string) => (by === "milestone" ? "milestoneId" : "trackId");
+/** The groups to show: active ones, plus finished ones that still have open work. */
+const projectGroups = (projectId: string, by: string, hasOpen: (id: string) => boolean) =>
+  by === "milestone"
+    ? Object.values(db.milestones)
+        .filter((m) => m.projectId === projectId && (m.state === "open" || hasOpen(m.id)))
+        .sort(byDue)
+    : projectTracks(projectId).filter((t) => t.state === "active" || hasOpen(t.id));
+
+/** Tasks grouped by track or milestone; Later and closed work fold away. Drag a row to another group, or within one to reorder. */
 function WorkList(props: { project: Project }) {
   const [showClosed, setShowClosed] = createSignal(false);
   const [drag, setDrag] = createSignal<string | null>(null);
-  /** Group under the pointer: a track id, "" for no track, or "later". */
+  /** Group under the pointer: a track or milestone id, "" for neither, or "later". */
   const [overGroup, setOverGroup] = createSignal<string | null>(null);
   const [before, setBefore] = createSignal<string | null>(null);
   const end = () => {
@@ -126,8 +149,9 @@ function WorkList(props: { project: Project }) {
       setBefore(upper ? id : (items[k + 1]?.id ?? null));
     },
   };
-  /** Drop into a track group (null = no track) or into Later. */
-  const drop = (target: { trackId: string | null; name: string } | "later", items: Issue[]) => {
+  const field = () => groupField(listGroup());
+  /** Drop into a group (null = no track or milestone) or into Later. */
+  const drop = (target: { id: string | null; name: string } | "later", items: Issue[]) => {
     const id = drag();
     const at = before();
     end();
@@ -137,14 +161,14 @@ function WorkList(props: { project: Project }) {
     if (target === "later") {
       if (i.status !== "later" && isOpen(i.status)) patch.status = "later";
     } else {
-      if ((i.trackId ?? null) !== target.trackId) patch.trackId = target.trackId;
-      // Out of Later and into a track means it's on the list again.
+      if ((i[field()] ?? null) !== target.id) patch[field()] = target.id;
+      // Out of Later and into a group means it's on the list again.
       if (i.status === "later") patch.status = "ready";
     }
     const { rank, moved } = placeIn(items, i.id, at);
     if (moved || Object.keys(patch).length) patch.rank = rank;
     if (!Object.keys(patch).length) return;
-    const undo = target === "later" ? `${i.key} → Later` : "trackId" in patch ? `${i.key} → ${target.name}` : `Moved ${i.key}`;
+    const undo = target === "later" ? `${i.key} → Later` : field() in patch ? `${i.key} → ${target.name}` : `Moved ${i.key}`;
     updateIssue(i.id, patch, { undo });
   };
   const zone = (key: string, target: Parameters<typeof drop>[0], items: () => Issue[]) => ({
@@ -166,12 +190,14 @@ function WorkList(props: { project: Project }) {
   const filter = () => projectFilter(props.project.id);
   const filtering = () => isFiltering(filter());
   const groups = createMemo(() => {
-    const tracks = projectTracks(props.project.id).filter((t) => t.state === "active" || all().some((i) => i.trackId === t.id && isOpen(i.status)));
+    const by = listGroup();
+    const k = groupField(by);
+    const found = projectGroups(props.project.id, by, (id) => all().some((i) => i[k] === id && isOpen(i.status)));
     const f = filter();
     // Asking for a status shows it, also when it is one that is folded away.
     const shown = (i: Issue) => matches(i, f, db.milestones) && (showClosed() || !!f.status || (isOpen(i.status) && i.status !== "later"));
-    const out = tracks.map((t) => ({ id: t.id as string | null, name: t.name, state: t.state, items: all().filter((i) => i.trackId === t.id && shown(i)) }));
-    out.push({ id: null, name: tracks.length ? "No track" : "Tasks", state: "active", items: all().filter((i) => (!i.trackId || !tracks.some((t) => t.id === i.trackId)) && shown(i)) });
+    const out = found.map((g) => ({ id: g.id as string | null, name: g.name, state: g.state as string, items: all().filter((i) => i[k] === g.id && shown(i)) }));
+    out.push({ id: null, name: found.length ? `No ${by}` : "Tasks", state: "active", items: all().filter((i) => !found.some((g) => g.id === i[k]) && shown(i)) });
     return filtering() ? out.filter((g) => g.items.length) : out;
   });
   const later = () => all().filter((i) => i.status === "later" && matches(i, filter(), db.milestones));
@@ -181,29 +207,34 @@ function WorkList(props: { project: Project }) {
     <div class="work">
       <div class="workbar">
         <FilterBar items={all()} filter={filter()} onChange={(f) => setProjectFilter(props.project.id, f)} />
+        <GroupBy value={listGroup()} options={["track", "milestone"]} onChange={setListGroup} />
         <span class="muted small">
           {all().filter((i) => isOpen(i.status)).length} open · {all().filter((i) => i.status === "later").length} later · {closed()} closed
         </span>
         <span class="spacer" />
-        <label class="check small">
-          <input type="checkbox" checked={showClosed()} onChange={(e) => setShowClosed(e.currentTarget.checked)} /> Show later and closed
-        </label>
-        <form
-          class="addtrack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (newTrack().trim()) createTrack(props.project.id, newTrack().trim()).then(() => setNewTrack(""));
-          }}
-        >
-          <input placeholder="New track…" value={newTrack()} onInput={(e) => setNewTrack(e.currentTarget.value)} aria-label="New track" />
-        </form>
+        <div class="workadd">
+          <label class="check small">
+            <input type="checkbox" checked={showClosed()} onChange={(e) => setShowClosed(e.currentTarget.checked)} /> Show later and closed
+          </label>
+          <form
+            class="addtrack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const name = newTrack().trim();
+              if (name) (listGroup() === "track" ? createTrack(props.project.id, name) : createMilestone(props.project.id, name, null)).then((made) => made && setNewTrack(""));
+            }}
+          >
+            <input placeholder={`New ${listGroup()}…`} value={newTrack()} onInput={(e) => setNewTrack(e.currentTarget.value)} aria-label={`New ${listGroup()}`} />
+          </form>
+        </div>
       </div>
       {/* By id: the groups are rebuilt on every change, and new sections would lose the scroll position. */}
       <For each={groups()} keyed={(g) => g.id ?? ""}>
         {(g) => (
-          <section class={{ trackgroup: true, dropzone: !!drag() && overGroup() === (g().id ?? "") }} {...zone(g().id ?? "", { trackId: g().id, name: g().name }, () => g().items)}>
+          <section class={{ trackgroup: true, dropzone: !!drag() && overGroup() === (g().id ?? "") }} {...zone(g().id ?? "", { id: g().id, name: g().name }, () => g().items)}>
             <header>
-              <Show when={g().id} fallback={<b>{g().name}</b>}>
+              <Show when={db.milestones[g().id ?? ""]}>{(m) => <MilestoneHead milestone={m()} />}</Show>
+              <Show when={db.tracks[g().id ?? ""]} fallback={<Show when={!g().id}><b>{g().name}</b></Show>}>
                 <input
                   class="trackname"
                   aria-label="Track name"
@@ -225,14 +256,16 @@ function WorkList(props: { project: Project }) {
                   <option value="superseded">Superseded</option>
                 </select>
               </Show>
-              <span class="muted small">{g().items.length}</span>
+              <Show when={!db.milestones[g().id ?? ""]}>
+                <span class="muted small">{g().items.length}</span>
+              </Show>
             </header>
             <ul class="rows">
-              <For each={g().items}>{(i) => <TaskRow issue={i} dnd={dnd} items={() => g().items} />}</For>
+              <For each={g().items}>{(i) => <TaskRow issue={i} dnd={dnd} items={() => g().items} noMilestone={!!g().id && listGroup() === "milestone"} />}</For>
             </ul>
             {/* A new task may not match, and would seem to vanish. */}
             <Show when={!filtering()}>
-              <AddRow projectId={props.project.id} trackId={g().id} />
+              <AddRow projectId={props.project.id} group={{ [field()]: g().id }} />
             </Show>
           </section>
         )}
@@ -255,7 +288,7 @@ function WorkList(props: { project: Project }) {
   );
 }
 
-export function TaskRow(props: { issue: Issue; dnd?: RowDnd; items?: () => Issue[] }) {
+export function TaskRow(props: { issue: Issue; dnd?: RowDnd; items?: () => Issue[]; noMilestone?: boolean }) {
   const i = () => props.issue;
   const ms = () => (i().milestoneId ? db.milestones[i().milestoneId!] : undefined);
   const d = () => props.dnd;
@@ -299,7 +332,7 @@ export function TaskRow(props: { issue: Issue; dnd?: RowDnd; items?: () => Issue
             ✓{i().doneWhen.filter((c) => c.evidence).length}/{i().doneWhen.length}
           </span>
         </Show>
-        <Show when={ms()}>{(m) => <span class="mstone">{m().name}</span>}</Show>
+        <Show when={!props.noMilestone && ms()}>{(m) => <MilestoneChip milestone={m()} />}</Show>
         <For each={i().labels}>{(l) => <span class="tasklabel">{l}</span>}</For>
         <Show when={inToday(i().id)}>
           <span class="todaymark" title="On Today">
@@ -313,7 +346,17 @@ export function TaskRow(props: { issue: Issue; dnd?: RowDnd; items?: () => Issue
   );
 }
 
-function AddRow(props: { projectId: string; trackId: string | null }) {
+/** How to group, as a menu. */
+function GroupBy<T extends string>(props: { value: T; options: readonly T[]; onChange: (v: T) => void }) {
+  const label = (v: T) => (v === "none" ? "No groups" : `By ${v}`);
+  return (
+    <select class="groupby" aria-label="Group tasks" value={props.value} onChange={(e) => props.onChange(e.currentTarget.value as T)}>
+      <For each={props.options}>{(v) => <option value={v}>{label(v)}</option>}</For>
+    </select>
+  );
+}
+
+function AddRow(props: { projectId: string; group: Pick<IssuePatch, "trackId" | "milestoneId"> }) {
   const [v, setV] = createSignal("");
   return (
     <form
@@ -322,7 +365,7 @@ function AddRow(props: { projectId: string; trackId: string | null }) {
         e.preventDefault();
         const s = v().trim();
         if (!s) return;
-        createIssue({ projectId: props.projectId, trackId: props.trackId, summary: s, rank: Date.now() });
+        createIssue({ projectId: props.projectId, ...props.group, summary: s, rank: Date.now() });
         setV("");
       }}
     >
@@ -331,14 +374,7 @@ function AddRow(props: { projectId: string; trackId: string | null }) {
   );
 }
 
-const GROUP_KEY = "pivot.board.group";
-const [groupByTrack, setGroupByTrackRaw] = createSignal(localStorage.getItem(GROUP_KEY) === "track");
-const setGroupByTrack = (on: boolean) => {
-  setGroupByTrackRaw(on);
-  localStorage.setItem(GROUP_KEY, on ? "track" : "none");
-};
-
-/** Board lane: one per shown track, "" for no track, "*" for everything (ungrouped). */
+/** Board lane: one per shown track or milestone, "" for neither, "*" for everything (ungrouped). */
 interface Lane {
   key: string;
   name: string;
@@ -346,8 +382,8 @@ interface Lane {
 }
 
 /**
- * The flow as columns, optionally in one swimlane per track. Drag a card to
- * change its status, its track (across lanes), or its place in the cell (rank, saved).
+ * The flow as columns, optionally in one swimlane per track or milestone. Drag a card to
+ * change its status, its track or milestone (across lanes), or its place in the cell (rank, saved).
  */
 function Board(props: { project: Project }) {
   const [drag, setDrag] = createSignal<string | null>(null);
@@ -366,19 +402,21 @@ function Board(props: { project: Project }) {
     // The columns are the statuses, so that part of the filter is for the list.
     const f = { ...filter(), status: "" as const };
     const all = projectIssues(props.project.id).filter((i) => FLOW.includes(i.status) && matches(i, f, db.milestones));
-    if (!groupByTrack()) {
+    const by = boardGroup();
+    if (by === "none") {
       const cells = emptyCells();
       for (const i of all) cells[i.status].push(i);
       return [{ key: "*", name: "", cells: finish(cells) }];
     }
-    // Active tracks, plus any other track that still has open work on the board.
-    const tracks = projectTracks(props.project.id).filter((t) => t.state === "active" || all.some((i) => i.trackId === t.id && i.status !== "done"));
-    const out: Lane[] = tracks.map((t) => ({ key: t.id, name: t.name, cells: emptyCells() }));
-    out.push({ key: "", name: "No track", cells: emptyCells() });
+    const k = groupField(by);
+    const found = projectGroups(props.project.id, by, (id) => all.some((i) => i[k] === id && i.status !== "done"));
+    const out: Lane[] = found.map((g) => ({ key: g.id, name: g.name, cells: emptyCells() }));
+    out.push({ key: "", name: `No ${by}`, cells: emptyCells() });
     const byKey = new Map(out.map((l) => [l.key, l]));
     for (const i of all) {
-      // A finished track's done cards stay out of the way rather than land in No track.
-      const lane = i.trackId && db.tracks[i.trackId] ? byKey.get(i.trackId) : byKey.get("");
+      // A finished group's done cards stay out of the way rather than land in the last lane.
+      const id = i[k];
+      const lane = id && (db.tracks[id] ?? db.milestones[id]) ? byKey.get(id) : byKey.get("");
       lane?.cells[i.status].push(i);
     }
     for (const l of out) finish(l.cells);
@@ -398,16 +436,17 @@ function Board(props: { project: Project }) {
     if (!i) return;
     const patch: IssuePatch = {};
     if (i.status !== s) patch.status = s;
-    const track = lane.key === "*" ? i.trackId : lane.key || null;
-    if ((track ?? null) !== (i.trackId ?? null)) patch.trackId = track;
-    // Done is shown newest first, so a place in it means nothing: only status and track change.
+    const k = groupField(boardGroup());
+    const group = lane.key === "*" ? i[k] : lane.key || null;
+    if ((group ?? null) !== (i[k] ?? null)) patch[k] = group;
+    // Done is shown newest first, so a place in it means nothing: only status and group change.
     if (s !== "done" && at !== i.id) {
       const { rank, moved } = placeIn(lane.cells[s], i.id, at);
       if (moved || Object.keys(patch).length) patch.rank = rank;
     }
     if (!Object.keys(patch).length) return;
     const undo =
-      "trackId" in patch
+      k in patch
         ? `${i.key} → ${lane.name}${patch.status ? `, ${STATUS_LABEL[s]}` : ""}`
         : patch.status
           ? `${i.key} → ${STATUS_LABEL[s]}`
@@ -470,6 +509,7 @@ function Board(props: { project: Project }) {
                       <TypeIcon type={i.type} />
                       <span class="key">{i.key}</span>
                       <span class="spacer" />
+                      <Show when={boardGroup() !== "milestone" && i.milestoneId ? db.milestones[i.milestoneId] : undefined}>{(m) => <MilestoneChip milestone={m()} />}</Show>
                       <Show when={lane().key === "*" && i.trackId ? db.tracks[i.trackId] : undefined}>{(t) => <span class="muted small ellipsis">{t().name}</span>}</Show>
                       <PriorityIcon priority={i.priority} />
                     </footer>
@@ -486,14 +526,12 @@ function Board(props: { project: Project }) {
     <div class="boardwrap">
       <div class="boardbar">
         <FilterBar items={projectIssues(props.project.id)} filter={filter()} onChange={(f) => setProjectFilter(props.project.id, f)} noStatus />
-        <label class="check small">
-          <input type="checkbox" checked={groupByTrack()} onChange={(e) => setGroupByTrack(e.currentTarget.checked)} /> Group by track
-        </label>
-        <Show when={groupByTrack()}>
-          <span class="muted small">Drag a card to another lane to move it to that track.</span>
+        <GroupBy value={boardGroup()} options={["none", "track", "milestone"]} onChange={setBoardGroup} />
+        <Show when={boardGroup() !== "none"}>
+          <span class="muted small">Drag a card to another lane to move it to that {boardGroup()}.</span>
         </Show>
       </div>
-      <div class={{ board: true, grouped: groupByTrack() }}>
+      <div class={{ board: true, grouped: boardGroup() !== "none" }}>
         <div class="colheads">
           <For each={FLOW}>
             {(s) => (
@@ -510,7 +548,7 @@ function Board(props: { project: Project }) {
                 <button
                   class="lanehead"
                   aria-expanded={folded().has(lane().key) ? "false" : "true"}
-                  title="Fold or unfold. Drop a card here to move it to this track, keeping its status."
+                  title="Fold or unfold. Drop a card here to move it to this lane, keeping its status."
                   onClick={() => toggle(lane().key)}
                   onDragOver={(e) => (e.preventDefault(), setBefore(null), over()?.lane !== lane().key && setOver({ s: "ready", lane: lane().key }))}
                   onDrop={(e) => {
@@ -520,8 +558,12 @@ function Board(props: { project: Project }) {
                   }}
                 >
                   <span class="caret">{folded().has(lane().key) ? "▸" : "▾"}</span>
-                  <b class="ellipsis">{lane().name}</b>
-                  <span class="muted small">{FLOW.filter((s) => s !== "done").reduce((n, s) => n + lane().cells[s].length, 0)} open</span>
+                  <Show when={db.milestones[lane().key]} fallback={<b class="ellipsis">{lane().name}</b>}>
+                    {(m) => <MilestoneHead milestone={m()} />}
+                  </Show>
+                  <Show when={!db.milestones[lane().key]}>
+                    <span class="muted small">{FLOW.filter((s) => s !== "done").reduce((n, s) => n + lane().cells[s].length, 0)} open</span>
+                  </Show>
                 </button>
                 <Show when={!folded().has(lane().key)}>{cellCols(lane)}</Show>
               </section>

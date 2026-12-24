@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { blockersByTask, groupCommands, openBlockers, applyIssue, applyStage, liveIssues, needsYouByPlace, prName, projectKey, projectShort, pulse, readyToClose, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
+import { blockersByTask, groupCommands, openBlockers, openMilestones, progress, applyIssue, applyStage, liveIssues, needsYouByPlace, prName, projectKey, projectShort, pulse, readyToClose, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
 import { seed } from "../src/data/seed";
-import type { Issue, Project } from "../src/data/types";
+import type { Issue, Milestone, Project } from "../src/data/types";
 
 const s = seed();
 const task = (over: Partial<Issue> = {}): Issue => ({ ...s.issues.find((i) => i.status === "ready")!, ...over });
@@ -172,4 +172,16 @@ describe("Command bar order", () => {
   test("with nothing typed, groups keep their order", () => {
     expect(groupCommands([c("Actions", "a", 1), c("Navigate", "b", 1), c("Actions", "c", 1)], "").map((x) => x.label)).toEqual(["a", "c", "b"]);
   });
+});
+
+test("a milestone's progress leaves out dropped tasks and other milestones", () => {
+  const t = (status: string, milestoneId: string | null = "m") => ({ status, milestoneId }) as Issue;
+  const p = progress([t("done"), t("doing"), t("verify"), t("needs_you"), t("ready"), t("later"), t("dropped"), t("done", "n"), t("done", null)], "m");
+  expect(p).toEqual({ total: 6, done: 1, active: 2, waiting: 1, rest: 2 });
+});
+
+test("the current milestone is the open one due first, then the undated", () => {
+  const m = (name: string, due: string | null, state = "open", projectId = "p") => ({ name, due, state, projectId }) as Milestone;
+  const all = [m("later", null), m("b", "2027-02-01"), m("a", "2027-01-01"), m("past", "2026-01-01", "done"), m("other", "2026-01-01", "open", "q")];
+  expect(openMilestones(all, "p").map((x) => x.name)).toEqual(["a", "b", "later"]);
 });

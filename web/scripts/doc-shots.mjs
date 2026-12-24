@@ -69,7 +69,7 @@ const SHOTS = {
   tasks: (p) => project(p, "Tidepool", "Tasks"),
   board: async (p) => {
     await project(p, "Tidepool", "Board");
-    await p.click(".boardbar input");
+    await p.selectOption(".boardbar .groupby", "track");
   },
   task: async (p) => {
     await project(p, "Tidepool", "Tasks");

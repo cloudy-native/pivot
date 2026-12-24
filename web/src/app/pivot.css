@@ -91,7 +91,8 @@ ul.plain .copybtn { position: relative; inset: auto; flex: none; }
 .stagebtn { display: inline-flex; align-items: center; gap: 8px; border-color: transparent; }
 .stagenote { margin: 0; padding: 8px 20px; background: var(--hover); font-size: 13px; }
 .work { overflow-y: auto; padding: 8px 20px 40px; flex: 1; }
-.workbar { display: flex; align-items: center; gap: 12px; padding: 4px 0 8px; }
+.workbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 4px 0 8px; white-space: nowrap; }
+.workadd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-left: auto; }
 .addtrack input { width: 180px; padding: 4px 8px; }
 .trackgroup { margin-top: 10px; }
 .trackgroup > header { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
@@ -115,7 +116,25 @@ ul.plain .copybtn { position: relative; inset: auto; flex: none; }
 .msrow :is(input, textarea):is(:hover, :focus) { border-color: var(--field-edge); }
 .msname { font-weight: 700; field-sizing: content; min-width: 60px; max-width: 100%; }
 .msrow .msdesc { flex: 1 0 100%; min-width: 0; font-size: 13px; field-sizing: content; min-height: 0; resize: none; }
-.mstone { font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); }
+.mstone { display: inline-flex; min-width: 0; max-width: 190px; white-space: pre; font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); }
+.msnm { overflow: hidden; text-overflow: ellipsis; }
+.mstone.late, .latetext { color: light-dark(#c92a2a, #ffa8a8); }
+.latetext { font-weight: 600; }
+.msdia { flex: none; width: 10px; height: 10px; margin: 0 3px; transform: rotate(45deg); border-radius: 2px; background: light-dark(#3b5bdb, #91a7ff); }
+.msdia.late { background: light-dark(#c92a2a, #ffa8a8); }
+.msbar { display: flex; gap: 2px; height: 8px; width: 220px; min-width: 60px; }
+.msbar i { flex: 0 0 0; min-width: 4px; border-radius: 2px; background: light-dark(#d9dde4, #3b4049); }
+.msbar .done { background: var(--st-done); }
+.msbar .active { background: light-dark(#74a0f7, #3d6fd6); }
+.msbar .waiting { background: #f08c00; }
+.msstrip { display: flex; align-items: center; gap: 12px; padding: 4px 20px 4px 12px; border-bottom: 1px solid var(--line); background: var(--card); }
+.msstrip button { font-weight: 400; }
+.msstrip .link { flex: none; }
+.msnow { flex: 0 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 7px 8px; text-align: left; background: none; color: var(--fg); }
+.msnow:hover { background: var(--hover); }
+.msstrip .on { background: var(--sel); }
+.msnote { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; margin: -4px 0 6px 124px; padding: 0 8px; }
+.groupby { font-size: 13px; padding: 4px 6px; }
 .todaymark { color: #e8890c; display: inline-flex; }
 .addrowform input { width: 100%; border: 0; background: transparent; padding: 7px 10px; color: var(--muted); }
 .addrowform input:focus { color: var(--fg); background: var(--card); outline: 1px solid var(--accent); }
@@ -359,6 +378,9 @@ div.rvtask { position: relative; }
   .settings { padding: 12px 12px 40px; gap: 16px; }
   .box > header, .shelf .row1 { flex-wrap: wrap; }
   .boardbar { flex-wrap: wrap; padding-inline: 12px; }
+  .workadd { margin-left: 0; }
+  .msstrip { padding-left: 4px; }
+  .msbar { width: 150px; }
   .workbar { flex-wrap: wrap; }
   .filters { flex: 1 1 100%; }
   .filters select { flex: 1 1 40%; max-width: none; min-width: 0; }

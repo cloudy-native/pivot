@@ -167,6 +167,31 @@ export interface Recommendation {
 /** Milestones in the order they come up: by date, then those without one. */
 export const byDue = (a: Milestone, b: Milestone) => (a.due ?? "9999").localeCompare(b.due ?? "9999") || a.name.localeCompare(b.name);
 
+/** A project's open milestones, the current one first. */
+export const openMilestones = (all: readonly Milestone[], projectId: string) => all.filter((m) => m.projectId === projectId && m.state === "open").sort(byDue);
+
+export interface Progress {
+  /** Dropped tasks don't count. */
+  total: number;
+  done: number;
+  /** Doing and Verify. */
+  active: number;
+  /** Needs you. */
+  waiting: number;
+  rest: number;
+}
+
+/** How far a milestone's tasks are. The server counts the same way (milestone_progress). */
+export function progress(issues: readonly Issue[], milestoneId: string): Progress {
+  const p: Progress = { total: 0, done: 0, active: 0, waiting: 0, rest: 0 };
+  for (const i of issues) {
+    if (i.milestoneId !== milestoneId || i.status === "dropped") continue;
+    p.total++;
+    p[i.status === "done" ? "done" : i.status === "doing" || i.status === "verify" ? "active" : i.status === "needs_you" ? "waiting" : "rest"]++;
+  }
+  return p;
+}
+
 /** The Home screen's numbers, as the server's /api/home computes them. */
 export function pulse(s: Pick<Snapshot, "projects" | "issues" | "milestones">, today: string) {
   const open = new Map<string, number>();
@@ -175,10 +200,7 @@ export function pulse(s: Pick<Snapshot, "projects" | "issues" | "milestones">, t
     .filter((p) => ACTIVE_STAGES.includes(p.stage))
     .map((p) => {
       const idle = Math.max(0, daysBetween(p.activeAt, today));
-      const nextMilestone =
-        s.milestones
-          .filter((m) => m.projectId === p.id && m.state === "open")
-          .sort(byDue)[0] ?? null;
+      const nextMilestone = openMilestones(s.milestones, p.id)[0] ?? null;
       return { project: p, idle, stale: idle >= p.idleDays, open: open.get(p.id) ?? 0, nextMilestone };
     })
     .sort((a, b) => b.project.activeAt.localeCompare(a.project.activeAt));

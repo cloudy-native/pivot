@@ -72,7 +72,11 @@ Pivot only reads: it can't merge, comment or change anything on GitHub. News sho
   <img src="images/tasks-light.webp" alt="The task list of a project, grouped by track">
 </picture>
 
-Tasks are grouped by **track**, an optional line of work. Drag a row to reorder it or move it to another track. *Later*
+Above the tasks is the **milestone** the project is heading for: the open one due first. It shows the date, how much is
+done, in progress, waiting for you and still to do, and which one comes next. Press it to see only its tasks; press again for
+all of them. A date that has passed turns red. Each task shows its own milestone and date.
+
+Tasks are grouped by **track**, an optional line of work, or choose **By milestone**. Drag a row to reorder it or move it to another group. *Later*
 sits at the bottom; tick **Show later and closed** for the rest.
 
 Narrow the list with the menus on top: status, priority, milestone and label. Milestones and labels appear once a task has
@@ -87,7 +91,8 @@ columns.
 A task that waits for another one says so, in the list and on the board: **Blocked by TIDE-4**. The mark goes away when that
 task is done or dropped. Set what blocks what in a task's panel, under **Links**.
 
-**Board** shows the same tasks by status. Drag a card to change its status, or between lanes to change its track. Later and
+**Board** shows the same tasks by status, with lanes by track or milestone if you like. Drag a card to change its status, or
+between lanes to change its track or milestone. Later and
 dropped tasks don't appear here.
 
 **Tasks** in the sidebar (`g t`) shows every project at once, with the same menus. It starts with what is in Doing.
@@ -99,6 +104,8 @@ Projects on the Shelf are left out.
   <source media="(prefers-color-scheme: dark)" srcset="images/task-dark.webp">
   <img src="images/task-light.webp" alt="A task open beside the list, with Done-when checks and fields">
 </picture>
+
+The milestone shows its date and progress, and **Show its tasks** lists the rest of it.
 
 The panel holds the status (and the step and *where*, when it needs you), **Done when** checks with their evidence, links to PRs and
 commits, what blocks what, the artifacts it made, and the activity: your notes and each agent's *did / found / next* log.
