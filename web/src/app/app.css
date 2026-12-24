@@ -285,7 +285,22 @@ a.navlink:hover { background: var(--hover); }
 .panel .field.block > span { font-size: 14px; font-weight: 600; color: var(--fg); }
 .comments { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
 .comments li { display: flex; gap: 10px; font-size: 14px; }
-.comments p { margin: 2px 0 0; white-space: pre-wrap; }
+.comments .md { margin-top: 2px; }
+/* Rendered Markdown. Code and tables wrap: no box that scrolls inside the pane. */
+.md { min-width: 0; overflow-wrap: anywhere; }
+.md > * { margin: 0 0 8px; } .md > :last-child { margin-bottom: 0; }
+.md :is(ul, ol) { padding-left: 22px; } .md li > :is(ul, ol) { margin: 0; } .md li > p { margin: 0 0 4px; }
+.md h4 { font-size: 14px; font-weight: 650; }
+.md a { color: var(--accent); }
+.md code, .md pre { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--hover); border-radius: 4px; }
+.md code { padding: 1px 4px; } .md pre { padding: 8px; white-space: pre-wrap; }
+.md blockquote { padding-left: 10px; border-left: 2px solid var(--line); color: var(--muted); }
+.md table { border-collapse: collapse; } .md :is(th, td) { padding: 3px 8px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.md hr { border: 0; border-top: 1px solid var(--line); }
+.comments li.log :is(.md code, .md pre) { background: var(--card); }
+.description { display: grid; gap: 4px; }
+.mdview { cursor: text; font-size: 14px; border-radius: 6px; padding: 6px 8px; margin: 0 -8px; }
+.mdview:hover { background: var(--hover); }
 
 /* Modals */
 .backdrop { position: fixed; inset: 0; background: light-dark(rgb(9 12 20 / 0.45), rgb(0 0 0 / 0.62)); display: grid; place-items: start center; padding-top: 12vh; z-index: 50; }
