@@ -10,11 +10,11 @@ import "../styles/landing.css";
 
 /** Callouts on the hero screenshot, top to bottom. Where they point comes from web/scripts/doc-shots.mjs. */
 const CALLOUTS = [
-  { spot: "standup", title: "Hear what's stalled", text: "The photo book has sat for 19 days. Pause it or pick it up." },
+  { spot: "standup", title: "Hear what's stalled", text: "The photo book is due at the printer in 6 days. Nobody has touched it for 19." },
   { spot: "today", title: "Keep today short", text: "Two musts and a stretch. ↻2 means it has slipped twice." },
   { spot: "needs", title: "See what needs you", text: "Steps your agents can't do, grouped by where you do them." },
+  { spot: "coming", title: "Know what's coming", text: "The next milestone of each project, and how far along it is." },
   { spot: "verify", title: "Ask for proof", text: "An agent says it's fixed. Pivot asks for the evidence." },
-  { spot: "projects", title: "Know which are serious", text: "Shipped, exploring or building. Ideas and dead ends stay out of the way." },
 ] as const;
 const FIRST = "needs";
 
@@ -48,7 +48,7 @@ const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0
       <div class="pan">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="/docs/images/hero-dark.webp">
-          <img src="/docs/images/hero-light.webp" width={hero.width} height={hero.height} fetchpriority="high" alt="Pivot's Home screen with example projects: Standup, Today, Needs you, Verify and Projects">
+          <img src="/docs/images/hero-light.webp" width={hero.width} height={hero.height} fetchpriority="high" alt="Pivot's Home screen with example projects: Standup, Today, Needs you, Coming up and Verify">
         </picture>
         {CALLOUTS.map((c, i) => {
           const { x, y, w, h } = hero.spots[c.spot];
@@ -150,6 +150,7 @@ const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0
     <div>
       <h2>Skills so you can.</h2>
       <p class="say">“Run my standup.”</p>
+      <p class="say">“Are we going to make the 2.0 date?”</p>
       <p class="say">“Pause the synth until March.”</p>
       <p class="say">“What do you need from me?”</p>
       <pre>npx skills add {SITE_URL}</pre>
