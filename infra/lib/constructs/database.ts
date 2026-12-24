@@ -92,7 +92,7 @@ export class Database extends Construct {
       memorySize: 512,
       timeout: Duration.minutes(10),
       logRetention: cfg.logRetention,
-      environment: { PIVOT_NAME: cfg.name, ...this.env() },
+      environment: { PIVOT_NAME: cfg.name, PIVOT_PLAN: cfg.plan, ...this.env() },
     });
     this.grant(this.ops);
 

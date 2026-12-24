@@ -42,7 +42,12 @@ struct App {
     github: Option<github::GitHub>,
     /// Cognito sub -> workspace context, so warm requests skip the lookup.
     ctx_cache: Arc<Mutex<HashMap<String, repo::Ctx>>>,
+    /// A hosted Free stack (PIVOT_PLAN=free): agent calls are counted, and the Jira import and GitHub are off.
+    free: bool,
 }
+
+/// The largest request body: a 100,000-character description, all of it in 4-byte characters, and then some.
+const MAX_BODY: usize = 512 * 1024;
 
 fn router(app: App) -> Router {
     Router::new()
@@ -69,6 +74,7 @@ fn router(app: App) -> Router {
         .merge(oauth::routes())
         .fallback(not_found)
         .layer(middleware::from_fn_with_state(app.clone(), live::announce))
+        .layer(axum::extract::DefaultBodyLimit::max(MAX_BODY))
         .with_state(app)
 }
 
@@ -306,6 +312,7 @@ async fn main() -> Result<(), lambda_http::Error> {
         push,
         github,
         ctx_cache: Default::default(),
+        free: std::env::var("PIVOT_PLAN").is_ok_and(|p| p == "free"),
     }))
     .await
 }

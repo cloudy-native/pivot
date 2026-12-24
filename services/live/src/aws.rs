@@ -123,6 +123,24 @@ impl Store for Table {
         Ok(number(&out.attributes.unwrap_or_default(), "n"))
     }
 
+    async fn tally(&self, pk: &str, sk: &str, expires: u64) -> Result<u64> {
+        let out = self
+            .client
+            .update_item()
+            .table_name(&self.name)
+            .key("pk", A::S(pk.into()))
+            .key("sk", A::S(sk.into()))
+            .update_expression("ADD n :one SET #expires = :expires")
+            .expression_attribute_names("#expires", "expires")
+            .expression_attribute_values(":one", A::N("1".into()))
+            .expression_attribute_values(":expires", A::N(expires.to_string()))
+            .return_values(ReturnValue::UpdatedNew)
+            .send()
+            .await
+            .map_err(|e| err("tally", e))?;
+        Ok(number(&out.attributes.unwrap_or_default(), "n"))
+    }
+
     async fn counter(&self, pk: &str, sk: &str) -> Result<u64> {
         let out = self
             .client

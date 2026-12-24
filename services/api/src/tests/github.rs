@@ -26,6 +26,7 @@ fn with_github(url: &str, gh: Arc<Fake>, live: &Live) -> Router {
             live: live.clone(),
         }),
         ctx_cache: Default::default(),
+        free: false,
     })
 }
 

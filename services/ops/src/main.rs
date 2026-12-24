@@ -102,7 +102,9 @@ async fn handle(ops: &Ops, event: Value) -> Result<Value, Error> {
     match action {
         Action::Migrate => {
             let applied = migrate::run(db).await?;
-            Ok(json!({ "migrated": applied }))
+            let plan = std::env::var("PIVOT_PLAN").unwrap_or_else(|_| "own".into());
+            migrate::set_plan(db, &plan).await?;
+            Ok(json!({ "migrated": applied, "plan": plan }))
         }
         Action::Reset { email } => {
             migrate::run(db).await?;
