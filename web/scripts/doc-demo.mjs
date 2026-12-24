@@ -133,7 +133,7 @@ const FAKE_HISTORY = `{
 /** Notifications and GitHub, connected. */
 const FAKE_PUSH = `{ key: async () => ({ key: null }), add: async () => {}, remove: async () => {}, test: async () => ({ sent: 1 }) }`;
 const FAKE_GITHUB = `{
-  status: async () => ({ available: true, connection: { slug: "pivot-example", owner: "example", login: "example", installed: true, error: null, readAt: new Date(Date.now() - 120000).toISOString(), connectedAt: new Date().toISOString(), repos: 2 } }),
+  status: async () => ({ available: true, connection: { slug: "stephen-example", owner: "example", login: "example", installed: true, error: null, readAt: new Date(Date.now() - 120000).toISOString(), connectedAt: new Date().toISOString(), repos: 2 } }),
   refresh: async () => ({ changed: false }),
 }`;
 
