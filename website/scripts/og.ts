@@ -9,7 +9,7 @@ import { PRODUCT } from "../src/config";
 const html = `<!doctype html><meta charset="utf-8"><style>
 body{margin:0;box-sizing:border-box;width:1200px;height:630px;padding:80px;display:flex;flex-direction:column;justify-content:space-between;background:#f4f5f7;color:#1b1d21;font:34px/1.4 system-ui,sans-serif}
 h1{font-size:92px;line-height:1;letter-spacing:-.045em;font-weight:800;margin:0}b{font-size:40px;display:flex;align-items:center;gap:14px}p{margin:0;color:#5e6673}
-</style><b><svg height="56" viewBox="${LOGO_VIEWBOX}">${LOGO_MARKUP}</svg>${PRODUCT}</b><h1>Not your 1990s ticket tracker.</h1><p>Stephen is not an AI. Stephen keeps the list. Free.</p>`;
+</style><b><svg height="56" viewBox="${LOGO_VIEWBOX}">${LOGO_MARKUP}</svg>${PRODUCT}</b><h1>Work with your agents, not around them.</h1><p>Manage projects together, in one app. Free.</p>`;
 const file = join(mkdtempSync(join(tmpdir(), "og-")), "og.html");
 writeFileSync(file, html);
 const chrome = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";

@@ -1,6 +1,6 @@
 /** Names and navigation for every page. The address is in ../../site.ts. */
 export const PRODUCT = "Stephen";
-export const TAGLINE = "Not your 1990s ticket tracker, and not an AI. Stephen keeps the list for one person and their AI agents. Free, with the source, and in your own AWS account.";
+export const TAGLINE = "Work with your agents, not around them. Stephen lets you and your AI agents manage projects together. Free, with the source, and in your own AWS account.";
 
 /** Paths end in "/" (trailingSlash: "always"). */
 export const NAV = [
