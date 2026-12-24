@@ -3,6 +3,7 @@ import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { inkOn, PROJECT_COLORS, SHORT_RE } from "../data/rules";
 import type { Checks, Issue, IssueType, Priority, PrStatus, Project, Stage, Status, User } from "../data/types";
 import { clock } from "./clock";
+import { holdFocus } from "./focus";
 import { STAGE_HINT, STAGE_LABEL, STATUS_LABEL } from "../data/types";
 
 export function Avatar(props: { user?: User; size?: number }) {
@@ -257,8 +258,10 @@ export function VirtualList<T>(props: {
   );
 }
 
-/** Close on Escape / backdrop click. */
+/** Close on Escape / backdrop click. Tab stays inside. */
 export function Modal(props: { onClose: () => void; children: JSX.Element; class?: string; label: string }) {
+  let el!: HTMLDivElement;
+  holdFocus(() => el);
   return (
     <div
       class="backdrop"
@@ -270,7 +273,7 @@ export function Modal(props: { onClose: () => void; children: JSX.Element; class
         }
       }}
     >
-      <div class={`modal ${props.class ?? ""}`} role="dialog" aria-label={props.label}>
+      <div ref={el} class={`modal ${props.class ?? ""}`} role="dialog" aria-modal="true" tabindex="-1" aria-label={props.label}>
         {props.children}
       </div>
     </div>

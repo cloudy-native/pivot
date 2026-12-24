@@ -5,6 +5,7 @@
  * quote is picked from a bundled list by date (no network: the CSP allows
  * same-origin connects only, and a third-party call would slow the wait).
  */
+import { holdFocus } from "./focus";
 import "./waking.css";
 
 const QUOTES: [string, string][] = [
@@ -34,9 +35,11 @@ export function quoteOfTheDay(d = new Date()): [string, string] {
 
 export default function Waking() {
   const [text, by] = quoteOfTheDay();
+  let el!: HTMLDivElement;
+  holdFocus(() => el);
   return (
     <div class="backdrop wk-backdrop">
-    <div class="modal waking" role="alertdialog" aria-modal="true" aria-labelledby="wk-title" aria-describedby="wk-why" aria-live="polite">
+    <div ref={el} class="modal waking" tabindex="-1" role="alertdialog" aria-modal="true" aria-labelledby="wk-title" aria-describedby="wk-why" aria-live="polite">
       <svg class="wk-db" viewBox="0 0 64 72" width="72" height="81" aria-hidden="true">
         <g class="wk-zzz">
           <text x="44" y="14">z</text>

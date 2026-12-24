@@ -262,6 +262,7 @@ export function TaskRow(props: { issue: Issue; dnd?: RowDnd; items?: () => Issue
   return (
     <li
       data-nav={i().id}
+      tabindex="0"
       class={{
         row: true,
         cur: cursor() === i().id,
@@ -443,6 +444,7 @@ function Board(props: { project: Project }) {
                   <div
                     class={{ bcard: true, cur: cursor() === i.id, open: openId() === i.id, dropbefore: !!drag() && before() === i.id && drag() !== i.id, dragging: drag() === i.id }}
                     data-nav={i.id}
+                    tabindex="0"
                     draggable="true"
                     onDragStart={(e) => (setDrag(i.id), e.dataTransfer?.setData("text/plain", i.key))}
                     onDragEnd={end}

@@ -1,8 +1,10 @@
 import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { canReset } from "../data/backend";
+import { groupCommands } from "../data/rules";
 import type { IssuePatch } from "../data/types";
 import { PRIORITIES, STAGE_LABEL, STAGES, STATUS_LABEL, STATUSES } from "../data/types";
 import { DOCS_URL } from "../links";
+import { holdFocus } from "./focus";
 import { isMac, MOD, TypeIcon } from "./bits";
 import {
   current,
@@ -46,6 +48,8 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
   const [sel, setSel] = createSignal(0);
   let input!: HTMLInputElement;
   let list!: HTMLUListElement;
+  let box!: HTMLDivElement;
+  holdFocus(() => box);
   onSettled(() => {
     input.focus();
     input.select();
@@ -134,7 +138,7 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
         }
       }
     }
-    return out.sort((a, b) => b.score - a.score).slice(0, 40);
+    return groupCommands(out, query).slice(0, 40);
   });
 
   /** A key this tab doesn't have: an agent may have just made it. */
@@ -168,7 +172,7 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
 
   return (
     <div class="backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div class="modal cmdk" role="dialog" aria-label="Command bar">
+      <div ref={box} class="modal cmdk" role="dialog" aria-modal="true" tabindex="-1" aria-label="Command bar">
         <input
           ref={input}
           value={q()}
