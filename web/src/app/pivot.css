@@ -54,7 +54,7 @@ a.trow { text-decoration: none; }
 .recent .touched button { padding: 2px 8px; }
 .tlist li:has(> .step) { flex-wrap: wrap; }
 .step { flex-basis: 100%; min-width: 0; padding: 0 8px 8px 32px; }
-.step p { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.step > .md { margin: 0 0 6px; }
 .answers { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .answers button.ghost { padding: 4px 10px; max-width: 100%; white-space: normal; text-align: left; }
 .answers input { flex: 1; min-width: 160px; }
@@ -215,7 +215,7 @@ ul.sessions p { font-size: 13px; }
 .entries p { margin: 0; overflow-wrap: anywhere; }
 .entries time { padding-top: 1px; white-space: nowrap; }
 .entries .projicon { vertical-align: middle; }
-.entries .said { color: var(--muted); white-space: pre-wrap; }
+.entries .said { color: var(--muted); }
 .entries .diff { margin-top: 2px; }
 .entries .diff p { white-space: pre-wrap; padding: 4px 0 4px 10px; border-left: 2px solid var(--line); margin-top: 4px; }
 .entries .was { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }

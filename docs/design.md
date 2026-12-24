@@ -97,6 +97,17 @@ wipes a summary.
 `capture` can set the priority, Done-when checks, links and blockers of a new task in the same call. They are saved in one
 transaction, so a bad link or blocker leaves no half-filed task.
 
+## Markdown
+
+Descriptions, notes, log entries and steps are stored as they were written and rendered in the browser
+(`web/src/data/markdown.ts`). Agents write most of it, sometimes from sources nobody checked, so it counts as untrusted:
+
+- The parser (`marked`) only splits the text up. The page is built from a fixed list of elements and text nodes, never from an
+  HTML string, so HTML in a log shows as text.
+- Links lead only to `http`, `https` and `mailto` addresses, in a new tab. An image becomes a link, so opening a task fetches
+  nothing from elsewhere.
+- Code and tables wrap instead of scrolling.
+
 ## Handoffs
 
 Work passes from one session to the next, and between agents and you. These rules live in the database and `pivot.rs`, so

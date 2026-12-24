@@ -1,5 +1,6 @@
 import { createSignal, For, Show } from "solid-js";
 import type { Issue } from "../data/types";
+import { Markdown } from "./Markdown";
 import { answerStep } from "./store";
 
 /** What an agent needs from you, and one click to answer it. */
@@ -12,7 +13,7 @@ export function Step(props: { issue: Issue }) {
   return (
     <div class="step">
       <Show when={step()}>
-        <p>{step()}</p>
+        <Markdown text={step()} />
       </Show>
       <div class="answers">
         <Show when={choices().length} fallback={<button class="ghost" onClick={() => reply("Done")}>Done my part</button>}>
