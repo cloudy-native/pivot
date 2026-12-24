@@ -453,3 +453,65 @@ async fn tools_return_addresses_that_open_the_app() {
     let key = spark["spark"]["key"].as_str().unwrap();
     assert_eq!(spark["spark"]["url"], json!(format!("{URL}/p/{key}")));
 }
+
+/// A milestone can be changed and closed by name, and a new name never passes unnoticed.
+#[tokio::test]
+async fn milestones_over_mcp() {
+    let Some((c, token, sid)) = mcp_client().await else {
+        return;
+    };
+    let run = |name: &'static str, args: Value| tool(&c.app, &token, &sid, name, args);
+    let (err, m) = run(
+        "milestone_add",
+        json!({ "project": "TIDE", "name": "2.1", "description": "MIDI learn works", "due": "2031-03-01" }),
+    )
+    .await;
+    assert!(!err, "{m}");
+    assert_eq!(m["description"], "MIDI learn works");
+    let (err, e) = run("milestone_add", json!({ "project": "TIDE", "name": "2.1" })).await;
+    assert!(err && e.to_string().contains("milestone_update"), "{e}");
+
+    let (err, m) = run(
+        "milestone_update",
+        json!({ "project": "TIDE", "milestone": "2.1", "name": "2.1.0", "due": "" }),
+    )
+    .await;
+    assert!(!err, "{m}");
+    assert_eq!((&m["name"], &m["due"]), (&json!("2.1.0"), &Value::Null));
+    assert_eq!(m["description"], "MIDI learn works", "left alone");
+    let (_, m) = run(
+        "milestone_update",
+        json!({ "project": "TIDE", "milestone": "2.1.0", "state": "done" }),
+    )
+    .await;
+    assert!(m["closedAt"].is_string(), "{m}");
+    let (_, m) = run(
+        "milestone_update",
+        json!({ "project": "TIDE", "milestone": "2.1.0", "state": "open" }),
+    )
+    .await;
+    assert_eq!(m["closedAt"], Value::Null, "{m}");
+
+    // A name it doesn't know is refused, with the ones it does.
+    let (err, e) = run(
+        "milestone_update",
+        json!({ "project": "TIDE", "milestone": "2.2", "state": "done" }),
+    )
+    .await;
+    assert!(err && e.to_string().contains("2.1.0"), "{e}");
+    let (err, _) = run(
+        "milestone_update",
+        json!({ "project": "TIDE", "milestone": "2.1.0" }),
+    )
+    .await;
+    assert!(err, "nothing to change");
+
+    let (_, t) = run(
+        "capture",
+        json!({ "project": "TIDE", "text": "x", "milestone": "2.1.0" }),
+    )
+    .await;
+    assert!(t.get("newMilestone").is_none(), "{t}");
+    let (_, t) = run("update", json!({ "task": t["key"], "milestone": "2,1,0" })).await;
+    assert_eq!(t["newMilestone"], "2,1,0", "{t}");
+}

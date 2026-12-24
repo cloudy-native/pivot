@@ -11,7 +11,8 @@ A tour of the app through the moments you meet most. The screens show the demo w
   superseded.
 - **Task** or **Bug**: the work itself, with Done-when checks, a work log and links. It moves *Later → Ready → Doing →
   Needs you* or *Verify → Done*. *Dropped* asks for a reason or the task that supersedes it.
-- **Milestone**: a dated target, such as 1.4.0.
+- **Milestone**: an outcome a project is heading for, such as 1.4.0 or "Members can book". It has a sentence on what done
+  looks like, and a date if there is a real one.
 - **Place**: where the work lives (a local folder per device, a git remote, a synced folder, a live site). Agents check in
   by git remote, then by path.
 - **Artifact**: an output worth finding again (a build, doc, video or site), usable as Done-when evidence.
@@ -133,7 +134,8 @@ with its notes, work log, links, blocks and place on Today. Pivot keeps a delete
 </picture>
 
 The **Project** tab holds the brief (what and why) and rules ("never push tags without asking") that every agent session
-reads first. Below are milestones, **places** (where the work lives, which is how an agent finds the project), artifacts and
+reads first. Below are milestones, where you change a name, a date or what done looks like in place, and mark one done or
+dropped; **places** (where the work lives, which is how an agent finds the project), artifacts and
 past agent sessions.
 
 **Settings → How you work** holds what's true for every project: your priorities, your work style ("small PRs, ask before

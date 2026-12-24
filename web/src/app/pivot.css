@@ -111,6 +111,10 @@ ul.plain .copybtn { position: relative; inset: auto; flex: none; }
 .tasklabel { font-size: 11px; padding: 1px 6px; border-radius: 10px; background: var(--hover); color: var(--muted); white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
 .tasklabels { display: flex; flex-wrap: wrap; gap: 4px; }
 .projlink { display: inline-flex; align-items: center; gap: 6px; color: var(--fg); }
+.msrow :is(input, textarea) { border: 1px solid transparent; background: transparent; padding: 3px 6px; }
+.msrow :is(input, textarea):is(:hover, :focus) { border-color: var(--field-edge); }
+.msname { font-weight: 700; field-sizing: content; min-width: 60px; max-width: 100%; }
+.msrow .msdesc { flex: 1 0 100%; min-width: 0; font-size: 13px; field-sizing: content; min-height: 0; resize: none; }
 .mstone { font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); }
 .todaymark { color: #e8890c; display: inline-flex; }
 .addrowform input { width: 100%; border: 0; background: transparent; padding: 7px 10px; color: var(--muted); }

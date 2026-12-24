@@ -958,7 +958,12 @@ export async function loadSessions(projectId: string) {
 type Coll = "tracks" | "milestones" | "places" | "artifacts";
 async function saved<T extends { id: string }>(coll: Coll, p: Promise<T>, what: string) {
   const row = await call(p, what);
-  if (row) setDb((d) => void ((d[coll] as unknown as Record<string, T>)[row.id] = row));
+  // The next field may be half typed by the time this one is saved.
+  if (row)
+    keepTyping(() => {
+      setDb((d) => void ((d[coll] as unknown as Record<string, T>)[row.id] = row));
+      flush();
+    });
   return row;
 }
 async function dropped(coll: Coll, p: Promise<void>, id: string, what: string) {

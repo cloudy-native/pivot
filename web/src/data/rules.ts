@@ -164,6 +164,9 @@ export interface Recommendation {
   why: string;
 }
 
+/** Milestones in the order they come up: by date, then those without one. */
+export const byDue = (a: Milestone, b: Milestone) => (a.due ?? "9999").localeCompare(b.due ?? "9999") || a.name.localeCompare(b.name);
+
 /** The Home screen's numbers, as the server's /api/home computes them. */
 export function pulse(s: Pick<Snapshot, "projects" | "issues" | "milestones">, today: string) {
   const open = new Map<string, number>();
@@ -175,7 +178,7 @@ export function pulse(s: Pick<Snapshot, "projects" | "issues" | "milestones">, t
       const nextMilestone =
         s.milestones
           .filter((m) => m.projectId === p.id && m.state === "open")
-          .sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999") || a.name.localeCompare(b.name))[0] ?? null;
+          .sort(byDue)[0] ?? null;
       return { project: p, idle, stale: idle >= p.idleDays, open: open.get(p.id) ?? 0, nextMilestone };
     })
     .sort((a, b) => b.project.activeAt.localeCompare(a.project.activeAt));

@@ -178,8 +178,10 @@ export function createIdbRepository(): Repository {
   }) as Track);
   const milestones = put<Milestone>("milestones", (m) => ({
     id: crypto.randomUUID(),
+    description: "",
     due: null,
     state: "open",
+    closedAt: null,
     ...m,
   }) as Milestone);
   const places = put<Place>("places", (p) => ({
@@ -322,7 +324,8 @@ export function createIdbRepository(): Repository {
     createTrack: (t) => tracks.create(t),
     updateTrack: (id, p) => tracks.update(id, p),
     createMilestone: (m) => milestones.create(m),
-    updateMilestone: (id, p) => milestones.update(id, p),
+    updateMilestone: (id, p) =>
+      milestones.update(id, { ...p, ...(p.state && { closedAt: p.state === "open" ? null : new Date().toISOString() }) }),
     createPlace: (p) => places.create(p),
     updatePlace: (id, p) => places.update(id, p),
     deletePlace: (id) => places.remove(id),

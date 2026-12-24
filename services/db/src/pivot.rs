@@ -345,14 +345,14 @@ pub async fn update_track(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Result<
 }
 
 pub async fn create_milestone(db: &Db, ctx: Ctx, body: &Value) -> Result<Value> {
-    only(body, &["id", "projectId", "name", "due"])?;
+    only(body, &["id", "projectId", "name", "description", "due"])?;
     in_ws!(db, ctx, |tx| async {
         json(
             tx.query(
                 "WITH j AS (SELECT CAST(:body AS jsonb) AS b)
-                 INSERT INTO milestones (id, project_id, name, due)
+                 INSERT INTO milestones (id, project_id, name, description, due)
                  SELECT COALESCE(CAST(b->>'id' AS uuid), gen_random_uuid()), CAST(b->>'projectId' AS uuid),
-                   b->>'name', CAST(b->>'due' AS date)
+                   b->>'name', COALESCE(b->>'description', ''), CAST(b->>'due' AS date)
                  FROM j
                  RETURNING CAST(milestone_json(milestones) AS text)",
                 &[("body", p(body))],
@@ -363,13 +363,14 @@ pub async fn create_milestone(db: &Db, ctx: Ctx, body: &Value) -> Result<Value> 
 }
 
 pub async fn update_milestone(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Result<Value> {
-    only(patch, &["name", "due", "state"])?;
+    only(patch, &["name", "description", "due", "state"])?;
     in_ws!(db, ctx, |tx| async {
         json(
             tx.query(
                 "WITH j AS (SELECT CAST(:patch AS jsonb) AS b)
                  UPDATE milestones SET
                    name = CASE WHEN b ? 'name' THEN b->>'name' ELSE name END,
+                   description = CASE WHEN b ? 'description' THEN COALESCE(b->>'description', '') ELSE description END,
                    due = CASE WHEN b ? 'due' THEN CAST(b->>'due' AS date) ELSE due END,
                    state = CASE WHEN b ? 'state' THEN b->>'state' ELSE state END
                  FROM j WHERE id = CAST(:id AS uuid)
@@ -1329,8 +1330,36 @@ pub async fn detail_in(tx: &mut dyn Tx, id: Uuid) -> Result<Value> {
     detail(tx, id).await
 }
 
-/// A milestone by id or name within a project, created when missing.
-pub async fn resolve_milestone(db: &Db, ctx: Ctx, project: Uuid, r: &str) -> Result<Uuid> {
+/// A milestone by id or name within a project. Null when there is none.
+pub async fn find_milestone(db: &Db, ctx: Ctx, project: Uuid, r: &str) -> Result<Option<Value>> {
+    in_ws!(db, ctx, |tx| async {
+        tx.query(
+                "SELECT CAST(milestone_json(m) AS text) FROM milestones m WHERE m.project_id = CAST(:project AS uuid)
+                   AND (CAST(m.id AS text) = :r OR lower(m.name) = lower(:r)) ORDER BY m.name = :r DESC LIMIT 1",
+                &[("project", p(project)), ("r", p(r.trim()))],
+            )
+            .await?
+            .map(|row| json(Some(row)))
+            .transpose()
+    })
+}
+
+/// The names of a project's milestones, open ones first.
+pub async fn milestone_names(db: &Db, ctx: Ctx, project: Uuid) -> Result<Vec<String>> {
+    in_ws!(db, ctx, |tx| async {
+        json(
+            tx.query(
+                "SELECT CAST(COALESCE(jsonb_agg(m.name ORDER BY m.state = 'open' DESC, m.due NULLS LAST, m.name), '[]') AS text)
+                 FROM milestones m WHERE m.project_id = CAST(:project AS uuid)",
+                &[("project", p(project))],
+            )
+            .await?,
+        )
+    })
+}
+
+/// A milestone by id or name within a project, created when missing. True when it was.
+pub async fn resolve_milestone(db: &Db, ctx: Ctx, project: Uuid, r: &str) -> Result<(Uuid, bool)> {
     in_ws!(db, ctx, |tx| async {
         let v: Value = json(
             tx.query(
@@ -1338,14 +1367,17 @@ pub async fn resolve_milestone(db: &Db, ctx: Ctx, project: Uuid, r: &str) -> Res
                    AND (CAST(id AS text) = :r OR lower(name) = lower(:r)) LIMIT 1),
                  made AS (INSERT INTO milestones (project_id, name)
                    SELECT CAST(:project AS uuid), :r WHERE NOT EXISTS (SELECT 1 FROM found) RETURNING id)
-                 SELECT CAST(to_json(COALESCE((SELECT id FROM found), (SELECT id FROM made))) AS text)",
+                 SELECT CAST(jsonb_build_object('id', COALESCE((SELECT id FROM found), (SELECT id FROM made)),
+                   'made', EXISTS (SELECT 1 FROM made)) AS text)",
                 &[("project", p(project)), ("r", p(r.trim()))],
             )
             .await?,
         )?;
-        v.as_str()
-            .and_then(|s| s.parse().ok())
-            .ok_or_else(|| Error::Other("bad milestone id".into()))
+        let id = v["id"].as_str().and_then(|s| s.parse().ok());
+        Ok((
+            id.ok_or_else(|| Error::Other("bad milestone id".into()))?,
+            v["made"] == true,
+        ))
     })
 }
 

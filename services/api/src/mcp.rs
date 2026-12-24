@@ -589,9 +589,29 @@ fn tools() -> Vec<Value> {
         tool(
             "milestone_add",
             "Add milestone",
-            "Add a dated target to a project.",
-            json!({ "project": project.clone(), "name": s("e.g. 1.4.0"), "due": s("YYYY-MM-DD") }),
+            "Add a milestone: an outcome a project is heading for, such as a version or a launch. Give it a date only when the human has a real one.",
+            json!({
+                "project": project.clone(),
+                "name": s("e.g. 1.4.0"),
+                "description": s("What done looks like, in a sentence"),
+                "due": s("YYYY-MM-DD"),
+            }),
             &["project", "name"],
+            false,
+        ),
+        tool(
+            "milestone_update",
+            "Update milestone",
+            "Change a milestone's name, date or what done looks like, or close it: done (reached) or dropped. Moving a date or closing one is the human's call: ask first.",
+            json!({
+                "project": project.clone(),
+                "milestone": s("Its name now"),
+                "name": s("New name"),
+                "description": s("What done looks like, in a sentence; empty to clear"),
+                "due": s("YYYY-MM-DD; empty to clear"),
+                "state": { "type": "string", "enum": ["open", "done", "dropped"] },
+            }),
+            &["project", "milestone"],
             false,
         ),
         tool(
@@ -853,6 +873,14 @@ fn short(i: &Value) -> Value {
     Value::Object(m)
 }
 
+/// Says so when a task's milestone didn't exist yet: a mistyped name makes a new one.
+fn noting_milestone(mut out: Value, made: Option<&str>) -> Value {
+    if let Some(m) = made {
+        out["newMilestone"] = json!(m.trim());
+    }
+    out
+}
+
 async fn patch(app: &App, call: &Call, id: Uuid, patch: Value) -> db::Result<Value> {
     let saved = repo::update_issue(&app.db, call.ctx, id, &patch).await?;
     if patch["status"] == "needs_you"
@@ -1017,14 +1045,17 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
             if let Some(t) = arg(a, "track") {
                 body["trackId"] = json!(pivot::resolve_track(db, ctx, project, t, true).await?);
             }
+            let mut new_milestone = None;
             if let Some(m) = arg(a, "milestone") {
-                body["milestoneId"] = json!(pivot::resolve_milestone(db, ctx, project, m).await?);
+                let (id, made) = pivot::resolve_milestone(db, ctx, project, m).await?;
+                body["milestoneId"] = json!(id);
+                new_milestone = made.then_some(m);
             }
             if let Some(p) = arg(a, "priority") {
                 body["priority"] = json!(p);
             }
             let made = repo::create_issue_with(db, ctx, &body, &refs, &blockers).await?;
-            Ok(short(&made))
+            Ok(noting_milestone(short(&made), new_milestone))
         }
         "get" => {
             let id = task_of(app, call, a).await?;
@@ -1217,11 +1248,14 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
                 };
                 p.insert("trackId".into(), v);
             }
+            let mut new_milestone = None;
             if let Some(m) = a.get("milestone").and_then(Value::as_str) {
                 let v = if m.trim().is_empty() {
                     Value::Null
                 } else {
-                    json!(pivot::resolve_milestone(db, ctx, project, m).await?)
+                    let (id, made) = pivot::resolve_milestone(db, ctx, project, m).await?;
+                    new_milestone = made.then_some(m);
+                    json!(id)
                 };
                 p.insert("milestoneId".into(), v);
             }
@@ -1243,7 +1277,8 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
                     );
                 }
             }
-            patch(app, call, id, Value::Object(p)).await
+            let saved = patch(app, call, id, Value::Object(p)).await?;
+            Ok(noting_milestone(saved, new_milestone))
         }
         "block" => {
             let id = task_of(app, call, a).await?;
@@ -1304,10 +1339,60 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
         "milestone_add" => {
             let id = project_of(app, call, a).await?;
             let mut b = json!({ "projectId": id, "name": need(a, "name")? });
-            if let Some(d) = arg(a, "due") {
-                b["due"] = json!(d);
+            for k in ["due", "description"] {
+                if let Some(v) = arg(a, k) {
+                    b[k] = json!(v);
+                }
             }
-            pivot::create_milestone(db, ctx, &b).await
+            match pivot::create_milestone(db, ctx, &b).await {
+                Err(Error::Conflict(_)) => Err(Error::Conflict(
+                    "the project already has a milestone with that name; change it with milestone_update".into(),
+                )),
+                r => r,
+            }
+        }
+        "milestone_update" => {
+            let id = project_of(app, call, a).await?;
+            let r = need(a, "milestone")?;
+            let Some(found) = pivot::find_milestone(db, ctx, id, r).await? else {
+                let names = pivot::milestone_names(db, ctx, id).await?;
+                return Err(Error::BadRequest(if names.is_empty() {
+                    "the project has no milestones; add one with milestone_add".into()
+                } else {
+                    format!(
+                        "no milestone \"{r}\"; the project has: {}",
+                        names.join(", ")
+                    )
+                }));
+            };
+            let mut p = Map::new();
+            for k in ["name", "state"] {
+                if let Some(v) = arg(a, k) {
+                    p.insert(k.into(), json!(v));
+                }
+            }
+            for k in ["description", "due"] {
+                if let Some(v) = a.get(k).and_then(Value::as_str) {
+                    p.insert(
+                        k.into(),
+                        if v.trim().is_empty() {
+                            Value::Null
+                        } else {
+                            json!(v.trim())
+                        },
+                    );
+                }
+            }
+            if p.is_empty() {
+                return Err(Error::BadRequest(
+                    "say what to change: name, description, due or state".into(),
+                ));
+            }
+            let mid = found["id"]
+                .as_str()
+                .and_then(|s| s.parse().ok())
+                .ok_or(Error::NotFound)?;
+            pivot::update_milestone(db, ctx, mid, &Value::Object(p)).await
         }
         "search" => {
             let project = match arg(a, "project") {
@@ -1380,7 +1465,7 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
             };
             b["projectId"] = json!(project);
             if let Some(m) = arg(a, "milestone") {
-                b["milestoneId"] = json!(pivot::resolve_milestone(db, ctx, project, m).await?);
+                b["milestoneId"] = json!(pivot::resolve_milestone(db, ctx, project, m).await?.0);
             }
             if let Some(e) = arg(a, "expiresAt") {
                 b["expiresAt"] = json!(e);
