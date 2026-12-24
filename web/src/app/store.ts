@@ -1,4 +1,5 @@
 import { createMemo, createSignal, createStore, flush, reconcile, snapshot } from "solid-js";
+import { watchBuild } from "../data/build";
 import { createRepository, liveCaller, onWaking, quietRepository } from "../data/backend";
 import { TAB } from "../data/http";
 import { startLive } from "../data/live";
@@ -29,6 +30,7 @@ import type {
 } from "../data/types";
 import { isOpen } from "../data/types";
 import { isGitHubPage, ROUTE_KEY } from "../routeKey";
+import { clock } from "./clock";
 import { animateChanges, trackReading } from "./motion";
 import { keepTyping, trackTyping } from "./typing";
 import { createHistory, offScreen, type Gate, type HistoryAction, type HistoryEntry } from "./history";
@@ -113,9 +115,9 @@ let writes = 0;
 /** New whenever something was saved: an open history reads itself again. `live` if it was saved elsewhere. */
 export const [savedAt, setSavedAt] = createSignal<{ live: boolean }>({ live: false });
 const noteSaved = (live = false) => setSavedAt({ live });
-/** The time, for "5 min so far". It moves on by itself and asks the server nothing. */
-export const [clock, setClock] = createSignal(Date.now());
-const CLOCK_MS = 30_000;
+
+/** Names a build of the app newer than the one in this tab, until you wave it away. */
+export const [newBuild, setNewBuild] = createSignal<string | null>(null);
 let refreshing: Promise<void> | null = null;
 let stale = false;
 /** Agents write in bursts: gather them, and leave a gap between fetches. */
@@ -129,7 +131,16 @@ export function followChanges(): () => void {
   if (!call) return () => {};
   const untrack = trackTyping();
   const unread = trackReading();
-  const ticking = setInterval(() => setClock(Date.now()), CLOCK_MS);
+  let told = "";
+  const unwatch = watchBuild((build) => {
+    // Once for each build: waved away is waved away.
+    if (build !== told) setNewBuild((told = build));
+  });
+  // A tab left open overnight still has yesterday's plan. Only once someone is there: no timer may wake the database.
+  const returned = () => {
+    if (document.visibilityState !== "hidden" && db.plan && db.plan.day !== todayIn(zone())) void refresh();
+  };
+  document.addEventListener("visibilitychange", returned);
   // What it finds comes back as a change, like anyone else's.
   const readGitHub = (when?: "news") => void quietRepository().github?.refresh(when).catch(() => {});
   readGitHub();
@@ -147,7 +158,8 @@ export function followChanges(): () => void {
     stop();
     untrack();
     unread();
-    clearInterval(ticking);
+    unwatch();
+    document.removeEventListener("visibilitychange", returned);
   };
 }
 
@@ -500,7 +512,9 @@ export function followAddress(): () => void {
 // ---------- Derived ----------
 
 export const me = () => db.users[db.me];
-export const today = () => todayIn(me()?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone);
+const zone = () => me()?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+/** Moves on at midnight by itself. */
+export const today = createMemo(() => todayIn(zone(), new Date(clock())));
 export const projects = createMemo(() => Object.values(db.projects).sort((a, b) => b.activeAt.localeCompare(a.activeAt)));
 export const issues = createMemo(() => Object.values(db.issues).sort((a, b) => a.rank - b.rank));
 export const home = createMemo(() =>

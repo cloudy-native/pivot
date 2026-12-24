@@ -2,6 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { inkOn, PROJECT_COLORS, SHORT_RE } from "../data/rules";
 import type { Checks, IssueType, Priority, PrStatus, Project, Stage, Status, User } from "../data/types";
+import { clock } from "./clock";
 import { STAGE_HINT, STAGE_LABEL, STATUS_LABEL } from "../data/types";
 
 export function Avatar(props: { user?: User; size?: number }) {
@@ -273,8 +274,9 @@ export function relDay(iso: string, today = new Date().toISOString().slice(0, 10
   return d < 0 ? `${-d}d ago` : `in ${d}d`;
 }
 
+/** "5m ago"; moves on by itself where it is shown. */
 export function relTime(iso: string) {
-  const d = (Date.now() - Date.parse(iso)) / 1000;
+  const d = (clock() - Date.parse(iso)) / 1000;
   if (d < 60) return "just now";
   if (d < 3600) return `${Math.floor(d / 60)}m ago`;
   if (d < 86400) return `${Math.floor(d / 3600)}h ago`;

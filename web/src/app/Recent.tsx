@@ -1,8 +1,11 @@
-import { createEffect, createSignal, For, Show } from "solid-js";
-import { byTask, dollars, duration, headline, spent } from "../data/river";
+import { createMemo, createSignal, flush, For, Show } from "solid-js";
+import { aged, byTask, dollars, duration, headline, news, spent } from "../data/river";
 import type { HistoryItem, HistoryPage } from "../data/types";
 import { ProjBadge } from "./bits";
-import { db, go, me, openIssue, repo, savedAt } from "./store";
+import { clock } from "./clock";
+import { animateHistory, NOTHING } from "./motion";
+import { reread } from "./reread";
+import { db, go, me, openIssue, repo } from "./store";
 
 const LIMIT = 50;
 /** Sessions shown before "Show more". */
@@ -23,22 +26,19 @@ function Sessions() {
   const [page, setPage] = createSignal<HistoryPage | null>(null);
   const [error, setError] = createSignal("");
   const [all, setAll] = createSignal(false);
-  let turn = 0;
-  const read = async () => {
-    const mine = ++turn;
-    try {
-      const p = await repo.history!.sessions({ since: "yesterday", agents: true, limit: LIMIT });
-      if (mine !== turn) return;
-      setPage(p);
-      setError("");
-    } catch (e) {
-      if (mine === turn) setError(e instanceof Error ? e.message : String(e));
-    }
-  };
-  createEffect(savedAt, () => void read());
-  const items = () => page()?.items ?? [];
+  let root!: HTMLElement;
+  reread(
+    () => repo.history!.sessions({ since: "yesterday", agents: true, limit: LIMIT }),
+    (p, live) => {
+      const what = live ? news(page()?.items ?? [], p.items) : NOTHING;
+      // Home follows its tasks; this box doesn't pull the page to it.
+      animateHistory(root, what, () => (setPage(p), setError(""), flush()), false);
+    },
+    { fail: (e) => setError(e instanceof Error ? e.message : String(e)) },
+  );
+  const items = createMemo(() => (page()?.items ?? []).map((x) => aged(x, clock())));
   return (
-    <section class="box recent">
+    <section class="box recent" ref={root}>
       <header>
         <h2>Since yesterday</h2>
         <Show when={items().length}>
@@ -80,11 +80,11 @@ function Session(props: { item: HistoryItem }) {
   const facts = () => [
     it().state === "running" ? "Running" : it().state === "stopped" ? "Didn’t wrap up" : "",
     it().agent || "An agent",
-    duration(it(), time),
+    duration(it(), time, clock()),
     it().costUsd == null ? "" : dollars(it().costUsd!),
   ];
   return (
-    <li>
+    <li data-live={it().id}>
       <Show when={project()} fallback={<span class="projicon sm rvnone" title="No project, or one that is gone" />}>
         {(p) => <ProjBadge project={p()} size="sm" title={p().name} />}
       </Show>

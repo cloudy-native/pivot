@@ -107,7 +107,7 @@ async fn authenticate(app: &App, headers: &HeaderMap) -> Result<Call, Response> 
                 "send a Pivot access token as Authorization: Bearer pvt_...",
             )
         })?;
-    let (ctx, write) = match awake(|| pivot::token_ctx(&app.db, token)).await {
+    let (ctx, write, first) = match awake(|| pivot::token_ctx(&app.db, token)).await {
         Ok(Some(found)) => found,
         Ok(None) => {
             return Err(unauthorized(
@@ -118,6 +118,10 @@ async fn authenticate(app: &App, headers: &HeaderMap) -> Result<Call, Response> 
         }
         Err(e) => return Err(crate::ApiError(e).into_response()),
     };
+    // An agent that connects shows in open tabs, also before it writes anything.
+    if first && let Some(live) = &app.live {
+        live.changed(ctx.ws, None).await;
+    }
     let connection = headers
         .get(SESSION_HEADER)
         .and_then(|v| v.to_str().ok())
