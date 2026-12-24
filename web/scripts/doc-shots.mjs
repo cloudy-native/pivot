@@ -31,8 +31,13 @@ const HERO_SPOTS = {
 };
 /** Sizes other than the default window. */
 const PHONE = { width: 390, height: 760 };
+/** For one box: its text comes out about as large as the text around the picture. */
+const NARROW = { width: 1000, height: 900 };
 const VIEWPORTS = {
   hero: { width: 1060, height: 860 },
+  recent: NARROW,
+  blocked: NARROW,
+  shelf: NARROW,
   alltasks: { width: 1100, height: 620 },
   cost: { width: 1100, height: 640 },
   import: { width: 1100, height: 760 },
