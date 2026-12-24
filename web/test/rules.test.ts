@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { applyIssue, applyStage, liveIssues, needsYouByPlace, prName, projectKey, projectShort, pulse, readyToClose, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
+import { blockersByTask, openBlockers, applyIssue, applyStage, liveIssues, needsYouByPlace, prName, projectKey, projectShort, pulse, readyToClose, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
 import { seed } from "../src/data/seed";
 import type { Issue, Project } from "../src/data/types";
 
@@ -146,4 +146,15 @@ test("pull requests go by repository and number", () => {
   expect(prName("https://github.com/me/app/pull/12/files")).toBe("app #12");
   expect(prName("https://github.com/me/app/issues/12")).toBe("");
   expect(prName("https://gitlab.com/me/app/pull/12")).toBe("");
+});
+
+test("a task says what it waits for until that is closed", () => {
+  const [a, b, c] = ["a", "b", "c"].map((id) => task({ id, status: "ready" }));
+  const blockers = blockersByTask([{ from: "a", to: "c" }, { from: "b", to: "c" }, { from: "gone", to: "c" }]);
+  const waits = (over: Partial<Issue>, all = { a, b, c }) => openBlockers({ ...c, ...over }, blockers, all).map((i) => i.id);
+  expect(waits({})).toEqual(["a", "b"]);
+  expect(waits({}, { a: { ...a, status: "done" }, b: { ...b, status: "dropped" }, c })).toEqual([]);
+  expect(waits({ status: "done" })).toEqual([]);
+  expect(openBlockers(a, blockers, { a, b, c })).toEqual([]);
+  expect(blockersByTask(undefined)).toEqual({});
 });

@@ -1,7 +1,7 @@
 import type { Repository } from "./repo";
 import { answerNote, applyIssue, applyStage, PROJECT_COLORS, projectKey, projectShort, refKind, SHORT_RE, todayIn, withBadges } from "./rules";
 import { seed } from "./seed";
-import type { Artifact, Comment, DayPlan, ExportPart, Issue, IssueDetail, Milestone, Place, PlanItem, Project, Ref, Session, Track, User } from "./types";
+import type { Artifact, Block, Comment, DayPlan, ExportPart, Issue, IssueDetail, Milestone, Place, PlanItem, Project, Ref, Session, Track, User } from "./types";
 
 /**
  * IndexedDB-backed Repository: the offline demo. Seeds itself on first run
@@ -28,10 +28,6 @@ const STORES = [
 type StoreName = (typeof STORES)[number];
 type Stores = Record<StoreName, IDBObjectStore>;
 
-interface Link {
-  from: string;
-  to: string;
-}
 interface PlanRow {
   day: string;
   issueId: string;
@@ -208,7 +204,7 @@ export function createIdbRepository(): Repository {
 
   async function detail(s: Stores, id: string): Promise<IssueDetail> {
     const issue = (await get<Issue>(s.issues, id)) ?? fail(`Issue ${id} not found`);
-    const links = await all<Link>(s.links);
+    const links = await all<Block>(s.links);
     const brief = async (x: string) => {
       const o = await get<Issue>(s.issues, x);
       return o ? [{ id: o.id, key: o.key, summary: o.summary, status: o.status }] : [];
@@ -236,6 +232,7 @@ export function createIdbRepository(): Repository {
         places: await all<Place>(s.places),
         artifacts: (await all<Artifact>(s.artifacts)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
         issues: (await all<Issue>(s.issues)).sort((a, b) => a.rank - b.rank),
+        blocks: await all<Block>(s.links),
       }));
     },
 
@@ -390,7 +387,7 @@ export function createIdbRepository(): Repository {
 
     deleteIssue(id) {
       return tx(["meta", "issues", "links", "dayplan"], "readwrite", async (s) => {
-        const links = (await all<Link>(s.links)).filter((l) => l.from === id || l.to === id);
+        const links = (await all<Block>(s.links)).filter((l) => l.from === id || l.to === id);
         const days = (await all<PlanRow>(s.dayplan)).filter((r) => r.issueId === id);
         for (const l of links) s.links.delete([l.from, l.to]);
         for (const r of days) s.dayplan.delete([r.day, r.issueId]);
@@ -402,7 +399,7 @@ export function createIdbRepository(): Repository {
 
     async restoreIssue(issue) {
       await tx(["meta", "issues", "links", "dayplan"], "readwrite", async (s) => {
-        const kept = await get<{ links: Link[]; days: PlanRow[] }>(s.meta, `trash:${issue.id}`);
+        const kept = await get<{ links: Block[]; days: PlanRow[] }>(s.meta, `trash:${issue.id}`);
         s.issues.put(issue);
         for (const l of kept?.links ?? []) s.links.put(l);
         for (const r of kept?.days ?? []) s.dayplan.put(r);
@@ -481,7 +478,7 @@ export function createIdbRepository(): Repository {
           tracks: () => owned("tracks"),
           milestones: () => owned("milestones"),
           tasks: async () => {
-            const links = await all<Link>(s.links);
+            const links = await all<Block>(s.links);
             const key = new Map(issues.map((i) => [i.id, i.key]));
             return issues
               .filter((i) => mine.has(i.id))

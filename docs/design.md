@@ -109,7 +109,7 @@ the app and every agent get the same answer.
 - **Your answer** goes in `answered` and sends the task back to Ready in the same write. It is kept as a note too (a log entry
   if you told an agent). Agents see it in `checkin` and `start`; it clears once work starts.
 - **Ready work** has one order everywhere: today's plan, priority, then rank. Tasks with an open blocker are left out and
-  counted.
+  counted. The snapshot the app loads lists every such pair (`blocks`), so the list and the board can name an open blocker.
 - **Two agents, one task.** `start` claims the task for its session (`issues.claimed_by`, 0017_claims.sql) in the same
   transaction that moves it to Doing, after locking the row, so of two sessions starting it at once exactly one wins. The
   other gets an error naming the holder's agent, device and branch. A claim lapses when its session ends or does nothing

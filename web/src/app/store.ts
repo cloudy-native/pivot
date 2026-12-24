@@ -6,7 +6,7 @@ import { startLive } from "../data/live";
 import { keepOn } from "../data/push";
 import { withLatency, type Repository } from "../data/repo";
 import { retrying } from "../data/retry";
-import { applyIssue, applyStage, pulse, todayIn, unmetChecks, withBadges } from "../data/rules";
+import { blockersByTask, applyIssue, applyStage, pulse, todayIn, unmetChecks, withBadges } from "../data/rules";
 import type {
   Artifact,
   Comment,
@@ -59,6 +59,8 @@ interface DB {
   places: Record<string, Place>;
   artifacts: Record<string, Artifact>;
   issues: Record<string, Issue>;
+  /** Task id -> the tasks that must finish before it. */
+  blockers: Record<string, string[]>;
   /** Loaded when a task opens. */
   details: Record<string, Extras>;
   sessions: Record<string, Session[]>;
@@ -77,6 +79,7 @@ export const [db, setDb] = createStore<DB>({
   places: {},
   artifacts: {},
   issues: {},
+  blockers: {},
   details: {},
   sessions: {},
   plan: null,
@@ -98,6 +101,7 @@ export async function load() {
     d.places = byId(s.places);
     d.artifacts = byId(s.artifacts);
     d.issues = byId(s.issues);
+    d.blockers = blockersByTask(s.blocks);
     d.details = {};
     d.sessions = {};
     d.plan = plan;
@@ -211,6 +215,7 @@ async function refreshOnce(): Promise<boolean> {
     places: byId(s.places),
     artifacts: byId(s.artifacts),
     issues: byId(s.issues),
+    blockers: blockersByTask(s.blocks),
     details: detail && open ? { ...old.details, [open]: extras(detail) } : old.details,
     sessions: sessions && about ? { ...old.sessions, [about]: sessions } : old.sessions,
     plan,
@@ -842,6 +847,10 @@ export async function removeRef(issueId: string, ref: Ref) {
 
 export async function setBlock(from: string, to: string, on: boolean) {
   if ((await call(repo.setBlock(from, to, on).then(() => true), "change the block")) === undefined) return;
+  setDb((d) => {
+    const others = (d.blockers[to] ?? []).filter((id) => id !== from);
+    d.blockers[to] = on ? [...others, from] : others;
+  });
   await Promise.all([loadDetail(from), loadDetail(to)]);
 }
 

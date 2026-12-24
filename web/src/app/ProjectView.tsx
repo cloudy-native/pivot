@@ -1,10 +1,11 @@
 import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import type { Issue, IssuePatch, PlaceKind, Project, Status } from "../data/types";
 import { isFiltering, matches } from "../data/filter";
+import { openBlockers } from "../data/rules";
 import { FilterBar, projectFilter, setProjectFilter } from "./Filters";
 import { placeIn } from "./order";
 import { ARTIFACT_KINDS, FLOW, isOpen, PLACE_KINDS, PLACE_LABEL, STAGE_LABEL, STATUS_LABEL } from "../data/types";
-import { badgeError, BadgeEditor, Icon, PriorityIcon, ProjBadge, relDay, relTime, StagePill, StatusPill, TypeIcon } from "./bits";
+import { badgeError, BadgeEditor, BlockedMark, Icon, PriorityIcon, ProjBadge, relDay, relTime, StagePill, StatusPill, TypeIcon } from "./bits";
 import { Changes } from "./Changes";
 import { ExportButtons } from "./Export";
 import {
@@ -284,7 +285,10 @@ export function TaskRow(props: { issue: Issue; dnd?: RowDnd; items?: () => Issue
     >
       <TypeIcon type={i().type} />
       <span class="key">{i().key}</span>
-      <span class="summary">{i().summary}</span>
+      <span class="summary">
+        <BlockedMark by={openBlockers(i(), db.blockers, db.issues)} />
+        {i().summary}
+      </span>
       <span class="meta">
         <Show when={i().status === "needs_you" && i().needsWhere}>
           <span class="where">@ {i().needsWhere}</span>
@@ -451,6 +455,7 @@ function Board(props: { project: Project }) {
                     onClick={() => openIssue(i.id)}
                   >
                     <p>{i.summary}</p>
+                    <BlockedMark by={openBlockers(i, db.blockers, db.issues)} />
                     <Show when={i.status === "needs_you" && i.needsWhere}>
                       <span class="where small">@ {i.needsWhere}</span>
                     </Show>

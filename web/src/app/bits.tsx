@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { inkOn, PROJECT_COLORS, SHORT_RE } from "../data/rules";
-import type { Checks, IssueType, Priority, PrStatus, Project, Stage, Status, User } from "../data/types";
+import type { Checks, Issue, IssueType, Priority, PrStatus, Project, Stage, Status, User } from "../data/types";
 import { clock } from "./clock";
 import { STAGE_HINT, STAGE_LABEL, STATUS_LABEL } from "../data/types";
 
@@ -143,6 +143,18 @@ export function PriorityIcon(props: { priority: Priority }) {
 
 export function StatusPill(props: { status: Status }) {
   return <span class={`lozenge st-${props.status}`}>{STATUS_LABEL[props.status]}</span>;
+}
+
+/** What a task waits for: one by name, the rest counted and in the tooltip. */
+export function BlockedMark(props: { by: Issue[] }) {
+  return (
+    <Show when={props.by.length}>
+      <span class="blockedby" title={`Blocked by ${props.by.map((b) => `${b.key} ${b.summary}`).join(", ")}`}>
+        Blocked by {props.by[0].key}
+        {props.by.length > 1 ? ` +${props.by.length - 1}` : ""}
+      </span>
+    </Show>
+  );
 }
 
 const PR_LABEL: Record<PrStatus["state"], string> = { draft: "Draft", open: "Open", merged: "Merged", closed: "Closed" };
