@@ -3,6 +3,77 @@
 What changed in each version of Pivot, newest first. Published at [pivot.dinsor.org/releases](https://pivot.dinsor.org/releases/).
 New versions are added by [scripts/release.ts](scripts/release.ts) from the "Release notes" section of merged pull requests.
 
+## 1.4.0 (2026-12-24)
+
+- Fix notifications: they can be turned on now, and pressing one opens its task.
+- Fix Done-when checks on a phone: each check reads normally, with its evidence underneath.
+- Fix the large empty gap in a task that needs you.
+- Fix buttons that ran off the screen on Shelf and Ideas on a phone.
+- Buttons, menus and fields are easier to tap on a phone, and typing in a field no longer zooms the page.
+- On a phone, a task's close button stays on screen while you scroll.
+- Long evidence shows in full instead of being cut off.
+- In History, the link that opens a task is now above its changes, so you don't scroll past them to reach it.
+- Pivot has a new logo, in the app, on the website, in browser tabs and on your home screen.
+- In History, press a task's number to open it.
+- History updates while you watch: new sessions and changes drop in, and a running session glows when its agent does something more.
+- Running sessions in History show how long they have been going, minute by minute.
+- Fix live updates getting lost when one request failed.
+- An open tab tells you when a new version of Pivot is ready, with a button to reload.
+- Settings and the first steps on Home show a newly connected agent or GitHub right away.
+- "Since yesterday" on Home points out new sessions and keeps counting how long running ones have been going.
+- Fix "2h ago" and "today" standing still in a tab left open.
+- Pull down to refresh when you open Pivot from your phone's home screen.
+- Refresh from the menu under your name, or from the command bar.
+- When you connect GitHub, tasks in Doing whose pull requests had already merged move to Verify too.
+- Agents now get a link to every task and project, so they can point you straight to it.
+- Open an artifact straight from its task, or copy where it is if it isn't on the web.
+- The task list and the board now show when a task is blocked, and by which one.
+- Descriptions, notes, work logs and steps now show their Markdown: bold, lists, code, tables and links.
+- Fix very long names, labels and checks being accepted: every text field now has a length limit.
+- Deploy a hosted trial with `PIVOT_PLAN=free`: each workspace gets quotas and each agent token a call limit, and Pivot says how to make room when one is reached.
+- Fix the command bar listing commands before matching tasks, and repeating its headings.
+- Fix Escape saving half-typed evidence, places and labels.
+- Fix Tab leaving an open dialog, and losing your place when one closes.
+- Fix the selected task not showing on Home, and `j` getting stuck there. Tab now reaches every task, and Enter opens it.
+- A small command line tool, `pivot`, lets CI and agents without MCP see what's next, start tasks, log work and close them with evidence.
+- Import a GitHub repository's or a Linear team's issues as tasks. Pivot only reads from them, and importing again adds just the new ones.
+- Pivot's pages now tell the browser to run only Pivot's own code, so text from agents can never run as a script.
+- Fix deploys ignoring a misspelled setting in `infra/.env`: they now stop and name it.
+- Rename a milestone, change its date and say what done looks like, right in the Project tab.
+- Agents can change and close milestones, and say so when a new name makes a new milestone.
+- Fix the weekly review, which couldn't move a milestone's date.
+- See the milestone a project is heading for above its tasks: its date, how much is done and what waits for you. Press it to see only its tasks.
+- Group the task list and the board by milestone, and drag tasks between milestones.
+- Milestone labels show their date, and turn red when it has passed.
+- Home shows the milestones coming up across your projects, with how far each one is.
+- The standup speaks up when a milestone is late, due within a week with open work, or finished but still open.
+- Closing a milestone asks where its open tasks go, and one Undo puts everything back.
+- See what came out of a milestone: its builds, docs and other artifacts are listed under it.
+- History marks the day a milestone was reached, and how early or late it was.
+- Agents see how far each milestone is when they check in, and pick up tasks for one that is late or due within a week sooner. Your Today plan and high priority still come first.
+- Agents can list the tasks in a milestone.
+- A new skill, `pivot-milestone`: ask your agent to plan a version or launch, say whether you'll make the date, or close it.
+- The guide explains how to use milestones, and the demo projects show them.
+- The docs have up-to-date screenshots, and 16 new ones, including Pivot on a phone.
+- A new docs page explains every word Pivot uses, with pictures.
+- The docs show every agent skill with an example conversation and a picture.
+- The guide has short clips that show how answering, closing, dragging, finding and live updates work.
+- Fix milestone labels overlapping the priority on board cards in a narrow window.
+- The website is now light on every device, instead of following the device's dark setting.
+- See how Pivot compares with Linear, GitHub Issues, Jira, Beads and others on the website, with sources and when to pick something else.
+- Pivot is now called Stephen, with a new logo and a new website at stephen.cloud.
+- The agent skills are now named `stephen-…`: install them again and remove the old `pivot-…` ones.
+- The command line is now `stephen`, and still reads your old `PIVOT_` settings.
+- History now marks changes the app made by itself as "Stephen (automatic)".
+- New accounts are closed by default, so only people you invite can get into your Stephen; set `PIVOT_SIGNUPS=open` to let anyone sign up.
+- Invite someone by email with `bun run ops invite`; they choose their own password the first time they sign in.
+- Fix Tab in a task's evidence boxes: it goes to the next box instead of jumping to the title.
+- Fix the status and priority pickers, which could apply a different choice than the one you had tabbed to.
+- Fix lost keyboard focus after closing a task, answering, or reordering Today.
+- Press Enter on an open task to move into its panel, and use the arrow keys in menus, stages and badge colours.
+- Press ⌘⌫ (Ctrl Backspace) in an empty evidence box to remove its check.
+- The website shows how fast Stephen is with real screenshots and measured times, and says how they were measured.
+
 ## 1.3.0 (2026-12-23)
 
 - Ask your agent what each session did since Monday, or since you last looked, and it answers from one question, sessions that never wrapped up included.
