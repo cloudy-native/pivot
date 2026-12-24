@@ -27,6 +27,7 @@ const HERO_SPOTS = {
   today: [0, ".homecol > .box:first-child"],
   needs: [12, ".homegrid > .box:last-child > header", ".homegrid .place:last-of-type"],
   verify: [12, '.homegrid h3.sub:text-is("Verify")', '.homegrid h3.sub:text-is("Verify") + .tlist'],
+  coming: [0, ".homecol > .box:last-child"],
   recent: [0, ".recent"],
 };
 /** Sizes other than the default window. */
@@ -34,7 +35,7 @@ const PHONE = { width: 390, height: 760 };
 /** For one box: its text comes out about as large as the text around the picture. */
 const NARROW = { width: 1000, height: 900 };
 const VIEWPORTS = {
-  hero: { width: 1060, height: 860 },
+  hero: { width: 1060, height: 960 },
   recent: NARROW,
   blocked: NARROW,
   shelf: NARROW,
@@ -91,6 +92,11 @@ const SHOTS = {
     await project(p, "Tidepool", "Tasks");
     await p.click('li.row:has-text("fails to load in Reaper")');
     await p.selectOption('.panel select[aria-label="Status"]', "done");
+    return p.locator(".modal");
+  },
+  milestone: async (p) => {
+    await project(p, "Tidepool", "Project");
+    await p.selectOption('select[aria-label="State of 2.0.0"]', "done");
     return p.locator(".modal");
   },
   project: (p) => project(p, "Tidepool", "Project"),
