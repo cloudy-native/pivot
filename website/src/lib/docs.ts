@@ -23,6 +23,7 @@ export interface DocPage {
 /** Reading order, and the docs side panel. */
 export const DOCS: DocPage[] = [
   { file: "guide.md", href: "/docs/", label: "Using Pivot", description: "A tour of Pivot: Home, projects, tasks, evidence, stages and shortcuts." },
+  { file: "words.md", href: "/docs/words/", label: "The words Pivot uses", description: "What project, track, task, milestone, place, artifact, session, check and claim mean in Pivot, with pictures." },
   { file: "install.md", href: "/docs/install/", label: "Install Pivot", description: "Put Pivot in your own AWS account: what you need, the commands, updates and costs." },
   { file: "agents.md", href: "/docs/agents/", label: "Connect your agents", description: "Connect Claude Code, Cursor, Codex and other agents to Pivot over MCP." },
 ];
