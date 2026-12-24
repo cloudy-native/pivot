@@ -177,6 +177,27 @@ The workspace always comes from who is calling. Row-level security confines each
 tenant tables include it. [Workspaces and tenancy](../README.md#workspaces-and-tenancy) in the README has the full list and
 the tests that hold it.
 
+## Milestones
+
+A milestone is a name, what done looks like, an optional date and a state (open, done, dropped). It has no start date and no
+forecast: Pivot has no estimates to base one on.
+
+- **The current one** of a project is the open one due first; those without a date come last. Nothing stores it.
+- **Progress** counts tasks by status, leaving out dropped ones. The app counts from its own copy (`progress()` in
+  `rules.ts`); agents get the same numbers from SQL (`milestone_progress`).
+- **The standup speaks up** when a milestone is late, due within 7 days with open work, or has every task done but is
+  still open. The rule is in both `milestone_advice` (`pivot.rs`) and `milestoneAdvice` (`rules.ts`), since Home works
+  without asking the server.
+- **`whats_next` leans toward it**: after today's plan and high priority come the tasks of a milestone that is late or due
+  within the same 7 days, then your order. `checkin` gives each open milestone's days left and progress.
+- **Closing** places what is still open first. The app asks where each open task goes, moves them, then closes the
+  milestone, and undoes all of it in one step. Over MCP, `milestone_update` closes it and returns the open tasks left in it
+  and its artifacts.
+- **Artifacts** belong to a milestone directly. The `artifact` tool files one under its task's milestone unless told
+  otherwise; it stays there if the task moves.
+- **In the histories**, a line marks where a milestone was reached. The app draws it from `closed_at` and counts what is in
+  the milestone now, so it changes if tasks are moved later. It isn't an entry; the entry is the change of state.
+
 ## Limits
 
 A stack that strangers can sign up to needs limits that hold without the operator watching. They come in layers, cheapest
@@ -358,6 +379,8 @@ Every change leaves an entry in the `changes` table: what it was, when, who did 
   task leaves its history, text included, until the workspace itself goes.
 - **One entry for one act.** Deleting a project is one entry, not one per task in it. A Jira import is one entry
   (`Db::begin_bulk` turns the triggers off, and `changes::imported` adds the line). Demo projects leave none when they are added.
+- **When a milestone was reached** is on the milestone itself (`closed_at`, set by a trigger when it leaves Open), so a view
+  doesn't have to search the history for it.
 - **Not recorded**: reordering, Today, your own preferences, the Jira and GitHub connections, how pull requests stand, and reading.
 
 `changes` over MCP returns the net effect on each task rather than every step, so "what changed since Monday" fits in an

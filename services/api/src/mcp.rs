@@ -397,7 +397,7 @@ fn tools() -> Vec<Value> {
         tool(
             "whats_next",
             "What's next",
-            "Ready tasks, ranked: today's plan first, then priority and rank. One project or all active ones. Blocked tasks are left out; blocked counts them.",
+            "Ready tasks, ranked: today's plan first, then high priority, then those whose milestone is late or due within 7 days, then rank. Each names its open milestone and when that is due. One project or all active ones. Blocked tasks are left out; blocked counts them.",
             json!({ "project": project.clone(), "limit": { "type": "integer", "minimum": 1, "maximum": 50 } }),
             &[],
             true,
@@ -589,19 +589,40 @@ fn tools() -> Vec<Value> {
         tool(
             "milestone_add",
             "Add milestone",
-            "Add a dated target to a project.",
-            json!({ "project": project.clone(), "name": s("e.g. 1.4.0"), "due": s("YYYY-MM-DD") }),
+            "Add a milestone: an outcome a project is heading for, such as a version or a launch. Give it a date only when the human has a real one.",
+            json!({
+                "project": project.clone(),
+                "name": s("e.g. 1.4.0"),
+                "description": s("What done looks like, in a sentence"),
+                "due": s("YYYY-MM-DD"),
+            }),
             &["project", "name"],
+            false,
+        ),
+        tool(
+            "milestone_update",
+            "Update milestone",
+            "Change a milestone's name, date or what done looks like, or close it: done (reached) or dropped. Moving a date or closing one is the human's call: ask first, and ask where each open task goes (another milestone, or Later) and move them with update. Closing returns the openTasks still in it and the artifacts filed under it.",
+            json!({
+                "project": project.clone(),
+                "milestone": s("Its name now"),
+                "name": s("New name"),
+                "description": s("What done looks like, in a sentence; empty to clear"),
+                "due": s("YYYY-MM-DD; empty to clear"),
+                "state": { "type": "string", "enum": ["open", "done", "dropped"] },
+            }),
+            &["project", "milestone"],
             false,
         ),
         tool(
             "search",
             "Search",
-            "Find tasks by key, or by words in the title, description, labels, notes or work log, optionally in one project and some statuses. total counts every match; items holds the first ones.",
+            "Find tasks by key, or by words in the title, description, labels, notes or work log, optionally in one project, one milestone and some statuses. total counts every match; items holds the first ones.",
             json!({
                 "limit": { "type": "integer", "minimum": 1, "maximum": 50, "description": "Default 20" },
                 "text": s("Words or a key"),
                 "project": project.clone(),
+                "milestone": s("Milestone name: only its tasks"),
                 "status": { "type": "array", "items": { "type": "string", "enum": pivot::STATUSES } },
             }),
             &[],
@@ -642,7 +663,7 @@ fn tools() -> Vec<Value> {
                 "location": s("Path or URL"),
                 "description": s("One line"),
                 "status": { "type": "string", "enum": ["draft", "final", "published", "superseded"] },
-                "milestone": s("Milestone name"),
+                "milestone": s("Milestone name; its task's milestone when left out"),
                 "expiresAt": s("ISO time, e.g. when CI artifacts are deleted"),
             }),
             &["name", "location"],
@@ -659,7 +680,7 @@ fn tools() -> Vec<Value> {
         tool(
             "standup",
             "Standup",
-            "The daily standup: how the human likes to work, what needs them, today's plan, the Doing tasks with their quiet days and PRs, active projects (checkin has their briefs), and a recommendation for each project idle past its own window or due to wake. With GitHub connected, prStatus says how each PR stands (state, checks) and reviews lists open PRs that wait for the human.",
+            "The daily standup: how the human likes to work, what needs them, today's plan, the Doing tasks with their quiet days and PRs, active projects (checkin has their briefs), their open milestones with progress, and a recommendation for each milestone that is late, due within a week or finished but still open, and each project idle past its own window or due to wake. With GitHub connected, prStatus says how each PR stands (state, checks) and reviews lists open PRs that wait for the human.",
             json!({ "day": s("YYYY-MM-DD") }),
             &[],
             true,
@@ -853,6 +874,35 @@ fn short(i: &Value) -> Value {
     Value::Object(m)
 }
 
+/// A milestone by name, or an error that lists the ones there are.
+async fn known_milestone(
+    db: &db::Db,
+    ctx: db::repo::Ctx,
+    project: Uuid,
+    r: &str,
+) -> Result<Value, Error> {
+    if let Some(m) = pivot::find_milestone(db, ctx, project, r).await? {
+        return Ok(m);
+    }
+    let names = pivot::milestone_names(db, ctx, project).await?;
+    Err(Error::BadRequest(if names.is_empty() {
+        "the project has no milestones; add one with milestone_add".into()
+    } else {
+        format!(
+            "no milestone \"{r}\"; the project has: {}",
+            names.join(", ")
+        )
+    }))
+}
+
+/// Says so when a task's milestone didn't exist yet: a mistyped name makes a new one.
+fn noting_milestone(mut out: Value, made: Option<&str>) -> Value {
+    if let Some(m) = made {
+        out["newMilestone"] = json!(m.trim());
+    }
+    out
+}
+
 async fn patch(app: &App, call: &Call, id: Uuid, patch: Value) -> db::Result<Value> {
     let saved = repo::update_issue(&app.db, call.ctx, id, &patch).await?;
     if patch["status"] == "needs_you"
@@ -1017,14 +1067,17 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
             if let Some(t) = arg(a, "track") {
                 body["trackId"] = json!(pivot::resolve_track(db, ctx, project, t, true).await?);
             }
+            let mut new_milestone = None;
             if let Some(m) = arg(a, "milestone") {
-                body["milestoneId"] = json!(pivot::resolve_milestone(db, ctx, project, m).await?);
+                let (id, made) = pivot::resolve_milestone(db, ctx, project, m).await?;
+                body["milestoneId"] = json!(id);
+                new_milestone = made.then_some(m);
             }
             if let Some(p) = arg(a, "priority") {
                 body["priority"] = json!(p);
             }
             let made = repo::create_issue_with(db, ctx, &body, &refs, &blockers).await?;
-            Ok(short(&made))
+            Ok(noting_milestone(short(&made), new_milestone))
         }
         "get" => {
             let id = task_of(app, call, a).await?;
@@ -1217,11 +1270,14 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
                 };
                 p.insert("trackId".into(), v);
             }
+            let mut new_milestone = None;
             if let Some(m) = a.get("milestone").and_then(Value::as_str) {
                 let v = if m.trim().is_empty() {
                     Value::Null
                 } else {
-                    json!(pivot::resolve_milestone(db, ctx, project, m).await?)
+                    let (id, made) = pivot::resolve_milestone(db, ctx, project, m).await?;
+                    new_milestone = made.then_some(m);
+                    json!(id)
                 };
                 p.insert("milestoneId".into(), v);
             }
@@ -1243,7 +1299,8 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
                     );
                 }
             }
-            patch(app, call, id, Value::Object(p)).await
+            let saved = patch(app, call, id, Value::Object(p)).await?;
+            Ok(noting_milestone(saved, new_milestone))
         }
         "block" => {
             let id = task_of(app, call, a).await?;
@@ -1304,16 +1361,71 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
         "milestone_add" => {
             let id = project_of(app, call, a).await?;
             let mut b = json!({ "projectId": id, "name": need(a, "name")? });
-            if let Some(d) = arg(a, "due") {
-                b["due"] = json!(d);
+            for k in ["due", "description"] {
+                if let Some(v) = arg(a, k) {
+                    b[k] = json!(v);
+                }
             }
-            pivot::create_milestone(db, ctx, &b).await
+            match pivot::create_milestone(db, ctx, &b).await {
+                Err(Error::Conflict(_)) => Err(Error::Conflict(
+                    "the project already has a milestone with that name; change it with milestone_update".into(),
+                )),
+                r => r,
+            }
+        }
+        "milestone_update" => {
+            let id = project_of(app, call, a).await?;
+            let r = need(a, "milestone")?;
+            let found = known_milestone(db, ctx, id, r).await?;
+            let mut p = Map::new();
+            for k in ["name", "state"] {
+                if let Some(v) = arg(a, k) {
+                    p.insert(k.into(), json!(v));
+                }
+            }
+            for k in ["description", "due"] {
+                if let Some(v) = a.get(k).and_then(Value::as_str) {
+                    p.insert(
+                        k.into(),
+                        if v.trim().is_empty() {
+                            Value::Null
+                        } else {
+                            json!(v.trim())
+                        },
+                    );
+                }
+            }
+            if p.is_empty() {
+                return Err(Error::BadRequest(
+                    "say what to change: name, description, due or state".into(),
+                ));
+            }
+            let mid = found["id"]
+                .as_str()
+                .and_then(|s| s.parse().ok())
+                .ok_or(Error::NotFound)?;
+            let closing = p
+                .get("state")
+                .is_some_and(|s| s == "done" || s == "dropped");
+            let mut out = pivot::update_milestone(db, ctx, mid, &Value::Object(p)).await?;
+            if closing {
+                let left = pivot::milestone_left(db, ctx, mid).await?;
+                for (k, v) in left.as_object().into_iter().flatten() {
+                    out[k] = v.clone();
+                }
+            }
+            Ok(out)
         }
         "search" => {
             let project = match arg(a, "project") {
                 Some(p) => Some(pivot::resolve_project(db, ctx, p).await?),
                 None => None,
             };
+            let milestone = arg(a, "milestone");
+            // A mistyped name would look like a milestone with nothing in it.
+            if let (Some(p), Some(m)) = (project, milestone) {
+                known_milestone(db, ctx, p, m).await?;
+            }
             let statuses: Vec<String> = a["status"]
                 .as_array()
                 .into_iter()
@@ -1325,6 +1437,7 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
                 ctx,
                 arg(a, "text").unwrap_or(""),
                 project,
+                milestone,
                 &statuses,
                 a["limit"].as_i64().unwrap_or(20),
             )
@@ -1367,7 +1480,10 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
             let project = if let Some(t) = arg(a, "task") {
                 let id = pivot::resolve_issue(db, ctx, t).await?;
                 b["issueId"] = json!(id);
-                pivot::issue_detail(db, ctx, id).await?["projectId"]
+                let t = pivot::issue_detail(db, ctx, id).await?;
+                // It came out of the milestone its task is in, unless told otherwise.
+                b["milestoneId"] = t["milestoneId"].clone();
+                t["projectId"]
                     .as_str()
                     .and_then(|s| s.parse::<Uuid>().ok())
                     .ok_or(Error::NotFound)?
@@ -1380,7 +1496,7 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
             };
             b["projectId"] = json!(project);
             if let Some(m) = arg(a, "milestone") {
-                b["milestoneId"] = json!(pivot::resolve_milestone(db, ctx, project, m).await?);
+                b["milestoneId"] = json!(pivot::resolve_milestone(db, ctx, project, m).await?.0);
             }
             if let Some(e) = arg(a, "expiresAt") {
                 b["expiresAt"] = json!(e);
@@ -1721,7 +1837,7 @@ fn prompts() -> Vec<Value> {
 fn prompt_get(params: &Value) -> db::Result<Value> {
     let name = params["name"].as_str().unwrap_or("");
     let text = match name {
-        "standup" => "Run my daily standup. Call `standup`, then tell me in a few lines: what needs me (the step, grouped by where), today's Must items (say which were carried and for how long), Doing tasks quiet for 3 days or more, PRs that wait for me (`reviews`, saying which have failed checks), Doing tasks whose linked PRs have all merged (from `prStatus`, else check with your GitHub access; propose Verify), and for each recommendation, the project, how long it has been idle against its window, and whether you recommend keep going, pause or abandon and why. Ask me to confirm before changing any project's stage.".to_owned(),
+        "standup" => "Run my daily standup. Call `standup`, then tell me in a few lines: what needs me (the step, grouped by where), today's Must items (say which were carried and for how long), Doing tasks quiet for 3 days or more, PRs that wait for me (`reviews`, saying which have failed checks), Doing tasks whose linked PRs have all merged (from `prStatus`, else check with your GitHub access; propose Verify), each milestone in the recommendations (what is left, and whether to move its date, cut scope or close it), and for each project in them, how long it has been idle against its window, and whether you recommend keep going, pause or abandon and why. Ask me to confirm before changing any project's stage or milestone.".to_owned(),
         "plan-my-day" => "Plan my day. Call `plan_day` to see today's plan and carry-overs, and `whats_next` for ready work. Propose at most 3 Must and 3 Stretch items, carried items first unless they should be dropped, then save it with `plan_day` once I agree.".to_owned(),
         "wrap-up" => "Wrap up this session. For each task you touched: `log` what you did, found and what is next; `link` PRs and commits; record outputs with `artifact`; hand anything only I can do to `needs_you` with where it happens. Then call `wrap_up` with a two-line summary, the session cost if you know it, and a proposed plan for tomorrow.".to_owned(),
         "triage-ideas" => "Triage my ideas. Call `projects` with stage spark and ask me about each one: start exploring (`project_stage` exploring), fold into another project (`merge_projects`), or let it go (`project_stage` abandoned with a one-line reason).".to_owned(),

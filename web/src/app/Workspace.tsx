@@ -17,6 +17,7 @@ import { ProjectView } from "./ProjectView";
 import { DoneWarning, DropDialog, NewProject, OffScreenWarning, QuickCreate, StageDialog } from "./QuickCreate";
 import { followClock } from "./clock";
 import { PullToRefresh } from "./PullToRefresh";
+import { CloseMilestone } from "./Milestones";
 import { River } from "./River";
 import { Settings } from "./Settings";
 import {
@@ -334,6 +335,9 @@ function Overlays(props: { o: Overlay; hasAuth: boolean }) {
       </Match>
       <Match when={props.o.kind === "drop" && (props.o as Extract<Overlay, { kind: "drop" }>)}>
         {(o) => <DropDialog issueId={o().issueId} patch={o().patch} undo={o().undo} />}
+      </Match>
+      <Match when={props.o.kind === "closeMilestone" && (props.o as Extract<Overlay, { kind: "closeMilestone" }>)}>
+        {(o) => <CloseMilestone milestoneId={o().milestoneId} state={o().state} />}
       </Match>
       <Match when={props.o.kind === "offScreen" && (props.o as Extract<Overlay, { kind: "offScreen" }>)}>
         {(o) => <OffScreenWarning {...o()} />}

@@ -11,7 +11,9 @@ A tour of the app through the moments you meet most. The screens show the demo w
   superseded.
 - **Task** or **Bug**: the work itself, with Done-when checks, a work log and links. It moves *Later → Ready → Doing →
   Needs you* or *Verify → Done*. *Dropped* asks for a reason or the task that supersedes it.
-- **Milestone**: a dated target, such as 1.4.0.
+- **Milestone**: an outcome a project is heading for, such as 1.4.0 or "Members can book". It has a sentence on what done
+  looks like, and a date if there is a real one.
+  Agents pick its tasks sooner once it is a week away.
 - **Place**: where the work lives (a local folder per device, a git remote, a synced folder, a live site). Agents check in
   by git remote, then by path.
 - **Artifact**: an output worth finding again (a build, doc, video or site), usable as Done-when evidence.
@@ -29,9 +31,12 @@ To refresh by hand, choose **Refresh** in the menu under your name, or in the co
 Home Screen, you can also pull down at the top of a page or an open task. Both load a new version of Pivot if there is one.
 
 - **Standup** lists projects idle past their window (14 days unless you change it) and paused projects whose wake date has
-  come, each with a suggested move.
+  come, each with a suggested move. It also names milestones that need a decision: late, due within 7 days with open work, or
+  with every task done but still open.
 - **Today** holds a short *Must* and *Stretch* list. Unfinished items carry over: `↻2` means two days late. Press `t` on
   any task to add it.
+- **Coming up** lists the milestone each active project is heading for, and any other due within a month, with how far each
+  one is. Press one to see its tasks. A project's card shows its next milestone too.
 - **Needs you** groups the steps only you can do by where they happen: a device, an account, or *Decide*. Click a
   choice or **Done my part**, or write a **Reply**. The task goes back to Ready and the next agent session sees your answer.
   Tasks waiting for you to check the evidence sit under **Verify**. Once every check has evidence, **Close** marks the
@@ -110,7 +115,11 @@ Pivot only reads: it can't merge, comment or change anything on GitHub. News sho
   <img src="images/tasks-light.webp" alt="The task list of a project, grouped by track">
 </picture>
 
-Tasks are grouped by **track**, an optional line of work. Drag a row to reorder it or move it to another track. *Later*
+Above the tasks is the **milestone** the project is heading for: the open one due first. It shows the date, how much is
+done, in progress, waiting for you and still to do, and which one comes next. Press it to see only its tasks; press again for
+all of them. A date that has passed turns red. Each task shows its own milestone and date.
+
+Tasks are grouped by **track**, an optional line of work, or choose **By milestone**. Drag a row to reorder it or move it to another group. *Later*
 sits at the bottom; tick **Show later and closed** for the rest.
 
 Narrow the list with the menus on top: status, priority, milestone and label. Milestones and labels appear once a task has
@@ -130,8 +139,8 @@ task is done or dropped. Set what blocks what in a task's panel, under **Links**
   <img src="images/blocked-light.webp" alt="A task list where TIDE-6 is marked Blocked by TIDE-3">
 </picture>
 
-**Board** shows the same tasks by status. Drag a card to change its status, or between lanes to change its track. Later and
-dropped tasks don't appear here.
+**Board** shows the same tasks by status, with lanes by track or milestone if you like. Drag a card to change its status, or
+between lanes to change its track or milestone. Later and dropped tasks don't appear here.
 
 **Tasks** in the sidebar (`g t`) shows every project at once, with the same menus. It starts with what is in Doing.
 Projects on the Shelf are left out.
@@ -154,6 +163,8 @@ Projects on the Shelf are left out.
   <source media="(prefers-color-scheme: dark)" srcset="images/task-dark.webp">
   <img src="images/task-light.webp" alt="A task open beside the list, with Done-when checks and fields">
 </picture>
+
+The milestone shows its date and progress, and **Show its tasks** lists the rest of it.
 
 The panel holds the status (and the step and *where*, when it needs you), **Done when** checks with their evidence, links to PRs and
 commits, what blocks what, the artifacts it made, and the activity: your notes and each agent's *did / found / next* log.
@@ -189,7 +200,9 @@ with its notes, work log, links, blocks and place on Today. Pivot keeps a delete
 </picture>
 
 The **Project** tab holds the brief (what and why) and rules ("never push tags without asking") that every agent session
-reads first. Below are milestones, **places** (where the work lives, which is how an agent finds the project), artifacts and
+reads first. Below are milestones, where you change a name, a date or what done looks like in place, and mark one done or
+dropped. If it has open tasks, Pivot asks where each one goes: another milestone, no milestone, or Later. What came out of a
+milestone is listed under it; choose the milestone of a build or doc beside it in the artifacts. Then **places** (where the work lives, which is how an agent finds the project), artifacts and
 past agent sessions.
 
 **Settings → How you work** holds what's true for every project: your priorities, your work style ("small PRs, ask before
@@ -242,6 +255,7 @@ sessions it comes from ("3 of 7"), and a `?` means that sessions ran but none sa
 
 A project's **History** tab lists every change under its day: who made it (you, or which agent), and what it was before.
 New changes show up as they happen.
+A line marks the day a milestone was reached, how early or late, and what is in it. The sidebar's History has it too.
 A task's own history folds out at the end of its panel.
 Or ask an agent: "what changed on this project since Monday?"
 

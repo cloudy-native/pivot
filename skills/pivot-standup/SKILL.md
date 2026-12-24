@@ -20,8 +20,10 @@ Needs the Pivot MCP server (`pivot`). If its tools are missing, say so and stop.
    - `verify`: tasks waiting for evidence or a look.
    - `doing`: tasks in progress, with `quietDays`, the latest `next` and linked `prs`. Quiet for 3 days or more is **stalled**.
    - `projects`: active projects with `idle` days, their `idleDays` window, `open` count and `stale` flag.
+   - `milestones`: open milestones of active projects, soonest first, with `dueIn` days and `progress`.
    - `waking`: paused projects whose wake date has come.
-   - `recommendations`: one per stale or waking project (`recommend` and `why`).
+   - `recommendations`: one per milestone that is late, due within a week or finished but open, and one per stale
+     or waking project (`recommend` and `why`).
 2. Call `plan_day` with no items to read today's plan and its carry-over counts (`carried`).
 3. See how the PRs of the Doing tasks stand: `prStatus` says so when GitHub is connected to Pivot. For a URL in `prs` that it
    lacks, use your own GitHub access, such as `gh pr view <url> --json state`, or skip it if you have none. If all of a task's
@@ -40,6 +42,7 @@ Write one compact report, grouped like this, skipping empty groups:
 - **Today**: Must, then Stretch. Mark carried items with how many days they have carried.
 - **Merged, still in Doing**: key, title and the PR.
 - **Stalled in Doing**: key, title, quiet days and the `next` it stopped at.
+- **Milestones**: those in the recommendations: name, project, days left or late, and what is still open.
 - **Idle projects**: name, idle days against its window, and Pivot's recommendation with its reason.
 - **Waking**: paused projects whose wake date came.
 
@@ -52,9 +55,12 @@ Then ask the clarifying questions, **one group at a time**, in this order. Numbe
 3. **Stalled tasks**: "Still on it, back to Ready, park in Later, or drop?" Ask what is in the way if it is
    still on.
 4. **Carried items** (carried 2+ days): "Keep it on Must, move to Stretch, or take it off today?"
-5. **Idle and waking projects**: offer the recommendation and the alternatives: keep going, pause (ask for a wake
+5. **Milestones**: finished ones: "Close it?" (`milestone_update` with `state: "done"`). If tasks are still
+   open, ask where they go (the next milestone, or Later) and move them with `update` first. Late or due soon: "Cut scope, move the
+   date, or push on?" Suggest which open tasks could go to the next milestone (`update`) before suggesting a new date.
+6. **Idle and waking projects**: offer the recommendation and the alternatives: keep going, pause (ask for a wake
    date or what it waits for), abandon (ask for a one-line reason), retire or ship.
-6. **What's next**: "Anything new since yesterday that should go on today?" If the plan is thin, call `whats_next`
+7. **What's next**: "Anything new since yesterday that should go on today?" If the plan is thin, call `whats_next`
    and offer the top three ready tasks.
 
 Keep each question to a line. Accept short answers. If an answer is ambiguous, ask once more; do not guess.

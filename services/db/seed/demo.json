@@ -215,8 +215,10 @@
    "id": "m1",
    "projectId": "p1",
    "name": "2.0.0",
+   "description": "Signed builds load in Logic and Reaper on both systems, and the release page is up.",
    "due": 20,
-   "state": "open"
+   "state": "open",
+   "closedAt": null
   }
  ],
  "places": [
