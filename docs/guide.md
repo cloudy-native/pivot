@@ -143,8 +143,8 @@ each capsule in it is one session, with its summary beside it.
 - **A dashed orange line** means that project was waiting for you, from when an agent asked until you answered.
 - **The sentence on top** says what happened since you last looked. Press a part of it, such as "4 tasks finished", to see
   only the sessions it counts. Press it again to see everything.
-- **Press a session** to open it, then a task to see every change to it, with before and after. **Open** at the top of the
-  changes goes to the task.
+- **Press a session** to open it, then a task to see every change to it, with before and after. Its key, such
+  as TIDE-8, opens the task.
 - **Copy as a question for your agent** gives you the same question to paste to an agent, for an answer in words.
 
 Sessions from before your Pivot kept history have their summary, but not what they changed.
