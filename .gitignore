@@ -5,6 +5,7 @@ dist/
 *.js
 # Served as it is, not built from TypeScript.
 !web/public/sw.js
+!web/public/theme.js
 *.d.ts
 .DS_Store
 .env

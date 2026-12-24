@@ -86,6 +86,8 @@ written badly. There are four layers.
 3. **Links can't cross.** The foreign keys between projects, tasks, comments and the rest include the workspace. A task
    can't point at another workspace's project, even by accident.
 4. **Secrets are tied to their workspace.** A stored Jira token or GitHub key copied into another workspace won't decrypt.
+5. **Text from agents can't run.** Markdown is built into the page as elements and text, never as HTML, and a
+   Content-Security-Policy lets the browser run only Pivot's own script.
 
 [Tests](../services/api/src/tests/tenancy.rs) set one workspace against another. The attacker tries every app route that takes
 an id, and every MCP tool, with the other's ids. Nothing may come back and nothing may change. They run against a real

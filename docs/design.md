@@ -113,6 +113,10 @@ Descriptions, notes, log entries and steps are stored as they were written and r
 - Links lead only to `http`, `https` and `mailto` addresses, in a new tab. An image becomes a link, so opening a task fetches
   nothing from elsewhere.
 - Code and tables wrap instead of scrolling.
+- If any of that ever slips, the app's Content-Security-Policy is the second line (`contentSecurityPolicy` in
+  `infra/lib/constructs/web.ts`): script only from the app's own files, no inline script, no plugins or framing, and
+  connections only to the app, Cognito and the live-updates socket. That is why the theme script before first paint is
+  `web/public/theme.js`, not inline. Styles may be inline, because Solid's templates set style attributes.
 
 ## Handoffs
 

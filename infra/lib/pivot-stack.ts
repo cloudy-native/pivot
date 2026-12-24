@@ -91,7 +91,7 @@ export class PivotStack extends Stack {
           ),
         }
       : undefined;
-    this.web = new Web(this, "Web", { cfg, httpApi: this.api.httpApi, domain });
+    this.web = new Web(this, "Web", { cfg, httpApi: this.api.httpApi, domain, liveOrigin: this.live.origin });
     // OAuth metadata names the app's own address, which the API can't see behind CloudFront.
     this.api.handler.addEnvironment("PIVOT_URL", `https://${this.web.host}`);
     if (domainName) {

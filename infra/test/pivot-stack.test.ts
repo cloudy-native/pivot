@@ -120,6 +120,20 @@ describe("PivotStack", () => {
     for (const bad of ["medium", "toString"]) assert.throws(() => dbSize({ PIVOT_DB_SIZE: bad }), /nano, small, large/);
   });
 
+  it("serves the app with a Content-Security-Policy: own script only, and connections to Cognito and the live socket", () => {
+    const policies = Object.values(t.findResources("AWS::CloudFront::ResponseHeadersPolicy"));
+    assert.equal(policies.length, 1);
+    const csp = JSON.stringify(
+      policies[0].Properties.ResponseHeadersPolicyConfig.SecurityHeadersConfig.ContentSecurityPolicy,
+    );
+    for (const part of ["script-src 'self';", "object-src 'none'", "frame-ancestors 'none'", "https://cognito-idp.us-east-1.amazonaws.com", "wss://"]) {
+      assert.ok(csp.includes(part), part);
+    }
+    assert.ok(!/script-src[^;]*unsafe/.test(csp), csp);
+    const dist = Object.values(t.findResources("AWS::CloudFront::Distribution"))[0];
+    assert.ok(dist.Properties.DistributionConfig.DefaultCacheBehavior.ResponseHeadersPolicyId.Ref, "the app uses it");
+  });
+
   it("reads the plan from the settings, own unless told otherwise", () => {
     assert.equal(plan({}), "own");
     assert.equal(plan({ PIVOT_PLAN: " Free " }), "free");
