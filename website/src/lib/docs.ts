@@ -64,10 +64,13 @@ export function webpSize(b: Buffer): [number, number] {
   throw new Error(`unexpected WebP format: ${kind}`);
 }
 
+/** Pixel size of a picture in docs/images. */
+export const imageSize = (file: string) => webpSize(readFileSync(join(IMAGES_DIR, file)));
+
 function image(tag: string): string {
   const src = /src="images\/([^"]+)"/.exec(tag)?.[1];
   if (!src) return tag;
-  const [w, h] = webpSize(readFileSync(join(IMAGES_DIR, src)));
+  const [w, h] = imageSize(src);
   // Screenshots are taken at 2x. A width in the Markdown wins.
   const width = Number(/width="(\d+)"/.exec(tag)?.[1] ?? w / 2);
   return tag
