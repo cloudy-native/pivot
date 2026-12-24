@@ -345,14 +345,14 @@ pub async fn update_track(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Result<
 }
 
 pub async fn create_milestone(db: &Db, ctx: Ctx, body: &Value) -> Result<Value> {
-    only(body, &["id", "projectId", "name", "due"])?;
+    only(body, &["id", "projectId", "name", "description", "due"])?;
     in_ws!(db, ctx, |tx| async {
         json(
             tx.query(
                 "WITH j AS (SELECT CAST(:body AS jsonb) AS b)
-                 INSERT INTO milestones (id, project_id, name, due)
+                 INSERT INTO milestones (id, project_id, name, description, due)
                  SELECT COALESCE(CAST(b->>'id' AS uuid), gen_random_uuid()), CAST(b->>'projectId' AS uuid),
-                   b->>'name', CAST(b->>'due' AS date)
+                   b->>'name', COALESCE(b->>'description', ''), CAST(b->>'due' AS date)
                  FROM j
                  RETURNING CAST(milestone_json(milestones) AS text)",
                 &[("body", p(body))],
@@ -363,13 +363,14 @@ pub async fn create_milestone(db: &Db, ctx: Ctx, body: &Value) -> Result<Value> 
 }
 
 pub async fn update_milestone(db: &Db, ctx: Ctx, id: Uuid, patch: &Value) -> Result<Value> {
-    only(patch, &["name", "due", "state"])?;
+    only(patch, &["name", "description", "due", "state"])?;
     in_ws!(db, ctx, |tx| async {
         json(
             tx.query(
                 "WITH j AS (SELECT CAST(:patch AS jsonb) AS b)
                  UPDATE milestones SET
                    name = CASE WHEN b ? 'name' THEN b->>'name' ELSE name END,
+                   description = CASE WHEN b ? 'description' THEN COALESCE(b->>'description', '') ELSE description END,
                    due = CASE WHEN b ? 'due' THEN CAST(b->>'due' AS date) ELSE due END,
                    state = CASE WHEN b ? 'state' THEN b->>'state' ELSE state END
                  FROM j WHERE id = CAST(:id AS uuid)
@@ -864,6 +865,12 @@ pub async fn home(db: &Db, ctx: Ctx, day: Option<&str>) -> Result<Value> {
                          ORDER BY m.due NULLS LAST, m.name LIMIT 1))
                      ORDER BY p.active_at DESC)
                      FROM projects p WHERE p.stage IN ('exploring', 'building', 'shipped')), '[]'),
+                   'milestones', COALESCE((SELECT jsonb_agg(x.v ORDER BY x.due NULLS LAST, x.name)
+                     FROM (SELECT milestone_json(m) || jsonb_build_object('project', p.name, 'dueIn', m.due - d.day,
+                         'progress', milestone_progress(m.id)) AS v, m.due, m.name
+                       FROM milestones m JOIN projects p ON p.id = m.project_id
+                       WHERE m.state = 'open' AND p.stage IN ('exploring', 'building', 'shipped')
+                       ORDER BY m.due NULLS LAST, m.name LIMIT 30) x), '[]'),
                    'waking', COALESCE((SELECT jsonb_agg(project_json(p)) FROM projects p
                      WHERE p.stage = 'paused' AND p.wake_on <= d.day), '[]'),
                    'ideas', (SELECT count(*) FROM projects p WHERE p.stage = 'spark'),
@@ -892,6 +899,37 @@ fn untitled(reviews: &mut Value) {
     }
 }
 
+/// A milestone due within this many days with open work gets a word in the standup, and its tasks come sooner in
+/// `whats_next`. rules.ts uses the same number.
+const DUE_SOON: i64 = 7;
+
+/// What to do about an open milestone, and why, when there is something to decide.
+fn milestone_advice(m: &Value) -> Option<(&'static str, String)> {
+    let name = m["name"].as_str().unwrap_or("");
+    let total = m["progress"]["total"].as_i64().unwrap_or(0);
+    let open = total - m["progress"]["done"].as_i64().unwrap_or(0);
+    if total > 0 && open == 0 {
+        return Some(("close it", format!("every task of {name} is done")));
+    }
+    let due = m["dueIn"].as_i64()?;
+    let days = |n: i64| format!("{n} {}", if n == 1 { "day" } else { "days" });
+    let when = match due {
+        ..0 => format!("was due {} ago", days(-due)),
+        0 => "is due today".to_owned(),
+        _ if due <= DUE_SOON && open > 0 => format!("is due in {}", days(due)),
+        _ => return None,
+    };
+    let left = match open {
+        0 => "no tasks in it".to_owned(),
+        1 => "1 task open".to_owned(),
+        n => format!("{n} tasks open"),
+    };
+    Some((
+        "move the date, cut scope or push on",
+        format!("{name} {when} with {left}"),
+    ))
+}
+
 /// What the standup says about each project.
 const STANDUP_PROJECT: &[&str] = &[
     "id",
@@ -909,11 +947,20 @@ const STANDUP_PROJECT: &[&str] = &[
     "nextMilestone",
 ];
 
-/// What the daily standup reads: home, plus a recommendation for each stale
-/// project and each paused project due to wake.
+/// What the daily standup reads: home, plus a recommendation for each
+/// milestone that needs a decision, each stale project and each paused project
+/// due to wake.
 pub async fn standup(db: &Db, ctx: Ctx, day: Option<&str>) -> Result<Value> {
     let mut h = home(db, ctx, day).await?;
     let mut recs = Vec::new();
+    for m in h["milestones"].as_array().into_iter().flatten() {
+        if let Some((action, why)) = milestone_advice(m) {
+            recs.push(json!({
+                "projectId": m["projectId"], "project": m["project"], "milestone": m["name"], "due": m["due"],
+                "recommend": action, "why": why,
+            }));
+        }
+    }
     for p in h["projects"].as_array().into_iter().flatten() {
         if p["stale"] == true {
             let open = p["open"].as_i64().unwrap_or(0);
@@ -956,11 +1003,13 @@ pub async fn brief(db: &Db, ctx: Ctx, project: Uuid) -> Result<Value> {
     in_ws!(db, ctx, |tx| async {
         let mut v: Value = json(
             tx.query(
-                "SELECT CAST(jsonb_build_object(
+                &format!("WITH d AS (SELECT {TODAY} AS day)
+                 SELECT CAST(jsonb_build_object(
                    'project', jsonb_build_object('id', p.id, 'key', p.key, 'name', p.name, 'stage', p.stage,
                      'stageNote', p.stage_note, 'brief', p.brief, 'rules', p.rules),
                    'places', COALESCE((SELECT jsonb_agg(place_json(x)) FROM places x WHERE x.project_id = p.id), '[]'),
-                   'milestones', COALESCE((SELECT jsonb_agg(milestone_json(m) ORDER BY m.due NULLS LAST, m.name)
+                   'milestones', COALESCE((SELECT jsonb_agg(milestone_json(m) || jsonb_build_object('dueIn', m.due - d.day,
+                       'progress', milestone_progress(m.id)) ORDER BY m.due NULLS LAST, m.name)
                      FROM milestones m WHERE m.project_id = p.id AND m.state = 'open'), '[]'),
                    'tracks', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name) ORDER BY t.ord)
                      FROM tracks t WHERE t.project_id = p.id AND t.state = 'active'), '[]'),
@@ -980,8 +1029,8 @@ pub async fn brief(db: &Db, ctx: Ctx, project: Uuid) -> Result<Value> {
                    'reviews', COALESCE((SELECT jsonb_agg(v ORDER BY v->>'url')
                      FROM github_prs g, review_json(g) v WHERE g.waits AND v->>'projectId' = CAST(p.id AS text)), '[]')
                  ) AS text)
-                 FROM projects p WHERE p.id = CAST(:id AS uuid)",
-                &[("id", p(project))],
+                 FROM projects p, d WHERE p.id = CAST(:id AS uuid)"),
+                &[("id", p(project)), ("me", p(ctx.me))],
             )
             .await?,
         )?;
@@ -1109,7 +1158,7 @@ pub async fn resolve_track(
 }
 
 /// Ready work with nothing in its way, best first: today's plan, then
-/// priority, then rank. `{items, blocked}`, where `blocked` counts the ready
+/// high priority, then a milestone due soon or late, then rank. `{items, blocked}`, where `blocked` counts the ready
 /// tasks left out because another task must finish first.
 pub async fn whats_next(db: &Db, ctx: Ctx, project: Option<Uuid>, limit: i64) -> Result<Value> {
     in_ws!(db, ctx, |tx| ready(tx, ctx, project, limit, false))
@@ -1135,12 +1184,15 @@ async fn ready(
                  SELECT CAST(jsonb_build_object(
                    'items', COALESCE((SELECT jsonb_agg(x) FROM (
                      SELECT jsonb_build_object('key', r.key, 'type', r.type, 'summary', r.summary, 'priority', r.priority,
-                       'project', r.project, 'track', t.name, 'planned', dp.slot, 'answered', r.answered) AS x
+                       'project', r.project, 'track', t.name, 'milestone', ms.name, 'due', ms.due,
+                       'planned', dp.slot, 'answered', r.answered) AS x
                      FROM r LEFT JOIN tracks t ON t.id = r.track_id
+                       LEFT JOIN milestones ms ON ms.id = r.milestone_id AND ms.state = 'open'
                        LEFT JOIN day_plan dp ON dp.issue_id = r.id AND dp.day = (SELECT day FROM d)
                      WHERE NOT r.blocked
                      ORDER BY (dp.slot = 'must') DESC NULLS LAST, (dp.slot IS NOT NULL) DESC,
-                       (r.priority IN ('highest', 'high')) DESC, r.rank
+                       (r.priority IN ('highest', 'high')) DESC,
+                       CASE WHEN ms.due <= (SELECT day FROM d) + {DUE_SOON} THEN ms.due END NULLS LAST, r.rank
                      LIMIT CAST(:limit AS integer)) n), '[]'),
                    'blocked', (SELECT count(*) FROM r WHERE r.blocked)) AS text)"
             ),
@@ -1156,13 +1208,14 @@ async fn ready(
 }
 
 /// Words in a task's title, description, notes or work log, or its key (an
-/// earlier one too); optional project and statuses. `{total, items}`: `total`
+/// earlier one too); optional project, milestone (by name or id) and statuses. `{total, items}`: `total`
 /// counts every match, `items` holds the first `limit`.
 pub async fn search(
     db: &Db,
     ctx: Ctx,
     text: &str,
     project: Option<Uuid>,
+    milestone: Option<&str>,
     statuses: &[String],
     limit: i64,
 ) -> Result<Value> {
@@ -1170,10 +1223,11 @@ pub async fn search(
         json(
             tx.query(
                 "WITH m AS (
-                   SELECT i.*, p.name AS project,
+                   SELECT i.*, p.name AS project, ms.name AS milestone,
                      (upper(i.key) = upper(:text)) AS is_key, (i.aliases @> ARRAY[upper(:text)]) AS was_key
-                   FROM issues i JOIN projects p ON p.id = i.project_id
+                   FROM issues i JOIN projects p ON p.id = i.project_id LEFT JOIN milestones ms ON ms.id = i.milestone_id
                    WHERE (CAST(:project AS uuid) IS NULL OR i.project_id = CAST(:project AS uuid))
+                     AND (CAST(:milestone AS text) IS NULL OR CAST(ms.id AS text) = :milestone OR lower(ms.name) = lower(:milestone))
                      AND (jsonb_array_length(CAST(:statuses AS jsonb)) = 0
                        OR i.status IN (SELECT jsonb_array_elements_text(CAST(:statuses AS jsonb))))
                      AND (:text = '' OR upper(i.key) = upper(:text) OR i.aliases @> ARRAY[upper(:text)]
@@ -1184,13 +1238,14 @@ pub async fn search(
                  SELECT CAST(jsonb_build_object('total', (SELECT count(*) FROM m), 'items', COALESCE((
                    SELECT jsonb_agg(x) FROM (
                      SELECT jsonb_build_object('key', m.key, 'type', m.type, 'summary', m.summary,
-                       'status', m.status, 'project', m.project)
+                       'status', m.status, 'project', m.project, 'milestone', m.milestone)
                        || CASE WHEN m.aliases = '{}' THEN '{}' ELSE jsonb_build_object('aliases', to_jsonb(m.aliases)) END AS x
                      FROM m ORDER BY is_key DESC, was_key DESC, m.updated_at DESC
                      LIMIT CAST(:limit AS integer)) n), '[]')) AS text)",
                 &[
                     ("text", p(text.trim())),
                     ("project", project.map(|u| u.to_string())),
+                    ("milestone", milestone.map(|m| m.trim().to_owned())),
                     ("statuses", p(json!(statuses))),
                     ("limit", p(limit.clamp(1, 50))),
                 ],
@@ -1329,8 +1384,55 @@ pub async fn detail_in(tx: &mut dyn Tx, id: Uuid) -> Result<Value> {
     detail(tx, id).await
 }
 
-/// A milestone by id or name within a project, created when missing.
-pub async fn resolve_milestone(db: &Db, ctx: Ctx, project: Uuid, r: &str) -> Result<Uuid> {
+/// A milestone by id or name within a project. Null when there is none.
+pub async fn find_milestone(db: &Db, ctx: Ctx, project: Uuid, r: &str) -> Result<Option<Value>> {
+    in_ws!(db, ctx, |tx| async {
+        tx.query(
+                "SELECT CAST(milestone_json(m) AS text) FROM milestones m WHERE m.project_id = CAST(:project AS uuid)
+                   AND (CAST(m.id AS text) = :r OR lower(m.name) = lower(:r)) ORDER BY m.name = :r DESC LIMIT 1",
+                &[("project", p(project)), ("r", p(r.trim()))],
+            )
+            .await?
+            .map(|row| json(Some(row)))
+            .transpose()
+    })
+}
+
+/// What a milestone leaves behind when it closes: the tasks still open in it, and the artifacts filed under it.
+pub async fn milestone_left(db: &Db, ctx: Ctx, id: Uuid) -> Result<Value> {
+    in_ws!(db, ctx, |tx| async {
+        json(
+            tx.query(
+                "SELECT CAST(jsonb_build_object(
+                   'openTasks', COALESCE((SELECT jsonb_agg(jsonb_build_object('key', i.key, 'summary', i.summary,
+                       'status', i.status) ORDER BY i.rank)
+                     FROM issues i WHERE i.milestone_id = CAST(:id AS uuid) AND i.status NOT IN ('done', 'dropped')), '[]'),
+                   'artifacts', COALESCE((SELECT jsonb_agg(jsonb_build_object('name', a.name, 'kind', a.kind,
+                       'location', a.location) ORDER BY a.created_at DESC)
+                     FROM artifacts a WHERE a.milestone_id = CAST(:id AS uuid)), '[]')) AS text)",
+                &[("id", p(id))],
+            )
+            .await?,
+        )
+    })
+}
+
+/// The names of a project's milestones, open ones first.
+pub async fn milestone_names(db: &Db, ctx: Ctx, project: Uuid) -> Result<Vec<String>> {
+    in_ws!(db, ctx, |tx| async {
+        json(
+            tx.query(
+                "SELECT CAST(COALESCE(jsonb_agg(m.name ORDER BY m.state = 'open' DESC, m.due NULLS LAST, m.name), '[]') AS text)
+                 FROM milestones m WHERE m.project_id = CAST(:project AS uuid)",
+                &[("project", p(project))],
+            )
+            .await?,
+        )
+    })
+}
+
+/// A milestone by id or name within a project, created when missing. True when it was.
+pub async fn resolve_milestone(db: &Db, ctx: Ctx, project: Uuid, r: &str) -> Result<(Uuid, bool)> {
     in_ws!(db, ctx, |tx| async {
         let v: Value = json(
             tx.query(
@@ -1338,14 +1440,17 @@ pub async fn resolve_milestone(db: &Db, ctx: Ctx, project: Uuid, r: &str) -> Res
                    AND (CAST(id AS text) = :r OR lower(name) = lower(:r)) LIMIT 1),
                  made AS (INSERT INTO milestones (project_id, name)
                    SELECT CAST(:project AS uuid), :r WHERE NOT EXISTS (SELECT 1 FROM found) RETURNING id)
-                 SELECT CAST(to_json(COALESCE((SELECT id FROM found), (SELECT id FROM made))) AS text)",
+                 SELECT CAST(jsonb_build_object('id', COALESCE((SELECT id FROM found), (SELECT id FROM made)),
+                   'made', EXISTS (SELECT 1 FROM made)) AS text)",
                 &[("project", p(project)), ("r", p(r.trim()))],
             )
             .await?,
         )?;
-        v.as_str()
-            .and_then(|s| s.parse().ok())
-            .ok_or_else(|| Error::Other("bad milestone id".into()))
+        let id = v["id"].as_str().and_then(|s| s.parse().ok());
+        Ok((
+            id.ok_or_else(|| Error::Other("bad milestone id".into()))?,
+            v["made"] == true,
+        ))
     })
 }
 

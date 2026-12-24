@@ -1,9 +1,11 @@
 import { createEffect, createMemo, createSignal, flush, For, Show } from "solid-js";
 import { by, byDay, diffs, said } from "../data/changes";
 import { retrying } from "../data/retry";
+import { todayIn } from "../data/rules";
 import type { Change, ChangePage, ChangeQuery, Project } from "../data/types";
 import { Avatar, Icon, ProjBadge, relDay } from "./bits";
 import { Markdown } from "./Markdown";
+import { Reached } from "./Milestones";
 import { animateHistory, NOTHING } from "./motion";
 import { db, me, openIssue, openProject, repo, savedAt, today } from "./store";
 
@@ -81,6 +83,7 @@ export function Changes(props: { project: Project }) {
   let root!: HTMLDivElement;
   const h = useChanges(() => ({ project: props.project.id, since: since() || undefined }), () => root, true);
   const zone = () => me()?.timeZone || "UTC";
+  const reached = createMemo(() => Object.values(db.milestones).filter((m) => m.projectId === props.project.id && m.state === "done" && m.closedAt));
   const days = createMemo(() => byDay(h.page()?.changes ?? [], zone()));
   return (
     <div class="changes" ref={root}>
@@ -103,6 +106,9 @@ export function Changes(props: { project: Project }) {
                     {new Date(`${d().day}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}{" "}
                     <span class="muted small">{relDay(d().day, today())}</span>
                   </h3>
+                  <For each={reached().filter((m) => todayIn(zone(), new Date(m.closedAt!)) === d().day)} keyed={(m) => m.id}>
+                    {(m) => <Reached milestone={m()} />}
+                  </For>
                   <Entries changes={d().changes} zone={zone()} project={props.project.id} />
                 </section>
               )}

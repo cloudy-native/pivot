@@ -5,9 +5,10 @@ import { STAGE_LABEL } from "../data/types";
 import { ChecksNote, Icon, ProjBadge, relDay, StagePill, StatusPill, TypeIcon } from "./bits";
 import { DemoNote, DemoOffer } from "./DemoProjects";
 import { GetStarted } from "./GetStarted";
+import { CardMilestone, ComingUp, editDate, showTasks } from "./Milestones";
 import { Recent } from "./Recent";
 import { Step } from "./Step";
-import { closeTask, cursor, db, go, home, issues, openIssue, openProject, planToggle, projects, setOverlay, setToday, today } from "./store";
+import { closeMilestone, closeTask, cursor, db, go, home, issues, openIssue, openProject, planToggle, projects, setOverlay, setToday, today } from "./store";
 
 /**
  * Home: what needs you, today's plan, and the pulse of every live project.
@@ -41,18 +42,34 @@ export function Home() {
                     </button>
                     <span class="muted">{r.why}.</span>
                     <span class="spacer" />
-                    <button
-                      class="ghost"
-                      onClick={() =>
-                        setOverlay({
-                          kind: "stage",
-                          projectId: r.projectId,
-                          stage: r.recommend.startsWith("Revive") ? "building" : r.recommend.startsWith("Retire") ? "retired" : r.recommend.startsWith("Abandon") ? "abandoned" : "paused",
-                        })
+                    <Show
+                      when={db.milestones[r.milestoneId ?? ""]}
+                      fallback={
+                        <button
+                          class="ghost"
+                          onClick={() =>
+                            setOverlay({
+                              kind: "stage",
+                              projectId: r.projectId,
+                              stage: r.recommend.startsWith("Revive") ? "building" : r.recommend.startsWith("Retire") ? "retired" : r.recommend.startsWith("Abandon") ? "abandoned" : "paused",
+                            })
+                          }
+                        >
+                          {r.recommend}…
+                        </button>
                       }
                     >
-                      {r.recommend}…
-                    </button>
+                      {(m) => (
+                        <>
+                          <button class="link" onClick={() => showTasks(m())}>
+                            See its tasks
+                          </button>
+                          <button class="ghost" onClick={() => (r.recommend === "Close it" ? closeMilestone(m().id) : editDate(m()))}>
+                            {r.recommend}
+                          </button>
+                        </>
+                      )}
+                    </Show>
                   </li>
                 );
               }}
@@ -62,6 +79,7 @@ export function Home() {
       </Show>
 
       <div class="homegrid">
+        <div class="homecol">
         <section class="box">
           <header>
             <h2>Today</h2>
@@ -74,6 +92,8 @@ export function Home() {
             </Show>
           </Show>
         </section>
+        <ComingUp />
+        </div>
 
         <section class="box">
           <header>
@@ -132,16 +152,8 @@ export function Home() {
                 <div class="muted small">
                   {a.open} open · {a.idle === 0 ? "active today" : `idle ${a.idle}d`}
                   <Show when={a.stale}> (window {a.project.idleDays}d)</Show>
-                  <Show when={a.nextMilestone}>
-                    {(m) => (
-                      <>
-                        {" "}
-                        · {m().name}
-                        <Show when={m().due}>{(d) => <> {relDay(d(), today())}</>}</Show>
-                      </>
-                    )}
-                  </Show>
                 </div>
+                <Show when={a.nextMilestone}>{(m) => <CardMilestone milestone={m()} />}</Show>
               </button>
             )}
           </For>
