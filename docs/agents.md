@@ -248,7 +248,7 @@ A client that only runs local (stdio) servers can use the `mcp-remote` bridge sh
 
 ### Generic: curl
 
-Useful for checking a token or scripting. Keep the session id from `initialize` and send it back:
+Useful for checking a token or scripting (for everyday work there is [a command](#the-command-line)). Keep the session id from `initialize` and send it back:
 
 ```sh
 P=https://<your-pivot>/mcp
@@ -273,6 +273,33 @@ curl -s -X DELETE "$P" -H "$AUTH" -H "Mcp-Session-Id: $SID"
 ```
 
 A read-only token gets no session id; that's expected.
+
+## The command line
+
+For CI, scripts and agents that can't use MCP there is `pivot`, one file that needs [Node.js](https://nodejs.org) 20 or later (or
+Bun) and nothing else. It calls the tools below, with the same token and the same rules.
+
+```sh
+mkdir -p ~/.local/bin   # or any folder on your PATH
+curl -fsSL https://raw.githubusercontent.com/cloudy-native/pivot/main/cli/pivot.mjs -o ~/.local/bin/pivot
+chmod +x ~/.local/bin/pivot
+
+export PIVOT_URL=https://<your-pivot> PIVOT_TOKEN=pvt_...
+export PIVOT_SESSION=$(pivot session)   # optional: ties the work together and claims what you start
+```
+
+| Command | What it does |
+| --- | --- |
+| `pivot next [PROJECT] [--limit N]` | Ready tasks, best first (`whats_next`) |
+| `pivot get TIDE-12` | The task with its checks, links and work log |
+| `pivot start TIDE-12 [--take-over]` | Move it to Doing. With a session, claim it |
+| `pivot log TIDE-12 "Fixed the export" [--found TEXT] [--next TEXT]` | Add a work-log entry |
+| `pivot done TIDE-12 --evidence "1=tests pass, run 4312"` | Close it with evidence for each Done-when check, by number. If some still lack it, the task goes to Verify and the command fails |
+| `pivot done TIDE-12 [--because TEXT]` | Close it without evidence, saying why |
+
+Add `--json` for the server's reply as JSON. Errors go to standard error and say what to fix. The exit status is 0 when it
+worked, 1 when Pivot refused or couldn't be reached, and 2 for wrong usage or settings. In CI, keep the token in the CI's
+secrets. For anything else, use MCP or [curl](#generic-curl).
 
 ## What the server offers
 

@@ -38,6 +38,8 @@ Choices everything else depends on:
   timer. The one scheduled job is the nightly export.
 - **One API program.** The app's REST routes and the MCP tools are in the same Rust Lambda and use the same data layer
   (`services/db`), so a rule is written once.
+- **The command line has no API of its own.** `cli/pivot.mjs` is one file without dependencies that calls the MCP tools, so every
+  rule stays on the server. It keeps nothing on disk: its session is an id in `PIVOT_SESSION`.
 - **No AI inside.** Agents connect to Pivot. It calls no model.
 - **Lambdas stay out of the VPC.** They reach Aurora only through the RDS Data API.
 - **Migrations go first.** A deploy migrates the database before it updates the API and importer Lambdas, so a migration must
