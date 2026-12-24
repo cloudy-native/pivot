@@ -97,6 +97,10 @@ wipes a summary.
 `capture` can set the priority, Done-when checks, links and blockers of a new task in the same call. They are saved in one
 transaction, so a bad link or blocker leaves no half-filed task.
 
+Each task and project in a tool's reply gets a `url`, its [address in the app](#addresses-in-the-app). One pass over the
+finished reply adds them (`add_urls` in `mcp.rs`), so a new tool has them too. `changes` leaves them out: its entries may be
+about tasks that are gone.
+
 ## Handoffs
 
 Work passes from one session to the next, and between agents and you. These rules live in the database and `pivot.rs`, so

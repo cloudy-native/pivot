@@ -36,4 +36,4 @@ Call `capture`:
 
 ## 4. Confirm
 
-Reply with one line: the key, the title, where it landed. Offer to change it only if you guessed the project.
+Reply with one line: the key as a link (`url` in the reply), the title, where it landed. Offer to change it only if you guessed the project.
