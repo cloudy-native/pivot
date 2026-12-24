@@ -58,6 +58,7 @@ cp .env.example .env
 | `PIVOT_DOMAIN` | Optional: [the app's own address](#use-your-own-domain). Without it, the app answers on its CloudFront address |
 | `PIVOT_DB_SIZE` | Optional: [the size of the database](#choose-the-database-size), `nano`, `small` or `large` (the default) |
 | `PIVOT_PLAN` | Optional: `own` (the default) for your own stack, or `free` for a hosted trial that strangers sign up to: quotas per workspace, a limit on agent calls, no Jira import or GitHub ([limits](docs/design/accounts.md#limits)) |
+| `PIVOT_SIGNUPS` | Optional: `closed` (the default) refuses new accounts except [the ones you invite](#4-create-your-account); `open` lets anyone who can open the address make one. Existing accounts sign in either way |
 | `PIVOT_STACK` | Optional: the stack's name, default `Pivot`. Another name, such as `Pivot-test`, is [a separate copy](#try-a-change-on-a-copy) |
 
 ### 3. Deploy
@@ -71,7 +72,15 @@ CDK lists the IAM changes and asks before it creates anything. At the end it pri
 
 ### 4. Create your account
 
-Open `WebUrl`, choose **Create account**, and enter the code Cognito emails you (check spam; it comes from `no-reply@verificationemail.com`). Home then walks you through connecting an agent. Anyone else who opens the address can do the same and gets [a workspace of their own](#workspaces-and-tenancy).
+New accounts are closed unless you open them, so invite yourself:
+
+```bash
+bun run ops invite you@example.com
+```
+
+Cognito emails you a temporary password (check spam; it comes from `no-reply@verificationemail.com`). Open `WebUrl`, sign in with it within 7 days, and choose your own. Home then walks you through connecting an agent. Invite other people the same way; each gets [a workspace of their own](#workspaces-and-tenancy). Run it again for the same address to send a new password.
+
+**To let anyone sign up**, as on a public hosted app, set `PIVOT_SIGNUPS=open` in `infra/.env` and run `bun run deploy`. **Create account** then asks for an email address and a password, and emails a code. For strangers, set `PIVOT_PLAN=free` too. To close sign-ups again, take the setting out and deploy. Accounts that exist keep working, and so does a sign-up that was waiting for its code: delete accounts that are still *Unconfirmed* in the Cognito console if you don't want them.
 
 ### Use your own domain
 
@@ -109,7 +118,7 @@ cd infra && bun install && bun run deploy
 
 `bun run diff` compares the last build with what is deployed. Database migrations run as part of the deploy, before the new code goes live. Don't call `cdk deploy` directly: it ships whatever was built last. The deploy script also looks up the name and admin user of the live database and builds with those, because CloudFormation would replace a database whose name changed.
 
-Installed when there were two stages, `Pivot-dev` and `Pivot-prod`? Set `PIVOT_STACK=Pivot-prod` (or `Pivot-dev`) in `infra/.env` to keep updating that stack in place, and rename `PIVOT_DOMAIN_PROD` or `PIVOT_DOMAIN_DEV` to `PIVOT_DOMAIN`. To move to a new stack instead, set `PIVOT_STACK=Pivot`, deploy, and restore the old stack's [export](#commands) into it before you sign up.
+Installed when there were two stages, `Pivot-dev` and `Pivot-prod`? Set `PIVOT_STACK=Pivot-prod` (or `Pivot-dev`) in `infra/.env` to keep updating that stack in place, and rename `PIVOT_DOMAIN_PROD` or `PIVOT_DOMAIN_DEV` to `PIVOT_DOMAIN`. To move to a new stack instead, set `PIVOT_STACK=Pivot`, deploy, and restore the old stack's [export](#commands) into it before you invite yourself.
 
 ### Try a change on a copy
 
@@ -117,7 +126,7 @@ Installed when there were two stages, `Pivot-dev` and `Pivot-prod`? Set `PIVOT_S
 bun run deploy:test
 ```
 
-This deploys `Pivot-test`: the same app with its own empty database and logins, on a CloudFront address, whatever domain your real one has. Prefix other commands with the name, such as `PIVOT_STACK=Pivot-test bun run ops export`. It is protected like the real one, so [remove it](#remove-it) the same way when you're done.
+This deploys `Pivot-test`: the same app with its own empty database and logins, on a CloudFront address, whatever domain your real one has. Prefix other commands with the name, such as `PIVOT_STACK=Pivot-test bun run ops invite you@example.com` to get in. It is protected like the real one, so [remove it](#remove-it) the same way when you're done.
 
 ### What it costs
 
@@ -150,7 +159,7 @@ On purpose, this leaves a final database snapshot, the backup bucket, the user p
 
 ## Workspaces and tenancy
 
-Stephen is multitenant. Anyone who signs up with an email they can verify gets a workspace of their own on their first call; there is no setting for it and no way to join someone else's. What keeps workspaces apart:
+Stephen is multitenant. Every account gets a workspace of its own on its first call, and there is no way to join someone else's. An account comes from an invitation or, with [`PIVOT_SIGNUPS=open`](#4-create-your-account), from signing up with an email address that its owner can verify. What keeps workspaces apart:
 
 - **The workspace comes from who is calling**, never from the request: the Cognito `sub` in the ID token for the app, the token's own row for MCP (`pvt_…`, or `pvto_…` from OAuth sign-in, stored as a SHA-256). An OAuth connection is written into the workspace of whoever pressed Allow; nothing the client sends names one.
 - **Postgres enforces it.** Every tenant table has row-level security on its workspace. Requests and import jobs run as the role `pivot_app`, with the workspace set for one transaction; with none set, they see nothing.
@@ -193,7 +202,7 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 - Aurora Serverless v2 PostgreSQL 17 (pgvector), 0 ACU minimum, up to 4 ACUs with auto-pause after 30 min (less with [a smaller size](#choose-the-database-size)), Data API only: Lambdas stay out of the VPC (isolated subnets, no NAT). First request after a pause gets a 503 for ~15 s; the SPA shows "Waking Stephen" and retries, and `/mcp` and token requests wait it out
 - Row-level security: request traffic runs as role `pivot_app` with `app.ws` set per transaction. An account's first API call creates its workspace, empty until the person adds a project or asks for the demo ones
 - EventBridge bus `pivot`; rule `source: pivot.*` to an SQS work queue + DLQ, drained by the worker. In place for later: nothing publishes to it yet
-- Cognito user pool (Essentials plan, free to 10k MAU): email sign-up, password or passkey sign-in, optional TOTP MFA. Passkey relying party is the app's own domain, or the CloudFront one without it. The SPA reads pool ids from `/config.json`, written by CDK
+- Cognito user pool (Essentials plan, free to 10k MAU): accounts by invitation, or by email sign-up with `PIVOT_SIGNUPS=open`; password or passkey sign-in, optional TOTP MFA. Passkey relying party is the app's own domain, or the CloudFront one without it. The SPA reads pool ids from `/config.json`, written by CDK
 - Live updates: a WebSocket API. After each write (app, MCP or import) the server sends that workspace's open tabs a version number, no data, and they fetch the change through `/api`. A tab connects with a one-time, 60-second ticket from `POST /api/live`. Tickets, connections and versions are in one on-demand DynamoDB table, so an open tab doesn't keep Aurora awake. A tab hidden for a minute disconnects and catches up when it is back. In the app a new task lands with a splash and a moved one whooshes to its new place (`web/src/app/motion.ts`), after the page scrolls there if it was out of sight (a plain highlight when the device asks for reduced motion)
 - GitHub: nothing of its own. The API reads it when someone is there, and webhooks go through the live-updates table, so they don't wake Aurora
 - Jira importer: its own SQS queue (+ DLQ) feeding the importer Lambda (5 min, 2 at a time); a Secrets Manager secret holds the key that seals Jira API tokens and GitHub app keys
@@ -232,7 +241,7 @@ bun run ops restore exports/2026/12/21/pivot-20261221T190000Z.json
 bun run ops restore ./pivot-20261221T190000Z.json                       # a local file is uploaded first
 ```
 
-A fresh stack has a fresh user pool, so everyone signs up again and Stephen can't tell that they are the same people. After restoring into one, and before anyone signs in, release the workspaces: the next sign-in with the same verified email takes its workspace over. An email alone is never enough, because an address can change hands. Agent tokens from before the restore keep working.
+A fresh stack has a fresh user pool, so everyone needs a new account ([invite them](#4-create-your-account)) and Stephen can't tell that they are the same people. After restoring into one, and before anyone signs in, release the workspaces: the next sign-in with the same verified email takes its workspace over. An email alone is never enough, because an address can change hands. Agent tokens from before the restore keep working.
 
 ```bash
 bun run ops release you@example.com     # one owner

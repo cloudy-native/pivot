@@ -6,18 +6,39 @@
 #   bun run ops restore ./pivot-20261221T190000Z.json   # local file: uploaded first
 #   bun run ops release you@example.com # let that owner back in with a new account
 #   bun run ops release all             # every owner
+#   bun run ops invite you@example.com  # make an account and mail it a temporary password; again to resend
 # Release is for after a restore into a fresh stack, where every account is
 # new: the next sign-in with the same verified email takes the workspace over.
 # Restore replaces ALL data (after saving the current data under pre-restore/)
 # and asks you to type the stack's name first.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
-action=${1:?action (migrate|release|export|restore)}
+action=${1:?action (migrate|invite|release|export|restore)}
 arg=${2:-}
 region=${PIVOT_REGION:-us-east-1}
 name=$(tr '[:upper:]' '[:lower:]' <<<"${PIVOT_STACK:-Pivot}")
 fn="$name-ops"
 case "$action" in
+  invite)
+    # Not a database op: Cognito makes the account, whether or not sign-ups are open.
+    [[ $arg == ?*@?* ]] || { echo "invite needs an email" >&2; exit 2; }
+    pool=$(aws cloudformation describe-stacks --region "$region" --stack-name "${PIVOT_STACK:-Pivot}" \
+      --query "Stacks[0].Outputs[?contains(OutputKey,'UserPoolId')].OutputValue" --output text)
+    [ -n "$pool" ] && [ "$pool" != None ] || { echo "Couldn't find the user pool of ${PIVOT_STACK:-Pivot}." >&2; exit 1; }
+    create=(aws cognito-idp admin-create-user --region "$region" --user-pool-id "$pool" --username "$arg")
+    # The password goes to that inbox, so using it proves the address, as a sign-up code does.
+    if out=$("${create[@]}" --user-attributes "Name=email,Value=$arg" Name=email_verified,Value=true 2>&1); then
+      echo "Invited $arg."
+    elif [[ $out == *UsernameExistsException* ]]; then
+      # Works until they have chosen a password; after that Cognito says so.
+      "${create[@]}" --message-action RESEND >/dev/null
+      echo "Sent $arg a new invitation."
+    else
+      echo "$out" >&2
+      exit 1
+    fi
+    exit
+    ;;
   migrate) payload='{"action":"migrate"}' ;;
   export) payload='{"action":"export"}' ;;
   release)

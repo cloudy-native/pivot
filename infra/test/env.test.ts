@@ -40,7 +40,8 @@ describe("infra/.env", () => {
   it("stops at a misspelled setting, which would otherwise be ignored", () => {
     assert.throws(() => load("PIIVOT_DB_SIZE=nano\n"), /PIIVOT_DB_SIZE is not a setting/);
     assert.throws(() => load("PIVOT_DBSIZE=nano\n"), /PIVOT_DBSIZE is not a setting/);
-    assert.deepEqual(load("PIVOT_DB_SIZE=nano\nPIVOT_PLAN=free\nPIVOT_STACK=Pivot-hosted\nEDITOR=vi\n"), ["unset", "unset"]);
+    assert.throws(() => load("PIVOT_SIGNUP=open\n"), /PIVOT_SIGNUP is not a setting/);
+    assert.deepEqual(load("PIVOT_DB_SIZE=nano\nPIVOT_PLAN=free\nPIVOT_SIGNUPS=open\nPIVOT_STACK=Pivot-hosted\nEDITOR=vi\n"), ["unset", "unset"]);
   });
 
   it("is loaded by every script that reads settings", () => {

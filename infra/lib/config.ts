@@ -39,12 +39,16 @@ export type DbSize = keyof typeof DB_SIZES;
  */
 export type Plan = "own" | "free";
 
+/** Whether strangers can make an account themselves. `closed`: only people the owner invites (`bun run ops invite`). */
+export type SignUps = "closed" | "open";
+
 /** One configuration for every deployment: a copy to try things on is the same app under another stack name. */
 export interface AppConfig {
   /** The stack's name in lower case: prefixes the names AWS wants unique per region or account. */
   name: string;
   logRetention: RetentionDays;
   plan: Plan;
+  signUps: SignUps;
   /** At most this many API Lambdas at once (each makes Data API calls); unset: the account's pool. */
   apiConcurrency?: number;
   /** HTTP API default-route throttle: caps runaway cost and abuse. */
@@ -95,11 +99,25 @@ export function plan(env: Env = process.env): Plan {
   return p;
 }
 
-export function appConfig(stack: string, size: DbSize = "large", names = dbNames(), p: Plan = "own"): AppConfig {
+/** Who can make an account: PIVOT_SIGNUPS, or "closed", whatever the plan. */
+export function signUps(env: Env = process.env): SignUps {
+  const s = env.PIVOT_SIGNUPS?.trim().toLowerCase() || "closed";
+  if (s !== "closed" && s !== "open") throw new Error(`PIVOT_SIGNUPS must be closed or open, not "${s}"`);
+  return s;
+}
+
+export function appConfig(
+  stack: string,
+  size: DbSize = "large",
+  names = dbNames(),
+  p: Plan = "own",
+  s: SignUps = "closed",
+): AppConfig {
   const free = p === "free";
   return {
     name: stack.toLowerCase(),
     plan: p,
+    signUps: s,
     apiConcurrency: free ? 20 : undefined,
     logRetention: RetentionDays.THREE_MONTHS,
     apiThrottle: { rateLimit: 100, burstLimit: 200 },

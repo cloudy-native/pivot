@@ -100,6 +100,6 @@ Each has a page of its own, in [`design/`](design):
 | --- | --- | --- |
 | Aurora | everything people and agents write | 35 days of point-in-time restore, plus the nightly export |
 | Backup bucket (S3) | nightly JSON export of every table, kept 365 days | kept when the stack is deleted |
-| Cognito | accounts and passkeys | people sign up again; see [release](../README.md#commands) |
+| Cognito | accounts and passkeys | people need new accounts; see [release](../README.md#commands) |
 | DynamoDB | live-update tickets, connections, versions | nothing: tabs reconnect |
 | Secrets Manager | the database login, the key that seals Jira tokens | connect Jira again |

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { CertStack } from "../lib/cert-stack";
-import { appConfig, appDomain, type DbNames, type DbSize, dbSize, type Plan, plan, stackName } from "../lib/config";
+import { appConfig, appDomain, type DbNames, type DbSize, dbSize, type Plan, plan, type SignUps, signUps, stackName } from "../lib/config";
 import { PivotStack } from "../lib/pivot-stack";
 
 function fakeDir(file: string): string {
@@ -22,11 +22,12 @@ function synth(
   size?: DbSize,
   names?: DbNames,
   p?: Plan,
+  s?: SignUps,
 ): Template {
   const app = new App();
   const stack = new PivotStack(app, name, {
     env: { account: "111111111111", region },
-    cfg: appConfig(name, size, names, p),
+    cfg: appConfig(name, size, names, p, s),
     apiCodeDir: fakeDir("bootstrap"),
     workerCodeDir: fakeDir("bootstrap"),
     opsCodeDir: fakeDir("bootstrap"),
@@ -278,6 +279,23 @@ describe("PivotStack", () => {
       ExplicitAuthFlows: Match.arrayWith(["ALLOW_USER_SRP_AUTH", "ALLOW_USER_AUTH"]),
     });
     t.hasResourceProperties("AWS::Cognito::UserPool", { DeletionProtection: "ACTIVE" });
+  });
+
+  it("refuses sign-ups in Cognito unless the settings open them, on any plan", () => {
+    assert.equal(signUps({}), "closed");
+    assert.equal(signUps({ PIVOT_SIGNUPS: "" }), "closed");
+    assert.equal(signUps({ PIVOT_SIGNUPS: " Open " }), "open");
+    assert.throws(() => signUps({ PIVOT_SIGNUPS: "yes" }), /closed or open/);
+
+    const pool = (tpl: Template): any => Object.values(tpl.findResources("AWS::Cognito::UserPool"))[0].Properties;
+    const free = synth("Pivot-hosted", "us-east-1", undefined, undefined, undefined, "free");
+    const open = synth("Pivot", "us-east-1", undefined, undefined, undefined, undefined, "open");
+    assert.equal(pool(t).AdminCreateUserConfig.AllowAdminCreateUserOnly, true);
+    assert.equal(pool(free).AdminCreateUserConfig.AllowAdminCreateUserOnly, true);
+    assert.equal(pool(open).AdminCreateUserConfig.AllowAdminCreateUserOnly, false);
+    // The switch must not touch anything else about the pool: replacing it would lose every account.
+    const rest = ({ AdminCreateUserConfig, ...others }: any) => others;
+    assert.deepEqual(rest(pool(t)), rest(pool(open)));
   });
 
   it("answers on its CloudFront address without a domain", () => {

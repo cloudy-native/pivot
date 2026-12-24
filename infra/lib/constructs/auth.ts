@@ -33,7 +33,12 @@ export class Auth extends Construct {
     this.userPool = new UserPool(this, "Users", {
       userPoolName: cfg.name,
       featurePlan: FeaturePlan.ESSENTIALS,
-      selfSignUpEnabled: true,
+      // Closed, Cognito itself refuses SignUp, so nothing in the browser can get around it. Invited accounts still work.
+      selfSignUpEnabled: cfg.signUps === "open",
+      userInvitation: {
+        emailSubject: "Your Stephen account",
+        emailBody: `You can now sign in to Stephen at https://${props.webDomain}<br><br>Email: {username}<br>Temporary password: {####}<br><br>It works for 7 days. You choose your own when you sign in.`,
+      },
       signInAliases: { email: true },
       autoVerify: { email: true },
       keepOriginal: { email: true },

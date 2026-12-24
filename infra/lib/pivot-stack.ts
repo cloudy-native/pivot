@@ -115,6 +115,7 @@ export class PivotStack extends Stack {
       region: this.region,
       userPoolId: this.auth.userPool.userPoolId,
       userPoolClientId: this.auth.client.userPoolClientId,
+      signUps: cfg.signUps,
     });
 
     new CfnOutput(this, "EventBusName", { value: this.events.bus.eventBusName });

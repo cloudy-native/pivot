@@ -75,6 +75,7 @@ the stack.
 
 ## Keeping workspaces apart
 
+New accounts are closed unless you open them: the sign-in service itself refuses sign-ups, and you invite the people you want.
 Every account gets its own workspace. Workspaces share one database, so the separation has to hold even when a query is
 written badly. There are four layers.
 
