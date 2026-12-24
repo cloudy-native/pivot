@@ -66,6 +66,23 @@ function occupied() {
   return !!document.querySelector(".backdrop, .dragging") || !!at?.matches("textarea, input:not([type=checkbox])");
 }
 
+/** When the person last scrolled, pressed or typed something. */
+let touchedAt = -Infinity;
+/** This long after that, they are still reading what they moved to. */
+const READING_MS = 10_000;
+const TOUCHES = ["wheel", "touchmove", "pointerdown", "keydown"] as const;
+
+/** Notice when the person is busy with the page. Returns a function that stops. */
+export function trackReading(): () => void {
+  const touched = () => void (touchedAt = performance.now());
+  for (const t of TOUCHES) addEventListener(t, touched, { capture: true, passive: true });
+  return () => {
+    for (const t of TOUCHES) removeEventListener(t, touched, { capture: true });
+  };
+}
+
+const reading = () => performance.now() - touchedAt < READING_MS || !!String(getSelection() ?? "");
+
 /** The nearest box that scrolls up and down. */
 function scrollerOf(el: HTMLElement) {
   for (let p = el.parentElement; p; p = p.parentElement)
@@ -141,6 +158,50 @@ export function animateChanges(old: State, next: State, update: () => void) {
     }
   }
   if (!calm && !wait) for (const id of gone) streak(before.get(id)![0].r, { x: 160, y: 0 });
+}
+
+/** Your own change: nothing to point out, only the place to keep. */
+export const NOTHING = { added: [], changed: [] };
+
+/**
+ * The same for an open history, whose entries carry `data-live`: run `update`
+ * (which must render at once), then point out what is new or went on. If all
+ * of it is out of sight the page scrolls to the latest, unless the person is
+ * in the middle of reading (or `follow` is off); then their place is kept.
+ */
+export function animateHistory(root: HTMLElement, news: { added: string[]; changed: string[] }, update: () => void, follow = true) {
+  if (document.visibilityState === "hidden") return update();
+  const entries = () => [...root.querySelectorAll<HTMLElement>("[data-live]")];
+  const first = entries()[0];
+  const box = first ? scrollerOf(first) : null;
+  const top = box?.getBoundingClientRect().top ?? 0;
+  // Only once the list itself is scrolled past its start: before that, new entries push the rest down, as they should.
+  const held = first && first.getBoundingClientRect().top < top ? entries().find((el) => el.getBoundingClientRect().bottom > top) : undefined;
+  const was = held?.getBoundingClientRect().top ?? 0;
+  update();
+  if (box && held?.isConnected) box.scrollTop += held.getBoundingClientRect().top - was;
+  const at = new Map(entries().map((el) => [el.dataset.live!, el]));
+  const of = (ids: string[]) => ids.flatMap((id) => at.get(id) ?? []);
+  const seen = (el: HTMLElement) => inSight({ el, r: el.getBoundingClientRect() });
+  const shown = of([...news.added, ...news.changed]);
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let wait = 0;
+  let pan = () => {};
+  if (follow && shown.length && !occupied() && !reading() && !shown.some(seen)) {
+    // Newest on top.
+    const latest = [...at.values()].find((el) => shown.includes(el))!;
+    const to = scrollerOf(latest);
+    const by = to ? bring(latest, to) : 0;
+    if (by && !calm) {
+      wait = PAN_MS;
+      pan = () => glide(to!, by);
+    }
+  }
+  const added = new Set(of(news.added));
+  // Decide everything first: elements in motion are not where they will be.
+  const now = shown.filter(seen).slice(0, MOST).map((el) => ({ el, r: el.getBoundingClientRect() }));
+  pan();
+  for (const { el, r } of now) added.has(el) && !calm ? splash(el, r, wait) : later(wait, () => glow(r));
 }
 
 function nearest(from: { r: DOMRect }[], to: DOMRect) {

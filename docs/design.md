@@ -185,10 +185,18 @@ sequenceDiagram
 - **DynamoDB, not Aurora**, holds tickets, connections, versions and each account's workspace (`services/live/src/lib.rs` has
   the keys). An open tab that is only waiting never wakes the database.
 - **Failure is harmless.** The write is already saved. Announcing it gets 2 seconds at most, and an error is only logged.
+- **A failed read is tried again** after 2, 10 and 30 seconds (`web/src/data/retry.ts`), then waits for the next change or
+  check. It never goes on for ever, so it can't keep the database awake.
 - **Typing is safe.** New data is merged by id, and a half-typed field keeps its text (`web/src/app/typing.ts`).
 - **Changes are shown, not just applied.** If every new or moved task is out of sight, the page scrolls to the latest one
   before it animates (`web/src/app/motion.ts`). It stays put while you type, drag or have a dialog open, and it never leaves
   the view you are in.
+- **An open History does the same** (`animateHistory` there): a new entry lands with a splash, and a session that went on
+  glows. The page scrolls to it only if you haven't scrolled, pressed or typed for 10 seconds. Until then it keeps your place.
+  A task's own history, at the end of its panel, never scrolls the panel.
+- **Times move on by themselves.** "5 min so far" follows a clock in the tab (`clock` in `store.ts`), and a session that has
+  been quiet for an hour turns into "Didn't wrap up" by the same rule as in SQL. Neither asks the server. The counts in the
+  sentence on top come from the server, so they follow with the next change.
 
 Every write path has to announce its change. REST does it in one middleware (`services/api/src/live.rs`), MCP after any tool
 outside `READ_ONLY`, and the importer after each step. An open History view reads itself again on the same signal.
