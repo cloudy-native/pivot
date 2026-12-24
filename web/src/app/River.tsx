@@ -1,10 +1,12 @@
-import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
-import { byTask, duration, headline, lanes, laneOf, quiet, segments, sentence, tags, whenLooked, type ItemTask } from "../data/river";
+import { createEffect, createMemo, createSignal, flush, For, onSettled, Show } from "solid-js";
+import { retrying } from "../data/retry";
+import { aged, byTask, duration, headline, lanes, laneOf, news, quiet, segments, sentence, tags, whenLooked, type ItemTask } from "../data/river";
 import { todayIn } from "../data/rules";
 import type { HistoryItem, HistoryKind, HistoryPage, HistorySummary, Wait } from "../data/types";
 import { ProjBadge, relDay } from "./bits";
 import { Entries, Offline } from "./Changes";
-import { db, me, openIssue, repo, savedAt, toast, today } from "./store";
+import { animateHistory, NOTHING } from "./motion";
+import { clock, db, me, openIssue, repo, savedAt, toast, today } from "./store";
 
 const PAGE = 30;
 /** The most one request returns. */
@@ -39,17 +41,18 @@ function Flow() {
   const [open, setOpen] = createSignal<ReadonlySet<string>>(new Set());
   const zone = () => me()?.timeZone || "UTC";
 
+  let root!: HTMLDivElement;
   let turn = 0;
   let held: HistoryPage | null = null;
   let shownFor: HistoryKind | null = null;
   /** The moment the counts start from, for every later question. */
   let from: string | undefined;
-  const read = async (k: HistoryKind | null, more: boolean, limit: number) => {
+  const read = async (k: HistoryKind | null, more: boolean, limit: number, again: "" | "mine" | "live" = "") => {
     const mine = ++turn;
     const old = held;
     setBusy(true);
     try {
-      const p = await repo.history!.sessions({
+      const ask = () => repo.history!.sessions({
         kind: k ?? undefined,
         // What waits for you counts however long ago it was asked.
         since: k && k !== "waiting" ? from : undefined,
@@ -57,12 +60,14 @@ function Flow() {
         limit,
         before: more ? (old?.next ?? undefined) : undefined,
       });
+      const p = await (again ? retrying(ask, () => mine === turn) : ask());
       // A newer question was asked meanwhile.
       if (mine !== turn) return;
       if (more && old) {
         const had = new Set(old.waits.map((w) => w.issueId + w.since));
         held = { ...p, items: [...old.items, ...p.items], waits: [...old.waits, ...p.waits.filter((w) => !had.has(w.issueId + w.since))] };
       } else held = p;
+      const next = held;
       if (p.summary) {
         if (from === undefined) {
           from = p.summary.since;
@@ -72,7 +77,8 @@ function Flow() {
         }
         setSummary(p.summary);
       }
-      setPage({ ...held, kind: k });
+      if (again && old) animateHistory(root, again === "live" ? news(old.items, next.items) : NOTHING, () => (setPage({ ...next, kind: k }), flush()));
+      else setPage({ ...next, kind: k });
       setError("");
     } catch (e) {
       if (mine === turn) setError(e instanceof Error ? e.message : String(e));
@@ -82,12 +88,13 @@ function Flow() {
   };
   createEffect(
     () => [kind(), savedAt()] as const,
-    ([k]) => {
+    ([k, saved]) => {
       // The same question again keeps as many as were on screen.
-      const had = k === shownFor ? (held?.items.length ?? 0) : 0;
+      const again = k === shownFor && !!held;
+      const had = again ? held!.items.length : 0;
       if (k !== shownFor) setPage((held = null));
       shownFor = k;
-      void read(k, false, Math.min(MAX_PAGE, Math.max(PAGE, had)));
+      void read(k, false, Math.min(MAX_PAGE, Math.max(PAGE, had)), !again ? "" : saved.live ? "live" : "mine");
     },
   );
   onSettled(() => {
@@ -106,7 +113,7 @@ function Flow() {
       return next;
     });
 
-  const items = () => page()?.items ?? [];
+  const items = createMemo(() => (page()?.items ?? []).map((x) => aged(x, clock())));
   const known = (id: string) => !!db.projects[id];
   const cols = createMemo(() => lanes(items(), known));
   const lines = createMemo(() => segments(items(), page()?.waits ?? [], !!page()?.next, known));
@@ -157,7 +164,7 @@ function Flow() {
   );
 
   return (
-    <div class={{ river: true, many: cols().length > 10, some: cols().length > 4 }} style={{ "--lanes": String(Math.max(1, cols().length)), "--lane": `${LANE}px` }}>
+    <div ref={root} class={{ river: true, many: cols().length > 10, some: cols().length > 4 }} style={{ "--lanes": String(Math.max(1, cols().length)), "--lane": `${LANE}px` }}>
       <div class="rvin">
         <Show when={summary()}>
           {(s) => (
@@ -298,7 +305,7 @@ function Item(props: { item: HistoryItem; waits: Wait[]; zone: string; open: Rea
   const rest = () => (it().summary.trim() === headline(it()) ? "" : it().summary);
   return (
     <div class="rvitem">
-      <button class="rvopen" aria-expanded={isOpen() ? "true" : "false"} onClick={() => props.toggle(it().id)}>
+      <button class="rvopen" data-live={it().id} aria-expanded={isOpen() ? "true" : "false"} onClick={() => props.toggle(it().id)}>
         <time class="muted small" datetime={it().startedAt}>
           {time(it().startedAt)}
         </time>
@@ -306,10 +313,10 @@ function Item(props: { item: HistoryItem; waits: Wait[]; zone: string; open: Rea
           <b>{headline(it())}</b>
           <span class="muted small">
             <Show when={db.projects[it().projectId ?? ""]}>{(p) => <ProjBadge project={p()} size="xs" title="" />}</Show>
-            {[project(), who(), duration(it(), time)].filter(Boolean).join(" · ")}
+            {[project(), who(), duration(it(), time, clock())].filter(Boolean).join(" · ")}
           </span>
           <span class="rvtags">
-            <For each={tags(it(), props.waits, shipped)} keyed={false}>
+            <For each={tags(it(), props.waits, shipped, clock())} keyed={false}>
               {(t) => <span class={t().tone}>{t().text}</span>}
             </For>
           </span>

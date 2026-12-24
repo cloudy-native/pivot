@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { dollars, spent, byTask, duration, headline, lanes, quiet, segments, sentence, span, tags } from "../src/data/river";
+import { aged, news, dollars, spent, byTask, duration, headline, lanes, quiet, segments, sentence, span, tags } from "../src/data/river";
 import type { Change, HistoryItem, Wait } from "../src/data/types";
 
 const at = (h: number) => new Date(Date.UTC(2026, 11, 22, h)).toISOString();
@@ -85,4 +85,19 @@ test("what sessions cost together, and how many said so", () => {
   expect(spent([{ costUsd: 1.5 }, { costUsd: null }])).toBe("$1.50 (1 of 2 said what they cost)");
   expect(dollars(0.004)).toBe("under $0.01");
   expect(dollars(0)).toBe("$0.00");
+});
+
+test("a session that goes quiet for an hour has stopped, without asking the server", () => {
+  const x = item({ state: "running", lastAt: at(10) });
+  expect(aged(x, Date.parse(at(10.5))).state).toBe("running");
+  expect(aged(x, Date.parse(at(12))).state).toBe("stopped");
+  expect(aged(item({ lastAt: at(10) }), Date.parse(at(20))).state).toBe("wrapped");
+});
+
+test("news is what is new or went on, not older items that moved into the page", () => {
+  const [a, b] = [item({ id: "a", startedAt: at(9), total: 1 }), item({ id: "b", startedAt: at(8), total: 1 })];
+  const c = item({ id: "c", startedAt: at(11) });
+  expect(news([a, b], [c, a, b])).toEqual({ added: ["c"], changed: [] });
+  expect(news([a, b], [{ ...a, total: 2 }, { ...b, summary: "Done" }])).toEqual({ added: [], changed: ["a", "b"] });
+  expect(news([a, b], [a, b, item({ id: "old", startedAt: at(2) })])).toEqual({ added: [], changed: [] });
 });

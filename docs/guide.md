@@ -145,6 +145,8 @@ each capsule in it is one session, with its summary beside it.
   only the sessions it counts. Press it again to see everything.
 - **Press a session** to open it, then a task to see every change to it, with before and after. Its key, such
   as TIDE-8, opens the task.
+- **It updates while you watch.** New sessions drop in on top, and a session glows when its agent does something more. If you
+  have scrolled down, the page goes to what is new, but not while you are still reading.
 - **Copy as a question for your agent** gives you the same question to paste to an agent, for an answer in words.
 
 Sessions from before your Pivot kept history have their summary, but not what they changed.
@@ -163,6 +165,7 @@ sessions it comes from ("3 of 7"), and a `?` means that sessions ran but none sa
 </picture>
 
 A project's **History** tab lists every change under its day: who made it (you, or which agent), and what it was before.
+New changes show up as they happen.
 A task's own history folds out at the end of its panel.
 Or ask an agent: "what changed on this project since Monday?"
 

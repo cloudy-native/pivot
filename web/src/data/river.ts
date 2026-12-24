@@ -20,6 +20,28 @@ export function span(ms: number): string {
   return `${Math.round(ms / DAY)} days`;
 }
 
+/** Heard from less than this long ago, a session is running (session_state in SQL has the same rule). */
+const RUNNING = 60 * MIN;
+
+/** The item as it stands now: a session that went quiet has stopped, though nothing was saved to say so. */
+export const aged = (item: HistoryItem, now: number): HistoryItem =>
+  item.state === "running" && now - Date.parse(item.lastAt) > RUNNING ? { ...item, state: "stopped" } : item;
+
+/** What a history read again has that it hadn't: items that are new, and ones that went on. Newest first in both. */
+export function news(old: readonly HistoryItem[], next: readonly HistoryItem[]): { added: string[]; changed: string[] } {
+  const was = new Map(old.map((x) => [x.id, x]));
+  const oldest = old.at(-1)?.startedAt ?? "";
+  const added: string[] = [];
+  const changed: string[] = [];
+  for (const x of next) {
+    const o = was.get(x.id);
+    // Older than all that was shown: only further down the list, not new.
+    if (!o) x.startedAt >= oldest && added.push(x.id);
+    else if (o.total !== x.total || o.summary !== x.summary || o.state !== x.state) changed.push(x.id);
+  }
+  return { added, changed };
+}
+
 /** The status a change moved its task to. */
 const movedTo = (c: Change) => (c.kind === "task" ? c.fields.find((f) => f.field === "status")?.to : undefined);
 

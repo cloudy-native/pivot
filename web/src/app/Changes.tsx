@@ -1,15 +1,20 @@
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, flush, For, Show } from "solid-js";
 import { by, byDay, diffs, said } from "../data/changes";
+import { retrying } from "../data/retry";
 import type { Change, ChangePage, ChangeQuery, Project } from "../data/types";
 import { Avatar, Icon, ProjBadge, relDay } from "./bits";
+import { animateHistory, NOTHING } from "./motion";
 import { db, me, openIssue, openProject, repo, savedAt, today } from "./store";
 
 const PAGE = 50;
 /** The most one request returns. */
 const MAX_PAGE = 200;
 
-/** Read a history, page by page; reads it again when something is saved, here or elsewhere. */
-function useChanges(query: () => ChangeQuery) {
+/**
+ * Read a history, page by page; reads it again when something is saved, here or elsewhere. What came from elsewhere is
+ * pointed out inside `root`, and scrolled to if `follow`.
+ */
+function useChanges(query: () => ChangeQuery, root: () => HTMLElement | undefined, follow: boolean) {
   const [page, setPage] = createSignal<ChangePage | null>(null);
   const [error, setError] = createSignal("");
   const [busy, setBusy] = createSignal(false);
@@ -18,15 +23,22 @@ function useChanges(query: () => ChangeQuery) {
   /** What page() holds, for reading outside of rendering. */
   let held: ChangePage | null = null;
   const show = (p: ChangePage | null) => void setPage((held = p));
-  const read = async (q: ChangeQuery, more: boolean, limit: number) => {
+  const read = async (q: ChangeQuery, more: boolean, limit: number, again: "" | "mine" | "live" = "") => {
     const mine = ++turn;
     const old = held;
     setBusy(true);
     try {
-      const p = await repo.history!.list({ ...q, limit, before: more ? (old?.next ?? undefined) : undefined });
+      const ask = () => repo.history!.list({ ...q, limit, before: more ? (old?.next ?? undefined) : undefined });
+      const p = await (again ? retrying(ask, () => mine === turn) : ask());
       // A newer question was asked meanwhile.
       if (mine !== turn) return;
-      show(more && old ? { ...p, changes: [...old.changes, ...p.changes] } : p);
+      const el = root();
+      if (again && old && el) {
+        const had = new Set(old.changes.map((c) => c.id));
+        const oldest = old.changes.at(-1)?.at ?? "";
+        const added = p.changes.filter((c) => !had.has(c.id) && c.at >= oldest).map((c) => c.id);
+        animateHistory(el, again === "live" ? { added, changed: [] } : NOTHING, () => (show(p), flush()), follow);
+      } else show(more && old ? { ...p, changes: [...old.changes, ...p.changes] } : p);
       setError("");
     } catch (e) {
       if (mine === turn) setError(e instanceof Error ? e.message : String(e));
@@ -36,13 +48,14 @@ function useChanges(query: () => ChangeQuery) {
   };
   createEffect(
     () => [JSON.stringify(query()), savedAt()] as const,
-    ([q]) => {
+    ([q, saved]) => {
       if (!repo.history) return;
       // The same question again keeps as many entries as were on screen.
-      const had = q === shownFor ? (held?.changes.length ?? 0) : 0;
+      const again = q === shownFor && !!held;
+      const had = again ? held!.changes.length : 0;
       if (q !== shownFor) show(null);
       shownFor = q;
-      void read(JSON.parse(q), false, Math.min(MAX_PAGE, Math.max(PAGE, had)));
+      void read(JSON.parse(q), false, Math.min(MAX_PAGE, Math.max(PAGE, had)), !again ? "" : saved.live ? "live" : "mine");
     },
   );
   return { page, error, busy, more: () => read(query(), true, PAGE) };
@@ -64,11 +77,12 @@ export const Offline = () => (
 /** What changed in a project and who did it: its History tab. River.tsx tells all projects by session. */
 export function Changes(props: { project: Project }) {
   const [since, setSince] = createSignal("");
-  const h = useChanges(() => ({ project: props.project.id, since: since() || undefined }));
+  let root!: HTMLDivElement;
+  const h = useChanges(() => ({ project: props.project.id, since: since() || undefined }), () => root, true);
   const zone = () => me()?.timeZone || "UTC";
   const days = createMemo(() => byDay(h.page()?.changes ?? [], zone()));
   return (
-    <div class="changes">
+    <div class="changes" ref={root}>
       <Show when={repo.history} fallback={<Offline />}>
         <div class="workbar">
           <select class="small" aria-label="Since" value={since()} onChange={(e) => setSince(e.currentTarget.value)}>
@@ -129,9 +143,11 @@ export function TaskHistory(props: { id: string }) {
 }
 
 function TaskEntries(props: { id: string }) {
-  const h = useChanges(() => ({ issue: props.id }));
+  let root!: HTMLDivElement;
+  // It sits below the task: scrolling the panel here would take the task away.
+  const h = useChanges(() => ({ issue: props.id }), () => root, false);
   return (
-    <>
+    <div ref={root}>
       <Show when={h.error()}>{(e) => <p class="err small">Couldn't load the history: {e()}</p>}</Show>
       <Show when={h.page()} fallback={<Show when={!h.error()}><p class="muted small">Loading…</p></Show>}>
         <Show when={h.page()!.changes.length} fallback={<p class="muted small">Nothing recorded for this task yet.</p>}>
@@ -139,7 +155,7 @@ function TaskEntries(props: { id: string }) {
         </Show>
         <More h={h} />
       </Show>
-    </>
+    </div>
   );
 }
 
@@ -165,7 +181,7 @@ function Entry(props: { change: Change; zone: string; project?: string; issue?: 
   /** Named already: by the panel, or by the page. */
   const title = () => (quoted() || (own() && c().kind === "task") || (c().kind === "project" && c().itemId === props.project) ? "" : c().title);
   return (
-    <li>
+    <li data-live={c().id}>
       <time class="muted small" datetime={c().at} title={when().toLocaleString(undefined, { timeZone: props.zone, dateStyle: "full", timeStyle: "medium" })}>
         {props.issue && !props.timeOnly
           ? when().toLocaleString(undefined, { timeZone: props.zone, month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })

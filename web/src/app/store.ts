@@ -4,6 +4,7 @@ import { TAB } from "../data/http";
 import { startLive } from "../data/live";
 import { keepOn } from "../data/push";
 import { withLatency, type Repository } from "../data/repo";
+import { retrying } from "../data/retry";
 import { applyIssue, applyStage, pulse, todayIn, unmetChecks, withBadges } from "../data/rules";
 import type {
   Artifact,
@@ -28,7 +29,7 @@ import type {
 } from "../data/types";
 import { isOpen } from "../data/types";
 import { isGitHubPage, ROUTE_KEY } from "../routeKey";
-import { animateChanges } from "./motion";
+import { animateChanges, trackReading } from "./motion";
 import { keepTyping, trackTyping } from "./typing";
 import { createHistory, offScreen, type Gate, type HistoryAction, type HistoryEntry } from "./history";
 
@@ -109,9 +110,12 @@ export async function load() {
 let seen: number | null = null;
 /** Writes started so far. A fetch that overlaps one may lack it. */
 let writes = 0;
-/** Goes up when something was saved, here or elsewhere: an open history reads itself again. */
-export const [savedAt, setSavedAt] = createSignal(0);
-const noteSaved = () => setSavedAt((n) => n + 1);
+/** New whenever something was saved: an open history reads itself again. `live` if it was saved elsewhere. */
+export const [savedAt, setSavedAt] = createSignal<{ live: boolean }>({ live: false });
+const noteSaved = (live = false) => setSavedAt({ live });
+/** The time, for "5 min so far". It moves on by itself and asks the server nothing. */
+export const [clock, setClock] = createSignal(Date.now());
+const CLOCK_MS = 30_000;
 let refreshing: Promise<void> | null = null;
 let stale = false;
 /** Agents write in bursts: gather them, and leave a gap between fetches. */
@@ -124,6 +128,8 @@ export function followChanges(): () => void {
   const call = liveCaller();
   if (!call) return () => {};
   const untrack = trackTyping();
+  const unread = trackReading();
+  const ticking = setInterval(() => setClock(Date.now()), CLOCK_MS);
   // What it finds comes back as a change, like anyone else's.
   const readGitHub = (when?: "news") => void quietRepository().github?.refresh(when).catch(() => {});
   readGitHub();
@@ -140,6 +146,8 @@ export function followChanges(): () => void {
   return () => {
     stop();
     untrack();
+    unread();
+    clearInterval(ticking);
   };
 }
 
@@ -151,7 +159,7 @@ export function refresh(): Promise<void> {
       while (stale) {
         await sleep(GATHER_MS);
         stale = false;
-        if (!(await refreshOnce())) stale = true;
+        if (!(await retrying(refreshOnce))) stale = true;
         await sleep(GAP_MS);
       }
     } catch (e) {
@@ -203,7 +211,7 @@ async function refreshOnce(): Promise<boolean> {
     }),
   );
   seen = s.version ?? null;
-  noteSaved();
+  noteSaved(true);
   const id = openId();
   if (id && !db.issues[id]) {
     setOpenId(null, "replace");
