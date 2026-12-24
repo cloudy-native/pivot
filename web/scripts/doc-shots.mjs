@@ -35,7 +35,7 @@ const HERO_SPOTS = {
   today: [0, ".homecol > .box:first-child"],
   needs: [12, ".homegrid > .box:last-child > header", ".homegrid .place:last-of-type"],
   verify: [12, '.homegrid h3.sub:text-is("Verify")', '.homegrid h3.sub:text-is("Verify") + .tlist'],
-  projects: [8, ".pgrid"],
+  coming: [0, ".homecol > .box:last-child"],
 };
 /** Sizes other than the default window. */
 const VIEWPORTS = { hero: { width: 1060, height: 860 } };
@@ -80,6 +80,11 @@ const SHOTS = {
     await project(p, "Tidepool", "Tasks");
     await p.click('li.row:has-text("fails to load in Reaper")');
     await p.selectOption('.panel select[aria-label="Status"]', "done");
+    return p.locator(".modal");
+  },
+  milestone: async (p) => {
+    await project(p, "Tidepool", "Project");
+    await p.selectOption('select[aria-label="State of 2.0.0"]', "done");
     return p.locator(".modal");
   },
   project: (p) => project(p, "Tidepool", "Project"),

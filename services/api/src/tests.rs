@@ -245,7 +245,8 @@ async fn demo_shows_every_part_of_the_model() {
         .collect();
     assert_eq!(stages.len(), 7, "every stage is shown");
     assert_eq!(snap["tracks"].as_array().unwrap().len(), 6);
-    assert_eq!(snap["milestones"][0]["name"], "2.0.0");
+    assert_eq!(snap["milestones"].as_array().unwrap().len(), 4);
+    assert_eq!(snap["milestones"][0]["name"], "Order the print");
     assert!(snap["milestones"][0]["due"].as_str().unwrap().len() == 10);
     assert_eq!(snap["places"].as_array().unwrap().len(), 7);
     assert_eq!(snap["artifacts"].as_array().unwrap().len(), 3);
@@ -1747,7 +1748,8 @@ async fn mcp_ranks_and_cleans_up() {
     // A new task goes to the top of its project.
     let (_, made) = call(
         "capture",
-        json!({ "text": "Fresh idea", "project": "BOOK" }),
+        // In the same milestone as the other: one that is due soon goes before rank.
+        json!({ "text": "Fresh idea", "project": "BOOK", "milestone": "Order the print" }),
     )
     .await;
     let key = made["key"].as_str().unwrap().to_owned();
