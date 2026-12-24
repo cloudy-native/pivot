@@ -11,6 +11,7 @@ Content is written once, elsewhere in the repo:
 - **Skills**: every folder in [skills](../skills), listed on `/skills/` and served at `/.well-known/agent-skills/` for `npx skills add`.
 - **Theme**: light only, on every device, so each screenshot and clip in `docs/images` exists once and is taken in the light theme. The app keeps its own theme setting.
 - **Hero screenshot**: retaken from the offline demo with `doc-shots.mjs hero` in [web/scripts](../web/scripts), which also records where the callouts point. Their words are in `src/pages/index.astro`.
+- **Speed**: the times and pictures under "Insanely fast" come from a live install, not the demo. [docs/speed.md](../docs/speed.md) has the numbers and how to take them again; change both together.
 - **Clips**: `docs/images/clip-*.mp4`, recorded from the offline demo with `doc-clips.mjs`. In the Markdown each is a still that links to its video; the site plays it in place, muted, while it is on screen, and leaves the still for people who asked for less motion.
 - **Address**: [site.ts](../site.ts), also read by the app's Docs links and the hosting stack.
 

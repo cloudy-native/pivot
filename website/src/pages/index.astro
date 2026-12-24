@@ -6,6 +6,7 @@
 import Base from "../layouts/Base.astro";
 import { REPO_URL, SITE_URL } from "../../../site";
 import hero from "../hero-spots.json";
+import { imageSize } from "../lib/docs";
 import "../styles/landing.css";
 
 /** Callouts on the hero screenshot, top to bottom. Where they point comes from web/scripts/doc-shots.mjs. */
@@ -24,6 +25,14 @@ const MODES = [
   { tone: "night", folder: "new-idea-FINAL", big: "3:12 am", mode: "Late-night idea", name: "Podcast for cats", now: "Abandoned. No cat finished an episode." },
   { tone: "due", folder: "client-app", big: "Thursday", mode: "Actual deadline", name: "Booking site", now: "One step needs you, on the Mac." },
 ];
+
+/** Measured on the live app: docs/speed.md has every number and how it was taken. Change them together. */
+const SPEED = [
+  { what: "Add a task", ms: "6.4", rest: "In the database in 0.8 s.", shots: [["speed-add-before", "The new task is typed in the box under the list"], ["speed-add-after", "The task is in the list as HR-21, Ready"]] },
+  { what: "Start working on it", ms: "5.3", rest: "In the database in 0.5 s.", shots: [["speed-status-before", "The first task in the list is Ready"], ["speed-status-after", "The first task in the list is Doing"]] },
+  { what: "Switch to the board", ms: "11.8", rest: "Nothing to save.", shots: [["speed-board", "The same tasks as cards on a board, one column for each status"]] },
+  { what: "Find a task", ms: "3.2", rest: "Nothing to save.", shots: [["speed-find", "Typing gull finds the task Find a second gull"]] },
+].map((s) => ({ ...s, shots: s.shots.map(([name, alt]) => ({ src: `/docs/images/${name}.webp`, alt, size: imageSize(`${name}.webp`) })) }));
 
 /** An example day: database capacity by half hour. Zero means paused. */
 const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0, 0, 0, 0, 0, 2, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 6, 3, 2, 1, 0, 0, 0];
@@ -103,11 +112,34 @@ const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0
   </ul>
 
   <section class="fast">
-    <div>
+    <div class="intro">
       <h2>Insanely fast.</h2>
-      <p>It feels like a desktop app that happens to run in a browser. Built with Solid, so a change redraws only what changed.</p>
+      <p>
+        Your change is usually on screen in under 10 ms, and in the database within a second. That's on the smallest Aurora
+        Serverless size AWS offers.
+      </p>
     </div>
-    <div id="speed"><noscript>Turn on JavaScript to try it here.</noscript></div>
+    <div class="timed">
+      {SPEED.map((s) => (
+        <figure>
+          <figcaption>
+            <h3>{s.what}</h3>
+            <b>{s.ms} ms</b>
+            <span>{s.rest}</span>
+          </figcaption>
+          {s.shots.map(({ src, alt, size: [w, h] }, i) => (
+            <div>
+              {s.shots.length > 1 && <i>{i ? "After" : "Before"}</i>}
+              <img src={src} width={w} height={h} loading="lazy" alt={alt} />
+            </div>
+          ))}
+        </figure>
+      ))}
+    </div>
+    <p class="how">
+      Real app, real times: medians on a Mac with the database awake, December 24, 2026.
+      <a href={`${REPO_URL}/blob/main/docs/speed.md`}>How we measured, and what's slower</a>
+    </p>
   </section>
 
   <section class="tech">
@@ -168,5 +200,4 @@ const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0
     <p>Industrial-strength, on your own AWS account. That's the whole bill for light use, and it goes to AWS.</p>
   </section>
   <script src="../scripts/hero.ts"></script>
-  <script src="../scripts/speed.tsx"></script>
 </Base>

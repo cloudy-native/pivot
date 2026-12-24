@@ -105,7 +105,7 @@ All three cost nothing for compute while paused. `nano` is the least Aurora allo
 
 You can change size at any time, up or down. The same cluster is updated in place, with its data and address; if it was paused, the change wakes it. If you leave the setting out, the next deploy goes back to `large`. Expect the database to restart once: it did when we went from `large` to `nano`. A misspelled setting in `infra/.env` stops the deploy.
 
-How many people each size carries is in [the load test](docs/load-test.md).
+How many people each size carries is in [the load test](docs/load-test.md), and how quick the app is on `nano` in [How fast Stephen is](docs/speed.md).
 
 ### Update
 
