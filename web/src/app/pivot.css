@@ -64,6 +64,7 @@ a.trow { text-decoration: none; }
 .trow .quiet { flex: none; }
 .trow .pname { max-width: 120px; flex: 0 1 auto; min-width: 40px; }
 ul.plain code { font-size: 12px; }
+ul.plain .copybtn { position: relative; inset: auto; flex: none; }
 .projicon { overflow: hidden; }
 .trow .key, .row .key { white-space: nowrap; flex: none; }
 .trow > .ellipsis { min-width: 0; flex: 0 1 auto; }
