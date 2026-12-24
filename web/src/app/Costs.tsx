@@ -1,10 +1,11 @@
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { costTable, type Spend } from "../data/costs";
 import { dollars } from "../data/river";
 import type { CostPage } from "../data/types";
 import { ProjBadge } from "./bits";
 import { Offline } from "./Changes";
-import { db, go, openProject, repo, savedAt } from "./store";
+import { reread } from "./reread";
+import { db, go, openProject, repo } from "./store";
 
 /** History by session, or what the sessions cost. */
 export const HistoryTabs = (props: { on: "history" | "cost" }) => (
@@ -33,12 +34,7 @@ export function Costs() {
 function Table() {
   const [page, setPage] = createSignal<CostPage | null>(null);
   const [error, setError] = createSignal("");
-  createEffect(savedAt, () => {
-    repo.history!.costs().then(
-      (p) => (setPage(p), setError("")),
-      (e) => setError(e instanceof Error ? e.message : String(e)),
-    );
-  });
+  reread(repo.history!.costs, (p) => (setPage(p), setError("")), { fail: (e) => setError(e instanceof Error ? e.message : String(e)) });
   const table = createMemo(() => {
     const p = page();
     return p && costTable(p, (id) => !!db.projects[id]);

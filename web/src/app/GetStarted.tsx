@@ -1,9 +1,10 @@
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { SITE_URL } from "../../../site";
 import { startSteps } from "../data/rules";
 import type { Token } from "../data/types";
 import { DOCS_URL } from "../links";
 import { CopyBlock, Icon } from "./bits";
+import { reread } from "./reread";
 import { go, me, openAgentSettings, projects, repo, setOverlay } from "./store";
 
 const KEY = "pivot.start";
@@ -15,11 +16,10 @@ const KEY = "pivot.start";
 export function GetStarted() {
   const [tokens, setTokens] = createSignal<Token[]>();
   const [hidden, setHidden] = createSignal(localStorage.getItem(KEY) === "hidden");
-  onSettled(() => {
-    if (!hidden()) repo.tokens?.list().then(setTokens, () => {});
-  });
   const done = () => startSteps({ tokens: tokens() ?? [], me: me(), projects: projects() });
   const show = () => !hidden() && !!tokens() && Object.values(done()).some((d) => !d);
+  // Once it is out of the way there is nothing left to ask.
+  if (repo.tokens) reread(repo.tokens.list, setTokens, { unless: () => hidden() || (!!tokens() && !show()) });
   const hide = () => {
     localStorage.setItem(KEY, "hidden");
     setHidden(true);

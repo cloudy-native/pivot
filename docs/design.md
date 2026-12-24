@@ -194,12 +194,19 @@ sequenceDiagram
 - **An open History does the same** (`animateHistory` there): a new entry lands with a splash, and a session that went on
   glows. The page scrolls to it only if you haven't scrolled, pressed or typed for 10 seconds. Until then it keeps your place.
   A task's own history, at the end of its panel, never scrolls the panel.
-- **Times move on by themselves.** "5 min so far" follows a clock in the tab (`clock` in `store.ts`), and a session that has
+- **What a page loads by itself is read again** on the same signal (`web/src/app/reread.ts`): the agents and GitHub status in
+  Settings, the first steps on Home, "Since yesterday" and Cost. New sessions and agents are pointed out, but never scrolled to.
+- **Times move on by themselves.** "5 min so far", "2h ago" and "today" follow a clock in the tab (`web/src/app/clock.ts`), and a session that has
   been quiet for an hour turns into "Didn't wrap up" by the same rule as in SQL. Neither asks the server. The counts in the
-  sentence on top come from the server, so they follow with the next change.
+  sentence on top come from the server, so they follow with the next change. A tab open since yesterday fetches today's plan
+  when you come back to it, not at midnight.
+- **A new version of the app** is offered with a Reload button (`web/src/data/build.ts`). The tab reads `/index.html` every 10
+  minutes, and when you come back to it, and compares the names of the built files, which change with their content. That is
+  one static file from CloudFront: no Lambda, no database.
 
 Every write path has to announce its change. REST does it in one middleware (`services/api/src/live.rs`), MCP after any tool
-outside `READ_ONLY`, and the importer after each step. An open History view reads itself again on the same signal.
+outside `READ_ONLY`, and the importer after each step. A token's first use is announced too (`authenticate` in `mcp.rs`), so an
+agent that just connected shows at once. An open History view reads itself again on the same signal.
 
 Rejected: polling, which would keep Aurora awake at about $0.09 an hour, and server-sent events from Lambda, which bill for as
 long as a tab is open.

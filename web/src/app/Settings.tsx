@@ -1,4 +1,4 @@
-import { createSignal, For, Match, onSettled, Show, Switch } from "solid-js";
+import { createSignal, flush, For, Match, onSettled, Show, Switch } from "solid-js";
 import VERSION from "../../../VERSION?raw";
 import { PERSONAS, type PersonaId } from "../data/personas";
 import { pushState, turnOff, turnOn, type PushState } from "../data/push";
@@ -8,6 +8,8 @@ import { setTheme, theme, THEMES } from "../theme";
 import { CopyBlock } from "./bits";
 import { ExportButtons } from "./Export";
 import { GitHub } from "./GitHub";
+import { animateHistory } from "./motion";
+import { reread } from "./reread";
 import { me, pending, repo, toast, updateProfile } from "./store";
 
 /**
@@ -201,7 +203,13 @@ function Agents() {
   const [scope, setScope] = createSignal<Token["scope"]>("write");
   const [fresh, setFresh] = createSignal<Token | null>(null);
   const url = `${location.origin}/mcp`;
-  onSettled(() => void api?.list().then(setList, () => {}));
+  let rows!: HTMLUListElement;
+  if (api)
+    reread(api.list, (next, live) => {
+      const had = new Set(list().map((t) => t.id));
+      const added = live ? next.filter((t) => !had.has(t.id)).map((t) => t.id) : [];
+      animateHistory(rows, { added, changed: [] }, () => (setList(next), flush()), false);
+    });
   const create = async () => {
     if (!api || !name().trim()) return;
     try {
@@ -256,18 +264,18 @@ function Agents() {
             </div>
           )}
         </Show>
-        <ul class="plain">
-          <For each={list()}>
+        <ul class="plain" ref={rows}>
+          <For each={list()} keyed={(t) => t.id}>
             {(t) => (
-              <li>
-                <b>{t.name}</b>
+              <li data-live={t().id}>
+                <b>{t().name}</b>
                 <span class="muted small">
-                  {t.signedIn ? "signed in · " : ""}
-                  {t.scope} · {t.signedIn ? "allowed" : "created"} {t.createdAt.slice(0, 10)}
-                  {t.lastUsedAt ? ` · used ${t.lastUsedAt.slice(0, 10)}` : " · never used"}
+                  {t().signedIn ? "signed in · " : ""}
+                  {t().scope} · {t().signedIn ? "allowed" : "created"} {t().createdAt.slice(0, 10)}
+                  {t().lastUsedAt ? ` · used ${t().lastUsedAt!.slice(0, 10)}` : " · never used"}
                 </span>
                 <span class="spacer" />
-                <button class="link" onClick={() => revoke(t)}>
+                <button class="link" onClick={() => revoke(t())}>
                   Revoke
                 </button>
               </li>

@@ -6,7 +6,8 @@ import type { HistoryItem, HistoryKind, HistoryPage, HistorySummary, Wait } from
 import { ProjBadge, relDay } from "./bits";
 import { Entries, Offline } from "./Changes";
 import { animateHistory, NOTHING } from "./motion";
-import { clock, db, me, openIssue, repo, savedAt, toast, today } from "./store";
+import { clock } from "./clock";
+import { db, me, openIssue, repo, savedAt, toast, today } from "./store";
 
 const PAGE = 30;
 /** The most one request returns. */

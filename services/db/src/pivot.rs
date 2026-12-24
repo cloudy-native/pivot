@@ -1268,8 +1268,8 @@ pub async fn revoke_token(db: &Db, ctx: Ctx, id: Uuid) -> Result<()> {
 
 /// Who a bearer token belongs to (admin lookup: the token picks the
 /// workspace), whether made in Settings or by OAuth sign-in. Returns the
-/// context and whether it may write.
-pub async fn token_ctx(db: &Db, token: &str) -> Result<Option<(Ctx, bool)>> {
+/// context, whether it may write, and whether this is its first use.
+pub async fn token_ctx(db: &Db, token: &str) -> Result<Option<(Ctx, bool, bool)>> {
     if !token.starts_with(TOKEN_PREFIX) && !token.starts_with(oauth::ACCESS_PREFIX) {
         return Ok(None);
     }
@@ -1280,7 +1280,8 @@ pub async fn token_ctx(db: &Db, token: &str) -> Result<Option<(Ctx, bool)>> {
              WHERE (token_hash = {HASH} OR (prev_token_hash = {HASH} AND refreshed_at > now() - interval '{} seconds'))
                AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())
              RETURNING CAST(json_build_object('ws', workspace_id, 'me', member_id, 'agent', json_build_object('token', id),
-               'write', scope = 'write') AS text)",
+               'write', scope = 'write',
+               'first', (SELECT o.last_used_at IS NULL FROM api_tokens o WHERE o.id = api_tokens.id)) AS text)",
                 oauth::GRACE_SECS
             ),
             &[("token", p(token))],
@@ -1290,7 +1291,7 @@ pub async fn token_ctx(db: &Db, token: &str) -> Result<Option<(Ctx, bool)>> {
     let v: Value = json(Some(row))?;
     let ctx: Ctx = serde_json::from_value(v.clone())
         .map_err(|e| Error::Other(format!("bad token row: {e}")))?;
-    Ok(Some((ctx, v["write"] == true)))
+    Ok(Some((ctx, v["write"] == true, v["first"] == true)))
 }
 
 /// The caller's time zone (IANA name), e.g. `Asia/Bangkok`.

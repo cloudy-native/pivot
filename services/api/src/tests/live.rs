@@ -89,6 +89,28 @@ async fn open_tabs_hear_about_their_own_workspace_only() {
 }
 
 #[tokio::test]
+async fn open_tabs_hear_when_an_agent_first_connects() {
+    let Some(mut c) = signed_in().await else {
+        return;
+    };
+    let (live, sent) = ::live::fixtures::live();
+    c.app = with_live(Some(live.clone()), &std::env::var("PIVOT_TEST_PG").unwrap());
+    let new = json!({ "name": "Claude Code", "scope": "read" });
+    let (_, t) = c.call("POST", "/api/tokens", Some(new)).await;
+    let token = t["token"].as_str().unwrap();
+    open(&c, &live, "tab").await;
+    assert!(told(&sent).is_empty());
+
+    // Its first request, though it only reads; the second is nothing new.
+    for heard in [1, 0] {
+        tool(&c.app, token, "", "whats_next", json!({})).await;
+        assert_eq!(told(&sent).len(), heard);
+    }
+    let (_, list) = c.call("GET", "/api/tokens", None).await;
+    assert!(list[0]["lastUsedAt"].is_string(), "{list}");
+}
+
+#[tokio::test]
 async fn a_known_account_reconnects_without_the_database() {
     let Some(mut c) = signed_in().await else {
         return;

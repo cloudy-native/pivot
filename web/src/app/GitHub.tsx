@@ -2,6 +2,7 @@ import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
 import type { GitHubConnection } from "../data/types";
 import { isGitHubPage } from "../routeKey";
 import { relTime } from "./bits";
+import { reread } from "./reread";
 import { repo, toast } from "./store";
 
 type State = "loading" | "unavailable" | "off" | "busy" | GitHubConnection;
@@ -33,6 +34,13 @@ export function GitHub() {
       .then(show);
   };
 
+  if (api)
+    reread(
+      api.status,
+      (s) => setState(s.available ? (s.connection ?? "off") : "unavailable"),
+      // This page is asking already, or just about to.
+      { unless: () => typeof state() === "string" && ["loading", "busy"].includes(state() as string) },
+    );
   onSettled(() => {
     if (!api) return;
     if (!back) return void show();

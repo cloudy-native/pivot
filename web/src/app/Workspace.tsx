@@ -14,6 +14,7 @@ import { Import } from "./Import";
 import { IssuePanel } from "./IssuePanel";
 import { ProjectView } from "./ProjectView";
 import { DoneWarning, DropDialog, NewProject, OffScreenWarning, QuickCreate, StageDialog } from "./QuickCreate";
+import { followClock } from "./clock";
 import { River } from "./River";
 import { Settings } from "./Settings";
 import {
@@ -21,6 +22,8 @@ import {
   cursor,
   db,
   dismissToast,
+  newBuild,
+  setNewBuild,
   followChanges,
   followAddress,
   followNotifications,
@@ -69,7 +72,7 @@ export function Workspace(props: WorkspaceProps) {
       () => {
         if (left) return;
         // Notifications first: following the address drops the "?task=" they open Pivot with.
-        const stops = [followChanges(), followNotifications(), followAddress()];
+        const stops = [followClock(), followChanges(), followNotifications(), followAddress()];
         stop = () => stops.forEach((f) => f());
       },
       (e) => setError(e instanceof Error ? e.message : String(e)),
@@ -235,6 +238,17 @@ export function Workspace(props: WorkspaceProps) {
         <Show when={overlay()}>{(o) => <Overlays o={o()} hasAuth={!!props.security} />}</Show>
 
         <div class="toasts" aria-live="polite">
+          <Show when={newBuild()}>
+            <div class="toast">
+              <span>A new version of Pivot is ready.</span>
+              <button class="link" disabled={!!pending()} onClick={() => location.reload()}>
+                Reload
+              </button>
+              <button class="link muted" aria-label="Dismiss" onClick={() => setNewBuild(null)}>
+                ×
+              </button>
+            </div>
+          </Show>
           <For each={toasts()}>
             {(t) => (
               <div class={{ toast: true, err: !!t.error }}>
