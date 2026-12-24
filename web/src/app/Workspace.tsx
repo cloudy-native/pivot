@@ -67,7 +67,8 @@ export function Workspace(props: WorkspaceProps) {
     load().then(
       () => {
         if (left) return;
-        const stops = [followChanges(), followAddress(), followNotifications()];
+        // Notifications first: following the address drops the "?task=" they open Pivot with.
+        const stops = [followChanges(), followNotifications(), followAddress()];
         stop = () => stops.forEach((f) => f());
       },
       (e) => setError(e instanceof Error ? e.message : String(e)),
