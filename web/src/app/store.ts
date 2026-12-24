@@ -31,6 +31,7 @@ import type {
 import { isOpen } from "../data/types";
 import { isGitHubPage, ROUTE_KEY } from "../routeKey";
 import { clock } from "./clock";
+import { focusNav } from "./focus";
 import { animateChanges, trackReading } from "./motion";
 import { hasDraft, keepTyping, trackTyping } from "./typing";
 import { createHistory, offScreen, type Gate, type HistoryAction, type HistoryEntry } from "./history";
@@ -383,6 +384,15 @@ export type Overlay =
 export const [overlay, setOverlay] = createSignal<Overlay | null>(null);
 export type PanelFocus = "summary" | "comment";
 export const [panelFocus, setPanelFocus] = createSignal<PanelFocus | null>(null);
+
+/** Close the open task and go back to its row. */
+export function closePanel() {
+  const id = openId();
+  if (!id) return;
+  setOpenId(null);
+  flush();
+  focusNav(id);
+}
 
 export function openIssue(id: string, focus: PanelFocus | null = null) {
   setCursor(id);

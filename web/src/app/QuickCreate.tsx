@@ -4,6 +4,7 @@ import type { Issue, IssuePatch, IssueType, Project, Stage, Status } from "../da
 import { ACTIVE_STAGES, isOpen, STAGE_HINT, STAGE_LABEL, STAGES } from "../data/types";
 import { PROJECT_COLORS, projectKey, projectShort } from "../data/rules";
 import { badgeError, BadgeEditor, Modal } from "./bits";
+import { arrowKeys } from "./focus";
 import { createIssue, createProject, db, openIssue, openProject, projects, projectTracks, setCursor, setOverlay, updateIssue, updateProject, type Overlay } from "./store";
 
 /** C opens, ⏎ creates, "create another" keeps it open. */
@@ -160,10 +161,10 @@ export function StageDialog(props: { projectId: string; stage: Stage }) {
     <Modal onClose={close} label="Change stage" class="create">
       <form onSubmit={submit}>
         <h2>{p()?.name}</h2>
-        <div class="stagepick" role="radiogroup" aria-label="Stage">
+        <div class="stagepick" role="radiogroup" aria-label="Stage" onKeyDown={(e) => arrowKeys(e, "[role=radio]")}>
           <For each={STAGES}>
             {(s) => (
-              <button type="button" role="radio" aria-checked={stage() === s ? "true" : "false"} class={{ ghost: true, on: stage() === s }} onClick={() => setStage(s)}>
+              <button type="button" role="radio" tabindex={stage() === s ? "0" : "-1"} aria-checked={stage() === s ? "true" : "false"} class={{ ghost: true, on: stage() === s }} onClick={() => setStage(s)}>
                 <span class={`stage sg-${s}`}>{STAGE_LABEL[s]}</span>
               </button>
             )}

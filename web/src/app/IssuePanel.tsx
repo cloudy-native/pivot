@@ -6,10 +6,11 @@ import { TaskHistory } from "./Changes";
 import { Markdown } from "./Markdown";
 import { MilestoneNote, shortDate } from "./Milestones";
 import { Step } from "./Step";
-import { Avatar, CopyButton, Icon, PrPill, relTime, StatusPill, TypeIcon } from "./bits";
+import { Avatar, CopyButton, Icon, MenuItems, PrPill, relTime, StatusPill, TypeIcon } from "./bits";
 import {
   addComment,
   addRef,
+  closePanel,
   closeTask,
   db,
   deleteIssue,
@@ -23,7 +24,6 @@ import {
   projectTracks,
   removeRef,
   setBlock,
-  setOpenId,
   setPanelFocus,
   toast,
   updateIssue,
@@ -74,7 +74,7 @@ export function IssuePanel(props: { id: string }) {
   return (
     <Show when={issue()}>
       {(i) => (
-        <aside class="panel" aria-label={`${i().key} details`}>
+        <aside class="panel" tabindex="-1" aria-label={`${i().key} details`}>
           <header>
             <nav class="crumbs" aria-label="Project">
               <button class="crumb" onClick={() => openProject(i().projectId)}>
@@ -101,17 +101,17 @@ export function IssuePanel(props: { id: string }) {
                 <Icon name="more" size={18} />
               </button>
               <Show when={menu()}>
-                <div class="popover" role="menu" onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), setMenu(false))}>
+                <MenuItems onClose={() => setMenu(false)}>
                   <button class="ghost menuitem" role="menuitem" onClick={() => (setMenu(false), navigator.clipboard?.writeText(i().key))}>
                     Copy key <span class="muted">{i().key}</span>
                   </button>
                   <button class="ghost menuitem danger" role="menuitem" onClick={() => (setMenu(false), deleteIssue(i().id))}>
                     Delete task
                   </button>
-                </div>
+                </MenuItems>
               </Show>
             </span>
-            <button class="ghost iconbtn" title="Close (Esc)" aria-label="Close" onClick={() => setOpenId(null)}>
+            <button class="ghost iconbtn" title="Close (Esc)" aria-label="Close" onClick={closePanel}>
               <Icon name="close" size={18} />
             </button>
           </header>
@@ -398,8 +398,17 @@ const undoTyping = (e: { currentTarget: HTMLInputElement | HTMLTextAreaElement }
 /** Done-when checks: the task can close when each has evidence. */
 function DoneWhen(props: { issue: Issue; set: (p: IssuePatch, label?: string) => unknown }) {
   const [text, setText] = createSignal("");
+  let list!: HTMLUListElement;
+  let adding!: HTMLInputElement;
   const checks = () => props.issue.doneWhen;
   const save = (next: DoneCheck[], label: string) => props.set({ doneWhen: next }, `${props.issue.key} ${label}`);
+  const remove = (n: number) => save(checks().filter((_, k) => k !== n).map((x) => ({ ...x })), "check removed");
+  /** By keyboard: stay in the box that takes its place, or go to "Add a check" after the last. */
+  const removeHere = (n: number) => {
+    remove(n);
+    flush();
+    (list.querySelectorAll<HTMLElement>(".evidence")[n] ?? adding).focus();
+  };
   return (
     <section class="donewhen">
       <h3>
@@ -408,29 +417,34 @@ function DoneWhen(props: { issue: Issue; set: (p: IssuePatch, label?: string) =>
           {checks().filter((c) => c.evidence).length}/{checks().length} with evidence
         </span>
       </h3>
-      <ul>
-        <For each={checks()}>
+      <ul ref={list}>
+        {/* By place: saving replaces every check, and rows drawn again would lose the focus on its way to the next box. */}
+        <For each={checks()} keyed={false}>
           {(c, n) => (
-            <li class={{ met: !!c.evidence }}>
-              <span class="tick">{c.evidence ? "✓" : "○"}</span>
-              <span class="grow">{c.text}</span>
+            <li class={{ met: !!c().evidence }}>
+              <span class="tick">{c().evidence ? "✓" : "○"}</span>
+              <span class="grow">{c().text}</span>
               <textarea
                 class="evidence"
                 rows={1}
-                aria-label={`Evidence for: ${c.text}`}
+                aria-label={`Evidence for: ${c().text}`}
+                aria-keyshortcuts="Meta+Backspace Control+Backspace"
                 placeholder="Evidence: link, test run, note"
-                value={c.evidence ?? ""}
+                value={c().evidence ?? ""}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey) (e.preventDefault(), e.currentTarget.blur());
-                  if (e.key === "Escape") undoTyping(e, c.evidence ?? "");
+                  if (e.key === "Escape") undoTyping(e, c().evidence ?? "");
+                  // Nothing saved here either: clearing a box must not run on into removing its check.
+                  if (e.key === "Backspace" && (e.metaKey || e.ctrlKey) && !e.repeat && !e.currentTarget.value && !c().evidence) (e.preventDefault(), removeHere(n));
                 }}
                 onChange={(e) => {
                   const evidence = e.currentTarget.value.trim() || null;
-                  if (evidence === (c.evidence ?? null)) return;
-                  save(checks().map((x, k) => (k === n() ? { ...x, evidence } : { ...x })), "evidence");
+                  if (evidence === (c().evidence ?? null)) return;
+                  save(checks().map((x, k) => (k === n ? { ...x, evidence } : { ...x })), "evidence");
                 }}
               />
-              <button class="link muted" aria-label="Remove check" onClick={() => save(checks().filter((_, k) => k !== n()).map((x) => ({ ...x })), "check removed")}>
+              {/* Not a Tab stop, so that Tab goes from box to box; the keyboard has the shortcut above. */}
+              <button class="link muted" tabindex="-1" aria-label="Remove check" title="Remove check" onClick={() => remove(n)}>
                 ×
               </button>
             </li>
@@ -444,6 +458,7 @@ function DoneWhen(props: { issue: Issue; set: (p: IssuePatch, label?: string) =>
         </p>
       </Show>
       <input
+        ref={adding}
         placeholder="+ Add a check, e.g. “loads in Reaper on Windows” ⏎"
         value={text()}
         onInput={(e) => setText(e.currentTarget.value)}

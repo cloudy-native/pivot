@@ -293,6 +293,9 @@ is for mistakes: it can't be undone.
 and `?` lists every shortcut. `j` and `k`, or `Tab`, move through tasks and `⏎` opens the selected one. `Escape` in a
 task's title, evidence, place or labels puts back what was there. In a dialog, `Tab` stays inside, and closing it returns you to where you were.
 
+`⏎` on the task that is already open moves into its panel, and `Escape` closes it and returns to the task. In **Done when**, `Tab` goes from one
+evidence box to the next; `⌘⌫` (`Ctrl Backspace`) in an empty box removes its check. In a menu, or among stages and badge colours, use the arrow keys.
+
 <img src="images/shortcuts.webp" width="520" alt="The list of keyboard shortcuts that ? opens">
 
 **Settings → Appearance** switches between Light, Dark and System (follows your computer). It's saved per device.

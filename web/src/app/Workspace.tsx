@@ -4,7 +4,7 @@ import { canReset } from "../data/backend";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
 import { HELP_LINKS } from "../links";
 import { Logo } from "../Logo";
-import { Avatar, Icon, type IconName, isMac, Kbd, Modal, MOD, ProjBadge } from "./bits";
+import { Avatar, Icon, type IconName, isMac, Kbd, MenuItems, Modal, MOD, ProjBadge } from "./bits";
 import { isRedoKey, isUndoKey } from "./history";
 import { focusRow } from "./focus";
 import { CommandBar } from "./CommandBar";
@@ -22,6 +22,7 @@ import { River } from "./River";
 import { Settings } from "./Settings";
 import {
   current,
+  closePanel,
   cursor,
   db,
   dismissToast,
@@ -385,7 +386,7 @@ function Picker(props: { field: "status" | "priority"; issueId: string }) {
         </h3>
         <For each={options()}>
           {([v, label], i) => (
-            <button class={{ pickrow: true, on: sel() === i() }} onMouseMove={() => setSel(i())} onClick={() => pick(v)}>
+            <button class={{ pickrow: true, on: sel() === i() }} onFocus={() => setSel(i())} onMouseMove={() => setSel(i())} onClick={() => pick(v)}>
               <Kbd>{i() + 1}</Kbd> {label}
             </button>
           )}
@@ -400,7 +401,8 @@ const SHORTCUTS: [string, string][] = [
   ["c", "New task (in the project on screen)"],
   ["⇧ P", "New project"],
   ["j / k", "Next / previous task"],
-  ["⏎ or o", "Open task"],
+  ["⏎ or o", "Open task; again to move into its panel"],
+  [`${MOD} ⌫`, "In an empty evidence box: remove that check"],
   ["esc", "Close panel or dialog"],
   ["t", "Add to / take off Today"],
   ["s", "Change status…"],
@@ -492,6 +494,14 @@ function useShortcuts() {
       row.scrollIntoView({ block: "nearest" });
       if (openId() && db.issues[next]) setOpenId(next, "replace");
     };
+    /** On the row of the task that is open: go into its panel. */
+    const enterPanel = (e: KeyboardEvent) => {
+      const at = e.target as HTMLElement;
+      if (!openId() || openId() !== cur || !(at === document.body || at.matches("main [data-nav], main [data-nav] > .trow"))) return false;
+      e.preventDefault();
+      document.querySelector<HTMLElement>(".panel")?.focus();
+      return true;
+    };
     const pick = (field: "status" | "priority") => target && setOverlay({ kind: "pick", field, issueId: target });
 
     if (Date.now() - gAt < 1000) {
@@ -528,14 +538,22 @@ function useShortcuts() {
         e.preventDefault();
         return step(-1);
       case "Enter":
+        if (enterPanel(e)) return;
         // The browser presses a focused button or link itself.
         if ((e.target as HTMLElement).closest("button, a, summary")) return;
       case "o":
+        if (enterPanel(e)) return;
         if (cur?.startsWith("p:")) openProject(cur.slice(2));
         else if (cur && db.issues[cur]) openIssue(cur);
         return;
+      case " ":
+        // A row isn't a button, so the browser would scroll instead.
+        if (!(e.target as HTMLElement).matches("main [data-nav][tabindex]")) return;
+        e.preventDefault();
+        if (cur && db.issues[cur]) openIssue(cur);
+        return;
       case "Escape":
-        if (openId()) setOpenId(null);
+        closePanel();
         return;
       case "t":
         if (target) planToggle(target);
@@ -577,12 +595,9 @@ function AccountMenu(props: { email?: string; onSignOut?: () => void; security: 
   let el!: HTMLDivElement;
   onSettled(() => {
     const down = (e: MouseEvent) => !el.contains(e.target as Node) && setOpen(false);
-    const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     window.addEventListener("mousedown", down, true);
-    window.addEventListener("keydown", key, true);
     return () => {
       window.removeEventListener("mousedown", down, true);
-      window.removeEventListener("keydown", key, true);
     };
   });
   const pick = (fn: () => void) => () => {
@@ -590,9 +605,9 @@ function AccountMenu(props: { email?: string; onSignOut?: () => void; security: 
     fn();
   };
   return (
-    <div class="mewrap" ref={el}>
+    <div class="mewrap" ref={el} onFocusOut={(e) => e.relatedTarget && !el.contains(e.relatedTarget as Node) && setOpen(false)}>
       <Show when={open()}>
-        <div class="popover" role="menu">
+        <MenuItems onClose={() => setOpen(false)}>
           <button class="ghost menuitem" role="menuitem" onClick={pick(() => void refreshNow())}>
             Refresh
           </button>
@@ -614,7 +629,7 @@ function AccountMenu(props: { email?: string; onSignOut?: () => void; security: 
               Sign out
             </button>
           </Show>
-        </div>
+        </MenuItems>
       </Show>
       <button class="me" aria-haspopup="menu" aria-expanded={open() ? "true" : "false"} onClick={() => setOpen(!open())}>
         <Avatar user={me()} size={28} />

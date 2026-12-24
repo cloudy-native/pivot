@@ -1,9 +1,10 @@
-import { For, Show } from "solid-js";
+import { flush, For, Show } from "solid-js";
 import { liveIssues, needsYouByPlace, prName, readyToClose, stuckTasks } from "../data/rules";
 import type { Issue, PlanItem, Review } from "../data/types";
 import { STAGE_LABEL } from "../data/types";
 import { ChecksNote, Icon, ProjBadge, relDay, StagePill, StatusPill, TypeIcon } from "./bits";
 import { DemoNote, DemoOffer } from "./DemoProjects";
+import { focusNav } from "./focus";
 import { GetStarted } from "./GetStarted";
 import { CardMilestone, ComingUp, editDate, showTasks } from "./Milestones";
 import { Recent } from "./Recent";
@@ -193,30 +194,35 @@ function ReviewRow(props: { review: Review }) {
 }
 
 function PlanList(props: { title: string; items: PlanItem[] }) {
-  const move = (it: PlanItem, slot: PlanItem["slot"]) =>
-    setToday((db.plan?.items ?? []).map((x) => (x.issueId === it.issueId ? { ...x, slot } : { ...x })));
+  const move = (it: PlanItem, slot: PlanItem["slot"]) => {
+    const id = it.issueId;
+    setToday((db.plan?.items ?? []).map((x) => (x.issueId === id ? { ...x, slot } : { ...x })));
+    // It is drawn again in the other list: follow it there.
+    flush();
+    focusNav(id);
+  };
   return (
     <>
       <h3 class="sub">{props.title}</h3>
       <ul class="tlist">
-        <For each={props.items}>
+        <For each={props.items} keyed={(it) => it.issueId}>
           {(it) => (
-            <li class={{ done: it.status === "done" || it.status === "dropped", cur: cursor() === it.issueId }} data-nav={it.issueId}>
-              <button class="trow" onClick={() => openIssue(it.issueId)}>
-                <span class="key">{it.key}</span>
-                <span class="ellipsis">{it.summary}</span>
-                <Show when={it.carried > 0}>
-                  <span class="carried" title={`Carried over ${it.carried} day(s)`}>
-                    ↻{it.carried}
+            <li class={{ done: it().status === "done" || it().status === "dropped", cur: cursor() === it().issueId }} data-nav={it().issueId}>
+              <button class="trow" onClick={() => openIssue(it().issueId)}>
+                <span class="key">{it().key}</span>
+                <span class="ellipsis">{it().summary}</span>
+                <Show when={it().carried > 0}>
+                  <span class="carried" title={`Carried over ${it().carried} day(s)`}>
+                    ↻{it().carried}
                   </span>
                 </Show>
                 <span class="spacer" />
-                <StatusPill status={it.status} />
+                <StatusPill status={it().status} />
               </button>
-              <button class="ghost iconbtn small" title={it.slot === "must" ? "Make stretch" : "Make must"} onClick={() => move(it, it.slot === "must" ? "stretch" : "must")}>
-                {it.slot === "must" ? "↓" : "↑"}
+              <button class="ghost iconbtn small" title={it().slot === "must" ? "Make stretch" : "Make must"} onClick={() => move(it(), it().slot === "must" ? "stretch" : "must")}>
+                {it().slot === "must" ? "↓" : "↑"}
               </button>
-              <button class="ghost iconbtn small" title="Take off Today" aria-label="Take off Today" onClick={() => planToggle(it.issueId)}>
+              <button class="ghost iconbtn small" title="Take off Today" aria-label="Take off Today" onClick={() => planToggle(it().issueId)}>
                 ×
               </button>
             </li>

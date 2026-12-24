@@ -778,18 +778,18 @@ function About(props: { project: Project }) {
         <h2>Artifacts</h2>
         <p class="muted small">Builds, docs, videos, sites: outputs worth finding again. Agents add them with the artifact tool.</p>
         <ul class="plain">
-          <For each={artifacts()}>
+          <For each={artifacts()} keyed={(a) => a.id}>
             {(a) => (
               <li>
-                <span class="kind">{a.kind}</span>
-                <b class="ellipsis">{a.name}</b>
-                <span class="lozenge">{a.status}</span>
-                <Show when={/^https?:/.test(a.location)} fallback={<code class="ellipsis">{a.location}</code>}>
-                  <a href={a.location} target="_blank" rel="noopener noreferrer" class="ellipsis">
-                    {a.location}
+                <span class="kind">{a().kind}</span>
+                <b class="ellipsis">{a().name}</b>
+                <span class="lozenge">{a().status}</span>
+                <Show when={/^https?:/.test(a().location)} fallback={<code class="ellipsis">{a().location}</code>}>
+                  <a href={a().location} target="_blank" rel="noopener noreferrer" class="ellipsis">
+                    {a().location}
                   </a>
                 </Show>
-                <Show when={a.issueId ? db.issues[a.issueId] : undefined}>
+                <Show when={a().issueId ? db.issues[a().issueId!] : undefined}>
                   {(i) => (
                     <button class="link small" onClick={() => openIssue(i().id)}>
                       {i().key}
@@ -797,14 +797,14 @@ function About(props: { project: Project }) {
                   )}
                 </Show>
                 <Show when={milestones().length}>
-                  <select class="small" aria-label={`Milestone of ${a.name}`} value={a.milestoneId ?? ""} onChange={(e) => updateArtifact(a.id, { milestoneId: e.currentTarget.value || null })}>
+                  <select class="small" aria-label={`Milestone of ${a().name}`} value={a().milestoneId ?? ""} onChange={(e) => updateArtifact(a().id, { milestoneId: e.currentTarget.value || null })}>
                     <option value="">No milestone</option>
                     <For each={milestones()}>{(m) => <option value={m.id}>{m.name}</option>}</For>
                   </select>
                 </Show>
-                <Show when={a.expiresAt}>{(x) => <span class="muted small">expires {relDay(x(), today())}</span>}</Show>
+                <Show when={a().expiresAt}>{(x) => <span class="muted small">expires {relDay(x(), today())}</span>}</Show>
                 <span class="spacer" />
-                <button class="link muted" aria-label="Remove artifact" onClick={() => deleteArtifact(a.id)}>
+                <button class="link muted" aria-label="Remove artifact" onClick={() => deleteArtifact(a().id)}>
                   ×
                 </button>
               </li>
