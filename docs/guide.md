@@ -25,6 +25,9 @@ A tour of the app through the moments you meet most. The screens show the demo w
 
 What your agents do shows up here, and everywhere else in the app, within a few seconds. No reload needed. If a task arrives or moves out of sight, the page scrolls to it, unless you're typing. After Pivot itself is updated, an open tab offers to reload.
 
+To refresh by hand, choose **Refresh** in the menu under your name, or in the command bar (⌘K). If you opened Pivot from your
+Home Screen, you can also pull down at the top of a page or an open task. Both load a new version of Pivot if there is one.
+
 - **Standup** lists projects idle past their window (14 days unless you change it) and paused projects whose wake date has
   come, each with a suggested move.
 - **Today** holds a short *Must* and *Stretch* list. Unfinished items carry over: `↻2` means two days late. Press `t` on
@@ -54,6 +57,7 @@ its repository, such as `github.com/me/app`, under **Places** in its **Project**
 - **Put a task's key in the title or branch**, such as "Fix the import (TIDE-12)", and the pull request links itself. If you
   remove the link, it stays removed. Pull requests from forks don't link themselves.
 - **When the last open one merges**, a task in Ready or Doing moves to Verify. You still check it and close it.
+  Merges from before you connected GitHub count too, for a task in Doing.
 - **Needs you** lists open pull requests that ask for your review, are assigned to you, or were opened in your name with
   nobody else asked.
 
@@ -79,6 +83,9 @@ columns.
   <img src="images/board-light.webp" alt="The board with one lane per track">
 </picture>
 
+A task that waits for another one says so, in the list and on the board: **Blocked by TIDE-4**. The mark goes away when that
+task is done or dropped. Set what blocks what in a task's panel, under **Links**.
+
 **Board** shows the same tasks by status. Drag a card to change its status, or between lanes to change its track. Later and
 dropped tasks don't appear here.
 
@@ -93,8 +100,8 @@ Projects on the Shelf are left out.
 </picture>
 
 The panel holds the status (and the step and *where*, when it needs you), **Done when** checks with their evidence, links to PRs and
-commits, what blocks what, and the activity: your notes and each agent's *did / found / next* log. `j` and `k` move to the
-next task with the panel open.
+commits, what blocks what, the artifacts it made, and the activity: your notes and each agent's *did / found / next* log.
+Press an artifact with a web address to open it, or copy its path. `j` and `k` move to the next task with the panel open.
 
 Descriptions, notes, work logs and steps show their Markdown: bold, lists, code, tables and links. Press a description to edit
 it. HTML shows as the text it is, and a picture shows as a link.

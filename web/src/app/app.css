@@ -367,6 +367,17 @@ ins { color: light-dark(#006644, #8fe0b6); text-decoration: none; font-weight: 6
 .toast.err { background: var(--danger); color: #fff; }
 .toast button.link { color: light-dark(#a8c7ff, #3b5bdb); }
 
+/* Pull to refresh: a disc over the pane, so nothing in the pane moves or grows a scrollbar. */
+.pull {
+  position: fixed; z-index: 50; width: 40px; height: 40px; margin-left: -20px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--overlay); color: var(--muted); border: 1px solid var(--edge); box-shadow: var(--shadow-pop); pointer-events: none;
+}
+.pull.ready { color: var(--accent); }
+.pull.busy svg { animation: pull-spin .8s linear infinite; }
+@keyframes pull-spin { to { transform: rotate(360deg); } }
+@keyframes pull-fade { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .pull.busy svg { animation: pull-fade 1.6s ease-in-out infinite; } }
+
 @media (max-width: 900px) {
   .ws, .ws.withpanel { --navw: 60px; grid-template-columns: var(--navw) minmax(0, 1fr); }
   .side .label, .side .navcount, .side .me .grow, .side .me > svg, .side .navtoggle { display: none; }

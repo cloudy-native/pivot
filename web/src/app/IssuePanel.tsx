@@ -5,7 +5,7 @@ import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
 import { TaskHistory } from "./Changes";
 import { Markdown } from "./Markdown";
 import { Step } from "./Step";
-import { Avatar, Icon, PrPill, relTime, StatusPill, TypeIcon } from "./bits";
+import { Avatar, CopyButton, Icon, PrPill, relTime, StatusPill, TypeIcon } from "./bits";
 import {
   addComment,
   addRef,
@@ -266,7 +266,23 @@ export function IssuePanel(props: { id: string }) {
                 {(a) => (
                   <li>
                     <span class="kind">{a.kind}</span>
-                    <span class="ellipsis">{a.name}</span>
+                    {/* A path can't be opened from a browser, so it is there to copy. */}
+                    <Show
+                      when={/^https?:\/\//i.test(a.location)}
+                      fallback={
+                        <>
+                          <span class="ellipsis">{a.name}</span>
+                          <code class="ellipsis" title={a.location}>
+                            {a.location}
+                          </code>
+                          <CopyButton text={a.location} label={`Copy where ${a.name} is`} />
+                        </>
+                      }
+                    >
+                      <a href={a.location} target="_blank" rel="noopener noreferrer" class="ellipsis" title={a.location}>
+                        {a.name}
+                      </a>
+                    </Show>
                     <span class="lozenge">{a.status}</span>
                   </li>
                 )}

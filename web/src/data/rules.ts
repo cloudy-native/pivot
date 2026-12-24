@@ -1,4 +1,4 @@
-import type { Issue, IssuePatch, Milestone, Project, ProjectPatch, Ref, Snapshot, Token, User } from "./types";
+import type { Block, Issue, IssuePatch, Milestone, Project, ProjectPatch, Ref, Snapshot, Token, User } from "./types";
 import { ACTIVE_STAGES, isOpen, SHELVED_STAGES } from "./types";
 
 /**
@@ -24,6 +24,17 @@ export function applyIssue(cur: Issue | null, patch: IssuePatch): { next: Partia
 
 /** Done-when checks without evidence. Closing with these is allowed, with a warning. */
 export const unmetChecks = (i: Pick<Issue, "doneWhen">) => i.doneWhen.filter((c) => !c.evidence?.trim());
+
+/** The tasks each one waits for, from the pairs the server sends. */
+export function blockersByTask(blocks: Block[] = []): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const { from, to } of blocks) (out[to] ??= []).push(from);
+  return out;
+}
+
+/** What an open task still waits for. Closed blockers don't count, nor does one that was deleted. */
+export const openBlockers = (i: Pick<Issue, "id" | "status">, blockers: Record<string, string[]>, issues: Record<string, Issue>): Issue[] =>
+  isOpen(i.status) ? (blockers[i.id] ?? []).map((id) => issues[id]).filter((b) => b && isOpen(b.status)) : [];
 
 /** Open, with evidence for every check: nothing is left but to close it. */
 export const readyToClose = (i: Pick<Issue, "doneWhen" | "status">) => isOpen(i.status) && i.doneWhen.length > 0 && !unmetChecks(i).length;

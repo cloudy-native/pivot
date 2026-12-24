@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { inkOn, PROJECT_COLORS, SHORT_RE } from "../data/rules";
-import type { Checks, IssueType, Priority, PrStatus, Project, Stage, Status, User } from "../data/types";
+import type { Checks, Issue, IssueType, Priority, PrStatus, Project, Stage, Status, User } from "../data/types";
 import { clock } from "./clock";
 import { STAGE_HINT, STAGE_LABEL, STATUS_LABEL } from "../data/types";
 
@@ -143,6 +143,18 @@ export function PriorityIcon(props: { priority: Priority }) {
 
 export function StatusPill(props: { status: Status }) {
   return <span class={`lozenge st-${props.status}`}>{STATUS_LABEL[props.status]}</span>;
+}
+
+/** What a task waits for: one by name, the rest counted and in the tooltip. */
+export function BlockedMark(props: { by: Issue[] }) {
+  return (
+    <Show when={props.by.length}>
+      <span class="blockedby" title={`Blocked by ${props.by.map((b) => `${b.key} ${b.summary}`).join(", ")}`}>
+        Blocked by {props.by[0].key}
+        {props.by.length > 1 ? ` +${props.by.length - 1}` : ""}
+      </span>
+    </Show>
+  );
 }
 
 const PR_LABEL: Record<PrStatus["state"], string> = { draft: "Draft", open: "Open", merged: "Merged", closed: "Closed" };
@@ -307,6 +319,7 @@ const ICONS = {
   copy: "M9 9h11v11H9zM5 15H4V4h11v1",
   check: "M5 12l5 5L20 7",
   history: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2",
+  refresh: "M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7",
   link: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
 } as const;
 export type IconName = keyof typeof ICONS;

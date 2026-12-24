@@ -118,8 +118,10 @@ pub struct Found {
 /// a task to Verify when its last open one has merged. True if anything
 /// changed that a person could see.
 ///
-/// The first read after connecting fills in the past: it links, but leaves no
-/// history. A merge from before that, or from before the task, moves nothing.
+/// The first read after connecting fills in the past, and its links leave no
+/// history. A merge from before the connection moves only a task in Doing, and
+/// not one that was put there after the merge. One from before the task moves
+/// nothing.
 pub async fn save(db: &Db, ws: Uuid, f: &Found) -> Result<bool> {
     let mut tx = db.begin_github(ws).await?;
     let r = async {
@@ -172,13 +174,19 @@ pub async fn save(db: &Db, ws: Uuid, f: &Found) -> Result<bool> {
                 )
                 .await?;
         }
+        if first == true {
+            changes::resume(&mut *tx).await?;
+        }
         n += tx
             .exec(
                 "UPDATE issues i SET status = 'verify', updated_at = now()
                  WHERE i.status IN ('ready', 'doing')
                    AND EXISTS (SELECT 1 FROM issue_refs r JOIN github_prs g ON g.ref = pr_ref(r.url), github_connections c
                      WHERE r.issue_id = i.id AND g.state = 'merged' AND NOT g.applied
-                       AND g.merged_at > GREATEST(c.created_at, i.created_at))
+                       AND g.merged_at > i.created_at
+                       AND (g.merged_at > c.created_at OR (i.status = 'doing' AND NOT EXISTS (SELECT 1 FROM changes h
+                         WHERE h.issue_id = i.id AND h.kind = 'task' AND h.at > g.merged_at
+                           AND h.fields @> '[{\"field\": \"status\", \"to\": \"doing\"}]'))))
                    AND NOT EXISTS (SELECT 1 FROM issue_refs r JOIN github_prs g ON g.ref = pr_ref(r.url)
                      WHERE r.issue_id = i.id AND g.state IN ('open', 'draft'))",
                 &[],

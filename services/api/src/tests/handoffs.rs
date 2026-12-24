@@ -416,3 +416,40 @@ async fn a_claim_lapses_after_an_hour_with_nothing_on_the_task() {
         "a lapsed claim needs no takeover: {r}"
     );
 }
+
+#[tokio::test]
+async fn tools_return_addresses_that_open_the_app() {
+    let Some(mut c) = signed_in_empty().await else {
+        return;
+    };
+    c.app = app(&std::env::var("PIVOT_TEST_PG").unwrap());
+    let (_, t) = c
+        .call("POST", "/api/tokens", Some(json!({ "name": "t" })))
+        .await;
+    let token = t["token"].as_str().unwrap();
+    let p = json!({ "name": "Tank", "key": "TANK", "stage": "building" });
+    c.call("POST", "/api/projects", Some(p)).await;
+    let init = json!({ "jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {} });
+    let (_, sid, _) = mcp(&c.app, token, None, init).await;
+    let sid = sid.unwrap();
+    let call = async |name: &str, args: Value| {
+        let (err, v) = tool(&c.app, token, &sid, name, args).await;
+        assert!(!err, "{name}: {v}");
+        v
+    };
+    let task = json!(format!("{URL}/t/TANK-1"));
+    let made = call("capture", json!({ "project": "TANK", "text": "Fill it" })).await;
+    assert_eq!(made["url"], task);
+    assert_eq!(call("get", json!({ "task": "TANK-1" })).await["url"], task);
+    assert_eq!(
+        call("search", json!({ "text": "fill" })).await["items"][0]["url"],
+        task
+    );
+    assert_eq!(call("whats_next", json!({})).await["items"][0]["url"], task);
+    let brief = call("checkin", json!({ "project": "TANK" })).await;
+    assert_eq!(brief["next"][0]["url"], task);
+    assert_eq!(brief["project"]["url"], json!(format!("{URL}/p/TANK")));
+    let spark = call("capture", json!({ "kind": "spark", "text": "A pond" })).await;
+    let key = spark["spark"]["key"].as_str().unwrap();
+    assert_eq!(spark["spark"]["url"], json!(format!("{URL}/p/{key}")));
+}
