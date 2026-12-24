@@ -537,7 +537,7 @@ async fn rekeys_tasks_to_their_project() {
         .await
         .unwrap();
     assert_eq!(found, by_key);
-    let hits = db::pivot::search(&e.db, e.ctx, "DIN-3", None, &[], 5)
+    let hits = db::pivot::search(&e.db, e.ctx, "DIN-3", None, None, &[], 5)
         .await
         .unwrap();
     assert_eq!(hits["items"][0]["key"], "GC-1");

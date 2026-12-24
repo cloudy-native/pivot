@@ -600,6 +600,10 @@ async fn mcp_gives_nothing_across_workspaces() {
         ("project_update", json!({ "project": KEY, "name": "x" })),
         ("track_add", json!({ "project": KEY, "name": "x" })),
         ("milestone_add", json!({ "project": KEY, "name": "x" })),
+        (
+            "milestone_update",
+            json!({ "project": KEY, "milestone": "x", "state": "done" }),
+        ),
         ("search", json!({ "project": KEY, "text": "" })),
         ("changes", json!({ "project": KEY })),
         ("changes", json!({ "task": task })),

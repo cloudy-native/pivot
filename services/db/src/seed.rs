@@ -109,11 +109,11 @@ pub async fn insert(tx: &mut dyn Tx, ws: Uuid, me: Uuid) -> Result<()> {
             "tracks",
         ),
         run(
-            r#"INSERT INTO milestones (id, workspace_id, project_id, name, due, state)
-             SELECT r.id, CAST(:ws AS uuid), r."projectId", r.name,
+            r#"INSERT INTO milestones (id, workspace_id, project_id, name, description, due, state)
+             SELECT r.id, CAST(:ws AS uuid), r."projectId", r.name, r.description,
                CAST(date_trunc('day', now() AT TIME ZONE 'UTC') AS date) + r.due, r.state
              FROM jsonb_to_recordset(CAST(:rows AS jsonb))
-               AS r(id uuid, "projectId" uuid, name text, due int, state text)"#
+               AS r(id uuid, "projectId" uuid, name text, description text, due int, state text)"#
                 .into(),
             "milestones",
         ),

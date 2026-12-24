@@ -7,6 +7,7 @@ import { ProjBadge, relDay } from "./bits";
 import { Entries, Offline } from "./Changes";
 import { animateHistory, NOTHING } from "./motion";
 import { clock } from "./clock";
+import { Reached } from "./Milestones";
 import { db, me, openIssue, repo, savedAt, toast, today } from "./store";
 
 const PAGE = 30;
@@ -120,11 +121,17 @@ function Flow() {
   const lines = createMemo(() => segments(items(), page()?.waits ?? [], !!page()?.next, known));
   const x = (lane: string) => `calc((${cols().indexOf(lane)} + .5) * var(--step))`;
   const color = (lane: string) => db.projects[lane]?.color || "#868e96";
+  const reached = createMemo(() =>
+    Object.values(db.milestones)
+      .filter((m) => m.state === "done" && m.closedAt)
+      .sort((a, b) => b.closedAt!.localeCompare(a.closedAt!)),
+  );
   const rows = createMemo(() =>
     items().map((item, i) => {
       const newer = items()[i - 1];
       const day = (y: HistoryItem) => todayIn(zone(), new Date(y.startedAt));
       const seen = looked();
+      const at = Date.parse;
       return {
         id: item.id,
         item,
@@ -133,6 +140,8 @@ function Flow() {
         // With a filter on, what lies between isn't quiet, only hidden.
         gap: newer && !page()?.kind ? quiet(newer, item, zone()) : "",
         looked: !!seen && !page()?.kind && item.startedAt <= seen && (!newer || newer.startedAt > seen),
+        // Above the session it was closed in, or the one before that.
+        reached: page()?.kind ? [] : reached().filter((m) => at(item.startedAt) <= at(m.closedAt!) && (!newer || at(newer.startedAt) > at(m.closedAt!))),
       };
     }),
   );
@@ -238,6 +247,14 @@ function Flow() {
                       </div>
                     )}
                   </Show>
+                  <For each={r().reached} keyed={(m) => m.id}>
+                    {(m) => (
+                      <div class="rvrow">
+                        <Beside row={r} />
+                        <Reached milestone={m()} badge />
+                      </div>
+                    )}
+                  </For>
                   <div class="rvrow">
                     <div class="rvlanes" aria-hidden="true">
                       <For each={r().lines} keyed={false}>

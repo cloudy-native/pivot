@@ -253,7 +253,7 @@ export function seed(): Seed {
     order: i,
   }));
 
-  const milestones: Milestone[] = [{ id: "m1", projectId: "p1", name: "2.0.0", due: date(t0 + 20 * day), state: "open" }];
+  const milestones: Milestone[] = [{ id: "m1", projectId: "p1", name: "2.0.0", description: "Signed builds load in Logic and Reaper on both systems, and the release page is up.", due: date(t0 + 20 * day), state: "open", closedAt: null }];
 
   const issues: Issue[] = TASKS.map((t, n) => {
     const p = byId[t.project];
