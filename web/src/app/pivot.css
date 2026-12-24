@@ -111,6 +111,8 @@ ul.plain .copybtn { position: relative; inset: auto; flex: none; }
 .filters select.on { border-color: var(--accent); color: var(--accent); }
 .tasklabel { font-size: 11px; padding: 1px 6px; border-radius: 10px; background: var(--hover); color: var(--muted); white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
 .tasklabels { display: flex; flex-wrap: wrap; gap: 4px; }
+.bcard .tasklabels { min-width: 0; }
+.bcard .mstone { max-width: 100%; }
 .projlink { display: inline-flex; align-items: center; gap: 6px; color: var(--fg); }
 .msrow :is(input, textarea) { border: 1px solid transparent; background: transparent; padding: 3px 6px; }
 .msrow :is(input, textarea):is(:hover, :focus) { border-color: var(--field-edge); }
