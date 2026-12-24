@@ -342,26 +342,32 @@ function Task(props: { task: ItemTask; zone: string; open: boolean; toggle: () =
   const t = () => props.task;
   return (
     <div>
-      <button class="rvtask" aria-expanded={props.open ? "true" : "false"} onClick={() => props.toggle()}>
+      {/* The title's button covers the whole row (::after); the key sits above it, a link of its own. */}
+      <div class="rvtask">
         <span class="muted small">
-          {[t().key, `${t().changes.length} ${t().changes.length === 1 ? "change" : "changes"}`].filter(Boolean).join(" · ")}
+          <Show when={t().key}>
+            <Show when={db.issues[t().id]} fallback={t().key}>
+              {(i) => (
+                <button class="link small rvkeylink" title={`Open ${i().key}`} onClick={() => openIssue(i().id)}>
+                  {i().key}
+                </button>
+              )}
+            </Show>
+            {" · "}
+          </Show>
+          {`${t().changes.length} ${t().changes.length === 1 ? "change" : "changes"}`}
           <Show when={t().to}>
             {" · "}
             {t().from ? `${t().from} → ` : "New, "}
             <b>{t().to}</b>
           </Show>
         </span>
-        <span>{t().title}</span>
-      </button>
+        <button class="rvtoggle" aria-expanded={props.open ? "true" : "false"} onClick={() => props.toggle()}>
+          {t().title}
+        </button>
+      </div>
       <Show when={props.open}>
         <div class="rventries">
-          <Show when={db.issues[t().id]}>
-            {(i) => (
-              <button class="link small" onClick={() => openIssue(i().id)}>
-                Open {i().key}
-              </button>
-            )}
-          </Show>
           <Entries changes={t().changes} zone={props.zone} issue={t().id || undefined} timeOnly />
         </div>
       </Show>

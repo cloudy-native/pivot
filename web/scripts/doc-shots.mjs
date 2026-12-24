@@ -90,7 +90,7 @@ const SHOTS = {
   river: async (p) => {
     await p.click('button.navlink[aria-label="History"]');
     await p.click('.rvopen:has-text("identical patches")');
-    await p.click('.rvtask:has-text("identical patches")');
+    await p.click('.rvtoggle:has-text("identical patches")');
   },
   stage: async (p) => {
     await p.click('.recs button:has-text("Pause")');
