@@ -440,6 +440,8 @@ async fn issue_lifecycle() {
         .await;
     assert_eq!(d["refs"].as_array().unwrap().len(), 1);
     assert_eq!(d["blockedBy"][0]["id"], oid);
+    let (_, snap) = c.call("GET", "/api/snapshot", None).await;
+    assert_eq!(snap["blocks"], json!([{ "from": oid, "to": id }]));
 
     // A link can be removed, once.
     let (_, extra) = c

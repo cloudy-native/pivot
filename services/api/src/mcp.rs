@@ -299,7 +299,8 @@ and the next ready tasks. Then: `start` a task before \
 working on it (if it warns that another session has it, ask first), `log` what you did and found, `link` PRs and commits, `artifact` for outputs worth \
 finding again. When a step needs the human (a device, an account, a decision), call `needs_you` with \
 the step, where it happens, and choices for a decision; record a reply given to you with `answer`. Close with `verify` (evidence for each Done-when check) or `done`. Capture stray \
-ideas with `capture` (kind spark). End with `wrap_up`. When the human asks what changed or who changed \
+ideas with `capture` (kind spark). Tasks and projects come with a `url` that opens them in Pivot: \
+give it when you mention one to the human or in a pull request. End with `wrap_up`. When the human asks what changed or who changed \
 something, call `changes` with since (\"monday\", \"3d\", \"last looked\", a date).";
 
 async fn initialize(app: &App, call: &Call, params: &Value) -> db::Result<(Value, Option<Uuid>)> {
@@ -760,6 +761,27 @@ fn tool_error(message: &str) -> Value {
     json!({ "content": [{ "type": "text", "text": message }], "isError": true })
 }
 
+/// Give every task and project in a result the address that opens it in the
+/// app, so an agent can hand it to the human.
+fn add_urls(app_url: &str, v: &mut Value) {
+    match v {
+        Value::Array(xs) => xs.iter_mut().for_each(|x| add_urls(app_url, x)),
+        Value::Object(m) => {
+            m.values_mut().for_each(|x| add_urls(app_url, x));
+            let screen = match (m.contains_key("summary"), m.contains_key("name")) {
+                (true, _) => "t",
+                (false, true) => "p",
+                _ => return,
+            };
+            if let Some(key) = m.get("key").and_then(Value::as_str) {
+                let url = format!("{app_url}/{screen}/{key}");
+                m.entry("url").or_insert(json!(url));
+            }
+        }
+        _ => {}
+    }
+}
+
 async fn call_tool(app: &App, call: &mut Call, params: &Value) -> Value {
     let name = params["name"].as_str().unwrap_or("");
     let args = params.get("arguments").cloned().unwrap_or(json!({}));
@@ -773,7 +795,8 @@ async fn call_tool(app: &App, call: &mut Call, params: &Value) -> Value {
         run_tool(app, call, name, &args).await
     };
     match ran.await {
-        Ok(v) => {
+        Ok(mut v) => {
+            add_urls(&app.url, &mut v);
             if let Some(live) = &app.live
                 && !READ_ONLY.contains(&name)
             {
@@ -1730,6 +1753,22 @@ mod tests {
             new,
             json!([{ "text": "a", "evidence": "x" }, { "text": "c", "evidence": null }])
         );
+    }
+
+    #[test]
+    fn urls_go_on_tasks_and_projects_alone() {
+        let mut v = json!({
+            "project": { "key": "TIDE", "name": "Tidepool" },
+            "next": [{ "key": "TIDE-1", "summary": "x", "refs": [{ "url": "https://a.example", "title": "" }],
+                "external": { "key": "DIN-1", "url": "https://jira.example" } }],
+            "tracks": [{ "id": "1", "name": "Sound" }],
+        });
+        add_urls("https://p.example", &mut v);
+        assert_eq!(v["project"]["url"], "https://p.example/p/TIDE");
+        assert_eq!(v["next"][0]["url"], "https://p.example/t/TIDE-1");
+        assert_eq!(v["next"][0]["refs"][0]["url"], "https://a.example");
+        assert_eq!(v["next"][0]["external"]["url"], "https://jira.example");
+        assert_eq!(v["tracks"][0].get("url"), None);
     }
 
     #[test]

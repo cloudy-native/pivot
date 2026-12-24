@@ -47,7 +47,11 @@ pub const MIGRATIONS: &[(&str, &str)] = &[
     ("0016_role", include_str!("../migrations/0016_role.sql")),
     ("0017_claims", include_str!("../migrations/0017_claims.sql")),
     ("0018_github", include_str!("../migrations/0018_github.sql")),
-    ("0019_limits", include_str!("../migrations/0019_limits.sql")),
+    (
+        "0019_github_past",
+        include_str!("../migrations/0019_github_past.sql"),
+    ),
+    ("0020_limits", include_str!("../migrations/0020_limits.sql")),
 ];
 
 /// Apply pending migrations; returns the versions applied.
@@ -88,7 +92,7 @@ pub async fn run(db: &Db) -> Result<Vec<String>> {
     Ok(applied)
 }
 
-/// The plan a new workspace starts on (0019_limits): `own` or `free`, from the stack's PIVOT_PLAN. Workspaces that
+/// The plan a new workspace starts on (0020_limits): `own` or `free`, from the stack's PIVOT_PLAN. Workspaces that
 /// already exist keep theirs.
 pub async fn set_plan(db: &Db, plan: &str) -> Result<()> {
     if !matches!(plan, "own" | "free") {

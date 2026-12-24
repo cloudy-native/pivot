@@ -14,24 +14,33 @@ export function newerBuild(html: string, mine: ReadonlySet<string>): string | nu
   return theirs.some((a) => !mine.has(a)) ? theirs.join() : null;
 }
 
+/** What this tab was built from: the files it opened with. */
+let mine: ReadonlySet<string> | undefined;
+const ours = () => (mine ??= new Set(assetsIn(document.documentElement.outerHTML)));
+
+/** Ask now. Names the newer build, or null if there is none or it can't be told (offline, say). */
+export async function lookForBuild(): Promise<string | null> {
+  try {
+    const res = await fetch("/index.html", { cache: "no-store", signal: AbortSignal.timeout(5_000) });
+    return res.ok ? newerBuild(await res.text(), ours()) : null;
+  } catch {
+    return null;
+  }
+}
+
 const EVERY_MS = 10 * 60_000;
 /** Going back and forth between tabs doesn't need a look each time. */
 const LEAST_MS = 60_000;
 
 /** Look now and then, and when you come back to the tab. Returns a function that stops. */
 export function watchBuild(onNewer: (build: string) => void): () => void {
-  const mine = new Set(assetsIn(document.documentElement.outerHTML));
+  ours();
   let lookedAt = Date.now();
   const look = async () => {
     if (document.visibilityState === "hidden" || Date.now() - lookedAt < LEAST_MS) return;
     lookedAt = Date.now();
-    try {
-      const res = await fetch("/index.html", { cache: "no-store" });
-      const newer = res.ok ? newerBuild(await res.text(), mine) : null;
-      if (newer) onNewer(newer);
-    } catch {
-      // Offline: later, then.
-    }
+    const newer = await lookForBuild();
+    if (newer) onNewer(newer);
   };
   const timer = setInterval(look, EVERY_MS);
   document.addEventListener("visibilitychange", look);

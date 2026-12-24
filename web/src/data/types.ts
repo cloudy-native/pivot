@@ -338,6 +338,12 @@ export interface DayPlan {
   items: PlanItem[];
 }
 
+/** `from` blocks `to`. */
+export interface Block {
+  from: string;
+  to: string;
+}
+
 export interface Snapshot {
   me: string;
   projects: Project[];
@@ -347,6 +353,8 @@ export interface Snapshot {
   places: Place[];
   artifacts: Artifact[];
   issues: Issue[];
+  /** Which task (from) must finish before which (to). An older server leaves it out. */
+  blocks?: Block[];
   /** Absent offline. */
   reviews?: Review[];
   /** How many changes this includes (live updates); absent offline. */

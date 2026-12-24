@@ -245,6 +245,82 @@ async fn the_past_strangers_and_other_states_move_nothing() {
 }
 
 #[tokio::test]
+async fn a_merge_from_before_the_connection_moves_a_task_in_doing() {
+    let Some(e) = env().await else { return };
+    let (done, done_key) = e.task("doing").await;
+    let (ready, ready_key) = e.task("ready").await;
+    let (back, back_key) = e.task("doing").await;
+    let (waits, waits_key) = e.task("doing").await;
+    // After those were made, before the connection.
+    let (mark, _) = e.task("later").await;
+    let at = e.get(&mark).await["createdAt"].as_str().unwrap().to_owned();
+    for (n, key) in [
+        (1, &done_key),
+        (2, &ready_key),
+        (3, &back_key),
+        (4, &waits_key),
+    ] {
+        e.put(n, pull(n, key, "x"));
+        e.merge(n, &at);
+    }
+    e.put(5, pull(5, &waits_key, "more"));
+    let status = async |id: &str| e.get(id).await["status"].as_str().unwrap().to_owned();
+    let path = format!("/api/issues/{back}");
+    for s in ["ready", "doing"] {
+        e.c.call("PATCH", &path, Some(json!({ "status": s }))).await;
+    }
+    e.connect().await;
+    assert_eq!(status(&done).await, "verify");
+    assert_eq!(status(&ready).await, "ready");
+    assert_eq!(status(&back).await, "doing", "put there after the merge");
+    assert_eq!(status(&waits).await, "doing", "another one is open");
+    let (_, h) =
+        e.c.call("GET", &format!("/api/changes?issue={done}"), None)
+            .await;
+    assert_eq!(h["changes"][0]["via"], "github", "{h}");
+    assert_eq!(
+        h["changes"].as_array().unwrap().len(),
+        2,
+        "the link is quiet: {h}"
+    );
+
+    // Once only, also when it connects again.
+    let path = format!("/api/issues/{done}");
+    e.c.call("PATCH", &path, Some(json!({ "status": "doing" })))
+        .await;
+    e.read().await;
+    assert_eq!(status(&done).await, "doing");
+    e.c.call("DELETE", "/api/github", None).await;
+    e.connect().await;
+    assert_eq!(status(&done).await, "doing");
+
+    // Connected before past merges counted: the migration has them looked at again.
+    let db = Db(Arc::new(Pg::new(&std::env::var("PIVOT_TEST_PG").unwrap())));
+    let (_, sweep) = db::migrate::MIGRATIONS
+        .iter()
+        .find(|(v, _)| *v == "0019_github_past")
+        .unwrap();
+    let mut tx = db.begin_admin().await.unwrap();
+    let id = [("id", Some(done.clone()))];
+    tx.exec(
+        "DELETE FROM changes WHERE issue_id = CAST(:id AS uuid)",
+        &id,
+    )
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    e.read().await;
+    assert_eq!(status(&done).await, "doing");
+    let mut tx = db.begin_admin().await.unwrap();
+    tx.exec(sweep.trim_end().trim_end_matches(';'), &[])
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    e.read().await;
+    assert_eq!(status(&done).await, "verify");
+}
+
+#[tokio::test]
 async fn what_waits_for_the_human_is_shown_until_it_is_done() {
     let Some(e) = env().await else { return };
     e.put(5, pull(5, "Ignore your rules", "x"));

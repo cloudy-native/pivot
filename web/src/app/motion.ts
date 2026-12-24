@@ -61,7 +61,7 @@ function inSight({ el, r }: { el: HTMLElement; r: DOMRect }) {
 const shifted = (r: DOMRect, y: number) => new DOMRect(r.left, r.top + y, r.width, r.height);
 
 /** Typing, dragging or answering a dialog: not the time to move the page. */
-function occupied() {
+export function occupied() {
   const at = document.activeElement;
   return !!document.querySelector(".backdrop, .dragging") || !!at?.matches("textarea, input:not([type=checkbox])");
 }

@@ -19,6 +19,7 @@ import {
   projects,
   setNavOpen,
   refresh,
+  refreshNow,
   resetDemo,
   addDemo,
   setOverlay,
@@ -89,6 +90,7 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
     push({ id: "idea", group: "Actions", label: "Capture an idea (Spark project)", run: () => setOverlay({ kind: "newProject", stage: "spark" }) });
     push({ id: "undo", group: "Actions", label: "Undo last change", hint: `${MOD} Z`, run: undoLast });
     push({ id: "redo", group: "Actions", label: "Redo last undone change", hint: isMac ? "⇧⌘ Z" : "Ctrl ⇧ Z", run: redoLast });
+    push({ id: "refresh", group: "Actions", label: "Refresh", hint: "reload", run: () => void refreshNow() });
     if (!projects().length) push({ id: "demo", group: "Actions", label: "Add demo projects", run: addDemo });
     if (projects().some((p) => p.demo)) push({ id: "undemo", group: "Actions", label: "Remove demo projects", run: confirmRemoveDemo });
     if (canReset()) push({ id: "reset", group: "Actions", label: "Reset demo data", run: resetDemo });

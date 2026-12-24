@@ -279,7 +279,8 @@ A read-only token gets no session id; that's expected.
 ### Tools
 
 Tools are verbs, so an agent never needs field names or status ids. Tasks are named by key (`PIVO-12`), projects by
-key or name. ✎ marks tools that need a write token.
+key or name. ✎ marks tools that need a write token. Every task and project in a reply has a `url` that opens it in the
+app, for a message to you or a pull request description.
 
 | Tool | What it does |
 | --- | --- |

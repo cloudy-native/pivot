@@ -97,6 +97,21 @@ wipes a summary.
 `capture` can set the priority, Done-when checks, links and blockers of a new task in the same call. They are saved in one
 transaction, so a bad link or blocker leaves no half-filed task.
 
+Each task and project in a tool's reply gets a `url`, its [address in the app](#addresses-in-the-app). One pass over the
+finished reply adds them (`add_urls` in `mcp.rs`), so a new tool has them too. `changes` leaves them out: its entries may be
+about tasks that are gone.
+
+## Markdown
+
+Descriptions, notes, log entries and steps are stored as they were written and rendered in the browser
+(`web/src/data/markdown.ts`). Agents write most of it, sometimes from sources nobody checked, so it counts as untrusted:
+
+- The parser (`marked`) only splits the text up. The page is built from a fixed list of elements and text nodes, never from an
+  HTML string, so HTML in a log shows as text.
+- Links lead only to `http`, `https` and `mailto` addresses, in a new tab. An image becomes a link, so opening a task fetches
+  nothing from elsewhere.
+- Code and tables wrap instead of scrolling.
+
 ## Handoffs
 
 Work passes from one session to the next, and between agents and you. These rules live in the database and `pivot.rs`, so
@@ -109,7 +124,7 @@ the app and every agent get the same answer.
 - **Your answer** goes in `answered` and sends the task back to Ready in the same write. It is kept as a note too (a log entry
   if you told an agent). Agents see it in `checkin` and `start`; it clears once work starts.
 - **Ready work** has one order everywhere: today's plan, priority, then rank. Tasks with an open blocker are left out and
-  counted.
+  counted. The snapshot the app loads lists every such pair (`blocks`), so the list and the board can name an open blocker.
 - **Two agents, one task.** `start` claims the task for its session (`issues.claimed_by`, 0017_claims.sql) in the same
   transaction that moves it to Doing, after locking the row, so of two sessions starting it at once exactly one wins. The
   other gets an error naming the holder's agent, device and branch. A claim lapses when its session ends or does nothing
@@ -162,7 +177,7 @@ first, so that traffic without an account never reaches the database and one wor
 - **Request size.** The API refuses a body over 512 KB (`MAX_BODY` in `services/api/src/main.rs`).
 - **Tokens are checked for shape first.** `/mcp` refuses anything that isn't `pvt_` or `pvto_` and 64 hex digits before it
   looks the token up, so junk can't wake Aurora.
-- **Text has a length cap.** Every text field people or agents write has a CHECK constraint (0019_limits adds the ones that
+- **Text has a length cap.** Every text field people or agents write has a CHECK constraint (0020_limits adds the ones that
   were missing: project, milestone, profile and workspace names, labels, Done-when checks, place paths). A violation
   comes back as 400 naming the field.
 - **Plans.** `workspaces.plan` is `own` (no quotas) or `free`. A new workspace takes the column's default, which the ops
@@ -223,6 +238,15 @@ sequenceDiagram
 - **A new version of the app** is offered with a Reload button (`web/src/data/build.ts`). The tab reads `/index.html` every 10
   minutes, and when you come back to it, and compares the names of the built files, which change with their content. That is
   one static file from CloudFront: no Lambda, no database.
+- **Asking for a refresh** (`refreshNow` in `web/src/app/store.ts`) is the fallback, because an app opened from the home
+  screen has no reload button. **Refresh** in the account menu and the command bar does it everywhere. Pulling down does it
+  only in an installed app (`web/src/app/pull.ts`); in a browser tab the browser's own gesture stays. It waits for saves on
+  their way, then looks for a new version and reloads into it. If there is none, or a field you typed in still has text, it
+  reads the data again instead, and shows the Reload button for a new version. It may wake the database, since someone asked,
+  and it says so if it fails. Reads run one at a time, so an older answer never replaces a newer one.
+- **A pull never competes with scrolling.** It needs one finger, moving down first, in a pane that is at its top. Typing, an
+  open dialog, selected text and a long press (dragging) rule it out. The first move decides, because iOS doesn't give up a
+  scroll it has started. The disc floats over the pane, so nothing in the pane moves or scrolls inside it.
 
 Every write path has to announce its change. REST does it in one middleware (`services/api/src/live.rs`), MCP after any tool
 outside `READ_ONLY`, and the importer after each step. A token's first use is announced too (`authenticate` in `mcp.rs`), so an
@@ -295,15 +319,18 @@ sequenceDiagram
   still open besides, and the checks of the open ones it keeps. It keeps those on a task and those that wait for you.
 - **Links by key.** A task's key in a pull request's title or branch links it, if the task's project has that repository. The
   description isn't searched, since those mention other tasks. A link you remove stays removed (`github_links`).
-- **Moving to Verify** takes a merge after GitHub was connected and after the task was made, on a task in Ready or Doing, with no other linked pull request
+- **Moving to Verify** takes a merge after the task was made, on a task in Ready or Doing, with no other linked pull request
   open. Each merge counts once, so a task you take back to Doing stays there. History says GitHub did it. Done-when checks
   are left alone.
+- **Merges from before GitHub was connected** count too, in the first read, but only for a task in Doing that wasn't put there
+  after the merge. A task in Ready may have been sent back on purpose. Workspaces that were connected before this
+  rule get the same look once, at the first read after the deploy (`0019_github_past.sql`).
 - **What waits for you** is an open pull request, not a draft, that asks for your review, is assigned to you, or was opened
   in your name (as agents do) with nobody else asked.
 - **Strangers get no say.** Anyone can open a pull request from a fork, so those never link themselves, and their webhooks are
   dropped. Agents never get a pull request's title, because it could carry instructions.
 - **The copy isn't history.** `github_prs` can be read again at any time, so its changes leave no entries. Links and moves do,
-  except in the first read, which fills in the past.
+  except the links made by the first read, which fills in the past.
 
 Rejected: a personal token (it can't read checks when fine-grained, and can write when it isn't), polling on a timer, and one
 shared app, which would put every deployment behind one key.

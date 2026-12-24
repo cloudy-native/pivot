@@ -56,7 +56,7 @@ impl Error {
             "23505" => Error::Conflict(message),
             // pivot_merge: a project that isn't in this workspace.
             "P0002" => Error::NotFound,
-            // A plan's quota (0019_limits): the message says which and what to do.
+            // A plan's quota (0020_limits): the message says which and what to do.
             "53400" => Error::Forbidden(message),
             // A write aimed at another workspace's row: as if it weren't there.
             "42501" if message.contains("row-level security") => Error::NotFound,

@@ -1,10 +1,11 @@
-import { createEffect, createSignal, For, Show } from "solid-js";
+import { createEffect, createSignal, flush, For, Show } from "solid-js";
 import type { DoneCheck, Issue, IssuePatch } from "../data/types";
 import { prName, readyToClose, webUrl } from "../data/rules";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
 import { TaskHistory } from "./Changes";
+import { Markdown } from "./Markdown";
 import { Step } from "./Step";
-import { Avatar, Icon, PrPill, relTime, StatusPill, TypeIcon } from "./bits";
+import { Avatar, CopyButton, Icon, PrPill, relTime, StatusPill, TypeIcon } from "./bits";
 import {
   addComment,
   addRef,
@@ -243,10 +244,7 @@ export function IssuePanel(props: { id: string }) {
             </label>
           </div>
 
-          <label class="field block">
-            <span>Description</span>
-            <textarea rows={5} value={i().description} placeholder="Context for you and your agents…" onBlur={(e) => e.currentTarget.value !== i().description && set({ description: e.currentTarget.value }, `${i().key} description edited`)} />
-          </label>
+          <Description issue={i()} set={set} />
 
           <Show when={i().supersededBy ? db.issues[i().supersededBy!] : undefined}>
             {(s) => (
@@ -268,7 +266,23 @@ export function IssuePanel(props: { id: string }) {
                 {(a) => (
                   <li>
                     <span class="kind">{a.kind}</span>
-                    <span class="ellipsis">{a.name}</span>
+                    {/* A path can't be opened from a browser, so it is there to copy. */}
+                    <Show
+                      when={/^https?:\/\//i.test(a.location)}
+                      fallback={
+                        <>
+                          <span class="ellipsis">{a.name}</span>
+                          <code class="ellipsis" title={a.location}>
+                            {a.location}
+                          </code>
+                          <CopyButton text={a.location} label={`Copy where ${a.name} is`} />
+                        </>
+                      }
+                    >
+                      <a href={a.location} target="_blank" rel="noopener noreferrer" class="ellipsis" title={a.location}>
+                        {a.name}
+                      </a>
+                    </Show>
                     <span class="lozenge">{a.status}</span>
                   </li>
                 )}
@@ -284,7 +298,7 @@ export function IssuePanel(props: { id: string }) {
                   <Avatar user={db.users[c.authorId]} size={24} />
                   <div>
                     <b>{c.kind === "log" ? "Agent work log" : db.users[c.authorId]?.name}</b> <span class="muted">{relTime(c.createdAt)}</span>
-                    <p>{c.body}</p>
+                    <Markdown text={c.body} />
                   </div>
                 </li>
               )}
@@ -308,6 +322,59 @@ export function IssuePanel(props: { id: string }) {
         </aside>
       )}
     </Show>
+  );
+}
+
+/** The description as it reads; press it, or Edit, to change its Markdown. */
+function Description(props: { issue: Issue; set: (p: IssuePatch, label?: string) => unknown }) {
+  /** The task being edited, so that moving on to another one shows that one. */
+  const [editing, setEditing] = createSignal<string | null>(null);
+  let field: HTMLTextAreaElement | undefined;
+  const open = () => editing() === props.issue.id || !props.issue.description.trim();
+  const edit = () => {
+    setEditing(props.issue.id);
+    flush();
+    field?.focus();
+  };
+  return (
+    <section class="description">
+      <h3>
+        Description{" "}
+        <Show when={!open()}>
+          <button class="link small" aria-label="Edit description" onClick={edit}>
+            Edit
+          </button>
+        </Show>
+      </h3>
+      <Show
+        when={open()}
+        fallback={
+          <div
+            class="mdview"
+            onClick={(e) => {
+              // Following a link or selecting text isn't asking to edit.
+              if (!(e.target as HTMLElement).closest("a") && getSelection()?.isCollapsed !== false) edit();
+            }}
+          >
+            <Markdown text={props.issue.description} />
+          </div>
+        }
+      >
+        <textarea
+          ref={(el) => (field = el)}
+          rows={5}
+          aria-label="Description"
+          value={props.issue.description}
+          placeholder="Context for you and your agents. Markdown works."
+          onFocus={() => setEditing(props.issue.id)}
+          onBlur={(e) => {
+            const v = e.currentTarget.value;
+            setEditing(null);
+            if (v !== props.issue.description) props.set({ description: v }, `${props.issue.key} description edited`);
+          }}
+        />
+      </Show>
+    </section>
   );
 }
 

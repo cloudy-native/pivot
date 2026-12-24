@@ -3,6 +3,7 @@ import { by, byDay, diffs, said } from "../data/changes";
 import { retrying } from "../data/retry";
 import type { Change, ChangePage, ChangeQuery, Project } from "../data/types";
 import { Avatar, Icon, ProjBadge, relDay } from "./bits";
+import { Markdown } from "./Markdown";
 import { animateHistory, NOTHING } from "./motion";
 import { db, me, openIssue, openProject, repo, savedAt, today } from "./store";
 
@@ -212,7 +213,9 @@ function Entry(props: { change: Change; zone: string; project?: string; issue?: 
           {words().tail} {title()}
         </p>
         <Show when={quoted() && c().title}>
-          <p class="said">{c().title}</p>
+          <Show when={c().kind !== "link"} fallback={<p class="said">{c().title}</p>}>
+            <Markdown text={c().title} class="said" />
+          </Show>
         </Show>
         <For each={diffs(c())}>
           {(d) => (
