@@ -139,9 +139,13 @@ export interface Milestone {
   id: string;
   projectId: string;
   name: string;
+  /** What done looks like. */
+  description: string;
   /** YYYY-MM-DD */
   due: string | null;
   state: "open" | "done" | "dropped";
+  /** When it was reached or dropped. Null while open, and for those closed before Pivot kept it. */
+  closedAt: string | null;
 }
 
 export interface Place {

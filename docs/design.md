@@ -358,6 +358,8 @@ Every change leaves an entry in the `changes` table: what it was, when, who did 
   task leaves its history, text included, until the workspace itself goes.
 - **One entry for one act.** Deleting a project is one entry, not one per task in it. A Jira import is one entry
   (`Db::begin_bulk` turns the triggers off, and `changes::imported` adds the line). Demo projects leave none when they are added.
+- **When a milestone was reached** is on the milestone itself (`closed_at`, set by a trigger when it leaves Open), so a view
+  doesn't have to search the history for it.
 - **Not recorded**: reordering, Today, your own preferences, the Jira and GitHub connections, how pull requests stand, and reading.
 
 `changes` over MCP returns the net effect on each task rather than every step, so "what changed since Monday" fits in an

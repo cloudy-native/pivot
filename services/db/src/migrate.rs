@@ -52,6 +52,10 @@ pub const MIGRATIONS: &[(&str, &str)] = &[
         include_str!("../migrations/0019_github_past.sql"),
     ),
     ("0020_limits", include_str!("../migrations/0020_limits.sql")),
+    (
+        "0021_milestones",
+        include_str!("../migrations/0021_milestones.sql"),
+    ),
 ];
 
 /// Apply pending migrations; returns the versions applied.

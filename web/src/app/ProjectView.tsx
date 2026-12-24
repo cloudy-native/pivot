@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
-import type { Issue, IssuePatch, PlaceKind, Project, Status } from "../data/types";
+import type { Issue, IssuePatch, Milestone, PlaceKind, Project, Status } from "../data/types";
 import { isFiltering, matches } from "../data/filter";
-import { openBlockers } from "../data/rules";
+import { byDue, openBlockers } from "../data/rules";
 import { FilterBar, projectFilter, setProjectFilter } from "./Filters";
 import { placeIn } from "./order";
 import { ARTIFACT_KINDS, FLOW, isOpen, PLACE_KINDS, PLACE_LABEL, STAGE_LABEL, STATUS_LABEL } from "../data/types";
@@ -533,6 +533,58 @@ function Board(props: { project: Project }) {
   );
 }
 
+/** One milestone, edited in place. */
+function MilestoneRow(props: { milestone: Milestone; open: number }) {
+  const m = () => props.milestone;
+  return (
+    <li class="msrow">
+      <input
+        class="msname"
+        aria-label="Milestone name"
+        value={m().name}
+        onChange={(e) => {
+          const v = e.currentTarget.value.trim();
+          if (v && v !== m().name) updateMilestone(m().id, { name: v });
+          else e.currentTarget.value = m().name;
+        }}
+      />
+      {/* On leaving the field: a date being typed passes through years like 0002. */}
+      <input
+        type="date"
+        aria-label={`Date of ${m().name}`}
+        value={m().due ?? ""}
+        onBlur={(e) => {
+          const v = e.currentTarget.value || null;
+          if (v !== m().due) updateMilestone(m().id, { due: v });
+        }}
+      />
+      <span class="muted small">
+        <Show when={m().state === "open" && m().due}>{(d) => <>{relDay(d(), today())} · </>}</Show>
+        <Show when={m().state !== "open" && m().closedAt}>{(at) => <>{m().state === "done" ? "reached" : "dropped"} {relDay(at(), today())} · </>}</Show>
+        {props.open} open
+      </span>
+      <span class="spacer" />
+      <select class="small" aria-label={`State of ${m().name}`} value={m().state} onChange={(e) => updateMilestone(m().id, { state: e.currentTarget.value as never })}>
+        <option value="open">Open</option>
+        <option value="done">Done</option>
+        <option value="dropped">Dropped</option>
+      </select>
+      <textarea
+        rows={1}
+        class="msdesc"
+        aria-label={`What done looks like for ${m().name}`}
+        placeholder="What does done look like?"
+        maxlength="2000"
+        value={m().description}
+        onChange={(e) => {
+          const v = e.currentTarget.value.trim();
+          if (v !== m().description) updateMilestone(m().id, { description: v });
+        }}
+      />
+    </li>
+  );
+}
+
 /** The Project tab: badge, brief, rules, idle window, milestones, places, artifacts, sessions, lifecycle. */
 function About(props: { project: Project }) {
   const p = () => props.project;
@@ -540,7 +592,7 @@ function About(props: { project: Project }) {
     () => p().id,
     (id) => void loadSessions(id),
   );
-  const milestones = () => Object.values(db.milestones).filter((m) => m.projectId === p().id).sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
+  const milestones = () => Object.values(db.milestones).filter((m) => m.projectId === p().id).sort((a, b) => Number(b.state === "open") - Number(a.state === "open") || byDue(a, b));
   const places = () => Object.values(db.places).filter((x) => x.projectId === p().id);
   const artifacts = () => Object.values(db.artifacts).filter((a) => a.projectId === p().id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const [ms, setMs] = createSignal({ name: "", due: "" });
@@ -606,21 +658,10 @@ function About(props: { project: Project }) {
 
       <section class="box">
         <h2>Milestones</h2>
+        <p class="muted small">Outcomes this project is heading for: a version, a launch. A date is optional.</p>
         <ul class="plain">
-          <For each={milestones()}>
-            {(m) => (
-              <li>
-                <b>{m.name}</b>
-                <Show when={m.due}>{(d) => <span class="muted small">due {d()} ({relDay(d(), today())})</span>}</Show>
-                <span class="muted small">{projectIssues(p().id).filter((i) => i.milestoneId === m.id && isOpen(i.status)).length} open</span>
-                <span class="spacer" />
-                <select class="small" aria-label="Milestone state" value={m.state} onChange={(e) => updateMilestone(m.id, { state: e.currentTarget.value as never })}>
-                  <option value="open">Open</option>
-                  <option value="done">Done</option>
-                  <option value="dropped">Dropped</option>
-                </select>
-              </li>
-            )}
+          <For each={milestones()} keyed={(m) => m.id}>
+            {(m) => <MilestoneRow milestone={m()} open={projectIssues(p().id).filter((i) => i.milestoneId === m().id && isOpen(i.status)).length} />}
           </For>
         </ul>
         <form
