@@ -1,12 +1,13 @@
 # Website
 
-The public website at [pivot.dinsor.org](https://pivot.dinsor.org): home page, docs, agent skills, install guide, blog, release notes. Astro, static, no sign-in. The app ([web](../web)) links here and has no pages of its own about Pivot.
+The public website at [pivot.dinsor.org](https://pivot.dinsor.org): home page, docs, agent skills, install guide, comparison, blog, release notes. Astro, static, no sign-in. The app ([web](../web)) links here and has no pages of its own about Pivot.
 
 Content is written once, elsewhere in the repo:
 
 - **Docs**: the Markdown in [docs](../docs), listed in [src/lib/docs.ts](src/lib/docs.ts). Links between the files become links between the pages.
 - **Blog**: the Markdown in [blog](../blog), listed with its date in [src/lib/blog.ts](src/lib/blog.ts).
 - **Release notes**: [CHANGELOG.md](../CHANGELOG.md), shown on `/releases/`. A new release shows after the next website deploy.
+- **Comparison**: `/compare/` is the exception, written here. Its marks, prices, sources and the date they were read are in [src/lib/compare.ts](src/lib/compare.ts). When Pivot gains or loses something in the grid, change its column; read the other products' pages again before you move the date.
 - **Skills**: every folder in [skills](../skills), listed on `/skills/` and served at `/.well-known/agent-skills/` for `npx skills add`.
 - **Theme**: light only, on every device, so each screenshot and clip in `docs/images` exists once and is taken in the light theme. The app keeps its own theme setting.
 - **Hero screenshot**: retaken from the offline demo with `doc-shots.mjs hero` in [web/scripts](../web/scripts), which also records where the callouts point. Their words are in `src/pages/index.astro`.

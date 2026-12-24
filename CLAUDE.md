@@ -14,6 +14,7 @@ behaves updates the docs that describe it, in the same pull request:
 | A skill | its example in `docs/skills.md` |
 | What people see or do in the app | `docs/guide.md`; its pictures come later, see below |
 | A noun people meet, or what it means | `docs/words.md` |
+| Something the comparison page marks for Pivot | `website/src/lib/compare.ts` |
 | Versions, release notes, the release workflow | `docs/design/releases.md` |
 | Security or tenancy | `blog/how-pivot-is-built.md`, which makes public claims about both |
 
