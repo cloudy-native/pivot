@@ -355,7 +355,6 @@ function Task(props: { task: ItemTask; zone: string; open: boolean; toggle: () =
       </button>
       <Show when={props.open}>
         <div class="rventries">
-          <Entries changes={t().changes} zone={props.zone} issue={t().id || undefined} timeOnly />
           <Show when={db.issues[t().id]}>
             {(i) => (
               <button class="link small" onClick={() => openIssue(i().id)}>
@@ -363,6 +362,7 @@ function Task(props: { task: ItemTask; zone: string; open: boolean; toggle: () =
               </button>
             )}
           </Show>
+          <Entries changes={t().changes} zone={props.zone} issue={t().id || undefined} timeOnly />
         </div>
       </Show>
     </div>
