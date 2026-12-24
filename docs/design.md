@@ -101,6 +101,17 @@ Each task and project in a tool's reply gets a `url`, its [address in the app](#
 finished reply adds them (`add_urls` in `mcp.rs`), so a new tool has them too. `changes` leaves them out: its entries may be
 about tasks that are gone.
 
+## Markdown
+
+Descriptions, notes, log entries and steps are stored as they were written and rendered in the browser
+(`web/src/data/markdown.ts`). Agents write most of it, sometimes from sources nobody checked, so it counts as untrusted:
+
+- The parser (`marked`) only splits the text up. The page is built from a fixed list of elements and text nodes, never from an
+  HTML string, so HTML in a log shows as text.
+- Links lead only to `http`, `https` and `mailto` addresses, in a new tab. An image becomes a link, so opening a task fetches
+  nothing from elsewhere.
+- Code and tables wrap instead of scrolling.
+
 ## Handoffs
 
 Work passes from one session to the next, and between agents and you. These rules live in the database and `pivot.rs`, so
