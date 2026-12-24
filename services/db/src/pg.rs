@@ -3,20 +3,62 @@
 
 use crate::{Backend, Error, Params, Result, Tx};
 use async_trait::async_trait;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tokio_postgres::{Client, NoTls, types::ToSql};
 
-/// One connection per transaction; fine for tests.
+/// One connection per transaction, or kept ones (`pooled`).
 pub struct Pg {
     url: String,
+    pool: Option<Arc<Pool>>,
+}
+
+/// Idle connections, and how long each call waits first.
+struct Pool {
+    idle: Mutex<Vec<Client>>,
+    round_trip: Duration,
+}
+
+impl Pool {
+    fn put(&self, c: Client) {
+        if !c.is_closed() {
+            self.idle.lock().unwrap().push(c);
+        }
+    }
 }
 
 impl Pg {
     pub fn new(url: impl Into<String>) -> Self {
-        Self { url: url.into() }
+        Self {
+            url: url.into(),
+            pool: None,
+        }
+    }
+
+    /// Like the Data API, for the load test: connections are kept and reused, and each call (begin, statement,
+    /// commit) takes `round_trip` longer, for the HTTPS request it stands in for.
+    pub fn pooled(url: impl Into<String>, round_trip: Duration) -> Self {
+        Self {
+            url: url.into(),
+            pool: Some(Arc::new(Pool {
+                idle: Default::default(),
+                round_trip,
+            })),
+        }
+    }
+
+    async fn wait(&self) {
+        wait(&self.pool).await;
     }
 
     async fn connect(&self) -> Result<Client> {
+        if let Some(c) = self
+            .pool
+            .as_ref()
+            .and_then(|p| p.idle.lock().unwrap().pop())
+        {
+            return Ok(c);
+        }
         let (client, conn) = tokio_postgres::connect(&self.url, NoTls)
             .await
             .map_err(map)?;
@@ -24,6 +66,12 @@ impl Pg {
             let _ = conn.await;
         });
         Ok(client)
+    }
+}
+
+async fn wait(pool: &Option<Arc<Pool>>) {
+    if let Some(p) = pool {
+        tokio::time::sleep(p.round_trip).await;
     }
 }
 
@@ -103,26 +151,45 @@ async fn first(client: &Client, sql: &str, params: Params<'_>) -> Result<(Option
 #[async_trait]
 impl Backend for Pg {
     async fn begin(&self) -> Result<Box<dyn Tx>> {
+        self.wait().await;
         let c = self.connect().await?;
         c.batch_execute("BEGIN").await.map_err(map)?;
-        Ok(Box::new(PgTx(Arc::new(c))))
+        Ok(Box::new(PgTx(c, self.pool.clone())))
     }
 
     async fn query(&self, sql: &str, params: Params<'_>) -> Result<Option<String>> {
+        self.wait().await;
         let c = self.connect().await?;
-        Ok(first(&c, sql, params).await?.0)
+        let r = first(&c, sql, params).await;
+        if let Some(pool) = &self.pool {
+            pool.put(c);
+        }
+        Ok(r?.0)
     }
 }
 
-struct PgTx(Arc<Client>);
+struct PgTx(Client, Option<Arc<Pool>>);
+
+impl PgTx {
+    async fn end(self, how: &str) -> Result<()> {
+        wait(&self.1).await;
+        self.0.batch_execute(how).await.map_err(map)?;
+        if let Some(pool) = &self.1 {
+            pool.put(self.0);
+        }
+        Ok(())
+    }
+}
 
 #[async_trait]
 impl Tx for PgTx {
     async fn query(&mut self, sql: &str, params: Params<'_>) -> Result<Option<String>> {
+        wait(&self.1).await;
         Ok(first(&self.0, sql, params).await?.0)
     }
 
     async fn exec(&mut self, sql: &str, params: Params<'_>) -> Result<u64> {
+        wait(&self.1).await;
         let (sql, vals) = translate(sql, params);
         let args: Vec<&(dyn ToSql + Sync)> =
             vals.iter().map(|v| *v as &(dyn ToSql + Sync)).collect();
@@ -135,10 +202,10 @@ impl Tx for PgTx {
     }
 
     async fn commit(self: Box<Self>) -> Result<()> {
-        self.0.batch_execute("COMMIT").await.map_err(map)
+        self.end("COMMIT").await
     }
 
     async fn rollback(self: Box<Self>) -> Result<()> {
-        self.0.batch_execute("ROLLBACK").await.map_err(map)
+        self.end("ROLLBACK").await
     }
 }

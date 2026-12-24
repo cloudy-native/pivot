@@ -16,6 +16,7 @@ mod handoffs;
 mod history;
 mod limits;
 mod live;
+mod load;
 mod oauth;
 mod push;
 mod tenancy;

@@ -61,6 +61,8 @@ An EventBridge bus, a queue and a worker Lambda are deployed for domain events, 
 A size changes nothing else about the cluster, so CloudFormation updates it in place, and a test holds that. All of them
 start from 0 ACU, because any other minimum turns pausing off.
 
+The limit a size runs into first is CPU, not connections: see [How many people a database size carries](load-test.md).
+
 ## Addresses in the app
 
 The app is one page, so CloudFront answers any path without a file extension with `index.html`, and the app reads the
