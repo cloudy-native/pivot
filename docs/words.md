@@ -5,10 +5,7 @@ Every noun you meet in the app, in these docs and in what your agent tells you. 
 
 ## At a glance
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/words-project-dark.webp">
-  <img src="images/words-project-light.webp" alt="The task list of a project, with seven things numbered">
-</picture>
+<img src="images/words-project.webp" alt="The task list of a project, with seven things numbered">
 
 1. [Project](#project): Tidepool synth, with its badge TS
 2. [Stage](#stage): Shipped
@@ -76,10 +73,7 @@ What a project is heading for, such as "2.0.0" or "Launch week", with a sentence
 there is a real one. Tasks from any track can count toward it. The open one due first shows above the project's tasks, and
 **Coming up** on Home shows the next one of each project:
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/words-coming-dark.webp">
-  <img src="images/words-coming-light.webp" width="480" alt="Coming up: Order the print in 6 days, 2.0.0 in 20 days, and Keep it or drop it with no date, each with its progress">
-</picture>
+<img src="images/words-coming.webp" width="480" alt="Coming up: Order the print in 6 days, 2.0.0 in 20 days, and Keep it or drop it with no date, each with its progress">
 
 A milestone ends, by being done or dropped. [Head for a milestone](guide.md#head-for-a-milestone) says when one is worth having.
 
@@ -111,10 +105,7 @@ A task that can't start before another one is finished. Pivot marks it, and leav
 
 ## What passes between you and your agents
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/words-task-dark.webp">
-  <img src="images/words-task-light.webp" width="520" alt="A task panel with five things numbered">
-</picture>
+<img src="images/words-task.webp" width="520" alt="A task panel with five things numbered">
 
 1. [Needs you](#needs-you): The task's status
 2. [Where](#needs-you): Windows laptop
@@ -142,10 +133,7 @@ The proof for one check: a link, a test run, a screenshot, a sentence. A task wh
 An agent writes in the **work log**: what it did, what it found, what comes next. You write **notes**. Both are under
 Activity in the task.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/words-log-dark.webp">
-  <img src="images/words-log-light.webp" width="520" alt="Activity in a task: an entry in the agent work log with Did, Found and Next, and a note">
-</picture>
+<img src="images/words-log.webp" width="520" alt="Activity in a task: an entry in the agent work log with Did, Found and Next, and a note">
 
 ### Link
 
@@ -160,20 +148,14 @@ A pull request, commit, branch, document or page that belongs to a task.
 Where a project's work lives: a git remote, a folder on each of your devices, a synced folder, cloud storage, a live site. An
 agent finds its project by place: the repository it is in, or the folder.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/words-places-dark.webp">
-  <img src="images/words-places-light.webp" width="620" alt="The places of a project: a git remote, a local folder on two devices, cloud storage, a synced folder and a site">
-</picture>
+<img src="images/words-places.webp" width="620" alt="The places of a project: a git remote, a local folder on two devices, cloud storage, a synced folder and a site">
 
 ### Artifact
 
 Something the work produced that you will want to find again: a build, a document, a video, a site, a dataset. It says where it is,
 which task made it, and when it expires if it does.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/words-artifacts-dark.webp">
-  <img src="images/words-artifacts-light.webp" width="620" alt="The artifacts of a project: a build, a video and a doc">
-</picture>
+<img src="images/words-artifacts.webp" width="620" alt="The artifacts of a project: a build, a video and a doc">
 
 ## Who works, and when
 
@@ -192,10 +174,7 @@ in Pivot. See [Agent skills](../skills).
 One stretch of work by one agent. It starts when the agent **checks in**, which gives it the project's brief and rules and what you answered. It
 ends when the agent **wraps up**, with a summary and what it cost. A session that never wrapped up shows as hollow in History.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/words-sessions-dark.webp">
-  <img src="images/words-sessions-light.webp" width="620" alt="Agent sessions of a project: one running, one finished with a summary and cost">
-</picture>
+<img src="images/words-sessions.webp" width="620" alt="Agent sessions of a project: one running, one finished with a summary and cost">
 
 ### Claim
 
@@ -213,10 +192,7 @@ What an agent shows to get into your Pivot, made in Settings. Agents that can op
 A short plan: at most a few **Must** and a few **Stretch** tasks. What isn't finished **carries over** to the next day, and `↻2` means it
 has slipped twice.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/words-today-dark.webp">
-  <img src="images/words-today-light.webp" width="560" alt="Today with two Must tasks, one of them carried over twice, and one Stretch task">
-</picture>
+<img src="images/words-today.webp" width="560" alt="Today with two Must tasks, one of them carried over twice, and one Stretch task">
 
 ### Standup
 

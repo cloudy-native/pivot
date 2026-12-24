@@ -2,7 +2,7 @@
 
 A tracker for one person's AI-agent projects, with MCP front and center. New here? Read the docs at [pivot.dinsor.org](https://pivot.dinsor.org/docs/), or here: [using Pivot](docs/guide.md), [installing it](docs/install.md), [connecting an agent](docs/agents.md). Changing it? Start with [how it works inside](docs/design.md).
 
-![Home: standup, Today, Needs you and projects](docs/images/home-light.webp)
+![Home: standup, Today, Needs you and projects](docs/images/home.webp)
 
 Runs in your own AWS account: see [Deploy to AWS](#deploy-to-aws). Serverless; idle cost is ~$0: everything bills per request.
 

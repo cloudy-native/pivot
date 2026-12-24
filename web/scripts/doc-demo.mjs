@@ -151,9 +151,9 @@ const STUBS = {
   ],
 };
 
-/** A new visitor's demo. */
-export async function openDemo(browser, { colorScheme = "light", viewport = { width: 1440, height: 900 }, phone = false } = {}) {
-  const ctx = await browser.newContext({ viewport, colorScheme, deviceScaleFactor: 2, timezoneId: "UTC", isMobile: phone, hasTouch: phone });
+/** A new visitor's demo, in the light theme: the website and the README have no dark one. */
+export async function openDemo(browser, { viewport = { width: 1440, height: 900 }, phone = false } = {}) {
+  const ctx = await browser.newContext({ viewport, colorScheme: "light", deviceScaleFactor: 2, timezoneId: "UTC", isMobile: phone, hasTouch: phone });
   await ctx.clock.install({ time: NOW });
   const p = await ctx.newPage();
   for (const [file, swaps] of Object.entries(STUBS))
