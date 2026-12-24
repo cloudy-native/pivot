@@ -36,7 +36,9 @@ export class Api extends Construct {
       memorySize: cfg.apiMemoryMb,
       timeout: cfg.apiTimeout,
       logRetention: cfg.logRetention,
+      reservedConcurrentExecutions: cfg.apiConcurrency,
       environment: {
+        PIVOT_PLAN: cfg.plan,
         EVENT_BUS_NAME: props.bus.eventBusName,
         ...props.db.env(),
       },

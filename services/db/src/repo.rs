@@ -51,7 +51,8 @@ impl Identity {
         if words.is_empty() {
             "Me".into()
         } else {
-            words.join(" ")
+            // members.name holds 200 at most; an address can be longer.
+            words.join(" ").chars().take(100).collect()
         }
     }
 

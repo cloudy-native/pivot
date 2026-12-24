@@ -83,6 +83,7 @@ async fn attack() -> Option<Attack> {
         }),
         trackers: None,
         ctx_cache: Default::default(),
+        free: false,
     });
     // B shares A's Lambda instance, and so its workspace cache.
     let mut b = signed_in().await?;

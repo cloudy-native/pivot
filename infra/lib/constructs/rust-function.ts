@@ -12,6 +12,7 @@ export interface RustFunctionProps {
   environment?: Record<string, string>;
   description: string;
   functionName?: string;
+  reservedConcurrentExecutions?: number;
 }
 
 /** Rust on arm64 / provided.al2023: ~tens of ms cold start, zero idle cost. */
@@ -30,6 +31,7 @@ export class RustFunction extends Function {
       timeout: props.timeout,
       description: props.description,
       functionName: props.functionName,
+      reservedConcurrentExecutions: props.reservedConcurrentExecutions,
       loggingFormat: LoggingFormat.JSON,
       logGroup,
       environment: { RUST_LOG: "info", ...props.environment },

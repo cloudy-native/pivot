@@ -32,11 +32,21 @@ const DB_SIZES = {
 
 export type DbSize = keyof typeof DB_SIZES;
 
+/**
+ * Who the stack is for. `own`: your own stack, no quotas. `free`: a hosted trial that strangers sign up to, with
+ * quotas per workspace (services/db/migrations/0020_limits.sql), a per-token limit on agent calls, no Jira import or
+ * GitHub, a cap on how many Lambdas run at once, and exports kept 35 days.
+ */
+export type Plan = "own" | "free";
+
 /** One configuration for every deployment: a copy to try things on is the same app under another stack name. */
 export interface AppConfig {
   /** The stack's name in lower case: prefixes the names AWS wants unique per region or account. */
   name: string;
   logRetention: RetentionDays;
+  plan: Plan;
+  /** At most this many API Lambdas at once (each makes Data API calls); unset: the account's pool. */
+  apiConcurrency?: number;
   /** HTTP API default-route throttle: caps runaway cost and abuse. */
   apiThrottle: { rateLimit: number; burstLimit: number };
   apiMemoryMb: number;
@@ -78,15 +88,26 @@ export function dbSize(env: Env = process.env): DbSize {
   return size as DbSize;
 }
 
-export function appConfig(stack: string, size: DbSize = "large", names = dbNames()): AppConfig {
+/** The stack's plan: PIVOT_PLAN, or "own". */
+export function plan(env: Env = process.env): Plan {
+  const p = env.PIVOT_PLAN?.trim().toLowerCase() || "own";
+  if (p !== "own" && p !== "free") throw new Error(`PIVOT_PLAN must be own or free, not "${p}"`);
+  return p;
+}
+
+export function appConfig(stack: string, size: DbSize = "large", names = dbNames(), p: Plan = "own"): AppConfig {
+  const free = p === "free";
   return {
     name: stack.toLowerCase(),
+    plan: p,
+    apiConcurrency: free ? 20 : undefined,
     logRetention: RetentionDays.THREE_MONTHS,
     apiThrottle: { rateLimit: 100, burstLimit: 200 },
     apiMemoryMb: 512,
     // Long enough to wait out a database resume for agents (mcp.rs); API Gateway gives up at 30.
     apiTimeout: Duration.seconds(29),
     db: { ...DB_SIZES[size], ...names, backupDays: 35 },
-    exports: { keepDays: 365, noncurrentDays: 30 },
+    // A hosted stack keeps other people's data no longer than Aurora's own backups do.
+    exports: { keepDays: free ? 35 : 365, noncurrentDays: free ? 7 : 30 },
   };
 }

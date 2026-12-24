@@ -339,6 +339,9 @@ async fn connect(
     Caller(ctx): Caller,
     Json(c): Json<Connect>,
 ) -> ApiResult<Json<Value>> {
+    if app.free {
+        return Err(Error::Forbidden("GitHub needs your own Pivot stack".into()).into());
+    }
     let gh = service(&app)?;
     let (org, login) = (c.org.trim(), c.login.trim());
     let url = if org.is_empty() {

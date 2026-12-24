@@ -27,6 +27,7 @@ fn with_github(url: &str, gh: Arc<Fake>, live: &Live) -> Router {
         }),
         trackers: None,
         ctx_cache: Default::default(),
+        free: false,
     })
 }
 

@@ -227,7 +227,8 @@ is for mistakes: it can't be undone.
 </picture>
 
 `⌘K` (`Ctrl K`) finds tasks (by key, title or label) and projects, and runs actions. `c` makes a task, `⇧P` a project, `s` sets status, `p` priority,
-and `?` lists every shortcut.
+and `?` lists every shortcut. `j` and `k`, or `Tab`, move through tasks and `⏎` opens the selected one. `Escape` in a
+task's title, evidence, place or labels puts back what was there. In a dialog, `Tab` stays inside, and closing it returns you to where you were.
 
 **Settings → Appearance** switches between Light, Dark and System (follows your computer). It's saved per device.
 The bottom of Settings shows the version you're running, with a link to the [release notes](../CHANGELOG.md).
@@ -238,6 +239,9 @@ The bottom of Settings shows the version you're running, with a link to the [rel
 
 **Settings → Connect an agent (MCP)** has the address to add to claude.ai, which then asks you to sign in and allow it.
 For Claude Code and others it makes a token and shows the command to paste. It's shown once. Steps for each client, the tools and the ready-made skills are in [Connect your agents](agents.md).
+
+On a hosted Free Pivot, a workspace holds 3 active projects, 300 tasks and 3 agent connections, and leaves out GitHub and
+the Jira import. When something is full, Pivot says what and how to make room. Your own Pivot stack has no such limits.
 
 ## Import from Jira
 

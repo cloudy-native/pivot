@@ -13,6 +13,8 @@ use tokio::sync::OnceCell;
 
 const DEVICE_S: u64 = 180 * 24 * 3600;
 const MAX_DEVICES: usize = 20;
+/// On a hosted Free stack.
+const MAX_FREE_DEVICES: usize = 3;
 /// The agent's call waits for this, so not for long.
 const PATIENCE: Duration = Duration::from_secs(4);
 
@@ -65,13 +67,13 @@ impl Push {
             .await
     }
 
-    async fn add(&self, ws: Uuid, d: &Device) -> Result<(), Error> {
+    async fn add(&self, ws: Uuid, d: &Device, most: usize) -> Result<(), Error> {
         let pk = format!("w#{ws}");
         let sk = slot(&d.endpoint);
         let known = self.store.keys(&pk, "p#").await.map_err(store)?;
-        if known.len() >= MAX_DEVICES && !known.contains(&sk) {
+        if known.len() >= most && !known.contains(&sk) {
             return Err(Error::BadRequest(format!(
-                "at most {MAX_DEVICES} devices can get notifications; turn one off first"
+                "at most {most} devices can get notifications; turn one off first"
             )));
         }
         let value = serde_json::to_string(d).map_err(|e| other(&e.to_string()))?;
@@ -236,7 +238,12 @@ async fn add(
     Json(d): Json<Device>,
 ) -> ApiResult<StatusCode> {
     d.check().map_err(|e| Error::BadRequest(e.to_string()))?;
-    service(&app)?.add(ws.0, &d).await?;
+    let most = if app.free {
+        MAX_FREE_DEVICES
+    } else {
+        MAX_DEVICES
+    };
+    service(&app)?.add(ws.0, &d, most).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

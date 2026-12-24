@@ -14,6 +14,7 @@ use tower::ServiceExt;
 mod github;
 mod handoffs;
 mod history;
+mod limits;
 mod live;
 mod oauth;
 mod push;
@@ -32,6 +33,7 @@ fn app(url: &str) -> Router {
         github: None,
         trackers: None,
         ctx_cache: Default::default(),
+        free: false,
     })
 }
 
@@ -1044,6 +1046,7 @@ async fn jira_connect_and_start_a_dry_run() {
         github: None,
         trackers: None,
         ctx_cache: Default::default(),
+        free: false,
     });
 
     let (s, b) = c.call("GET", "/api/import/jira", None).await;

@@ -43,6 +43,7 @@ fn with_push(sent: Arc<Sent>) -> Router {
         github: None,
         trackers: None,
         ctx_cache: Default::default(),
+        free: false,
     })
 }
 

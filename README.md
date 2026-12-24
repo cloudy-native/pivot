@@ -57,6 +57,7 @@ cp .env.example .env
 | `PIVOT_REGION` | Region for the app, default `us-east-1`. Pick the one nearest you that has Aurora Serverless v2 and Cognito. A region that is off by default has to be enabled in the account first. |
 | `PIVOT_DOMAIN` | Optional: [the app's own address](#use-your-own-domain). Without it, the app answers on its CloudFront address |
 | `PIVOT_DB_SIZE` | Optional: [the size of the database](#choose-the-database-size), `nano`, `small` or `large` (the default) |
+| `PIVOT_PLAN` | Optional: `own` (the default) for your own stack, or `free` for a hosted trial that strangers sign up to: quotas per workspace, a limit on agent calls, no Jira import or GitHub ([limits](docs/design.md#limits)) |
 | `PIVOT_STACK` | Optional: the stack's name, default `Pivot`. Another name, such as `Pivot-test`, is [a separate copy](#try-a-change-on-a-copy) |
 
 ### 3. Deploy
@@ -158,7 +159,7 @@ Pivot is multitenant. Anyone who signs up with an email they can verify gets a w
 
 `services/db/tests/tenancy.rs` checks the live schema and every table, so a new table without a policy fails the build. `services/api/src/tests/tenancy.rs` has one workspace attack another through every REST route that takes an id and every MCP tool.
 
-Shared, not separate: the API's rate limit, the two import slots, the database's capacity, and the AWS bill. Cognito's own mail sender allows about 50 emails a day for the whole deployment. Backups hold every workspace, and whoever runs the AWS account can read them all. What forbids selling hosted Pivot is the [license](#license).
+Shared, not separate: the API's rate limit, the two import slots, the database's capacity, and the AWS bill. Every text field has a length cap and requests stop at 512 KB. A stack with `PIVOT_PLAN=free` adds quotas per workspace and a limit on each agent token's calls ([limits](docs/design.md#limits)). Cognito's own mail sender allows about 50 emails a day for the whole deployment. Backups hold every workspace, and whoever runs the AWS account can read them all. What forbids selling hosted Pivot is the [license](#license).
 
 ## Layout
 

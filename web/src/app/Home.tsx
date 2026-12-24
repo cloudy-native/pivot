@@ -7,7 +7,7 @@ import { DemoNote, DemoOffer } from "./DemoProjects";
 import { GetStarted } from "./GetStarted";
 import { Recent } from "./Recent";
 import { Step } from "./Step";
-import { closeTask, db, go, home, issues, openIssue, openProject, planToggle, projects, setOverlay, setToday, today } from "./store";
+import { closeTask, cursor, db, go, home, issues, openIssue, openProject, planToggle, projects, setOverlay, setToday, today } from "./store";
 
 /**
  * Home: what needs you, today's plan, and the pulse of every live project.
@@ -122,7 +122,7 @@ export function Home() {
         <div class="pgrid">
           <For each={home().alive}>
             {(a) => (
-              <button class={{ pcard: true, stale: a.stale }} data-nav={`p:${a.project.id}`} onClick={() => openProject(a.project.id)}>
+              <button class={{ pcard: true, stale: a.stale, cur: cursor() === `p:${a.project.id}` }} data-nav={`p:${a.project.id}`} onClick={() => openProject(a.project.id)}>
                 <div class="row1">
                   <ProjBadge project={a.project} size="sm" title="" />
                   <b class="ellipsis">{a.project.name}</b>
@@ -189,7 +189,7 @@ function PlanList(props: { title: string; items: PlanItem[] }) {
       <ul class="tlist">
         <For each={props.items}>
           {(it) => (
-            <li class={{ done: it.status === "done" || it.status === "dropped" }} data-nav={it.issueId}>
+            <li class={{ done: it.status === "done" || it.status === "dropped", cur: cursor() === it.issueId }} data-nav={it.issueId}>
               <button class="trow" onClick={() => openIssue(it.issueId)}>
                 <span class="key">{it.key}</span>
                 <span class="ellipsis">{it.summary}</span>
@@ -220,7 +220,7 @@ export function TaskList(props: { items: Issue[]; showProject?: boolean; steps?:
     <ul class="tlist">
       <For each={props.items}>
         {(i) => (
-          <li data-nav={i.id}>
+          <li class={{ cur: cursor() === i.id }} data-nav={i.id}>
             <button class="trow" onClick={() => openIssue(i.id)}>
               <TypeIcon type={i.type} />
               <span class="key">{i.key}</span>
@@ -271,7 +271,7 @@ export function ProjectShelf(props: { kind: "ideas" | "shelf" }) {
           <ul class="shelf">
             <For each={list()}>
               {(p) => (
-                <li data-nav={`p:${p.id}`}>
+                <li class={{ cur: cursor() === `p:${p.id}` }} data-nav={`p:${p.id}`}>
                   <div class="row1">
                     <button class="link" onClick={() => openProject(p.id, "about")}>
                       <b>{p.name}</b>
