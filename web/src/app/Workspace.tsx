@@ -6,6 +6,7 @@ import { HELP_LINKS } from "../links";
 import { Logo } from "../Logo";
 import { Avatar, Icon, type IconName, isMac, Kbd, Modal, MOD, ProjBadge } from "./bits";
 import { isRedoKey, isUndoKey } from "./history";
+import { focusRow } from "./focus";
 import { CommandBar } from "./CommandBar";
 import { Costs, HistoryTabs } from "./Costs";
 import { AllTasks } from "./Filters";
@@ -444,7 +445,7 @@ const typing = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
 /** Keyboard-navigable rows on screen, in order (tasks, and "p:<id>" for projects). */
-const navIds = () => [...document.querySelectorAll<HTMLElement>("main [data-nav]")].map((el) => el.dataset.nav!);
+const navRows = () => [...document.querySelectorAll<HTMLElement>("main [data-nav]")];
 
 function useShortcuts() {
   let gAt = 0;
@@ -472,15 +473,19 @@ function useShortcuts() {
       return;
     }
 
-    const ids = navIds();
     const cur = cursor();
     const target = openId() ?? (cur && db.issues[cur] ? cur : null);
     const step = (d: number) => {
-      if (!ids.length) return;
-      const i = cur ? ids.indexOf(cur) : -1;
-      const next = ids[Math.min(ids.length - 1, Math.max(0, i < 0 ? 0 : i + d))];
+      const rows = navRows();
+      if (!rows.length) return;
+      // A task can be on Home twice, so go on from the row with the focus.
+      const on = document.activeElement?.closest<HTMLElement>("main [data-nav]");
+      const i = on ? rows.indexOf(on) : rows.findIndex((r) => r.dataset.nav === cur);
+      const row = rows[Math.min(rows.length - 1, Math.max(0, i < 0 ? 0 : i + d))];
+      const next = row.dataset.nav!;
       setCursor(next);
-      document.querySelector(`[data-nav="${CSS.escape(next)}"]`)?.scrollIntoView({ block: "nearest" });
+      focusRow(row);
+      row.scrollIntoView({ block: "nearest" });
       if (openId() && db.issues[next]) setOpenId(next, "replace");
     };
     const pick = (field: "status" | "priority") => target && setOverlay({ kind: "pick", field, issueId: target });
@@ -519,6 +524,8 @@ function useShortcuts() {
         e.preventDefault();
         return step(-1);
       case "Enter":
+        // The browser presses a focused button or link itself.
+        if ((e.target as HTMLElement).closest("button, a, summary")) return;
       case "o":
         if (cur?.startsWith("p:")) openProject(cur.slice(2));
         else if (cur && db.issues[cur]) openIssue(cur);
@@ -546,8 +553,17 @@ function useShortcuts() {
     }
   };
   onSettled(() => {
+    // Tab and clicks move the selection too.
+    const onFocus = (e: FocusEvent) => {
+      const row = (e.target as HTMLElement).closest<HTMLElement>("main [data-nav]");
+      if (row) setCursor(row.dataset.nav!);
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.addEventListener("focusin", onFocus);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("focusin", onFocus);
+    };
   });
 }
 

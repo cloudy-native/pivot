@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { blockersByTask, openBlockers, applyIssue, applyStage, liveIssues, needsYouByPlace, prName, projectKey, projectShort, pulse, readyToClose, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
+import { blockersByTask, groupCommands, openBlockers, applyIssue, applyStage, liveIssues, needsYouByPlace, prName, projectKey, projectShort, pulse, readyToClose, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
 import { seed } from "../src/data/seed";
 import type { Issue, Project } from "../src/data/types";
 
@@ -157,4 +157,19 @@ test("a task says what it waits for until that is closed", () => {
   expect(waits({ status: "done" })).toEqual([]);
   expect(openBlockers(a, blockers, { a, b, c })).toEqual([]);
   expect(blockersByTask(undefined)).toEqual({});
+});
+
+describe("Command bar order", () => {
+  const c = (group: string, label: string, score: number) => ({ group, label, score });
+  const found = [c("This task", "Move A-1 to Done", 10), c("Actions", "Release notes", 9.9), c("This task", "Release A-1", 9.8), c("Tasks", "Release it", 8), c("Projects", "Pre-release", 9.9)];
+  test("matching tasks come before commands, and each group is there once", () => {
+    const groups = groupCommands(found, "release").map((x) => x.group);
+    expect(groups).toEqual(["Tasks", "This task", "This task", "Actions", "Projects"]);
+  });
+  test("the start of a project's name puts projects first", () => {
+    expect(groupCommands(found, "pre")[0].label).toBe("Pre-release");
+  });
+  test("with nothing typed, groups keep their order", () => {
+    expect(groupCommands([c("Actions", "a", 1), c("Navigate", "b", 1), c("Actions", "c", 1)], "").map((x) => x.label)).toEqual(["a", "c", "b"]);
+  });
 });

@@ -238,3 +238,23 @@ export function startSteps(s: {
     style: !!(s.me?.persona || s.me?.priorities || s.me?.workStyle),
   };
 }
+
+/**
+ * ⌘K results: each group once. Matching tasks come first, unless what's typed
+ * starts a project's name; then the groups go by their best match.
+ */
+export function groupCommands<T extends { group: string; label: string; score: number }>(found: T[], query: string): T[] {
+  const q = query.trim().toLowerCase();
+  const groups = new Map<string, T[]>();
+  for (const c of found) groups.set(c.group, [...(groups.get(c.group) ?? []), c]);
+  const rank = (name: string, items: T[]) => {
+    if (!q) return 0;
+    const best = Math.max(...items.map((c) => c.score));
+    if (name === "Tasks") return 1000;
+    return name === "Projects" && items.some((c) => c.label.toLowerCase().startsWith(q)) ? 2000 : best;
+  };
+  return [...groups]
+    .map(([name, items]) => ({ rank: rank(name, items), items: items.sort((a, b) => b.score - a.score) }))
+    .sort((a, b) => b.rank - a.rank)
+    .flatMap((g) => g.items);
+}

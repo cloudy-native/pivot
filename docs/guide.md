@@ -224,7 +224,8 @@ is for mistakes: it can't be undone.
 </picture>
 
 `⌘K` (`Ctrl K`) finds tasks (by key, title or label) and projects, and runs actions. `c` makes a task, `⇧P` a project, `s` sets status, `p` priority,
-and `?` lists every shortcut.
+and `?` lists every shortcut. `j` and `k`, or `Tab`, move through tasks and `⏎` opens the selected one. `Escape` in a field
+puts back what was there. In a dialog, `Tab` stays inside, and closing it returns you to where you were.
 
 **Settings → Appearance** switches between Light, Dark and System (follows your computer). It's saved per device.
 The bottom of Settings shows the version you're running, with a link to the [release notes](../CHANGELOG.md).

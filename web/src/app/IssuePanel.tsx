@@ -120,7 +120,7 @@ export function IssuePanel(props: { id: string }) {
             value={i().summary}
             onKeyDown={(e) => {
               if (e.key === "Enter") (e.preventDefault(), e.currentTarget.blur());
-              if (e.key === "Escape") ((e.currentTarget.value = i().summary), e.currentTarget.blur());
+              if (e.key === "Escape") undoTyping(e, i().summary);
             }}
             onBlur={(e) => {
               const v = e.currentTarget.value.trim();
@@ -159,6 +159,7 @@ export function IssuePanel(props: { id: string }) {
                 placeholder="Where? e.g. Windows laptop"
                 aria-label="Where the human step happens"
                 value={i().needsWhere ?? ""}
+                onKeyDown={(e) => e.key === "Escape" && undoTyping(e, i().needsWhere ?? "")}
                 onChange={(e) => set({ needsWhere: e.currentTarget.value.trim() || null }, `${i().key} place changed`)}
               />
             </Show>
@@ -238,6 +239,7 @@ export function IssuePanel(props: { id: string }) {
               <input
                 value={i().labels.join(", ")}
                 placeholder="comma, separated"
+                onKeyDown={(e) => e.key === "Escape" && undoTyping(e, i().labels.join(", "))}
                 onChange={(e) => set({ labels: e.currentTarget.value.split(",").map((s) => s.trim()).filter(Boolean) }, `${i().key} labels changed`)}
               />
             </label>
@@ -328,6 +330,12 @@ export function IssuePanel(props: { id: string }) {
 }
 
 /** Done-when checks: the task can close when each has evidence. */
+/** Escape in a field that saves on leaving it: put the stored text back, then leave. */
+const undoTyping = (e: { currentTarget: HTMLInputElement | HTMLTextAreaElement }, stored: string) => {
+  e.currentTarget.value = stored;
+  e.currentTarget.blur();
+};
+
 function DoneWhen(props: { issue: Issue; set: (p: IssuePatch, label?: string) => unknown }) {
   const [text, setText] = createSignal("");
   const checks = () => props.issue.doneWhen;
@@ -352,13 +360,15 @@ function DoneWhen(props: { issue: Issue; set: (p: IssuePatch, label?: string) =>
                 aria-label={`Evidence for: ${c.text}`}
                 placeholder="Evidence: link, test run, note"
                 value={c.evidence ?? ""}
-                onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), e.currentTarget.blur())}
-                onChange={(e) =>
-                  save(
-                    checks().map((x, k) => (k === n() ? { ...x, evidence: e.currentTarget.value.trim() || null } : { ...x })),
-                    "evidence",
-                  )
-                }
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) (e.preventDefault(), e.currentTarget.blur());
+                  if (e.key === "Escape") undoTyping(e, c.evidence ?? "");
+                }}
+                onChange={(e) => {
+                  const evidence = e.currentTarget.value.trim() || null;
+                  if (evidence === (c.evidence ?? null)) return;
+                  save(checks().map((x, k) => (k === n() ? { ...x, evidence } : { ...x })), "evidence");
+                }}
               />
               <button class="link muted" aria-label="Remove check" onClick={() => save(checks().filter((_, k) => k !== n()).map((x) => ({ ...x })), "check removed")}>
                 ×

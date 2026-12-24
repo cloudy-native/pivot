@@ -47,6 +47,10 @@
 .trow { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; background: none; color: var(--fg); font-weight: 400; text-align: left; }
 a.trow { text-decoration: none; }
 .trow:hover { background: var(--hover); }
+.tlist li.cur, .shelf li.cur { box-shadow: inset 3px 0 0 var(--accent); background: var(--sel); }
+.pcard.cur { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tlist li.cur > .trow:focus-visible, .row.cur:focus-visible { outline: none; }
+.modal[tabindex]:focus { outline: none; }
 .recent .plain li { align-items: flex-start; flex-wrap: nowrap; gap: 10px; padding: 8px 0; }
 .recent li > div { flex: 1; min-width: 0; }
 .recent li p { margin: 0; overflow-wrap: anywhere; }
