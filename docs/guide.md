@@ -83,6 +83,9 @@ columns.
   <img src="images/board-light.webp" alt="The board with one lane per track">
 </picture>
 
+A task that waits for another one says so, in the list and on the board: **Blocked by TIDE-4**. The mark goes away when that
+task is done or dropped. Set what blocks what in a task's panel, under **Links**.
+
 **Board** shows the same tasks by status. Drag a card to change its status, or between lanes to change its track. Later and
 dropped tasks don't appear here.
 
