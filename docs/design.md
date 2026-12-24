@@ -66,11 +66,10 @@ The limit a size runs into first is CPU, not connections: see [How many people a
 ## Addresses in the app
 
 The app is one page, so CloudFront answers any path without a file extension with `index.html`, and the app reads the
-path (`web/src/app/store.ts`, *Addresses*). `/t/KEY` opens a task on its project's Tasks tab; `/p/KEY`, `/p/KEY/board`,
-`/p/KEY/history` and `/p/KEY/project` open a project's tabs; `/tasks`, `/history`, `/cost`, `/ideas`, `/shelf`, `/settings`, `/import` and
-`/security` the other screens. `/github/registered` and `/github/installed`, where [GitHub](#github) sends people back, open
-Settings. Keys match in any case, and a task's old Jira key still finds it. A bare `/` opens the
-screen last shown on this device.
+path (`web/src/app/store.ts`, *Addresses*, which lists them all). `/t/KEY` opens a task on its project's Tasks tab,
+`/p/KEY` a project, and each other screen has a path of its own, such as `/history`. `/github/registered` and
+`/github/installed`, where [GitHub](#github) sends people back, open Settings. Keys match in any case, and a task's old Jira
+key still finds it. A bare `/` opens the screen last shown on this device.
 
 Moving to another screen or opening a task adds a browser history entry, which also holds the exact screen, so Back
 returns to where a task was opened from. Stepping through tasks with `j` and `k`, and changes that arrive from elsewhere

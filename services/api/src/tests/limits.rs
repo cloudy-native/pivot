@@ -5,15 +5,9 @@ use super::*;
 fn free_app(url: &str) -> Router {
     let (live, _) = ::live::fixtures::live();
     router(App {
-        db: Db(Arc::new(Pg::new(url))),
-        url: URL.into(),
-        import: None,
         live: Some(live),
-        push: None,
-        github: None,
-        trackers: None,
-        ctx_cache: Default::default(),
         free: true,
+        ..base(url)
     })
 }
 

@@ -24,8 +24,9 @@ mod trackers;
 
 const URL: &str = "https://pivot.example.com";
 
-fn app(url: &str) -> Router {
-    router(App {
+/// An app with every optional service off. A test names only what it turns on: `App { live, ..base(url) }`.
+fn base(url: &str) -> App {
+    App {
         db: Db(Arc::new(Pg::new(url))),
         url: URL.into(),
         import: None,
@@ -35,7 +36,11 @@ fn app(url: &str) -> Router {
         trackers: None,
         ctx_cache: Default::default(),
         free: false,
-    })
+    }
+}
+
+fn app(url: &str) -> Router {
+    router(base(url))
 }
 
 fn ctx_for(sub: &str, email: &str) -> RequestContext {
@@ -1036,19 +1041,12 @@ async fn jira_connect_and_start_a_dry_run() {
     let queue = Arc::new(Queued::default());
     let sealer = jira::seal::Sealer::new("api-test-secret-api-test-secret-api-test").unwrap();
     c.app = router(App {
-        db: Db(Arc::new(Pg::new(&url))),
-        url: URL.into(),
         import: Some(importer::Services {
             keys: Arc::new(importer::StaticKeys(Arc::new(sealer))),
             queue: queue.clone(),
             connect: fake.connector(),
         }),
-        live: None,
-        push: None,
-        github: None,
-        trackers: None,
-        ctx_cache: Default::default(),
-        free: false,
+        ..base(&url)
     });
 
     let (s, b) = c.call("GET", "/api/import/jira", None).await;

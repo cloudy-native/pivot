@@ -15,19 +15,13 @@ struct Env {
 fn with_github(url: &str, gh: Arc<Fake>, live: &Live) -> Router {
     let sealer = jira::seal::Sealer::new("github-test-secret-github-test-secret").unwrap();
     router(App {
-        db: Db(Arc::new(Pg::new(url))),
-        url: URL.into(),
-        import: None,
         live: Some(live.clone()),
-        push: None,
         github: Some(crate::github::GitHub {
             client: ::github::Client::new(gh),
             keys: Arc::new(importer::StaticKeys(Arc::new(sealer))),
             live: live.clone(),
         }),
-        trackers: None,
-        ctx_cache: Default::default(),
-        free: false,
+        ..base(url)
     })
 }
 

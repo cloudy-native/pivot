@@ -31,19 +31,12 @@ fn with_push(sent: Arc<Sent>) -> Router {
     let (live, _) = ::live::fixtures::live();
     let sealer = jira::seal::Sealer::new("push-test-secret-push-test-secret-push").unwrap();
     router(App {
-        db: Db(Arc::new(Pg::new(&std::env::var("PIVOT_TEST_PG").unwrap()))),
-        url: URL.into(),
-        import: None,
-        live: None,
         push: Some(Push::new(
             live.store,
             Arc::new(importer::StaticKeys(Arc::new(sealer))),
             sent,
         )),
-        github: None,
-        trackers: None,
-        ctx_cache: Default::default(),
-        free: false,
+        ..base(&std::env::var("PIVOT_TEST_PG").unwrap())
     })
 }
 

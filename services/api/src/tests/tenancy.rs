@@ -67,23 +67,17 @@ async fn attack() -> Option<Attack> {
     let sealer = jira::seal::Sealer::new("api-test-secret-api-test-secret-api-test").unwrap();
     let keys = Arc::new(importer::StaticKeys(Arc::new(sealer)));
     a.app = router(App {
-        db: Db(Arc::new(Pg::new(&url))),
-        url: URL.into(),
         import: Some(importer::Services {
             keys: keys.clone(),
             queue: Arc::new(Queued::default()),
             connect: importer::fixtures::Fixtures::new().connector(),
         }),
-        live: None,
-        push: None,
         github: Some(crate::github::GitHub {
             client: ::github::Client::new(Arc::new(::github::fixtures::Fake::default())),
             keys,
             live: ::live::fixtures::live().0,
         }),
-        trackers: None,
-        ctx_cache: Default::default(),
-        free: false,
+        ..base(&url)
     });
     // B shares A's Lambda instance, and so its workspace cache.
     let mut b = signed_in().await?;

@@ -12,15 +12,9 @@ async fn env_on(free: bool) -> Option<(Client, Fake)> {
     let mut c = signed_in_empty().await?;
     let fake = Fake::default();
     c.app = router(App {
-        db: Db(Arc::new(Pg::new(&std::env::var("PIVOT_TEST_PG").unwrap()))),
-        url: URL.into(),
-        import: None,
-        live: None,
-        push: None,
-        github: None,
         trackers: Some(Arc::new(Trackers::new(fake.clone()))),
-        ctx_cache: Default::default(),
         free,
+        ..base(&std::env::var("PIVOT_TEST_PG").unwrap())
     });
     Some((c, fake))
 }
