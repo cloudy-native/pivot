@@ -451,6 +451,8 @@ caring about get shelved with a reason, so future you knows why.
 | --- | --- |
 | `401 unknown or revoked access token` | Check for a stray space or newline in the token; create a new one if it was revoked. |
 | `this access token is read-only` | The tool needs a Read and write token. |
+| `429 rate_limited` | Only on a hosted Free Pivot: each token gets 60 calls a minute and 2,000 a day. Wait the `Retry-After` seconds, or move to your own Pivot stack. |
+| `403 Free Pivot allows …` | A hosted Free workspace is full (projects, tasks, connections and so on). Remove some, or move to your own Pivot stack. |
 | Agent can't find the project | Add the repo's git remote or local path as a place on the project, or pass `project` to `checkin`. |
 | Work isn't attached to a session | Your client isn't sending `Mcp-Session-Id`, or you used a read-only token. |
 | Client says SSE / 405 on GET | Set the transport to Streamable HTTP (`type: "http"`, `httpUrl` in Gemini, `streamableHttp` in Cline). |

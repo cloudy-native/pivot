@@ -51,6 +51,7 @@ pub const MIGRATIONS: &[(&str, &str)] = &[
         "0019_github_past",
         include_str!("../migrations/0019_github_past.sql"),
     ),
+    ("0020_limits", include_str!("../migrations/0020_limits.sql")),
 ];
 
 /// Apply pending migrations; returns the versions applied.
@@ -89,6 +90,22 @@ pub async fn run(db: &Db) -> Result<Vec<String>> {
         }
     }
     Ok(applied)
+}
+
+/// The plan a new workspace starts on (0020_limits): `own` or `free`, from the stack's PIVOT_PLAN. Workspaces that
+/// already exist keep theirs.
+pub async fn set_plan(db: &Db, plan: &str) -> Result<()> {
+    if !matches!(plan, "own" | "free") {
+        return Err(crate::Error::BadRequest(format!(
+            "PIVOT_PLAN must be own or free, not \"{plan}\""
+        )));
+    }
+    db.query(
+        &format!("ALTER TABLE workspaces ALTER COLUMN plan SET DEFAULT '{plan}'"),
+        &[],
+    )
+    .await
+    .map(|_| ())
 }
 
 #[cfg(test)]

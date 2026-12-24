@@ -98,6 +98,8 @@ Postgres on every pull request.
 - **Whoever runs the AWS account can read everything in it.** That's the point when it's your account. If you use
   someone else's Pivot, you're trusting them.
 - **Workspaces share capacity.** Request limits apply to the whole deployment, so one busy workspace can slow down another.
+  Every text field has a length cap. A hosted trial stack also gives each workspace quotas and each agent token a limit of
+  60 calls a minute, counted before the database sees the call.
 - **No outside firm has audited it.** The [source](https://github.com/cloudy-native/pivot) is there to read. If you find a
   hole, please [tell me](https://github.com/cloudy-native/pivot/issues).
 

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { CertStack } from "../lib/cert-stack";
-import { appConfig, appDomain, type DbNames, type DbSize, dbSize, stackName } from "../lib/config";
+import { appConfig, appDomain, type DbNames, type DbSize, dbSize, type Plan, plan, stackName } from "../lib/config";
 import { PivotStack } from "../lib/pivot-stack";
 
 function fakeDir(file: string): string {
@@ -15,11 +15,18 @@ function fakeDir(file: string): string {
   return dir;
 }
 
-function synth(name = "Pivot", region = "us-east-1", domainName?: string, size?: DbSize, names?: DbNames): Template {
+function synth(
+  name = "Pivot",
+  region = "us-east-1",
+  domainName?: string,
+  size?: DbSize,
+  names?: DbNames,
+  p?: Plan,
+): Template {
   const app = new App();
   const stack = new PivotStack(app, name, {
     env: { account: "111111111111", region },
-    cfg: appConfig(name, size, names),
+    cfg: appConfig(name, size, names, p),
     apiCodeDir: fakeDir("bootstrap"),
     workerCodeDir: fakeDir("bootstrap"),
     opsCodeDir: fakeDir("bootstrap"),
@@ -125,6 +132,26 @@ describe("PivotStack", () => {
     assert.ok(!/script-src[^;]*unsafe/.test(csp), csp);
     const dist = Object.values(t.findResources("AWS::CloudFront::Distribution"))[0];
     assert.ok(dist.Properties.DistributionConfig.DefaultCacheBehavior.ResponseHeadersPolicyId.Ref, "the app uses it");
+  });
+
+  it("reads the plan from the settings, own unless told otherwise", () => {
+    assert.equal(plan({}), "own");
+    assert.equal(plan({ PIVOT_PLAN: " Free " }), "free");
+    assert.throws(() => plan({ PIVOT_PLAN: "pro" }), /own or free/);
+  });
+
+  it("caps a Free stack: the plan reaches the API and ops Lambdas, concurrency is reserved, exports last 35 days", () => {
+    const plans = (tpl: Template) =>
+      Object.values(tpl.findResources("AWS::Lambda::Function"))
+        .map((f) => [f.Properties.Environment?.Variables?.PIVOT_PLAN, f.Properties.ReservedConcurrentExecutions])
+        .filter(([p]) => p);
+    assert.deepEqual(plans(t).sort(), [["own", undefined], ["own", undefined]]);
+    const free = synth("Pivot-hosted", "us-east-1", undefined, "small", undefined, "free");
+    assert.deepEqual(plans(free).sort(), [["free", undefined], ["free", 20]]);
+    const days = (tpl: Template) =>
+      JSON.stringify(tpl.findResources("AWS::S3::Bucket")).match(/"ExpirationInDays":(\d+)/)?.[1];
+    assert.equal(days(t), "365");
+    assert.equal(days(free), "35");
   });
 
   it("never allows the demo reset, which would wipe real data", () => {

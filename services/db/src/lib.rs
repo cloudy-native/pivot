@@ -56,6 +56,8 @@ impl Error {
             "23505" => Error::Conflict(message),
             // pivot_merge: a project that isn't in this workspace.
             "P0002" => Error::NotFound,
+            // A plan's quota (0020_limits): the message says which and what to do.
+            "53400" => Error::Forbidden(message),
             // A write aimed at another workspace's row: as if it weren't there.
             "42501" if message.contains("row-level security") => Error::NotFound,
             s if s.starts_with("22") || s.starts_with("23") => Error::BadRequest(message),
@@ -89,6 +91,9 @@ fn friendly(m: &str) -> String {
                 .replace('_', " ")
         });
         return match field {
+            Some(f) if f.ends_with(" size") => {
+                format!("{} is too long", f.trim_end_matches(" size"))
+            }
             Some(f) if !f.is_empty() => format!("invalid {f}"),
             _ => "invalid value".to_owned(),
         };

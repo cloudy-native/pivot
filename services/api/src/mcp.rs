@@ -94,6 +94,47 @@ pub async fn awake<T, F: Future<Output = db::Result<T>>>(f: impl Fn() -> F) -> d
     f().await
 }
 
+/// `pvt_` (personal) or `pvto_` (OAuth) and 64 hex digits, as `pivot::create_token` and `oauth` make them.
+fn token_shaped(token: &str) -> bool {
+    let rest = token
+        .strip_prefix(db::oauth::ACCESS_PREFIX)
+        .or_else(|| token.strip_prefix(pivot::TOKEN_PREFIX));
+    rest.is_some_and(|r| r.len() == 64 && r.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+const PER_MINUTE: u64 = 60;
+const PER_DAY: u64 = 2000;
+
+/// On a Free stack, counts each token's calls in DynamoDB, before any query: seconds to wait when over a limit.
+/// A count that fails lets the call through.
+async fn too_many_calls(app: &App, token: &str) -> Option<u64> {
+    use std::hash::{Hash, Hasher};
+    let live = app.live.as_ref().filter(|_| app.free)?;
+    let mut h = std::hash::DefaultHasher::new();
+    token.hash(&mut h);
+    let pk = format!("r#{:016x}", h.finish());
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let (minute, day) = (now / 60, now / 86_400);
+    let store = &live.store;
+    match store
+        .tally(&pk, &format!("m#{minute}"), (minute + 2) * 60)
+        .await
+    {
+        Ok(n) if n > PER_MINUTE => return Some(60 - now % 60),
+        Err(e) => tracing::warn!(error = %e, "call not counted"),
+        _ => {}
+    }
+    match store
+        .tally(&pk, &format!("d#{day}"), (day + 2) * 86_400)
+        .await
+    {
+        Ok(n) if n > PER_DAY => Some(86_400 - now % 86_400),
+        _ => None,
+    }
+}
+
 async fn authenticate(app: &App, headers: &HeaderMap) -> Result<Call, Response> {
     let token = headers
         .get(header::AUTHORIZATION)
@@ -107,6 +148,26 @@ async fn authenticate(app: &App, headers: &HeaderMap) -> Result<Call, Response> 
                 "send a Pivot access token as Authorization: Bearer pvt_...",
             )
         })?;
+    // Nothing that can't be a Pivot token reaches the database, so junk can't keep it awake.
+    if !token_shaped(token) {
+        return Err(unauthorized(
+            app,
+            Some("invalid_token"),
+            "unknown, expired or revoked access token",
+        ));
+    }
+    if let Some(wait) = too_many_calls(app, token).await {
+        let mut r = (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(json!({ "error": "rate_limited", "message": format!(
+                "Free Pivot allows {PER_MINUTE} agent calls a minute and {PER_DAY} a day. Try again in {wait} s, or move to your own Pivot stack."
+            ) })),
+        )
+            .into_response();
+        r.headers_mut()
+            .insert(header::RETRY_AFTER, HeaderValue::from(wait));
+        return Err(r);
+    }
     let (ctx, write, first) = match awake(|| pivot::token_ctx(&app.db, token)).await {
         Ok(Some(found)) => found,
         Ok(None) => {
