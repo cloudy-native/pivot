@@ -26,7 +26,7 @@ Order:
 1. Needs-you steps that block an agent (they unblock the most work).
 2. Carried items, unless carried 3+ days; for those ask "still Must, or drop it from today?"
 3. Ready work, highest rank first, preferring projects in Building, then Shipped, then Exploring. Prefer tasks whose
-   milestone is due soon.
+   milestone is due soon (`whats_next` gives each one's `milestone` and `due`).
 
 Show the plan as two short lists with keys. Say in one line why each Must is a Must.
 

@@ -41,6 +41,7 @@ Tell the human in six lines at most:
 - PRs that wait for them (`reviews`), with any failed checks.
 - What they answered since, and the task it frees.
 - What is in Doing. Say so if a task's PRs have all merged, and propose moving it to Verify; `verify` it only if they agree.
+- The milestone it is heading for, if there is one: days left and how much is done (`milestones[0]`).
 - The top three ready tasks.
 
 Then ask: **"Pick one of these, continue the Doing task, or something else?"**

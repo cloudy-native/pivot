@@ -13,6 +13,7 @@ A tour of the app through the moments you meet most. The screens show the demo w
   Needs you* or *Verify → Done*. *Dropped* asks for a reason or the task that supersedes it.
 - **Milestone**: an outcome a project is heading for, such as 1.4.0 or "Members can book". It has a sentence on what done
   looks like, and a date if there is a real one.
+  Agents pick its tasks sooner once it is a week away.
 - **Place**: where the work lives (a local folder per device, a git remote, a synced folder, a live site). Agents check in
   by git remote, then by path.
 - **Artifact**: an output worth finding again (a build, doc, video or site), usable as Done-when evidence.
