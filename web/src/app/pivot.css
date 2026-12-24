@@ -76,7 +76,7 @@ ul.plain .copybtn { position: relative; inset: auto; flex: none; }
 .iconbtn.small { padding: 2px 7px; border: 0; color: var(--muted); }
 
 .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
-.pcard { display: grid; gap: 6px; text-align: left; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 8px; background: var(--raised); color: var(--fg); font-weight: 400; }
+.pcard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; text-align: left; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 8px; background: var(--raised); color: var(--fg); font-weight: 400; }
 .pcard:hover { background: var(--raised-hover); }
 .pcard.stale { border-color: #e8890c; }
 .pcard .row1, .shelf .row1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -134,6 +134,16 @@ ul.plain .copybtn { position: relative; inset: auto; flex: none; }
 .msnow:hover { background: var(--hover); }
 .msstrip .on { background: var(--sel); }
 .msnote { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; margin: -4px 0 6px 124px; padding: 0 8px; }
+.cardms { display: flex; align-items: center; gap: 8px; }
+.cardms .ellipsis { flex: 0 1 auto; }
+.cardms > :not(.ellipsis, .msbar) { flex: none; }
+.cardms .msbar { flex: 1 1 60px; width: auto; height: 6px; }
+.homecol { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.upcoming { list-style: none; margin: 0; padding: 0; }
+.upcoming button { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 3px 10px; align-items: center; width: 100%; padding: 8px 6px; text-align: left; font-weight: 400; background: none; color: var(--fg); }
+.upcoming button:hover { background: var(--hover); }
+.upcoming .upsub { grid-column: 2; }
+.upcoming .msbar { width: 130px; height: 6px; }
 .groupby { font-size: 13px; padding: 4px 6px; }
 .todaymark { color: #e8890c; display: inline-flex; }
 .addrowform input { width: 100%; border: 0; background: transparent; padding: 7px 10px; color: var(--muted); }
@@ -381,6 +391,7 @@ div.rvtask { position: relative; }
   .workadd { margin-left: 0; }
   .msstrip { padding-left: 4px; }
   .msbar { width: 150px; }
+  .upcoming .msbar { width: 72px; }
   .workbar { flex-wrap: wrap; }
   .filters { flex: 1 1 100%; }
   .filters select { flex: 1 1 40%; max-width: none; min-width: 0; }

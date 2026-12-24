@@ -177,6 +177,18 @@ The workspace always comes from who is calling. Row-level security confines each
 tenant tables include it. [Workspaces and tenancy](../README.md#workspaces-and-tenancy) in the README has the full list and
 the tests that hold it.
 
+## Milestones
+
+A milestone is a name, what done looks like, an optional date and a state (open, done, dropped). It has no start date and no
+forecast: Pivot has no estimates to base one on.
+
+- **The current one** of a project is the open one due first; those without a date come last. Nothing stores it.
+- **Progress** counts tasks by status, leaving out dropped ones. The app counts from its own copy (`progress()` in
+  `rules.ts`); agents get the same numbers from SQL (`milestone_progress`).
+- **The standup speaks up** when a milestone is late, due within 7 days with open work, or has every task done but is
+  still open. The rule is in both `milestone_advice` (`pivot.rs`) and `milestoneAdvice` (`rules.ts`), since Home works
+  without asking the server.
+
 ## Limits
 
 A stack that strangers can sign up to needs limits that hold without the operator watching. They come in layers, cheapest

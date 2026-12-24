@@ -1,10 +1,10 @@
-import { createMemo, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { NO_FILTER } from "../data/filter";
-import { openMilestones, progress, type Progress } from "../data/rules";
+import { comingUp, openMilestones, progress, type Progress } from "../data/rules";
 import type { Milestone, Project } from "../data/types";
-import { relDay } from "./bits";
+import { ProjBadge, relDay } from "./bits";
 import { projectFilter, setProjectFilter } from "./Filters";
-import { db, openProject, projectIssues, today } from "./store";
+import { db, openProject, projectIssues, projects, today } from "./store";
 
 /** "13 Jan", or "13 Jan 2028" when it isn't this year or the next few months. */
 export function shortDate(day: string, now = today()): string {
@@ -114,15 +114,92 @@ export function MilestoneNote(props: { milestone: Milestone }) {
       <span class="muted">
         {p().done} of {p().total} done
       </span>
-      <button
-        class="link small"
-        onClick={() => {
-          setProjectFilter(m().projectId, { ...NO_FILTER, milestone: m().name });
-          openProject(m().projectId, "work");
-        }}
-      >
+      <button class="link small" onClick={() => showTasks(m())}>
         Show its tasks
       </button>
     </div>
+  );
+}
+
+/** Its tasks, in the project's list. */
+export function showTasks(m: Milestone) {
+  setProjectFilter(m.projectId, { ...NO_FILTER, milestone: m.name });
+  openProject(m.projectId, "work");
+}
+
+/** The place where its date is changed. */
+export function editDate(m: Milestone) {
+  openProject(m.projectId, "about");
+  requestAnimationFrame(() => {
+    const el = document.getElementById(`date-${m.id}`);
+    el?.scrollIntoView({ block: "center" });
+    el?.focus();
+  });
+}
+
+/** On a project's card: the milestone it is heading for. */
+export function CardMilestone(props: { milestone: Milestone }) {
+  const m = () => props.milestone;
+  const p = createMemo(() => progress(projectIssues(m().projectId), m().id));
+  return (
+    <div class="cardms small">
+      <span class="ellipsis">{m().name}</span>
+      <Show when={m().due}>{(d) => <span class={{ muted: !lateDay(m()), latetext: lateDay(m()) }}>{relDay(d(), today())}</span>}</Show>
+      <Show when={p().total}>
+        <ProgressBar of={p()} />
+      </Show>
+    </div>
+  );
+}
+
+const SHOWN = 6;
+
+/** Home: the milestones that come up, across projects. Nothing when there are none. */
+export function ComingUp() {
+  const [all, setAll] = createSignal(false);
+  const list = createMemo(() => comingUp({ projects: projects(), milestones: Object.values(db.milestones) }, today()));
+  return (
+    <Show when={list().length}>
+      <section class="box">
+        <header>
+          <h2>Coming up</h2>
+        </header>
+        <ul class="upcoming">
+          <For each={all() ? list() : list().slice(0, SHOWN)} keyed={(m) => m.id}>
+            {(m) => {
+              const p = createMemo(() => progress(projectIssues(m().projectId), m().id));
+              return (
+                <li>
+                  <button title="See its tasks" onClick={() => showTasks(m())}>
+                    <ProjBadge project={db.projects[m().projectId]} size="sm" title="" />
+                    <b class="ellipsis">{m().name}</b>
+                    <span class={{ small: true, muted: !lateDay(m()), latetext: lateDay(m()) }}>
+                      <Show when={m().due} fallback="no date">
+                        {(d) => (
+                          <>
+                            {shortDate(d())}, {relDay(d(), today())}
+                          </>
+                        )}
+                      </Show>
+                    </span>
+                    <span class="muted small ellipsis upsub">
+                      {db.projects[m().projectId]?.name} · {p().total ? `${p().done} of ${p().total} done` : "no tasks yet"}
+                    </span>
+                    <Show when={p().total}>
+                      <ProgressBar of={p()} />
+                    </Show>
+                  </button>
+                </li>
+              );
+            }}
+          </For>
+        </ul>
+        <Show when={list().length > SHOWN}>
+          <button class="link small" onClick={() => setAll(!all())}>
+            {all() ? "Show fewer" : `Show ${list().length - SHOWN} more`}
+          </button>
+        </Show>
+      </section>
+    </Show>
   );
 }

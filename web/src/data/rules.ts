@@ -160,6 +160,8 @@ export interface ProjectPulse {
 
 export interface Recommendation {
   projectId: string;
+  /** Set when it is about a milestone. */
+  milestoneId?: string;
   recommend: string;
   why: string;
 }
@@ -192,6 +194,33 @@ export function progress(issues: readonly Issue[], milestoneId: string): Progres
   return p;
 }
 
+/** A milestone due within this many days with open work gets a word in the standup. pivot.rs uses the same number. */
+export const DUE_SOON = 7;
+
+/** What to do about an open milestone, and why, when there is something to decide. */
+export function milestoneAdvice(m: Milestone, p: Progress, today: string): Omit<Recommendation, "projectId"> | null {
+  const open = p.total - p.done;
+  if (p.total && !open) return { milestoneId: m.id, recommend: "Close it", why: `every task of ${m.name} is done` };
+  if (!m.due) return null;
+  const due = daysBetween(today, m.due);
+  if (due > DUE_SOON || (due > 0 && !open)) return null;
+  const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
+  const when = due < 0 ? `was due ${days(-due)} ago` : due === 0 ? "is due today" : `is due in ${days(due)}`;
+  const left = open === 0 ? "no tasks in it" : `${open} ${open === 1 ? "task" : "tasks"} open`;
+  return { milestoneId: m.id, recommend: "Move the date", why: `${m.name} ${when} with ${left}` };
+}
+
+/**
+ * What is coming up across projects: the milestone each one is heading for, and any other due within a month.
+ * The undated go last.
+ */
+export function comingUp(s: Pick<Snapshot, "projects" | "milestones">, today: string): Milestone[] {
+  return s.projects
+    .filter((p) => ACTIVE_STAGES.includes(p.stage))
+    .flatMap((p) => openMilestones(s.milestones, p.id).filter((m, n) => n === 0 || (m.due && daysBetween(today, m.due) <= 30)))
+    .sort(byDue);
+}
+
 /** The Home screen's numbers, as the server's /api/home computes them. */
 export function pulse(s: Pick<Snapshot, "projects" | "issues" | "milestones">, today: string) {
   const open = new Map<string, number>();
@@ -206,6 +235,13 @@ export function pulse(s: Pick<Snapshot, "projects" | "issues" | "milestones">, t
     .sort((a, b) => b.project.activeAt.localeCompare(a.project.activeAt));
   const waking = s.projects.filter((p) => p.stage === "paused" && p.wakeOn && p.wakeOn <= today);
   const recommendations: Recommendation[] = [
+    ...alive
+      .flatMap((a) => openMilestones(s.milestones, a.project.id))
+      .sort(byDue)
+      .flatMap((m) => {
+        const advice = milestoneAdvice(m, progress(s.issues, m.id), today);
+        return advice ? [{ projectId: m.projectId, ...advice }] : [];
+      }),
     ...alive
       .filter((a) => a.stale)
       .map((a) =>

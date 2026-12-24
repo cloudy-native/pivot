@@ -515,3 +515,56 @@ async fn milestones_over_mcp() {
     let (_, t) = run("update", json!({ "task": t["key"], "milestone": "2,1,0" })).await;
     assert_eq!(t["newMilestone"], "2,1,0", "{t}");
 }
+
+/// The standup says which milestones need a decision, and how far each one is.
+#[tokio::test]
+async fn standup_speaks_up_about_milestones() {
+    let Some((c, token, sid)) = mcp_client().await else {
+        return;
+    };
+    let day = "2031-05-10";
+    let add = async |name: &str, due: &str| call!(c, token, sid, "milestone_add", { "project": "RECIPE", "name": name, "due": due });
+    add("late", "2031-05-07").await;
+    add("soon", "2031-05-16").await;
+    add("far", "2031-06-30").await;
+    add("finished", "2031-07-30").await;
+    for (m, n) in [("late", 2), ("soon", 1), ("far", 1), ("finished", 1)] {
+        for _ in 0..n {
+            let t = call!(c, token, sid, "capture", { "project": "RECIPE", "text": "x", "milestone": m });
+            if m == "finished" {
+                call!(c, token, sid, "done", { "task": t["key"] });
+            }
+        }
+    }
+    let gone =
+        call!(c, token, sid, "capture", { "project": "RECIPE", "text": "x", "milestone": "soon" });
+    call!(c, token, sid, "drop", { "task": gone["key"], "reason": "no" });
+
+    let st = call!(c, token, sid, "standup", { "day": day });
+    let whys: Vec<_> = st["recommendations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|r| r["project"] == "Recipe agent" && r["milestone"].is_string())
+        .map(|r| r["why"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        whys,
+        [
+            "late was due 3 days ago with 2 tasks open",
+            "soon is due in 6 days with 1 task open",
+            "every task of finished is done"
+        ]
+    );
+    let soon = st["milestones"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["name"] == "soon")
+        .unwrap();
+    assert_eq!(soon["dueIn"], 6);
+    assert_eq!(
+        soon["progress"],
+        json!({ "total": 1, "done": 0, "active": 0, "waiting": 0, "rest": 1 })
+    );
+}

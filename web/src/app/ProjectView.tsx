@@ -593,6 +593,7 @@ function MilestoneRow(props: { milestone: Milestone; open: number }) {
       {/* On leaving the field: a date being typed passes through years like 0002. */}
       <input
         type="date"
+        id={`date-${m().id}`}
         aria-label={`Date of ${m().name}`}
         value={m().due ?? ""}
         onBlur={(e) => {

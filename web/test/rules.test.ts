@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { blockersByTask, groupCommands, openBlockers, openMilestones, progress, applyIssue, applyStage, liveIssues, needsYouByPlace, prName, projectKey, projectShort, pulse, readyToClose, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
+import { blockersByTask, groupCommands, openBlockers, openMilestones, progress, comingUp, milestoneAdvice, applyIssue, applyStage, liveIssues, needsYouByPlace, prName, projectKey, projectShort, pulse, readyToClose, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
 import { seed } from "../src/data/seed";
 import type { Issue, Milestone, Project } from "../src/data/types";
 
@@ -184,4 +184,21 @@ test("the current milestone is the open one due first, then the undated", () => 
   const m = (name: string, due: string | null, state = "open", projectId = "p") => ({ name, due, state, projectId }) as Milestone;
   const all = [m("later", null), m("b", "2027-02-01"), m("a", "2027-01-01"), m("past", "2026-01-01", "done"), m("other", "2026-01-01", "open", "q")];
   expect(openMilestones(all, "p").map((x) => x.name)).toEqual(["a", "b", "later"]);
+});
+
+test("the standup speaks up about a milestone only when there is something to decide", () => {
+  const p = (total: number, done: number) => ({ total, done, active: 0, waiting: 0, rest: total - done });
+  const why = (due: string | null, of = p(3, 1)) => milestoneAdvice({ id: "m", name: "1.0", due } as Milestone, of, "2027-01-10")?.why ?? null;
+  expect(why("2027-01-07")).toBe("1.0 was due 3 days ago with 2 tasks open");
+  expect(why("2027-01-10", p(0, 0))).toBe("1.0 is due today with no tasks in it");
+  expect(why("2027-01-17", p(2, 1))).toBe("1.0 is due in 7 days with 1 task open");
+  expect(why(null, p(2, 2))).toBe("every task of 1.0 is done");
+  for (const quiet of [why("2027-01-18"), why(null), why("2027-01-12", p(0, 0))]) expect(quiet).toBeNull();
+});
+
+test("coming up: each active project's current milestone, and others within a month", () => {
+  const projects = [project({ id: "a", stage: "building" }), project({ id: "b", stage: "paused" }), project({ id: "c", stage: "exploring" })];
+  const m = (name: string, projectId: string, due: string | null) => ({ name, projectId, due, state: "open" }) as Milestone;
+  const milestones = [m("a3", "a", "2027-06-01"), m("a2", "a", "2027-01-30"), m("a1", "a", "2027-01-20"), m("b1", "b", "2027-01-15"), m("c1", "c", null)];
+  expect(comingUp({ projects, milestones }, "2027-01-10").map((x) => x.name)).toEqual(["a1", "a2", "c1"]);
 });

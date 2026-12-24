@@ -30,9 +30,12 @@ To refresh by hand, choose **Refresh** in the menu under your name, or in the co
 Home Screen, you can also pull down at the top of a page or an open task. Both load a new version of Pivot if there is one.
 
 - **Standup** lists projects idle past their window (14 days unless you change it) and paused projects whose wake date has
-  come, each with a suggested move.
+  come, each with a suggested move. It also names milestones that need a decision: late, due within 7 days with open work, or
+  with every task done but still open.
 - **Today** holds a short *Must* and *Stretch* list. Unfinished items carry over: `↻2` means two days late. Press `t` on
   any task to add it.
+- **Coming up** lists the milestone each active project is heading for, and any other due within a month, with how far each
+  one is. Press one to see its tasks. A project's card shows its next milestone too.
 - **Needs you** groups the steps only you can do by where they happen: a device, an account, or *Decide*. Click a
   choice or **Done my part**, or write a **Reply**. The task goes back to Ready and the next agent session sees your answer.
   Tasks waiting for you to check the evidence sit under **Verify**. Once every check has evidence, **Close** marks the
