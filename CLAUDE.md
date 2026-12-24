@@ -10,6 +10,7 @@ behaves updates the docs that describe it, in the same pull request:
 | Architecture, data flow, auth, live updates, storage | `docs/design.md` |
 | Stack contents, settings, deploy, ops commands, tenancy, Jira mapping | `README.md`, and `docs/install.md` if people installing see it |
 | MCP tools, resources, prompts, tokens | `docs/agents.md`, the tool list in `README.md`, and any skill in `skills/` that uses them |
+| A skill | its example in `docs/skills.md` |
 | What people see or do in the app | `docs/guide.md`, and its pictures (`web/scripts/doc-shots.mjs`) |
 | A noun people meet, or what it means | `docs/words.md` |
 | Versions, release notes, the release workflow | `docs/design.md` |

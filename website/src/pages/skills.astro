@@ -18,13 +18,13 @@ const { skills } = JSON.parse(skillFiles().get(`${SKILLS_BASE}/index.json`)!) as
   <p>
     The installer asks which skills and which agents, and needs Node.js. For every skill in Claude Code, in every
     project, add <code>--skill '*' -a claude-code -g</code>. Update later with <code>npx skills update</code>.
-    <a href="/docs/agents/#install-the-skills">Other ways to install</a>.
+    <a href="/docs/agents/#install-the-skills">Other ways to install</a>. <a href="/docs/skills/">Every skill by example</a>.
   </p>
   <dl class="skills">
     {skills.map((s) => (
       <div>
         <dt><a href={s.url}>{s.name}</a></dt>
-        <dd>{s.description}</dd>
+        <dd>{s.description} <a href={`/docs/skills/#${s.name}`}>Example</a></dd>
       </div>
     ))}
   </dl>
