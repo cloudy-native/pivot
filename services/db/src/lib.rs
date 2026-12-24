@@ -25,6 +25,7 @@ pub mod repo;
 pub mod seed;
 pub mod sessions;
 pub mod sqlsplit;
+pub mod tracked;
 
 pub use data_api::DataApi;
 use repo::{Agent, Ctx};

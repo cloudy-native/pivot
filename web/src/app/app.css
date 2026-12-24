@@ -424,6 +424,8 @@ ins { color: light-dark(#006644, #8fe0b6); text-decoration: none; font-weight: 6
 .import .row-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .import .stephint { flex-basis: 100%; }
 .import .connect { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.import .connect > .block { grid-column: 1 / -1; margin: 0; }
+.import > .seg { justify-self: start; }
 .import .connect .field > span { font-size: 13px; color: var(--fg); font-weight: 500; }
 .import .connect input { padding: 8px 10px; font-size: 14px; }
 .import .connect button[type=submit] { justify-self: start; }

@@ -1,6 +1,6 @@
 import { createIdbRepository } from "./idb";
 import { createApiCaller, createHttpRepository, type ApiCall, type HttpOptions } from "./http";
-import { createImportApi, type ImportApi } from "./importApi";
+import { createImportApi, createTrackerApi, type ImportApi, type TrackerApi } from "./importApi";
 import type { Repository } from "./repo";
 
 /**
@@ -54,4 +54,9 @@ export function apiCaller(onWaking?: (waking: boolean) => void): ApiCall {
 /** Jira import client, or null offline (import runs on the server). */
 export function importApi(): ImportApi | null {
   return backend.kind === "api" ? createImportApi(createApiCaller({ ...backend, onWaking: onCallWaking })) : null;
+}
+
+/** GitHub and Linear import client, or null offline. */
+export function trackerApi(): TrackerApi | null {
+  return backend.kind === "api" ? createTrackerApi(createApiCaller({ ...backend, onWaking: onCallWaking })) : null;
 }

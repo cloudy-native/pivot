@@ -10,6 +10,7 @@ fn with_live(live: Option<Live>, url: &str) -> Router {
         live,
         push: None,
         github: None,
+        trackers: None,
         ctx_cache: Default::default(),
     })
 }

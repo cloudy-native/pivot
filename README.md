@@ -171,6 +171,7 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 | `services/push` | Web Push: encrypts a notification for one browser and posts it to that browser's push service; reaches no other host |
 | `services/github` | Read-only GitHub client: pull requests and checks, a fixed list of requests to `api.github.com`, app sign-in, webhook signatures ([how](docs/design.md#github)) |
 | `services/jira` | Read-only Jira Cloud client: GET-only transport, endpoint allowlist, ADF to Markdown, mapping rules, token sealing |
+| `services/trackers` | Read-only GitHub and Linear issue client for the one-time import: four fixed requests, mapping to tasks |
 | `services/importer` | Jira import jobs (shared with the API) and the importer Lambda (SQS, resumable steps) |
 | `services/live` | Live updates (shared with the API and the importer) and the Lambda that lets a browser onto the WebSocket |
 | `infra` | AWS CDK (TypeScript): one stack, `Pivot` |
@@ -240,13 +241,13 @@ For a lost cluster, restore Aurora from its automated backups or final snapshot 
 
 **Pivot never changes anything in Jira.** This is enforced in code, not just promised:
 
-- Only `services/jira`, `services/push` (notifications, which can reach browsers' push services and nothing else) and `services/github` (which can reach `api.github.com` and nothing else) are allowed an HTTP client, and the Jira transport (`src/http.rs`) has a single call: `GET`. No other verb, no request body, no redirects.
+- Only `services/jira`, `services/push` (notifications, which can reach browsers' push services and nothing else), `services/github` (which can reach `api.github.com` and nothing else) and `services/trackers` (which can only read from GitHub and Linear) are allowed an HTTP client, and the Jira transport (`src/http.rs`) has a single call: `GET`. No other verb, no request body, no redirects.
 - Every request is a `ReadRequest`, which can only be built for this allowlist of read endpoints: `/rest/api/3/myself`, `/field`, `/project/search`, `/project/{key}`, `/search/jql` (the GET form, paged by `nextPageToken`; no POST needed), `/issue/{id}/comment`, `/rest/agile/1.0/board`, `/board/{id}/sprint`.
 - `services/jira/tests/read_only.rs` fails if any other source file uses an HTTP client, if the notification transport could reach another host, if the Jira transport gains another verb, or if the `Transport` trait gains another operation. The import tests also assert every request they made was an allowlisted read.
 
 Connect with a Jira Cloud site (`https://<name>.atlassian.net` only), an account email and an [API token](https://id.atlassian.com/manage-profile/security/api-tokens). An API token carries that account's own permissions (Jira has no read-only token scopes for basic auth), so **use a read-only account** that can only browse the projects you import. With OAuth 2.0 (3LO, a follow-up) the scopes would be `read:jira-work` and `read:jira-user` (plus `read:board-scope:jira-software`, `read:sprint:jira-software` for sprints). The token is sealed with AES-256-GCM (workspace id as associated data) under a key from Secrets Manager; the database only holds ciphertext. Disconnect deletes it.
 
-Flow (⌘K "Import from Jira", or `g j`): connect, pick projects, **preview (dry run, the default)**, then import. The importer reads in pages, saves its cursor with each page, re-queues itself before the Lambda times out, and waits out `429 Retry-After` (re-queuing with an SQS delay when long). Imported rows get deterministic ids (UUID v5 of workspace, site and Jira id), so re-running updates and never duplicates; a failed job resumes from its last page.
+Flow (**Import → Jira**, or `g j`): connect, pick projects, **preview (dry run, the default)**, then import. The importer reads in pages, saves its cursor with each page, re-queues itself before the Lambda times out, and waits out `429 Retry-After` (re-queuing with an SQS delay when long). Imported rows get deterministic ids (UUID v5 of workspace, site and Jira id), so re-running updates and never duplicates; a failed job resumes from its last page.
 
 Mapping. The import first lands Jira's hierarchy, then converts it to Pivot's model (migration `0005_pivot.sql`, `pivot_convert`):
 
@@ -270,6 +271,25 @@ Mapping. The import first lands Jira's hierarchy, then converts it to Pivot's mo
 Re-importing keeps converted epics and stories converted, and new children of a converted epic or story land in its project or track. Two projects that should be one: the *Project* tab → Merge (or the `merge_projects` tool).
 
 Tests use hand-written fixtures in the documented response shapes (`services/jira/fixtures`); CI never calls Jira. CSV import is a follow-up.
+
+## Import from GitHub and Linear (read-only)
+
+**Import → GitHub** takes a repository (and a [token](https://github.com/settings/personal-access-tokens/new) with *Issues: read* if it's private). **Import → Linear** takes a [personal API key](https://linear.app/settings/account/security) and a team. Each becomes a project. The token goes with each request and is never stored. Importing again adds new issues only: a task that is already in Pivot stays as it is, and nothing comes in twice.
+
+`services/trackers` can send four requests: two `GET`s to `api.github.com`, and two fixed GraphQL queries to `api.linear.app`. `services/trackers/tests/read_only.rs` fails if it gains another address, verb or query, or a mutation.
+
+| GitHub | Linear | Pivot |
+|---|---|---|
+| Repository | Team | project (stage Building). A Linear project takes the team's key if it's free |
+| Issue `#12` | `ENG-12` | `APP-12`, `ENG-12`; the next free number if a task made in Pivot has that one. Each task links back |
+| Title, description, labels | same | same; the first 20 labels. The label `bug`, or GitHub's type Bug, makes a bug |
+| Open, by an owner, member or collaborator | Unstarted | Ready |
+| Open, by anyone else | Triage, Backlog | Later |
+| | Started | Doing |
+| Closed | Completed | Done (only with *Closed issues too*) |
+| Closed as not planned or duplicate | Canceled, Duplicate | Dropped (the same) |
+| | Urgent, High, Medium or none, Low | highest, high, medium, low |
+| Comments, people, milestones, sub-issues, attachments, pull requests | same | not imported |
 
 ## License
 

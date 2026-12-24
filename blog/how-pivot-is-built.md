@@ -61,6 +61,9 @@ repository names. Pivot's client can send six kinds of request, all to `api.gith
 Jira token. GitHub's own messages to Pivot count only if they are signed with your app's secret, and they carry nothing into the
 database: they only say that it's time to look. Pull request titles are never shown to your agents, because a stranger could write one.
 
+**So are the imports from GitHub and Linear.** They copy issues once, with a token that is used for that import and never stored. The
+code can send four requests, and [a test](../services/trackers/tests/read_only.rs) fails if one of them could write.
+
 **Notifications are sealed.** If you ask to hear when an agent needs you, the message goes through your browser maker's push
 service. It is encrypted for that one browser first, so the service can't read it. The part of Pivot that sends it refuses every
 address that isn't one of those services.

@@ -1,0 +1,19 @@
+[package]
+name = "trackers"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+# Reads issues from GitHub and Linear, for a one-time import. Its transport
+# can send only the four requests in src/lib.rs, all of them reads
+# (tests/read_only.rs holds it to that).
+
+[dependencies]
+async-trait.workspace = true
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+serde_json.workspace = true
+thiserror.workspace = true
+
+[features]
+# A stand-in for GitHub and Linear, for tests.
+fixtures = []

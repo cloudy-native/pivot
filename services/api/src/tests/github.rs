@@ -25,6 +25,7 @@ fn with_github(url: &str, gh: Arc<Fake>, live: &Live) -> Router {
             keys: Arc::new(importer::StaticKeys(Arc::new(sealer))),
             live: live.clone(),
         }),
+        trackers: None,
         ctx_cache: Default::default(),
     })
 }

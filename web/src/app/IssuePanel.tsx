@@ -131,7 +131,7 @@ export function IssuePanel(props: { id: string }) {
           <Show when={i().external}>
             {(x) => (
               <p class="muted small external">
-                Imported from Jira{" "}
+                Imported from {{ jira: "Jira", github: "GitHub", linear: "Linear" }[x().source]}{" "}
                 <a href={x().url} target="_blank" rel="noopener noreferrer">
                   {x().key} ↗
                 </a>

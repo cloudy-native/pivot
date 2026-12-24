@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["api", "db", "github", "importer", "jira", "live", "ops", "push", "worker"]
+members = ["api", "db", "github", "importer", "jira", "live", "ops", "push", "trackers", "worker"]
 
 [workspace.package]
 edition = "2024"
@@ -14,6 +14,7 @@ jira = { path = "jira" }
 importer = { path = "importer" }
 live = { path = "live" }
 push = { path = "push" }
+trackers = { path = "trackers" }
 lambda_http = "1.3"
 lambda_runtime = "1.5"
 aws_lambda_events = { version = "1.2", default-features = false, features = ["sqs"] }

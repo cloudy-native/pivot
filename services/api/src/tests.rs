@@ -18,6 +18,7 @@ mod live;
 mod oauth;
 mod push;
 mod tenancy;
+mod trackers;
 
 const URL: &str = "https://pivot.example.com";
 
@@ -29,6 +30,7 @@ fn app(url: &str) -> Router {
         live: None,
         push: None,
         github: None,
+        trackers: None,
         ctx_cache: Default::default(),
     })
 }
@@ -1040,6 +1042,7 @@ async fn jira_connect_and_start_a_dry_run() {
         live: None,
         push: None,
         github: None,
+        trackers: None,
         ctx_cache: Default::default(),
     });
 
