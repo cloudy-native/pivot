@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 500" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="16" fill="#1b1d21" text-anchor="middle">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#5e6673"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#b86e00"/></marker>
+  </defs>
+  <rect width="480" height="500" fill="#fff"/>
+
+  <rect x="20" y="20" width="200" height="66" rx="10" fill="#fff" stroke="#3b5bdb" stroke-width="2"/>
+  <text x="120" y="48" font-weight="700">You</text>
+  <text x="120" y="70" fill="#5e6673">the web app</text>
+  <rect x="260" y="20" width="200" height="66" rx="10" fill="#fff" stroke="#3b5bdb" stroke-width="2"/>
+  <text x="360" y="48" font-weight="700">Your agents</text>
+  <text x="360" y="70" fill="#5e6673">over MCP</text>
+
+  <rect x="8" y="122" width="464" height="370" rx="14" fill="#f4f5f7" stroke="#c9ced8" stroke-dasharray="5 5"/>
+  <text x="456" y="478" text-anchor="end" fill="#5e6673">Your AWS account</text>
+
+  <g fill="none" stroke="#5e6673" stroke-width="2">
+    <path d="M150 88V142" marker-end="url(#a)"/>
+    <path d="M360 88V142" marker-end="url(#a)"/>
+    <path d="M290 202V238" marker-end="url(#a)"/>
+    <path d="M290 324V368" marker-end="url(#a)" marker-start="url(#a)"/>
+  </g>
+
+  <rect x="120" y="144" width="336" height="56" rx="10" fill="#fff" stroke="#c9ced8" stroke-width="1.5"/>
+  <text x="288" y="178">CloudFront and API Gateway</text>
+
+  <rect x="150" y="240" width="306" height="82" rx="10" fill="#3b5bdb"/>
+  <text x="303" y="275" fill="#fff" font-weight="700">One Rust program</text>
+  <text x="303" y="299" fill="#fff">the same rules for both</text>
+
+  <rect x="150" y="370" width="306" height="82" rx="10" fill="#fff" stroke="#c9ced8" stroke-width="1.5"/>
+  <text x="303" y="405" font-weight="700">PostgreSQL</text>
+  <text x="303" y="429" fill="#5e6673">pauses when nobody is using it</text>
+
+  <path d="M148 281H60V88" fill="none" stroke="#b86e00" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#b)"/>
+  <text x="24" y="310" text-anchor="start" fill="#8a5200">
+    <tspan x="24">WebSocket:</tspan><tspan x="24" dy="21">“something</tspan><tspan x="24" dy="21">changed”</tspan>
+  </text>
+</svg>

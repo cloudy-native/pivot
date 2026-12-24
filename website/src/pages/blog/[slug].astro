@@ -10,6 +10,6 @@ const { post } = Astro.props;
 const { title, html } = renderDoc(post.file, "blog");
 ---
 <Base title={title} description={post.description}>
-  <p class="postdate"><a href="/blog/">Blog</a> · <time datetime={post.date}>{longDate(post.date)}</time></p>
+  <p class="postdate"><a href="/blog/">Blog</a> · <time datetime={post.date}>{longDate(post.date)}</time>{post.updated && <> · Updated <time datetime={post.updated}>{longDate(post.updated)}</time></>}</p>
   <article class="prose" set:html={html} />
 </Base>

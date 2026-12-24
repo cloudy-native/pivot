@@ -7,7 +7,7 @@ import { POSTS, longDate } from "../../lib/blog";
   <ul class="posts">
     {POSTS.map((p) => (
       <li>
-        <time datetime={p.date}>{longDate(p.date)}</time>
+        <p class="postdate"><time datetime={p.date}>{longDate(p.date)}</time>{p.updated && <> · Updated <time datetime={p.updated}>{longDate(p.updated)}</time></>}</p>
         <h2><a href={p.href}>{p.label}</a></h2>
         <p>{p.description}</p>
       </li>

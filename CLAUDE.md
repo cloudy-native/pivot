@@ -16,7 +16,7 @@ behaves updates the docs that describe it, in the same pull request:
 | A noun people meet, or what it means | `docs/words.md` |
 | Something the comparison page marks for Stephen | `website/src/lib/compare.ts` |
 | Versions, release notes, the release workflow | `docs/design/releases.md` |
-| Security or tenancy | `blog/how-pivot-is-built.md`, which makes public claims about both |
+| Security or tenancy | `blog/how-stephen-is-built.md`, which makes public claims about both |
 
 If nothing needs to change, say so in the pull request. Describe what is built, not what is planned.
 
