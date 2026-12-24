@@ -13,6 +13,13 @@ pub(crate) async fn pause(tx: &mut dyn Tx) -> Result<()> {
     Ok(())
 }
 
+/// Back into the history, after `pause`.
+pub(crate) async fn resume(tx: &mut dyn Tx) -> Result<()> {
+    tx.query("SELECT set_config('app.history', 'on', true)", &[])
+        .await?;
+    Ok(())
+}
+
 /// The one entry an import leaves, in the transaction that finishes it.
 pub async fn imported(tx: &mut dyn Tx, me: Uuid, job: Uuid, title: &str) -> Result<()> {
     tx.exec(

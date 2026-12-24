@@ -57,6 +57,7 @@ its repository, such as `github.com/me/app`, under **Places** in its **Project**
 - **Put a task's key in the title or branch**, such as "Fix the import (TIDE-12)", and the pull request links itself. If you
   remove the link, it stays removed. Pull requests from forks don't link themselves.
 - **When the last open one merges**, a task in Ready or Doing moves to Verify. You still check it and close it.
+  Merges from before you connected GitHub count too, for a task in Doing.
 - **Needs you** lists open pull requests that ask for your review, are assigned to you, or were opened in your name with
   nobody else asked.
 
