@@ -312,7 +312,7 @@ fn owner_access_is_listed() {
         // Which workspace an OAuth code or refresh token belongs to.
         ("db/src/oauth.rs", 1),
         // Token lookup by hash.
-        ("db/src/pivot.rs", 1),
+        ("db/src/pivot/tokens.rs", 1),
         // Where begin_admin is defined.
         ("db/src/lib.rs", 1),
     ];

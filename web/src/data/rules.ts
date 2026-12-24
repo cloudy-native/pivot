@@ -203,7 +203,7 @@ export function reachedNote(m: Milestone, tasks: number, artifacts: number, time
   return [when, what].filter(Boolean).map((x) => `${x}.`).join(" ");
 }
 
-/** A milestone due within this many days with open work gets a word in the standup. pivot.rs uses the same number. */
+/** A milestone due within this many days with open work gets a word in the standup. pivot/milestones.rs uses the same number. */
 export const DUE_SOON = 7;
 
 /** What to do about an open milestone, and why, when there is something to decide. */
