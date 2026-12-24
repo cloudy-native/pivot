@@ -5,7 +5,7 @@ import { longDate } from "../lib/blog";
 import { CHECKED, GROUPS, KINDS, PRICES, PRODUCTS, SOURCES, type Mark } from "../lib/compare";
 import "../styles/compare.css";
 
-const WORDS: Record<Mark, string> = { y: "Yes", p: "Partly", n: "No", "?": "Not found in their docs" };
+const WORDS: Record<Mark, string> = { y: "Yes", p: "Partly", n: "No", s: "Coming soon", "?": "Not found in their docs" };
 const marks = (s: string) => [...s] as Mark[];
 ---
 <Base title="How Pivot compares" class="compare" description="Pivot beside Linear, GitHub Issues, Jira, Beads, Backlog.md, Task Master, Done, Weft and Hamloy: what each does for one person running AI agents, with sources.">
@@ -58,7 +58,7 @@ const marks = (s: string) => [...s] as Mark[];
   <ul>
     <li><b>You work in a team.</b> Pivot has no shared projects, roles or sprints. Use Linear, Jira or GitHub Issues.</li>
     <li><b>All your work is in one repo.</b> GitHub Issues is already there. Beads and Backlog.md work offline and need no server.</li>
-    <li><b>You want to start this minute.</b> Pivot has to be deployed to your own AWS account first. Done, Weft and Hamloy only need a sign-up.</li>
+    <li><b>You want to start this minute.</b> Today, Pivot has to be deployed to your own AWS account first. A version you just sign up for is coming soon. Done, Weft and Hamloy only need a sign-up.</li>
     <li><b>You want the tracker to run your agents.</b> Pivot doesn't. Your agents run where they already do, and report to it.</li>
   </ul>
 

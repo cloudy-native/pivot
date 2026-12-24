@@ -6,8 +6,8 @@ export const CHECKED = "2026-12-24";
 
 export const PRODUCTS = ["Pivot", "Linear", "GitHub Issues", "Jira", "Beads", "Backlog.md", "Task Master", "Done", "Weft", "Hamloy"] as const;
 
-/** y yes, p partly (the note says how), n no, ? not found in the public docs. */
-export type Mark = "y" | "p" | "n" | "?";
+/** y yes, p partly (the note says how), n no, s coming soon, ? not found in the public docs. */
+export type Mark = "y" | "p" | "n" | "s" | "?";
 
 interface Row {
   feature: string;
@@ -48,7 +48,7 @@ export const GROUPS: { name: string; rows: Row[] }[] = [
   {
     name: "Getting in and out",
     rows: [
-      { feature: "Start without a cloud account of your own", marks: "nyyyyyyyyy", note: "Pivot needs an AWS account and a deploy. The demo runs without one, but agents can't connect to it." },
+      { feature: "Start without a cloud account of your own", marks: "syyyyyyyyy", note: "Coming soon to Pivot! Today it needs an AWS account and a deploy." },
       { feature: "Import from other trackers", marks: "yy?yy??yyp", note: "Hamloy has your assistant copy the work in." },
       { feature: "Export your work", marks: "yypyyyy??y", note: "GitHub Issues exports through its API and command line." },
       { feature: "Runs on your own computer or cloud", marks: "ynppyyy?nn", note: "GitHub Issues comes with Enterprise Server, which is sold to companies. Jira does with Data Center, which Atlassian is retiring." },

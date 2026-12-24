@@ -5,7 +5,7 @@ const rows = GROUPS.flatMap((g) => g.rows);
 
 test("every row marks every product, and says how a half is half", () => {
   for (const { feature, marks, note = "" } of rows) {
-    expect(marks, feature).toMatch(new RegExp(`^[ypn?]{${PRODUCTS.length}}$`));
+    expect(marks, feature).toMatch(new RegExp(`^[ypns?]{${PRODUCTS.length}}$`));
     PRODUCTS.forEach((p, i) => marks[i] === "p" && expect(note, `${feature}: ${p}`).toContain(p));
   }
 });

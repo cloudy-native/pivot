@@ -8,6 +8,8 @@
 .mark[data-mark="n"] { border-color: var(--muted); }
 .mark[data-mark="?"] { border: 0; text-align: center; line-height: 16px; vertical-align: 0; color: var(--muted); }
 .mark[data-mark="?"]::before { content: "?"; }
+.mark[data-mark="s"] { width: auto; height: auto; border: 0; font-size: 11px; line-height: 16px; vertical-align: 1px; color: var(--link); }
+.mark[data-mark="s"]::before { content: "Soon"; }
 .site .key { display: flex; flex-wrap: wrap; gap: 6px 20px; list-style: none; padding: 0; margin: 0 0 14px; font-size: 14px; color: var(--muted); }
 .site .key li { margin: 0; }
 
