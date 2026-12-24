@@ -5,6 +5,10 @@ use ::trackers::{Client as Trackers, fixtures::Fake};
 const PATH: &str = "/api/import/issues";
 
 async fn env() -> Option<(Client, Fake)> {
+    env_on(false).await
+}
+
+async fn env_on(free: bool) -> Option<(Client, Fake)> {
     let mut c = signed_in_empty().await?;
     let fake = Fake::default();
     c.app = router(App {
@@ -16,6 +20,7 @@ async fn env() -> Option<(Client, Fake)> {
         github: None,
         trackers: Some(Arc::new(Trackers::new(fake.clone()))),
         ctx_cache: Default::default(),
+        free,
     });
     Some((c, fake))
 }
@@ -286,4 +291,43 @@ async fn what_goes_wrong_is_said_and_nothing_is_made() {
     );
     let (_, snap) = c.call("GET", "/api/snapshot", None).await;
     assert_eq!(snap["projects"], json!([]));
+}
+
+#[tokio::test]
+async fn an_import_keeps_to_a_free_workspaces_quotas() {
+    let Some((c, gh)) = env_on(true).await else {
+        return;
+    };
+    let (_, snap) = c.call("GET", "/api/snapshot", None).await;
+    let db = Db(Arc::new(Pg::new(&std::env::var("PIVOT_TEST_PG").unwrap())));
+    db.query(
+        "UPDATE workspaces SET plan = 'free' WHERE id = (SELECT workspace_id FROM members WHERE id = CAST(:me AS uuid))",
+        &[("me", snap["me"].as_str().map(str::to_owned))],
+    )
+    .await
+    .unwrap();
+    let repo = json!({ "id": 77, "name": "app", "full_name": "me/app" });
+    gh.on("/repos/me/app", 200, repo);
+    let page = |p: i64| {
+        json!(
+            (1..=100)
+                .map(|n| issue(p * 100 + n, json!({})))
+                .collect::<Vec<_>>()
+        )
+    };
+    gh.on("/issues?", 200, page(0));
+    for p in 2..=4 {
+        gh.on(&format!("&page={p}"), 200, page(p - 1));
+    }
+    for after in [None, Some("2"), Some("3")] {
+        let ask = json!({ "tracker": "github", "from": "me/app", "after": after });
+        let (s, r) = c.call("POST", PATH, Some(ask)).await;
+        assert_eq!((s, &r["added"]), (StatusCode::OK, &json!(100)), "{r}");
+    }
+    let ask = json!({ "tracker": "github", "from": "me/app", "after": "4" });
+    let (s, r) = c.call("POST", PATH, Some(ask)).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{r}");
+    assert!(r.to_string().contains("allows 300 tasks"), "{r}");
+    let (_, snap) = c.call("GET", "/api/snapshot", None).await;
+    assert_eq!(snap["issues"].as_array().unwrap().len(), 300);
 }
