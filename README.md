@@ -173,6 +173,7 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 | `services/jira` | Read-only Jira Cloud client: GET-only transport, endpoint allowlist, ADF to Markdown, mapping rules, token sealing |
 | `services/importer` | Jira import jobs (shared with the API) and the importer Lambda (SQS, resumable steps) |
 | `services/live` | Live updates (shared with the API and the importer) and the Lambda that lets a browser onto the WebSocket |
+| `cli` | `pivot`, a one-file command line for CI and agents without MCP ([how](docs/agents.md#the-command-line)) |
 | `infra` | AWS CDK (TypeScript): one stack, `Pivot` |
 | `website` | The public website, [pivot.dinsor.org](https://pivot.dinsor.org): home page, docs, skills, blog, release notes. Static Astro, no sign-in, its own stack (`PivotWebsite`) |
 | `docs` | The docs, written once as Markdown and published by `website`, plus the technical design, [`design.md`](docs/design.md) |
