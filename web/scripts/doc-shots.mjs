@@ -13,21 +13,13 @@
  * CHROME=/path/to/chrome uses an installed browser instead of Playwright's.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { after, box, launch, nav, openDemo, project, task, toWebp, URL_ } from "./doc-demo.mjs";
 
-const { chromium } = createRequire(resolve(process.env.PLAYWRIGHT ?? ".", "node_modules/"))("playwright");
-const URL_ = process.env.PIVOT_URL ?? "http://localhost:5199/";
 const out = fileURLToPath(new URL("../../docs/images/", import.meta.url));
 const heroSpots = fileURLToPath(new URL("../../website/src/hero-spots.json", import.meta.url));
 mkdirSync(out, { recursive: true });
-
-const project = async (p, name, tab) => {
-  await p.click(`.navprojects button:has-text("${name}")`);
-  await p.click(`nav.seg button:has-text("${tab}")`);
-};
-const box = (p, title) => p.locator("section.box", { has: p.locator(`h2:text-is("${title}")`) });
 
 /** Callout -> the elements it frames in the hero shot, after the space to leave at their sides. */
 const HERO_SPOTS = {
@@ -35,10 +27,27 @@ const HERO_SPOTS = {
   today: [0, ".homegrid > .box:first-child"],
   needs: [12, ".homegrid > .box:last-child > header", ".homegrid .place:last-of-type"],
   verify: [12, '.homegrid h3.sub:text-is("Verify")', '.homegrid h3.sub:text-is("Verify") + .tlist'],
-  projects: [8, ".pgrid"],
+  recent: [0, ".recent"],
 };
 /** Sizes other than the default window. */
-const VIEWPORTS = { hero: { width: 1060, height: 860 } };
+const PHONE = { width: 390, height: 760 };
+const VIEWPORTS = {
+  hero: { width: 1060, height: 860 },
+  alltasks: { width: 1100, height: 620 },
+  cost: { width: 1100, height: 640 },
+  import: { width: 1100, height: 760 },
+  start: { width: 1240, height: 520 },
+  "phone-home": PHONE,
+  "phone-task": PHONE,
+};
+
+/** Part of the window: an element, only as far down as the end of `last`, with `pad` around it. */
+const part = async (el, { last, pad = 0 } = {}) => {
+  const a = await el.boundingBox();
+  const b = last && (await last.boundingBox());
+  return { clip: { x: a.x - pad, y: a.y - pad, width: a.width + 2 * pad, height: (b ? b.y + b.height + 14 - a.y : a.height) + 2 * pad } };
+};
+const setting = (p, title) => p.locator(".settings > section", { has: p.locator(`h2:has-text("${title}")`) });
 
 /** name -> steps, returning what to capture (default: the window). */
 const SHOTS = {
@@ -46,13 +55,10 @@ const SHOTS = {
   hero: async (p) => {
     await p.click('.start button:has-text("Hide")');
     await p.click(".navtoggle");
-    // Two steps fit beside the rest: answer the others, and let their messages go.
+    // Two steps fit beside the rest: answer the others, and let their messages and the selection go.
     for (const key of ["TIDE-5", "TIDE-1"]) await p.click(`.homegrid li:has(.key:text-is("${key}")) button:has-text("Done my part")`);
-    await p.waitForSelector(".toast", { state: "detached", timeout: 10000 });
-    await p.evaluate(() => {
-      scrollTo(0, 0);
-      for (const el of document.querySelectorAll("main, main *")) el.scrollTop = 0;
-    });
+    await p.reload();
+    await p.waitForSelector(".recent li");
     const { width, height } = VIEWPORTS.hero;
     const spots = {};
     for (const [name, [pad, ...selectors]] of Object.entries(HERO_SPOTS)) {
@@ -60,7 +66,7 @@ const SHOTS = {
       const x = Math.min(...boxes.map((b) => b.x)) - pad;
       const y = Math.min(...boxes.map((b) => b.y)) - pad / 2;
       const right = Math.max(...boxes.map((b) => b.x + b.width)) + pad;
-      const bottom = Math.max(...boxes.map((b) => b.y + b.height)) + pad / 2;
+      const bottom = Math.min(height - 6, Math.max(...boxes.map((b) => b.y + b.height)) + pad / 2);
       const pct = (n, of) => Math.round((n / of) * 10000) / 100;
       spots[name] = { x: pct(x, width), y: pct(y, height), w: pct(right - x, width), h: pct(bottom - y, height) };
     }
@@ -117,142 +123,124 @@ const SHOTS = {
     }, new URL(URL_).origin);
     return p.locator(".settings > section", { has: p.locator('h2:has-text("Connect an agent")') });
   },
+  needs: async (p) => box(p, "Needs you"),
+  recent: async (p) => {
+    await p.waitForSelector(".recent li");
+    return box(p, "Since yesterday");
+  },
+  alltasks: async (p) => {
+    await nav(p, "Tasks");
+    await p.selectOption('.filters select[aria-label="Status"]', "open");
+  },
+  blocked: async (p) => {
+    await after(p, { add: { links: [{ from: "#TIDE-3", to: "#TIDE-6" }] } });
+    await project(p, "Tidepool", "Tasks");
+    return p.locator("section.trackgroup").first();
+  },
+  cost: async (p) => {
+    await nav(p, "History");
+    await p.click('.seg button:has-text("Cost")');
+    await p.waitForSelector(".costs table");
+    return part(p.locator(".costs"), { last: p.locator(".costs > p") });
+  },
+  github: async (p) => {
+    await nav(p, "Settings");
+    await p.waitForSelector("#github b");
+    return p.locator("#github");
+  },
+  prs: async (p) => {
+    const pr = (id, n, title, state, checks) => ({
+      id, issueId: "#TIDE-3", kind: "pr", url: `https://github.com/example/tidepool/pull/${n}`, title, sessionId: "se1", createdAt: "@-20", pr: { state, checks },
+    });
+    await after(p, { add: { refs: [pr("r1", 48, "Sign the installer", "merged", "passed"), pr("r2", 51, "Notarize the Mac build", "open", "running")] } });
+    await task(p, "TIDE-3");
+    return part(p.locator(".panel .links"), { pad: 12 });
+  },
+  workstyle: async (p) => {
+    await after(p, {
+      change: { users: { u1: { persona: "solo", priorities: "Tidepool 2.0 out before the end of January. The photo book can wait.", workStyle: "Small pull requests. Ask before touching CI. One next thing at a time, no estimates." } } },
+    });
+    await nav(p, "Settings");
+    return setting(p, "How you work");
+  },
+  create: async (p) => {
+    await project(p, "Tidepool", "Tasks");
+    await p.keyboard.press("c");
+    await p.fill(".modal input", "Preset names with a slash crash the export");
+    await p.selectOption('.modal select[aria-label="Type"]', "bug");
+    await p.selectOption('.modal select[aria-label="Track"]', { label: "Plugin" });
+    return p.locator(".modal");
+  },
+  shortcuts: async (p) => {
+    await p.keyboard.press("?");
+    return part(p.locator(".modal"), { last: p.locator(".modal table") });
+  },
+  import: async (p) => {
+    await nav(p, "Import");
+    await p.click('main button:has-text("GitHub")');
+    await p.fill('input[placeholder="owner/name"]', "example/tidepool");
+  },
+  start: async (p) => {
+    await after(p, { clear: ["projects", "issues", "tracks", "milestones", "places", "artifacts", "comments", "sessions", "dayplan"] });
+    await p.waitForSelector(".start");
+  },
+  tokens: async (p) => {
+    await p.evaluate(() => localStorage.setItem("example.tokens", "1"));
+    await nav(p, "Settings");
+    await p.waitForSelector("#agents ul li");
+    await p.$$eval("#agents pre", (els, from) => {
+      for (const e of els) e.textContent = e.textContent.replaceAll(from, "https://<your-pivot>");
+    }, new URL(URL_).origin);
+    return p.locator("#agents");
+  },
+  consent: async (p) => {
+    await p.evaluate(async () => {
+      const main = await (await fetch("/src/main.tsx")).text();
+      const solid = /import \{[^}]*render[^}]*\} from "([^"]+)"/.exec(main)[1];
+      const { render, createComponent } = await import(solid);
+      const { Authorize } = await import("/src/auth/Authorize.tsx");
+      const root = document.getElementById("root");
+      root.className = "";
+      root.replaceChildren();
+      render(() => createComponent(Authorize, { email: "you@example.com", onSignOut() {} }), root);
+    });
+    await p.waitForSelector(".signedout form");
+    return p.locator(".signedout form");
+  },
+  "phone-home": async (p) => {
+    await p.locator('.start button:has-text("Hide")').click();
+    await box(p, "Needs you").evaluate((e) => e.scrollIntoView({ block: "start" }));
+  },
+  "phone-task": (p) => task(p, "TIDE-13"),
 };
 
-/** The offline demo has no server, so no tokens: give it an example one for the "connect" shot. */
-const FAKE_TOKENS = `{
-  list: async () => [],
-  create: async (name, scope) => ({ id: "t1", name, scope, token: "pvt_example0000000000000000", createdAt: new Date().toISOString(), lastUsedAt: null }),
-  revoke: async () => {},
-}`;
-
-/** Nor does it keep a history: an example day and a half, for the "history" shot (Change in src/data/types.ts). */
-const FAKE_HISTORY = `{
-  list: async (q) => {
-    const issues = await tx(["issues"], "readonly", (s) => all(s.issues));
-    const start = new Date(new Date().toISOString().slice(0, 10) + "T09:00:00Z").getTime();
-    const claude = { via: "agent", agent: "Claude Code" };
-    const field = (field, from, to) => ({ field, from, to });
-    const mine = issues.filter((i) => i.projectId === (q.project ?? "p1"));
-    const on = (n) => (n === 1 ? mine.find((i) => i.summary.includes("Reaper")) : mine[n]);
-    const rows = [
-      [0.7, { ...claude, kind: "task", action: "changed", fields: [field("status", "doing", "verify")] }, 1],
-      [0.6, { ...claude, kind: "link", action: "created", title: "PR 42: Delay-load the core", fields: [field("url", null, "https://github.com/tidepool/tidepool/pull/42")] }, 1],
-      [0.5, { ...claude, kind: "log", action: "created", title: "Loader tests pass in CI. Built rc1 for the check in Reaper." }, 1],
-      [0.1, { kind: "task", action: "changed", fields: [field("priority", "medium", "high"), field("milestone", null, "2.0.0")] }, 2],
-      [-15, { kind: "block", action: "created", title: on(4).key + " " + on(4).summary }, 3],
-      [-16, { kind: "project", action: "changed", title: "Tidepool", itemId: q.project, fields: [field("rules", "Never push tags.", "Never push tags. Batch CI runs.")] }],
-      [-17, { kind: "task", action: "created", fields: [field("status", null, "ready")] }, 5],
-    ];
-    return {
-      changes: rows.map(([h, c, n], id) => ({
-        id: String(id), at: new Date(start + h * 3600000).toISOString(), memberId: "u1", via: "app", agent: "", sessionId: null,
-        projectId: q.project ?? "p1", fromProjectId: null, itemId: null, issueId: n ? on(n).id : null, key: n ? on(n).key : "",
-        title: n ? on(n).summary : "", fields: [], ...c,
-      })),
-      next: null, recordedFrom: null,
-    };
-  },
-  seen: async () => {},
-  sessions: async (q) => {
-    const issues = await tx(["issues"], "readonly", (s) => all(s.issues));
-    const HOUR = 3600000;
-    const nine = new Date(new Date().toISOString().slice(0, 10) + "T09:00:00Z").getTime();
-    const iso = (h) => new Date(nine + h * HOUR).toISOString();
-    const status = (from, to) => ({ kind: "task", action: "changed", fields: [{ field: "status", from, to }] });
-    const log = (title) => ({ kind: "log", action: "created", title });
-    const build = (title) => ({ kind: "artifact", action: "created", title, itemId: "a1" });
-    // [id, project, starts, hours, summary, [hours in, task, change], state]; no summary: yours, or not wrapped up.
-    const rows = [
-      ["s1", "p1", (Date.now() - nine) / HOUR - 0.6, 0.5, "", [[0.02, 15, status("ready", "doing")], [0.4, 15, log("Callouts placed for the first 2 minutes. Next: the patch generator section.")]], "running"],
-      ["s2", "p2", -3, 0.8, "Planned 7 dinners from one fridge photo; 6 use only what is there", [[0.6, 19, log("6 of 7 plans use only fridge items.")], [0.7, 19, status("doing", "done")]]],
-      ["s3", "p6", -13, 0.4, "Three of the five podcasts publish transcripts", [[0.1, 29, status("ready", "doing")], [0.38, 29, status("doing", "done")]]],
-      ["s4", "p1", -16, 1.2, "Built and signed Tidepool 2.0.0-rc2 for Windows and macOS", [[0.9, 3, build("Tidepool 2.0.0-rc2 installers")], [1.1, 3, status("doing", "done")]]],
-      ["s5", "p1", -20, 0.7, "Fixed the identical patches: ten generations, ten different results", [
-        [0.35, 8, { kind: "link", action: "created", title: "PR 47: Seed the sampler per generation", fields: [] }],
-        [0.5, 8, { kind: "task", action: "changed", fields: [{ field: "doneWhen", from: [{ text: "Unit test added", evidence: null }], to: [{ text: "Unit test added", evidence: "CI run, all tests pass" }] }] }],
-        [0.55, 8, status("verify", "done")], [0.65, 13, status("ready", "needs_you")]]],
-      ["s6", "p2", -23, 0.3, "", [[0.02, 19, status("ready", "doing")], [0.27, 19, log("Prompt v2 drafted, not run yet.")]], "stopped"],
-      ["y1", "p1", -38.5, 0.01, "", [[0.01, 1, status("needs_you", "done")]], "human"],
-      ["s7", "p1", -47, 2, "Delay-loaded the Rust DLL, added loader tests and built rc1", [[1.3, 1, log("The build copied to Program Files (x86), so Reaper loaded a stale copy.")], [1.9, 3, build("Tidepool 2.0.0-rc1 installers")], [2, 1, status("doing", "needs_you")]]],
-      ["s8", "p3", -130, 0.9, "Captioned 62 of the best 200 photos, then needed a cover", [[0.8, 22, log("62 captions written.")], [0.9, 24, status("ready", "needs_you")]]],
-      ["s9", "p1", -150, 1, "Made the editor scale to low-resolution screens", []],
-    ];
-    const looked = iso(-38);
-    const waits = [[1, "p1", -45, -38.49], [13, "p1", -19.35, null], [24, "p3", -129.1, null], [5, "p1", -160, null]].map(([n, projectId, since, until]) => {
-      const i = issues.find((x) => x.id === "i" + n);
-      return { key: i.key, title: i.summary, issueId: i.id, projectId, since: iso(since), until: until && iso(until) };
-    });
-    const is = {
-      finished: (c) => c.fields.some((f) => f.to === "done"),
-      builds: (c) => c.kind === "artifact",
-      waiting: (c) => c.fields.some((f) => f.to === "needs_you") && waits.some((w) => !w.until && w.issueId === c.issueId),
-      stopped: (c, state) => state === "stopped",
-    };
-    const items = rows.map(([id, projectId, h, long, summary, changes, state = "wrapped"]) => {
-      const you = state === "human";
-      return {
-        id, projectId, summary, type: you ? "human" : "session", state: you ? "wrapped" : state, memberId: "u1", agent: you ? "" : "Claude Code",
-        startedAt: iso(h), lastAt: iso(h + long),
-        changes: changes.map(([at, n, c], k) => {
-          const i = issues.find((x) => x.id === "i" + n);
-          return {
-            id: id + k, at: iso(h + at), memberId: "u1", via: you ? "app" : "agent", agent: you ? "" : "Claude Code", sessionId: you ? null : id,
-            projectId, fromProjectId: null, itemId: i.id, issueId: i.id, key: i.key, title: i.summary, task: i.summary, fields: [], ...c,
-          };
-        }),
-      };
-    });
-    const since = (k, x, c) => k === "waiting" || c.at >= looked;
-    const only = (k) => items.map((x) => ({ ...x, changes: x.changes.filter((c) => since(k, x, c) && is[k](c, x.state)) })).filter((x) => x.changes.length);
-    const n = (k) => new Set(only(k).flatMap((x) => (k === "stopped" ? [x.id] : x.changes.map((c) => c.issueId)))).size;
-    return {
-      items: (q.kind ? only(q.kind) : items).map((x) => ({ ...x, total: x.changes.length })), next: null, waits, lastLooked: looked, recordedFrom: iso(-140),
-      summary: { since: looked, changes: 20, finished: n("finished"), builds: n("builds"), stopped: n("stopped"), waiting: waits.filter((w) => !w.until).length },
-    };
-  },
-}`;
-
-/** Playwright writes PNG or JPEG only; Chrome's canvas encodes WebP. */
-async function toWebp(p, png) {
-  const url = await p.evaluate(async (b64) => {
-    const img = new Image();
-    img.src = `data:image/png;base64,${b64}`;
-    await img.decode();
-    const c = document.createElement("canvas");
-    c.width = img.naturalWidth;
-    c.height = img.naturalHeight;
-    c.getContext("2d").drawImage(img, 0, 0);
-    return c.toDataURL("image/webp", 0.82);
-  }, png.toString("base64"));
-  return Buffer.from(url.split(",")[1], "base64");
-}
-
 const only = process.argv.slice(2);
-const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ["--no-sandbox"] });
-await Promise.all(
-  ["light", "dark"].map(async (colorScheme) => {
-    for (const [name, steps] of Object.entries(SHOTS)) {
-      if (only.length && !only.includes(name)) continue;
-      const ctx = await browser.newContext({ viewport: VIEWPORTS[name] ?? { width: 1440, height: 900 }, colorScheme, deviceScaleFactor: 2, timezoneId: "UTC" });
-      const p = await ctx.newPage();
-      await p.route("**/src/data/idb.ts*", async (route) => {
-        const res = await route.fetch();
-        const body = await res.text();
-        if (!body.includes("tokens: null") || !body.includes("history: null")) throw new Error("idb.ts changed: update the example stubs");
-        const stubbed = body.replace("tokens: null", () => `tokens: ${FAKE_TOKENS}`).replace("history: null", () => `history: ${FAKE_HISTORY}`);
-        await route.fulfill({ response: res, body: stubbed });
-      });
-      await p.goto(URL_);
-      await p.waitForSelector(".ws");
+const browser = await launch();
+const failed = [];
+const todo = Object.entries(SHOTS)
+  .filter(([name]) => !only.length || only.includes(name))
+  .flatMap(([name, steps]) => ["light", "dark"].map((colorScheme) => ({ name, steps, colorScheme })));
+const work = async () => {
+  for (let t = todo.shift(); t; t = todo.shift()) {
+    const { name, steps, colorScheme } = t;
+    const p = await openDemo(browser, { colorScheme, viewport: VIEWPORTS[name], phone: VIEWPORTS[name] === PHONE });
+    p.setDefaultTimeout(10000);
+    try {
       const target = (await steps(p)) ?? p;
       await p.mouse.move(0, 0);
       await p.waitForTimeout(300);
-      const png = await target.screenshot({ animations: "disabled", caret: "hide" });
+      const png = await (target.clip ? p : target).screenshot({ animations: "disabled", caret: "hide", clip: target.clip });
       writeFileSync(join(out, `${name}-${colorScheme}.webp`), await toWebp(p, png));
-      await ctx.close();
+    } catch (e) {
+      failed.push(`${name} (${colorScheme}): ${e.message.split("\n")[0]}`);
     }
-  }),
-);
+    await p.context().close();
+  }
+};
+await Promise.all([work(), work(), work(), work()]);
 await browser.close();
+if (failed.length) {
+  console.error(`Not retaken:\n${failed.join("\n")}`);
+  process.exit(1);
+}
 console.log(`Wrote screenshots to ${out}`);

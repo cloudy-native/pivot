@@ -14,7 +14,7 @@ const CALLOUTS = [
   { spot: "today", title: "Keep today short", text: "Two musts and a stretch. ↻2 means it has slipped twice." },
   { spot: "needs", title: "See what needs you", text: "Steps your agents can't do, grouped by where you do them." },
   { spot: "verify", title: "Ask for proof", text: "An agent says it's fixed. Pivot asks for the evidence." },
-  { spot: "projects", title: "Know which are serious", text: "Shipped, exploring or building. Ideas and dead ends stay out of the way." },
+  { spot: "recent", title: "Catch up on your agents", text: "Every session since yesterday: what it did, what it touched and what it cost." },
 ] as const;
 const FIRST = "needs";
 
@@ -48,7 +48,7 @@ const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0
       <div class="pan">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="/docs/images/hero-dark.webp">
-          <img src="/docs/images/hero-light.webp" width={hero.width} height={hero.height} fetchpriority="high" alt="Pivot's Home screen with example projects: Standup, Today, Needs you, Verify and Projects">
+          <img src="/docs/images/hero-light.webp" width={hero.width} height={hero.height} fetchpriority="high" alt="Pivot's Home screen with example projects: Standup, Today, Needs you, Verify and Since yesterday">
         </picture>
         {CALLOUTS.map((c, i) => {
           const { x, y, w, h } = hero.spots[c.spot];

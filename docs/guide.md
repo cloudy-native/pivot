@@ -41,17 +41,49 @@ Home Screen, you can also pull down at the top of a page or an open task. Both l
 - **Since yesterday** lists each agent session since yesterday morning: its summary, how long it ran, the tasks it touched
   and what it cost, if the agent said. Press a task to open it. [History](#see-what-changed) goes further back.
 
+**Needs you**, with a decision, a step on the Mac and one on the Windows laptop:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/needs-dark.webp">
+  <img src="images/needs-light.webp" width="560" alt="Needs you: steps grouped under Decide, Mac and Windows laptop, then Verify and Stuck in Doing">
+</picture>
+
+**Since yesterday**, with each session's tasks and cost:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/recent-dark.webp">
+  <img src="images/recent-light.webp" alt="Since yesterday: five agent sessions, each with its summary, length, cost and tasks">
+</picture>
+
 ## Get a notification when an agent needs you
 
 In **Settings**, under **Notifications**, choose **Turn on here** on each computer or phone you use. You then hear about
 each new step, with its text, even when Pivot is closed. Click it to open the task. On iPhone and iPad, add Pivot to your
-Home Screen first. Pivot fits a phone screen: the task opens full screen, with its close button always in reach, so you can answer from there. To mute a project, clear **Notify me when an agent needs me here** in its **Project** tab.
+Home Screen first. To mute a project, clear **Notify me when an agent needs me here** in its **Project** tab.
+
+Pivot fits a phone screen: the task opens full screen, with its close button always in reach, so you can answer from there.
+
+<p class="phones">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/phone-home-dark.webp">
+  <img src="images/phone-home-light.webp" width="260" alt="Needs you on a phone">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/phone-task-dark.webp">
+  <img src="images/phone-task-light.webp" width="260" alt="A decision on a phone, with a button for each choice">
+</picture>
+</p>
 
 ## Connect GitHub
 
 In **Settings**, under **GitHub**, choose **Connect GitHub**. GitHub asks you twice: to create an app that only you can use,
 and to choose the repositories it may read. If your repositories are in an organization, say so first. Then give each project
 its repository, such as `github.com/me/app`, under **Places** in its **Project** tab. (Agents add it when they check in.)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/github-dark.webp">
+  <img src="images/github-light.webp" width="560" alt="Settings: GitHub connected, with two repositories">
+</picture>
 
 - **A task's links** say whether each pull request is a draft, open, merged or closed, and whether its checks passed.
 - **Put a task's key in the title or branch**, such as "Fix the import (TIDE-12)", and the pull request links itself. If you
@@ -60,6 +92,13 @@ its repository, such as `github.com/me/app`, under **Places** in its **Project**
   Merges from before you connected GitHub count too, for a task in Doing.
 - **Needs you** lists open pull requests that ask for your review, are assigned to you, or were opened in your name with
   nobody else asked.
+
+A task's links, with one pull request merged and one still running its checks:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/prs-dark.webp">
+  <img src="images/prs-light.webp" width="460" alt="Links of a task: a merged pull request with checks passed, and an open one with checks running">
+</picture>
 
 Pivot only reads: it can't merge, comment or change anything on GitHub. News shows up within seconds while Pivot is open.
 **Disconnect** makes Pivot forget the app's keys. Delete the app itself in GitHub's settings.
@@ -83,14 +122,31 @@ columns.
   <img src="images/board-light.webp" alt="The board with one lane per track">
 </picture>
 
-A task that waits for another one says so, in the list and on the board: **Blocked by TIDE-4**. The mark goes away when that
+A task that waits for another one says so, in the list and on the board: **Blocked by TIDE-3**. The mark goes away when that
 task is done or dropped. Set what blocks what in a task's panel, under **Links**.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/blocked-dark.webp">
+  <img src="images/blocked-light.webp" alt="A task list where TIDE-6 is marked Blocked by TIDE-3">
+</picture>
 
 **Board** shows the same tasks by status. Drag a card to change its status, or between lanes to change its track. Later and
 dropped tasks don't appear here.
 
 **Tasks** in the sidebar (`g t`) shows every project at once, with the same menus. It starts with what is in Doing.
 Projects on the Shelf are left out.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/alltasks-dark.webp">
+  <img src="images/alltasks-light.webp" alt="The Tasks screen with the open tasks of every project">
+</picture>
+
+**Create** at the top, or `c`, adds a task or bug from anywhere:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/create-dark.webp">
+  <img src="images/create-light.webp" width="520" alt="The New task dialog with a bug filled in">
+</picture>
 
 ## Open a task
 
@@ -139,6 +195,11 @@ past agent sessions.
 **Settings → How you work** holds what's true for every project: your priorities, your work style ("small PRs, ask before
 touching CI") and an optional persona. Agents get all three from `checkin` and `standup`.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/workstyle-dark.webp">
+  <img src="images/workstyle-light.webp" width="560" alt="Settings: persona, priorities and work style">
+</picture>
+
 ## See what changed
 
 <picture>
@@ -166,6 +227,11 @@ Sessions from before your Pivot kept history have their summary, but not what th
 **Cost**, beside **Sessions** at the top of History, adds up what agent sessions cost for each project and week, over the last
 eight weeks. Agents report the cost when they wrap up, if they know it, and many don't. So each total says how many
 sessions it comes from ("3 of 7"), and a `?` means that sessions ran but none said.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/cost-dark.webp">
+  <img src="images/cost-light.webp" alt="The Cost table: a row for each project and a column for each week">
+</picture>
 
 ### One project, or one task
 
@@ -230,12 +296,20 @@ is for mistakes: it can't be undone.
 and `?` lists every shortcut. `j` and `k`, or `Tab`, move through tasks and `⏎` opens the selected one. `Escape` in a
 task's title, evidence, place or labels puts back what was there. In a dialog, `Tab` stays inside, and closing it returns you to where you were.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/shortcuts-dark.webp">
+  <img src="images/shortcuts-light.webp" width="520" alt="The list of keyboard shortcuts that ? opens">
+</picture>
+
 **Settings → Appearance** switches between Light, Dark and System (follows your computer). It's saved per device.
 The bottom of Settings shows the version you're running, with a link to the [release notes](../CHANGELOG.md).
 
 ## Connect an agent
 
-<img src="images/connect-light.webp" width="520" alt="Settings with a new token and the command to copy">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/connect-dark.webp">
+  <img src="images/connect-light.webp" width="520" alt="Settings with a new token and the command to copy">
+</picture>
 
 **Settings → Connect an agent (MCP)** has the address to add to claude.ai, which then asks you to sign in and allow it.
 For Claude Code and others it makes a token and shows the command to paste. It's shown once. Steps for each client, the tools and the ready-made skills are in [Connect your agents](agents.md).
@@ -255,6 +329,11 @@ key*; the old key still finds the task.
 **Import → GitHub** turns a repository's issues into tasks in a project of their own; **Import → Linear** does it for a team. Title,
 text, labels, state and Linear's priority come along, and each task links back. Tick *Closed issues too* for the finished ones.
 Import again to add new issues: tasks you already have stay as you left them.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/import-dark.webp">
+  <img src="images/import-light.webp" alt="The GitHub import with a repository filled in">
+</picture>
 
 Issues opened by people outside the GitHub repository land in **Later**, so no agent works on a stranger's words before you've read
 them. Pivot only reads from GitHub and Linear, and doesn't store the token.
