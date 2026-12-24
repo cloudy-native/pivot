@@ -2,6 +2,7 @@
 // Every page renders through this layout.
 import "../styles/site.css";
 import { NAV, PRODUCT, TAGLINE } from "../config";
+import { LOGO_VIEWBOX, logoMarkup } from "../../../logo";
 import { REPO_URL } from "../../../site";
 
 interface Props {
@@ -31,6 +32,7 @@ const current = [...NAV].filter((n) => path.startsWith(n.href)).sort((a, b) => b
 {noindex && <meta name="robots" content="noindex">}
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content={PRODUCT}>
 <meta property="og:title" content={fullTitle}>
@@ -48,7 +50,10 @@ const current = [...NAV].filter((n) => path.startsWith(n.href)).sort((a, b) => b
 <body>
 <a class="skip" href="#content">Skip to content</a>
 <header class="top">
-  <a class="brand" href="/">{PRODUCT}</a>
+  <a class="brand" href="/">
+    <svg height="24" viewBox={LOGO_VIEWBOX} aria-hidden="true" set:html={logoMarkup("var(--logo)", "var(--logo-dot)")} />
+    {PRODUCT}
+  </a>
   <nav aria-label="Site">
     {NAV.map((n) => <a href={n.href} aria-current={n === current ? (path === n.href ? "page" : "true") : undefined}>{n.label}</a>)}
   </nav>

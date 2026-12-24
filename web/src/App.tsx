@@ -5,6 +5,7 @@ import { Authorize, isAuthorizePage } from "./auth/Authorize";
 import { AuthScreens } from "./auth/AuthScreens";
 import { forget } from "./data/push";
 import { HELP_LINKS } from "./links";
+import { Logo } from "./Logo";
 import { ROUTE_KEY } from "./routeKey";
 
 type Session = { state: "loading" } | { state: "signedOut" } | { state: "signedIn"; email: string };
@@ -66,7 +67,10 @@ export function App() {
 function SignedOut() {
   return (
     <main class="signedout">
-      <h1>Pivot</h1>
+      <h1>
+        <Logo size={30} />
+        Pivot
+      </h1>
       <Show when={isAuthorizePage()}>
         <p class="lede">
           <b>An app wants to connect to your Pivot.</b> Sign in to choose what it may do.

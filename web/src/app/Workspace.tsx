@@ -3,6 +3,7 @@ import { createSignal, For, lazy, Loading, Match, onSettled, Show, Switch } from
 import { canReset } from "../data/backend";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
 import { HELP_LINKS } from "../links";
+import { Logo } from "../Logo";
 import { Avatar, Icon, type IconName, isMac, Kbd, Modal, MOD, ProjBadge } from "./bits";
 import { isRedoKey, isUndoKey } from "./history";
 import { CommandBar } from "./CommandBar";
@@ -108,8 +109,9 @@ export function Workspace(props: WorkspaceProps) {
             <button class="ghost iconbtn navtoggle" title={navOpen() ? "Close sidebar ([)" : "Open sidebar ([)"} aria-label={navOpen() ? "Close sidebar" : "Open sidebar"} aria-expanded={navOpen() ? "true" : "false"} onClick={() => setNavOpen(!navOpen())}>
               <Icon name="panel" size={18} />
             </button>
-            <button class="brand link" onClick={() => go({ view: "home" })}>
-              Pivot
+            <button class="brand link" aria-label="Pivot home" onClick={() => go({ view: "home" })}>
+              <Logo size={22} />
+              <span class="label">Pivot</span>
             </button>
           </div>
           <NavLink icon="home" label="Home" hint="g h" on={route().view === "home"} onClick={() => go({ view: "home" })}>
