@@ -3,17 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <script>
-      // Theme before first paint, so a saved choice never flashes. Same rule as src/theme.ts.
-      (() => {
-        let t = null;
-        try {
-          t = localStorage.getItem("pivot.theme");
-        } catch {}
-        const dark = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
-        document.documentElement.dataset.theme = dark ? "dark" : "light";
-      })();
-    </script>
+    <!-- Theme before first paint, so a saved choice never flashes. A file, not inline: the CSP allows no inline script. -->
+    <script src="/theme.js"></script>
     <title>Pivot</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

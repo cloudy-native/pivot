@@ -1,4 +1,4 @@
-import { CfnOutput, RemovalPolicy, Stack } from "aws-cdk-lib";
+import { CfnOutput, Duration, RemovalPolicy, Stack } from "aws-cdk-lib";
 import { HttpApi } from "aws-cdk-lib/aws-apigatewayv2";
 import { ICertificate } from "aws-cdk-lib/aws-certificatemanager";
 import {
@@ -9,6 +9,8 @@ import {
   FunctionCode,
   FunctionEventType,
   FunctionRuntime,
+  HeadersFrameOption,
+  HeadersReferrerPolicy,
   HttpVersion,
   OriginRequestPolicy,
   PriceClass,
@@ -27,6 +29,32 @@ export interface WebProps {
   httpApi: HttpApi;
   /** The app's own address. The certificate must be in us-east-1. */
   domain?: { name: string; certificate: ICertificate };
+  /** The live-updates WebSocket (`wss://…`), which the app may connect to. */
+  liveOrigin: string;
+}
+
+/**
+ * What the app's pages may load and talk to. Text from agents is rendered from elements alone
+ * (web/src/app/Markdown.tsx); this is the second line if that ever slips: no inline or foreign script, no
+ * plugins, no framing, and connections only to this origin, Cognito and the live WebSocket. Styles allow
+ * inline because Solid's templates set style attributes.
+ */
+export function contentSecurityPolicy(region: string, liveOrigin: string): string {
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    `connect-src 'self' https://cognito-idp.${region}.amazonaws.com ${liveOrigin}`,
+    "manifest-src 'self'",
+    "worker-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "upgrade-insecure-requests",
+  ].join("; ");
 }
 
 // Paths without a file extension are client-side routes: serve index.html.
@@ -71,6 +99,20 @@ export class Web extends Construct {
       originAccessControlName: `${cfg.name}-${Stack.of(this).region}-site`,
     });
 
+    const region = props.httpApi.stack.region;
+    const headers = new ResponseHeadersPolicy(this, "Headers", {
+      responseHeadersPolicyName: `${cfg.name}-${region}-web`,
+      comment: `Pivot web headers (${cfg.name})`,
+      securityHeadersBehavior: {
+        contentSecurityPolicy: { contentSecurityPolicy: contentSecurityPolicy(region, props.liveOrigin), override: true },
+        strictTransportSecurity: { accessControlMaxAge: Duration.days(365), includeSubdomains: true, override: true },
+        contentTypeOptions: { override: true },
+        frameOptions: { frameOption: HeadersFrameOption.DENY, override: true },
+        referrerPolicy: { referrerPolicy: HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN, override: true },
+        xssProtection: { protection: true, modeBlock: true, override: true },
+      },
+    });
+
     const apiOrigin = new HttpOrigin(apiDomain);
     const siteOrigin = S3BucketOrigin.withOriginAccessControl(this.bucket, { originAccessControl: oac });
     this.distribution = new Distribution(this, "Cdn", {
@@ -83,7 +125,7 @@ export class Web extends Construct {
         origin: siteOrigin,
         viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         cachePolicy: CachePolicy.CACHING_OPTIMIZED,
-        responseHeadersPolicy: ResponseHeadersPolicy.SECURITY_HEADERS,
+        responseHeadersPolicy: headers,
         functionAssociations: [
           { function: spaRewrite, eventType: FunctionEventType.VIEWER_REQUEST },
         ],
@@ -119,7 +161,7 @@ export class Web extends Construct {
       sources: [Source.asset(siteDir), Source.jsonData("config.json", runtimeConfig)],
       destinationBucket: this.bucket,
       distribution: this.distribution,
-      distributionPaths: ["/index.html", "/config.json", "/sw.js", "/manifest.json", "/favicon.svg", "/*.png"],
+      distributionPaths: ["/index.html", "/config.json", "/sw.js", "/theme.js", "/manifest.json", "/favicon.svg", "/*.png"],
       cacheControl: [],
       memoryLimit: 256,
     });

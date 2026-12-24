@@ -1,4 +1,4 @@
-import { Duration, RemovalPolicy } from "aws-cdk-lib";
+import { Duration, RemovalPolicy, Stack } from "aws-cdk-lib";
 import { WebSocketApi, WebSocketStage } from "aws-cdk-lib/aws-apigatewayv2";
 import { WebSocketLambdaIntegration, WebSocketMockIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations";
 import { AttributeType, BillingMode, Table } from "aws-cdk-lib/aws-dynamodb";
@@ -20,6 +20,8 @@ export interface LiveProps {
 export class Live extends Construct {
   private readonly table: Table;
   private readonly stage: WebSocketStage;
+  /** Where tabs open the WebSocket, for the app's Content-Security-Policy. */
+  readonly origin: string;
 
   constructor(scope: Construct, id: string, props: LiveProps) {
     super(scope, id);
@@ -55,6 +57,7 @@ export class Live extends Construct {
         }),
       },
     });
+    this.origin = `wss://${api.apiId}.execute-api.${Stack.of(this).region}.amazonaws.com`;
     this.stage = new WebSocketStage(this, "Stage", {
       webSocketApi: api,
       stageName: "live",
