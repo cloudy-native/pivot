@@ -25,6 +25,9 @@ A tour of the app through the moments you meet most. The screens show the demo w
 
 What your agents do shows up here, and everywhere else in the app, within a few seconds. No reload needed. If a task arrives or moves out of sight, the page scrolls to it, unless you're typing. After Pivot itself is updated, an open tab offers to reload.
 
+To refresh by hand, choose **Refresh** in the menu under your name, or in the command bar (⌘K). If you opened Pivot from your
+Home Screen, you can also pull down at the top of a page or an open task. Both load a new version of Pivot if there is one.
+
 - **Standup** lists projects idle past their window (14 days unless you change it) and paused projects whose wake date has
   come, each with a suggested move.
 - **Today** holds a short *Must* and *Stretch* list. Unfinished items carry over: `↻2` means two days late. Press `t` on

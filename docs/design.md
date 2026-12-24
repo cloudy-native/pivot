@@ -203,6 +203,15 @@ sequenceDiagram
 - **A new version of the app** is offered with a Reload button (`web/src/data/build.ts`). The tab reads `/index.html` every 10
   minutes, and when you come back to it, and compares the names of the built files, which change with their content. That is
   one static file from CloudFront: no Lambda, no database.
+- **Asking for a refresh** (`refreshNow` in `web/src/app/store.ts`) is the fallback, because an app opened from the home
+  screen has no reload button. **Refresh** in the account menu and the command bar does it everywhere. Pulling down does it
+  only in an installed app (`web/src/app/pull.ts`); in a browser tab the browser's own gesture stays. It waits for saves on
+  their way, then looks for a new version and reloads into it. If there is none, or a field you typed in still has text, it
+  reads the data again instead, and shows the Reload button for a new version. It may wake the database, since someone asked,
+  and it says so if it fails. Reads run one at a time, so an older answer never replaces a newer one.
+- **A pull never competes with scrolling.** It needs one finger, moving down first, in a pane that is at its top. Typing, an
+  open dialog, selected text and a long press (dragging) rule it out. The first move decides, because iOS doesn't give up a
+  scroll it has started. The disc floats over the pane, so nothing in the pane moves or scrolls inside it.
 
 Every write path has to announce its change. REST does it in one middleware (`services/api/src/live.rs`), MCP after any tool
 outside `READ_ONLY`, and the importer after each step. A token's first use is announced too (`authenticate` in `mcp.rs`), so an
