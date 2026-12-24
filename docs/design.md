@@ -124,7 +124,7 @@ Descriptions, notes, log entries and steps are stored as they were written and r
 
 ## Handoffs
 
-Work passes from one session to the next, and between agents and you. These rules live in the database and `pivot.rs`, so
+Work passes from one session to the next, and between agents and you. These rules live in the database and `db::pivot`, so
 the app and every agent get the same answer.
 
 - **Where work stopped.** `checkin` returns the last ended session's summary, and for each Doing task its latest `next`, days
@@ -188,7 +188,7 @@ forecast: Pivot has no estimates to base one on.
 - **Progress** counts tasks by status, leaving out dropped ones. The app counts from its own copy (`progress()` in
   `rules.ts`); agents get the same numbers from SQL (`milestone_progress`).
 - **The standup speaks up** when a milestone is late, due within 7 days with open work, or has every task done but is
-  still open. The rule is in both `milestone_advice` (`pivot.rs`) and `milestoneAdvice` (`rules.ts`), since Home works
+  still open. The rule is in both `milestone_advice` (`pivot/milestones.rs`) and `milestoneAdvice` (`rules.ts`), since Home works
   without asking the server.
 - **`whats_next` leans toward it**: after today's plan and high priority come the tasks of a milestone that is late or due
   within the same 7 days, then your order. `checkin` gives each open milestone's days left and progress.
