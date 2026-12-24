@@ -28,10 +28,10 @@ const MODES = [
 
 /** Measured on the live app: docs/speed.md has every number and how it was taken. Change them together. */
 const SPEED = [
-  { what: "Add a task", ms: "6.4", rest: "Slowest of 20: 19.7 ms. Saved in the database after 0.8 seconds.", shots: [["speed-add-before", "The new task is typed in the box under the list"], ["speed-add-after", "The task is in the list as HR-21, Ready"]] },
-  { what: "Start working on it", ms: "5.3", rest: "Slowest of 20: 21 ms. Saved in the database after 0.5 seconds.", shots: [["speed-status-before", "The first task in the list is Ready"], ["speed-status-after", "The first task in the list is Doing"]] },
-  { what: "Switch to the board", ms: "11.8", rest: "Slowest of 10: 17.4 ms.", shots: [["speed-board", "The same tasks as cards on a board, one column for each status"]] },
-  { what: "Find a task", ms: "3.2", rest: "Slowest of 20: 15.6 ms.", shots: [["speed-find", "Typing gull finds the task Find a second gull"]] },
+  { what: "Add a task", ms: "6.4", rest: "In the database in 0.8 s.", shots: [["speed-add-before", "The new task is typed in the box under the list"], ["speed-add-after", "The task is in the list as HR-21, Ready"]] },
+  { what: "Start working on it", ms: "5.3", rest: "In the database in 0.5 s.", shots: [["speed-status-before", "The first task in the list is Ready"], ["speed-status-after", "The first task in the list is Doing"]] },
+  { what: "Switch to the board", ms: "11.8", rest: "Nothing to save.", shots: [["speed-board", "The same tasks as cards on a board, one column for each status"]] },
+  { what: "Find a task", ms: "3.2", rest: "Nothing to save.", shots: [["speed-find", "Typing gull finds the task Find a second gull"]] },
 ].map((s) => ({ ...s, shots: s.shots.map(([name, alt]) => ({ src: `/docs/images/${name}.webp`, alt, size: imageSize(`${name}.webp`) })) }));
 
 /** An example day: database capacity by half hour. Zero means paused. */
@@ -115,9 +115,8 @@ const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0
     <div class="intro">
       <h2>Insanely fast.</h2>
       <p>
-        The real app and its real times, from the key press or click until the browser has drawn the change. Stephen shows it
-        first and saves it behind you, so your next move doesn't wait for the database. And the database here is the smallest
-        Aurora Serverless size AWS offers.
+        Your change is usually on screen in under 10 ms, and in the database within a second. That's on the smallest Aurora
+        Serverless size AWS offers.
       </p>
     </div>
     <div class="timed">
@@ -138,8 +137,8 @@ const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0
       ))}
     </div>
     <p class="how">
-      Typical times (medians), measured on December 24, 2026 on a Mac, with the database awake and capped at
-      1 ACU, about 2 GB of memory. <a href={`${REPO_URL}/blob/main/docs/speed.md`}>How we measured, and what's slower</a>
+      Real app, real times: medians on a Mac with the database awake, December 24, 2026.
+      <a href={`${REPO_URL}/blob/main/docs/speed.md`}>How we measured, and what's slower</a>
     </p>
   </section>
 
