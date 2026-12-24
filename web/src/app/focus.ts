@@ -30,6 +30,24 @@ export function focusRow(row: HTMLElement) {
   (row.matches("button, [tabindex]") ? row : row.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
 }
 
+/** The row or card of a task or project ("p:<id>"), if it is on screen. */
+export function focusNav(id: string) {
+  const row = document.querySelector<HTMLElement>(`main [data-nav="${CSS.escape(id)}"]`);
+  if (row) focusRow(row);
+}
+
+/** Arrow keys, Home and End move the focus among `selector` in the element that handles the key. */
+export function arrowKeys(e: KeyboardEvent & { currentTarget: HTMLElement }, selector: string) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const all = [...e.currentTarget.querySelectorAll<HTMLElement>(selector)];
+  const at = all.indexOf(document.activeElement as HTMLElement);
+  if (at < 0) return;
+  const to = { ArrowDown: at + 1, ArrowRight: at + 1, ArrowUp: at - 1, ArrowLeft: at - 1, Home: 0, End: all.length - 1 }[e.key];
+  if (to === undefined) return;
+  e.preventDefault();
+  all[(to + all.length) % all.length].focus();
+}
+
 function giveBack() {
   // One dialog can open the next (the command bar opens "New task"): wait for the last to close.
   if (open.length) return;
@@ -39,8 +57,7 @@ function giveBack() {
   if (!was || (document.activeElement && document.activeElement !== document.body)) return;
   if (was.el.isConnected) return was.el.focus({ preventScroll: true });
   // The row was drawn again meanwhile.
-  const row = was.row && document.querySelector<HTMLElement>(`main [data-nav="${CSS.escape(was.row)}"]`);
-  if (row) focusRow(row);
+  if (was.row) focusNav(was.row);
 }
 
 /**

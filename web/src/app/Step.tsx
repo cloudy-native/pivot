@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, flush, For, Show } from "solid-js";
 import type { Issue } from "../data/types";
 import { Markdown } from "./Markdown";
 import { answerStep } from "./store";
@@ -7,6 +7,7 @@ import { answerStep } from "./store";
 export function Step(props: { issue: Issue }) {
   const [writing, setWriting] = createSignal(false);
   // Rows cached before steps existed have neither field.
+  let replyBtn: HTMLButtonElement | undefined;
   const step = () => props.issue.needsStep ?? "";
   const choices = () => props.issue.needsChoices ?? [];
   const reply = (text: string) => text.trim() && answerStep(props.issue.id, text.trim());
@@ -22,7 +23,7 @@ export function Step(props: { issue: Issue }) {
         <Show
           when={writing()}
           fallback={
-            <button class="link" onClick={() => setWriting(true)}>
+            <button ref={(el) => (replyBtn = el)} class="link" onClick={() => setWriting(true)}>
               Reply…
             </button>
           }
@@ -33,7 +34,7 @@ export function Step(props: { issue: Issue }) {
             placeholder="Your answer, then ⏎"
             onKeyDown={(e) => {
               if (e.key === "Enter") reply(e.currentTarget.value);
-              if (e.key === "Escape") (e.stopPropagation(), setWriting(false));
+              if (e.key === "Escape") (e.stopPropagation(), setWriting(false), flush(), replyBtn?.focus());
             }}
           />
         </Show>

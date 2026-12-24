@@ -3,7 +3,7 @@ import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { inkOn, PROJECT_COLORS, SHORT_RE } from "../data/rules";
 import type { Checks, Issue, IssueType, Priority, PrStatus, Project, Stage, Status, User } from "../data/types";
 import { clock } from "./clock";
-import { holdFocus } from "./focus";
+import { arrowKeys, holdFocus } from "./focus";
 import { STAGE_HINT, STAGE_LABEL, STATUS_LABEL } from "../data/types";
 
 export function Avatar(props: { user?: User; size?: number }) {
@@ -67,12 +67,13 @@ export function BadgeEditor(props: {
           onInput={(e) => props.onShort(e.currentTarget.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
         />
       </label>
-      <div class="swatches" role="radiogroup" aria-label="Badge colour">
+      <div class="swatches" role="radiogroup" aria-label="Badge colour" onKeyDown={(e) => arrowKeys(e, "[role=radio]")}>
         <For each={PROJECT_COLORS}>
-          {(c) => (
+          {(c, n) => (
             <button
               type="button"
               role="radio"
+              tabindex={props.color === c || (n() === 0 && !(PROJECT_COLORS as readonly string[]).includes(props.color)) ? "0" : "-1"}
               aria-checked={props.color === c ? "true" : "false"}
               aria-label={c}
               class={{ swatch: true, on: props.color === c }}
@@ -86,6 +87,29 @@ export function BadgeEditor(props: {
         </label>
       </div>
       {props.error ? <p class="err small">{props.error}</p> : null}
+    </div>
+  );
+}
+
+/** What a menu button opens. The first item gets the focus, arrows move, Escape returns to the button. */
+export function MenuItems(props: { onClose: () => void; children: JSX.Element }) {
+  let el!: HTMLDivElement;
+  onSettled(() => el.querySelector<HTMLElement>("[role=menuitem]")?.focus({ preventScroll: true }));
+  return (
+    <div
+      ref={el}
+      class="popover"
+      role="menu"
+      onKeyDown={(e) => {
+        arrowKeys(e, "[role=menuitem]");
+        if (e.key !== "Escape") return;
+        e.stopPropagation();
+        // The button is beside the menu.
+        el.parentElement?.querySelector<HTMLElement>("[aria-haspopup=menu]")?.focus();
+        props.onClose();
+      }}
+    >
+      {props.children}
     </div>
   );
 }

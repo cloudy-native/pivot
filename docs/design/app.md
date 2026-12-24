@@ -23,6 +23,12 @@ once signed in.
 If Aurora is asleep, the API answers 503 and the app shows "Waking Stephen" and tries again. `/mcp` and `/oauth/token`
 wait up to about 20 seconds instead, because agents don't retry well.
 
+## Keyboard and focus
+
+Fields save on leaving them, and a save replaces the stored rows. So a list whose rows hold fields or buttons is keyed by id, or by place
+when its rows have none (Done-when checks); keyed by object, it would be drawn again while the focus is on its way to the next field, and
+the focus would be lost. `web/src/app/focus.ts` holds the rest: Tab inside dialogs, arrow keys in menus and choices, and returning to a task's row.
+
 ## Markdown
 
 Descriptions, notes, log entries and steps are stored as they were written and rendered in the browser
