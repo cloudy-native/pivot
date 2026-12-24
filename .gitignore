@@ -3,6 +3,8 @@ cdk.out/
 target/
 dist/
 *.js
+# Served as it is, not built from TypeScript.
+!web/public/sw.js
 *.d.ts
 .DS_Store
 .env
