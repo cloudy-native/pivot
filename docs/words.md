@@ -72,7 +72,16 @@ A line of work inside a project, such as "Plugin" or "Website". Use tracks when 
 
 ### Milestone
 
-A target inside a project, such as "2.0.0", with a date if it has one. Tasks from any track can count toward it.
+What a project is heading for, such as "2.0.0" or "Launch week", with a sentence for what done looks like and a date if
+there is a real one. Tasks from any track can count toward it. The open one due first shows above the project's tasks, and
+**Coming up** on Home shows the next one of each project:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/words-coming-dark.webp">
+  <img src="images/words-coming-light.webp" width="480" alt="Coming up: Order the print in 6 days, 2.0.0 in 20 days, and Keep it or drop it with no date, each with its progress">
+</picture>
+
+A milestone ends, by being done or dropped. [Head for a milestone](guide.md#head-for-a-milestone) says when one is worth having.
 
 ### Task and Bug
 

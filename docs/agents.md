@@ -382,7 +382,7 @@ up as `/mcp__pivot__standup` and so on. The skills below are fuller versions of 
 
 ## Agent skills
 
-The repo's [`skills/`](../skills) folder holds 13 skills in the open
+The repo's [`skills/`](../skills) folder holds 14 skills in the open
 [Agent Skills](https://agentskills.io) format (`SKILL.md` per folder). Each teaches an agent one Pivot routine. The
 agent loads a skill when your words match its description, or you can call it by name.
 
@@ -395,6 +395,7 @@ agent loads a skill when your words match its description, or you can call it by
 | `pivot-triage-ideas` | "triage ideas" | One spark at a time: explore, fold into a project, keep, or let go. |
 | `pivot-plan-day` | "plan my day" | Proposes at most 3 Must and 3 Stretch from carry-overs, needs-you and ready work; saves what you agree to. |
 | `pivot-weekly-review` | "weekly review" | Every project once: shipped, stalled, milestones, and next week's focus. |
+| `pivot-milestone` | "plan 2.0", "are we on track", "close the milestone" | Sets what done looks like and which tasks are in, says whether the date holds, or closes it and places what is left. |
 | `pivot-whats-changed` | "what changed since Monday", "who changed this" | Reads the history and retells it: finished, moved, new, decisions, and what waits on you. |
 | `pivot-needs-you` | "what do you need from me" | Walks the needs-you queue one place at a time and records what you did. |
 | `pivot-verify-task` | "verify PIVO-12", "is it done" | Checks each Done-when against evidence it actually saw, then closes or reports what's missing. |
