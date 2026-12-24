@@ -145,7 +145,8 @@ with its notes, work log, links, blocks and place on Today. Pivot keeps a delete
 
 The **Project** tab holds the brief (what and why) and rules ("never push tags without asking") that every agent session
 reads first. Below are milestones, where you change a name, a date or what done looks like in place, and mark one done or
-dropped; **places** (where the work lives, which is how an agent finds the project), artifacts and
+dropped. If it has open tasks, Pivot asks where each one goes: another milestone, no milestone, or Later. What came out of a
+milestone is listed under it; choose the milestone of a build or doc beside it in the artifacts. Then **places** (where the work lives, which is how an agent finds the project), artifacts and
 past agent sessions.
 
 **Settings → How you work** holds what's true for every project: your priorities, your work style ("small PRs, ask before
@@ -188,6 +189,7 @@ sessions it comes from ("3 of 7"), and a `?` means that sessions ran but none sa
 
 A project's **History** tab lists every change under its day: who made it (you, or which agent), and what it was before.
 New changes show up as they happen.
+A line marks the day a milestone was reached, how early or late, and what is in it. The sidebar's History has it too.
 A task's own history folds out at the end of its panel.
 Or ask an agent: "what changed on this project since Monday?"
 

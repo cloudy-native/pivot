@@ -55,7 +55,8 @@ Then ask the clarifying questions, **one group at a time**, in this order. Numbe
 3. **Stalled tasks**: "Still on it, back to Ready, park in Later, or drop?" Ask what is in the way if it is
    still on.
 4. **Carried items** (carried 2+ days): "Keep it on Must, move to Stretch, or take it off today?"
-5. **Milestones**: finished ones: "Close it?" (`milestone_update` with `state: "done"`). Late or due soon: "Cut scope, move the
+5. **Milestones**: finished ones: "Close it?" (`milestone_update` with `state: "done"`). If tasks are still
+   open, ask where they go (the next milestone, or Later) and move them with `update` first. Late or due soon: "Cut scope, move the
    date, or push on?" Suggest which open tasks could go to the next milestone (`update`) before suggesting a new date.
 6. **Idle and waking projects**: offer the recommendation and the alternatives: keep going, pause (ask for a wake
    date or what it waits for), abandon (ask for a one-line reason), retire or ship.

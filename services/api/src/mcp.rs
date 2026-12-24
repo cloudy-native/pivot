@@ -602,7 +602,7 @@ fn tools() -> Vec<Value> {
         tool(
             "milestone_update",
             "Update milestone",
-            "Change a milestone's name, date or what done looks like, or close it: done (reached) or dropped. Moving a date or closing one is the human's call: ask first.",
+            "Change a milestone's name, date or what done looks like, or close it: done (reached) or dropped. Moving a date or closing one is the human's call: ask first, and ask where each open task goes (another milestone, or Later) and move them with update. Closing returns the openTasks still in it and the artifacts filed under it.",
             json!({
                 "project": project.clone(),
                 "milestone": s("Its name now"),
@@ -662,7 +662,7 @@ fn tools() -> Vec<Value> {
                 "location": s("Path or URL"),
                 "description": s("One line"),
                 "status": { "type": "string", "enum": ["draft", "final", "published", "superseded"] },
-                "milestone": s("Milestone name"),
+                "milestone": s("Milestone name; its task's milestone when left out"),
                 "expiresAt": s("ISO time, e.g. when CI artifacts are deleted"),
             }),
             &["name", "location"],
@@ -1392,7 +1392,17 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
                 .as_str()
                 .and_then(|s| s.parse().ok())
                 .ok_or(Error::NotFound)?;
-            pivot::update_milestone(db, ctx, mid, &Value::Object(p)).await
+            let closing = p
+                .get("state")
+                .is_some_and(|s| s == "done" || s == "dropped");
+            let mut out = pivot::update_milestone(db, ctx, mid, &Value::Object(p)).await?;
+            if closing {
+                let left = pivot::milestone_left(db, ctx, mid).await?;
+                for (k, v) in left.as_object().into_iter().flatten() {
+                    out[k] = v.clone();
+                }
+            }
+            Ok(out)
         }
         "search" => {
             let project = match arg(a, "project") {
@@ -1452,7 +1462,10 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
             let project = if let Some(t) = arg(a, "task") {
                 let id = pivot::resolve_issue(db, ctx, t).await?;
                 b["issueId"] = json!(id);
-                pivot::issue_detail(db, ctx, id).await?["projectId"]
+                let t = pivot::issue_detail(db, ctx, id).await?;
+                // It came out of the milestone its task is in, unless told otherwise.
+                b["milestoneId"] = t["milestoneId"].clone();
+                t["projectId"]
                     .as_str()
                     .and_then(|s| s.parse::<Uuid>().ok())
                     .ok_or(Error::NotFound)?

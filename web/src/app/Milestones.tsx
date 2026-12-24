@@ -1,10 +1,10 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { NO_FILTER } from "../data/filter";
-import { comingUp, openMilestones, progress, type Progress } from "../data/rules";
-import type { Milestone, Project } from "../data/types";
-import { ProjBadge, relDay } from "./bits";
+import { comingUp, openMilestones, progress, reachedNote, webUrl, type Progress } from "../data/rules";
+import { isOpen, STATUS_LABEL, type Artifact, type IssuePatch, type Milestone, type Project } from "../data/types";
+import { Modal, ProjBadge, relDay } from "./bits";
 import { projectFilter, setProjectFilter } from "./Filters";
-import { db, openProject, projectIssues, projects, today } from "./store";
+import { db, me, openProject, placeAndClose, projectIssues, projects, setOverlay, today, type Overlay } from "./store";
 
 /** "13 Jan", or "13 Jan 2028" when it isn't this year or the next few months. */
 export function shortDate(day: string, now = today()): string {
@@ -201,5 +201,137 @@ export function ComingUp() {
         </Show>
       </section>
     </Show>
+  );
+}
+
+/** What was filed under a milestone, newest first. */
+export const milestoneArtifacts = (id: string) =>
+  Object.values(db.artifacts)
+    .filter((a) => a.milestoneId === id)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+/** Those artifacts, each as its kind and a link when it is on the web. */
+export function CameOut(props: { artifacts: Artifact[] }) {
+  return (
+    <ul class="cameout small">
+      <For each={props.artifacts} keyed={(a) => a.id}>
+        {(a) => (
+          <li>
+            <span class="kind">{a().kind}</span>
+            <Show when={webUrl(a().location)} fallback={<span title={a().location}>{a().name}</span>}>
+              {(url) => (
+                <a href={url()} target="_blank" rel="noopener noreferrer">
+                  {a().name}
+                </a>
+              )}
+            </Show>
+          </li>
+        )}
+      </For>
+    </ul>
+  );
+}
+
+/** Where an open task goes when its milestone closes: another milestone's id, or one of these. */
+const NONE = "none";
+const LATER = "later";
+const patchFor = (to: string): IssuePatch => (to === LATER ? { status: "later", milestoneId: null } : { milestoneId: to === NONE ? null : to });
+
+/** Closing a milestone with open tasks: each one says where it goes. */
+export function CloseMilestone(props: Omit<Extract<Overlay, { kind: "closeMilestone" }>, "kind">) {
+  const m = () => db.milestones[props.milestoneId] as Milestone | undefined;
+  const tasks = createMemo(() => projectIssues(m()?.projectId ?? "").filter((i) => i.milestoneId === props.milestoneId));
+  const open = createMemo(() => tasks().filter((i) => isOpen(i.status)));
+  const others = createMemo(() => openMilestones(Object.values(db.milestones), m()?.projectId ?? "").filter((x) => x.id !== props.milestoneId));
+  const usual = () => others()[0]?.id ?? NONE;
+  /** Only what was chosen here; the rest go where most would. */
+  const [chosen, setChosen] = createSignal<Record<string, string>>({});
+  const to = (id: string) => chosen()[id] ?? usual();
+  const close = () => setOverlay(null);
+  const p = () => progress(tasks(), props.milestoneId);
+  const out = () => milestoneArtifacts(props.milestoneId);
+  const Places = () => (
+    <>
+      <For each={others()}>{(x) => <option value={x.id}>Move to {x.name}</option>}</For>
+      <option value={NONE}>No milestone</option>
+      <option value={LATER}>Later</option>
+    </>
+  );
+  const submit = (e: Event) => {
+    e.preventDefault();
+    const places = Object.fromEntries(open().map((i) => [i.id, patchFor(to(i.id))]));
+    close();
+    void placeAndClose(props.milestoneId, props.state, places);
+  };
+  return (
+    <Modal onClose={close} label={props.state === "done" ? "Close milestone" : "Drop milestone"} class="create closems">
+      <form onSubmit={submit}>
+        <h2>
+          {props.state === "done" ? "Close" : "Drop"} {m()?.name}?
+        </h2>
+        <p class="muted">
+          {p().done} of {p().total} done. {open().length === 1 ? "One task is still open. Where does it go?" : `${open().length} tasks are still open. Where do they go?`}
+        </p>
+        <Show when={open().length > 2}>
+          <label class="field inline">
+            <span>All of them</span>
+            <select
+              value={open().every((i) => to(i.id) === to(open()[0].id)) ? to(open()[0].id) : ""}
+              onChange={(e) => {
+                const v = e.currentTarget.value;
+                setChosen(Object.fromEntries(open().map((i) => [i.id, v])));
+              }}
+            >
+              <option value="" disabled>
+                Different places
+              </option>
+              <Places />
+            </select>
+          </label>
+        </Show>
+        <ul class="msleft">
+          <For each={open()} keyed={(i) => i.id}>
+            {(i) => (
+              <li>
+                <span class="ellipsis" title={i().summary}>
+                  <span class="muted small">{i().key}</span> {i().summary}
+                </span>
+                <span class="muted small">{STATUS_LABEL[i().status]}</span>
+                <select class="small" aria-label={`Where ${i().key} goes`} value={to(i().id)} onChange={(e) => setChosen({ ...chosen(), [i().id]: e.currentTarget.value })}>
+                  <Places />
+                </select>
+              </li>
+            )}
+          </For>
+        </ul>
+        <Show when={out().length}>
+          <h3>What came out of it</h3>
+          <CameOut artifacts={out()} />
+        </Show>
+        <div class="row-fields">
+          <span class="spacer" />
+          <button type="button" class="ghost" onClick={close}>
+            Cancel
+          </button>
+          <button type="submit">{props.state === "done" ? "Close milestone" : "Drop milestone"}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** In a history: a milestone was reached here. */
+export function Reached(props: { milestone: Milestone; badge?: boolean }) {
+  const m = () => props.milestone;
+  const note = () => reachedNote(m(), progress(projectIssues(m().projectId), m().id).done, milestoneArtifacts(m().id).length, me()?.timeZone || "UTC");
+  return (
+    <p class="reached">
+      <Show when={props.badge && db.projects[m().projectId]} fallback={<span class="msdia" aria-hidden="true" />}>
+        {(p) => <ProjBadge project={p()} size="xs" />}
+      </Show>
+      <span>
+        <b>{m().name} reached</b> <span class="muted small">{note()}</span>
+      </span>
+    </p>
   );
 }

@@ -194,6 +194,15 @@ export function progress(issues: readonly Issue[], milestoneId: string): Progres
   return p;
 }
 
+/** How a reached milestone went, in one line: "1 day early. 7 tasks, 3 artifacts." */
+export function reachedNote(m: Milestone, tasks: number, artifacts: number, timeZone: string): string {
+  const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
+  const off = m.due && m.closedAt ? daysBetween(todayIn(timeZone, new Date(m.closedAt)), m.due) : null;
+  const when = off === null ? "" : off === 0 ? "On the day" : `${count(Math.abs(off), "day")} ${off > 0 ? "early" : "late"}`;
+  const what = [tasks && count(tasks, "task"), artifacts && count(artifacts, "artifact")].filter(Boolean).join(", ");
+  return [when, what].filter(Boolean).map((x) => `${x}.`).join(" ");
+}
+
 /** A milestone due within this many days with open work gets a word in the standup. pivot.rs uses the same number. */
 export const DUE_SOON = 7;
 
