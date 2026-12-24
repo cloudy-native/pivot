@@ -43,6 +43,15 @@ const VIEWPORTS = {
   cost: { width: 1100, height: 640 },
   "words-project": { width: 1100, height: 600 },
   "words-task": { width: 1100, height: 1000 },
+  "skill-standup": { width: 1100, height: 520 },
+  "skill-checkin": NARROW,
+  "skill-shelve-project": NARROW,
+  "skill-triage-ideas": NARROW,
+  "skill-weekly-review": NARROW,
+  "skill-milestone": { width: 1100, height: 640 },
+  "skill-revive": { width: 1100, height: 440 },
+  "skill-new-project": { width: 1200, height: 1010 },
+  "skill-whats-changed": { width: 1100, height: 640 },
   import: { width: 1100, height: 760 },
   start: { width: 1240, height: 520 },
   "phone-home": PHONE,
@@ -55,6 +64,24 @@ const part = async (el, { last, pad = 0 } = {}) => {
   const b = last && (await last.boundingBox());
   return { clip: { x: a.x - pad, y: a.y - pad, width: a.width + 2 * pad, height: (b ? b.y + b.height + 14 - a.y : a.height) + 2 * pad } };
 };
+/** A task's panel down to its checks. */
+const checks = async (p, key) => {
+  await p.setViewportSize({ width: 1100, height: 1000 });
+  await task(p, key);
+  return part(p.locator(".panel"), { last: p.locator(".panel .donewhen") });
+};
+/** A row for `add`, with what every project or task has. */
+const newProject = (id, key, short, color, name, rest) => ({
+  id, key, short, color, name, nextNumber: 1, stage: "spark", stageNote: "", stageAt: "@-1", wakeOn: null, idleDays: 14, brief: "", rules: "",
+  createdAt: "@-1", activeAt: "@-1", checkWarnings: true, notify: true, demo: true, ...rest,
+});
+const newTask = (projectId, key, rank, summary, rest) => ({
+  id: key, projectId, key, rank, summary, type: "task", description: "", status: "ready", priority: "medium", assigneeId: null, reporterId: "u1",
+  trackId: null, milestoneId: null, needsWhere: null, needsStep: "", needsChoices: [], answered: null, doneWhen: [], resolution: "", supersededBy: null,
+  labels: [], createdAt: "@0", updatedAt: "@0", ...rest,
+});
+const DAY = "2026-12-24";
+const planned = (issueId, slot, ord, carried = 0) => ({ day: DAY, issueId, slot, ord, carried });
 const setting = (p, title) => p.locator(".settings > section", { has: p.locator(`h2:has-text("${title}")`) });
 
 /** Number things on screen, for the key below the picture: [n, locator] at its corner, or [n, locator, "left" or "right"]. */
@@ -300,6 +327,139 @@ const SHOTS = {
   },
   "words-today": async (p) => box(p, "Today"),
   "words-coming": async (p) => box(p, "Coming up"),
+
+  // docs/skills.md: Pivot after (once: before) the example conversation
+  "skill-standup": async (p) => {
+    await after(p, {
+      change: {
+        projects: { BOOK: { stage: "paused", stageNote: "Waiting for the holiday photos.", wakeOn: "2027-02-01", stageAt: "@0" } },
+        milestones: { m4: { due: "2027-02-15" } },
+        issues: { "TIDE-13": { status: "ready", needsWhere: null, needsStep: "", needsChoices: [], answered: { step: "", answer: "A synth that writes its own patches", at: "@0" } } },
+      },
+      clear: ["dayplan"],
+      add: { dayplan: [planned("#TIDE-1", "must", 0, 2), planned("#TIDE-3", "must", 1), planned("#TIDE-13", "stretch", 2)] },
+    });
+    await p.click('.start button:has-text("Hide")');
+  },
+  "skill-checkin": async (p) => {
+    await after(p, { change: { issues: { "TIDE-12": { status: "doing" } } } });
+    await project(p, "Tidepool", "Tasks");
+    return p.locator("section.trackgroup", { has: p.locator('.key:text-is("TIDE-12")') });
+  },
+  "skill-wrap-up": async (p) => {
+    await after(p, {
+      add: {
+        sessions: [
+          { id: "se3", projectId: "p1", memberId: "u1", agent: "Claude Code", model: "claude-opus-5-5", repo: "github.com/example/tidepool", branch: "docs/screenshots", device: "MacBook", summary: "Took 14 of the 20 screenshots for the 2.0 docs. Next: the patch generator pages.", costUsd: 0.86, startedAt: "@-1.2", endedAt: "@0" },
+        ],
+      },
+    });
+    await project(p, "Tidepool", "Project");
+    await p.waitForSelector(".sessions li");
+    return box(p, "Agent sessions");
+  },
+  "skill-capture": async (p) => {
+    await after(p, {
+      change: { projects: { TIDE: { nextNumber: 19 } } },
+      add: {
+        issues: [
+          newTask("p1", "TIDE-18", 1, "Preset names with a slash crash the export", {
+            type: "bug", trackId: "t1", doneWhen: [{ text: 'Exporting a preset named "Bass/Lead" works on macOS and Windows', evidence: null }, { text: "Unit test added", evidence: null }],
+          }),
+        ],
+      },
+    });
+    return checks(p, "TIDE-18");
+  },
+  "skill-plan-day": async (p) => {
+    await after(p, {
+      clear: ["dayplan"],
+      add: { dayplan: [planned("#TIDE-1", "must", 0, 2), planned("#TIDE-3", "must", 1), planned("#TIDE-6", "stretch", 2), planned("#RECIPE-3", "stretch", 3)] },
+    });
+    return box(p, "Today");
+  },
+  "skill-needs-you": async (p) => {
+    await after(p, {
+      change: { issues: { "TIDE-5": { status: "ready", needsWhere: null, needsStep: "", answered: { step: "", answer: "Done. Plays in Logic and in Reaper.", at: "@0" } } } },
+    });
+    await p.setViewportSize({ width: 1100, height: 1000 });
+    await task(p, "TIDE-5");
+    return part(p.locator(".panel"), { last: p.locator(".panel .answered") });
+  },
+  "skill-verify-task": async (p) => {
+    await after(p, {
+      change: {
+        issues: {
+          "TIDE-8": {
+            status: "done",
+            doneWhen: [{ text: "Ten generations at default settings are all different", evidence: "test run 2026-12-19, 10/10 distinct" }, { text: "Unit test added", evidence: "PR 47, cargo test sampler: 14 passed" }],
+          },
+        },
+      },
+    });
+    return checks(p, "TIDE-8");
+  },
+  "skill-whats-changed": async (p) => {
+    await nav(p, "History");
+    await p.click('.rvsay button:has-text("finished")');
+    await p.waitForSelector('.rvsay button[aria-pressed="true"]');
+    await p.waitForSelector(".rvitem");
+  },
+  "skill-triage-ideas": async (p) => {
+    const idea = (id, key, days, name, brief) => newProject(id, key, key.slice(0, 2), "#5c7cfa", name, { brief, stageAt: `@-${days * 24}`, createdAt: `@-${days * 24}` });
+    await after(p, {
+      add: {
+        projects: [
+          idea("x1", "DAILY", 12, "Patch of the day", "A new patch in your inbox every morning, made by the generator."),
+          idea("x2", "LAMP", 5, "Tide lamp", "A lamp that dims and brightens with the tide at our beach."),
+          idea("x3", "MUSEUM", 74, "Tab museum", "Something with old browser tabs."),
+        ],
+      },
+    });
+    await nav(p, "Ideas");
+    return box(p, "Ideas");
+  },
+  "skill-shelve-project": async (p) => {
+    await after(p, { change: { projects: { BOOK: { stage: "paused", stageNote: "Waiting for the holiday photos from the family.", wakeOn: "2027-02-01", stageAt: "@0" } } } });
+    await nav(p, "Shelf");
+    return box(p, "Shelf");
+  },
+  "skill-revive": async (p) => {
+    await after(p, {
+      change: { projects: { CHESS: { stage: "building", stageNote: "revived: a net that beats the old one", wakeOn: null, stageAt: "@0", activeAt: "@0", nextNumber: 4 } } },
+      add: { issues: [newTask("p4", "CHESS-3", 1, "Measure a net against the last one over 200 games", { doneWhen: [{ text: "Script prints the score and the error margin", evidence: null }] })] },
+    });
+    await project(p, "Chess", "Tasks");
+  },
+  "skill-new-project": async (p) => {
+    await after(p, {
+      add: {
+        projects: [
+          newProject("x9", "TRIP", "TP", "#0c8599", "Trip planner", {
+            stage: "building", nextNumber: 4, activeAt: "@0", stageAt: "@0",
+            brief: "Plans a weekend by train from a budget and a mood. For me and two friends, before our spring trip.\n\nFirst version: three plans for one real weekend, with times and prices that check out.",
+            rules: "Run `bun test` before every pull request.\nNever book or pay for anything.\nAsk before adding a paid API.",
+          }),
+        ],
+        issues: ["Train times for one route", "Ask for budget and mood", "Three plans side by side"].map((t, n) => newTask("x9", `TRIP-${n + 1}`, n + 1, t, { milestoneId: "x9m" })),
+        milestones: [{ id: "x9m", projectId: "x9", name: "First real weekend", description: "Three plans for one real weekend, with times and prices that check out.", due: "2027-03-01", state: "open", closedAt: null }],
+        places: [
+          { id: "x9a", projectId: "x9", kind: "git", location: "github.com/example/trip-planner", description: "", paths: {} },
+          { id: "x9b", projectId: "x9", kind: "local", location: "~/source/trip-planner", description: "", paths: { MacBook: "~/source/trip-planner" } },
+        ],
+      },
+    });
+    await project(p, "Trip planner", "Project");
+  },
+  "skill-milestone": async (p) => {
+    await after(p, { change: { issues: { "TIDE-12": { milestoneId: "m2" } } } });
+    await project(p, "Tidepool", "Tasks");
+    await p.selectOption(".groupby", "milestone");
+  },
+  "skill-weekly-review": async (p) => {
+    await after(p, { change: { projects: { RECIPE: { stage: "building", stageAt: "@0", activeAt: "@0" } }, issues: { "TIDE-12": { status: "later" } } } });
+    return box(p, "Projects");
+  },
 };
 
 const only = process.argv.slice(2);

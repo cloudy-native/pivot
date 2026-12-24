@@ -6,6 +6,8 @@ other agents that read the format) loads it when the human's words match its des
 
 They all need the Pivot MCP server connected as `pivot`. Setup for Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, Codex, Gemini CLI and Cline, plus a typical day, is in [docs/agents.md](../docs/agents.md) and on [the website](https://pivot.dinsor.org/docs/agents/).
 
+A conversation and a picture for each skill: [docs/skills.md](../docs/skills.md).
+
 | Skill | Use it to |
 | --- | --- |
 | [pivot-standup](pivot-standup/SKILL.md) | Run the daily standup and ask about blockers, stalled work, carried items and idle projects before changing anything |
@@ -64,3 +66,5 @@ the server has (see [What the server offers](../docs/agents.md#what-the-server-o
 
 The website build publishes every folder here (`website/src/lib/skills.ts`), so a skill is live after the next website deploy. Keep it
 to the one `SKILL.md`, with `name` matching the folder.
+Give it an example in [docs/skills.md](../docs/skills.md), with a picture from `web/scripts/doc-shots.mjs`. The website's
+`bun run check` fails without a section named after the skill.

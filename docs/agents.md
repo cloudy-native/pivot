@@ -384,7 +384,8 @@ up as `/mcp__pivot__standup` and so on. The skills below are fuller versions of 
 
 The repo's [`skills/`](../skills) folder holds 14 skills in the open
 [Agent Skills](https://agentskills.io) format (`SKILL.md` per folder). Each teaches an agent one Pivot routine. The
-agent loads a skill when your words match its description, or you can call it by name.
+agent loads a skill when your words match its description, or you can call it by name. [Skills by example](skills.md) shows a
+conversation and a picture for each.
 
 | Skill | Say | What it does |
 | --- | --- | --- |

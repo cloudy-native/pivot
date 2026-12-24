@@ -26,6 +26,7 @@ export const DOCS: DocPage[] = [
   { file: "words.md", href: "/docs/words/", label: "The words Pivot uses", description: "What project, track, task, milestone, place, artifact, session, check and claim mean in Pivot, with pictures." },
   { file: "install.md", href: "/docs/install/", label: "Install Pivot", description: "Put Pivot in your own AWS account: what you need, the commands, updates and costs." },
   { file: "agents.md", href: "/docs/agents/", label: "Connect your agents", description: "Connect Claude Code, Cursor, Codex and other agents to Pivot over MCP." },
+  { file: "skills.md", href: "/docs/skills/", label: "Skills by example", description: "A conversation and a picture for each Pivot agent skill: standup, check-in, capture, plan my day, wrap up and more." },
 ];
 
 export interface Rendered {
