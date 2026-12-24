@@ -49,6 +49,11 @@ first load after a quiet spell takes about 15 seconds while the database wakes.
 Your workspace starts empty. Home offers demo projects to look around in, which you can remove in one step, and shows what to
 do first. Then [connect an agent](agents.md).
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/start-dark.webp">
+  <img src="images/start-light.webp" alt="Home in a new workspace: an offer of demo projects, and three steps to get started">
+</picture>
+
 **Anyone who can open the address can create an account.** Each account gets a separate workspace that no other account can
 see, so friends can use your Pivot too; you pay the AWS bill for all of them.
 
