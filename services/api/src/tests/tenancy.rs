@@ -756,3 +756,58 @@ async fn mcp_gives_nothing_across_workspaces() {
     assert!(!v.to_string().contains(&x.marker), "{v}");
     assert_eq!(dump(&x.db, &x.a_ws).await, before, "A's rows are untouched");
 }
+
+#[tokio::test]
+async fn workspaces_are_isolated() {
+    let (Some(a), Some(b)) = (signed_in().await, signed_in().await) else {
+        return;
+    };
+    let (_, sa) = a.call("GET", "/api/snapshot", None).await;
+    let (_, sb) = b.call("GET", "/api/snapshot", None).await;
+    let a_issue = sa["issues"][0]["id"].as_str().unwrap().to_owned();
+    let b_issue = sb["issues"][0]["id"].as_str().unwrap().to_owned();
+
+    // B cannot see, change or comment on A's issue.
+    let (s, _) = b
+        .call(
+            "PATCH",
+            &format!("/api/issues/{a_issue}"),
+            Some(json!({ "summary": "pwned" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (_, c) = b
+        .call("GET", &format!("/api/issues/{a_issue}/comments"), None)
+        .await;
+    assert_eq!(c, json!([]));
+    let (s, _) = b
+        .call(
+            "POST",
+            &format!("/api/issues/{a_issue}/comments"),
+            Some(json!({ "body": "x" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    // B cannot point its issue at A's member or create in A's project.
+    let (s, _) = b
+        .call(
+            "PATCH",
+            &format!("/api/issues/{b_issue}"),
+            Some(json!({ "assigneeId": sa["me"] })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, _) = b
+        .call(
+            "POST",
+            "/api/issues",
+            Some(json!({ "projectId": sa["projects"][0]["id"], "summary": "x" })),
+        )
+        .await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    // Deleting A's issue from B is a no-op.
+    b.call("DELETE", &format!("/api/issues/{a_issue}"), None)
+        .await;
+    let (_, sa2) = a.call("GET", "/api/snapshot", None).await;
+    assert_eq!(sa2["issues"].as_array().unwrap().len(), SEED_ISSUES);
+}
