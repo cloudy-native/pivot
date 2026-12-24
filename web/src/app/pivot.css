@@ -58,7 +58,8 @@ a.trow { text-decoration: none; }
 .answers { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .answers button.ghost { padding: 4px 10px; max-width: 100%; white-space: normal; text-align: left; }
 .answers input { flex: 1; min-width: 160px; }
-.panel .step { padding: 0; margin: 6px 0; }
+/* The panel is a column: the basis that gives a step its own line in a list would be a height here. */
+.panel .step { flex-basis: auto; padding: 0; margin: 6px 0; }
 .panel .stepedit { width: 100%; margin-top: 6px; }
 .trow .quiet { flex: none; }
 .trow .pname { max-width: 120px; flex: 0 1 auto; min-width: 40px; }
@@ -125,13 +126,21 @@ ul.sessions p { font-size: 13px; }
 /* Task panel */
 .panel .starred { color: #e8890c; }
 .statusrow .where { flex: 1; }
-.donewhen { display: grid; gap: 6px; }
+.donewhen { container-type: inline-size; display: grid; gap: 6px; }
 .donewhen li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
 .donewhen .tick { width: 16px; color: var(--muted); }
 .donewhen li.met .tick { color: var(--st-done); font-weight: 800; }
 .donewhen .grow { flex: 1; min-width: 0; font-size: 14px; }
 .donewhen .offer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; }
-.donewhen .evidence { width: 45%; font-size: 12px; padding: 4px 6px; }
+.donewhen .evidence { width: 45%; min-height: 0; resize: none; font-size: 12px; padding: 4px 6px; overflow-wrap: anywhere; }
+/* Without field-sizing (Safari before 26.2) the field can't grow: leave room for a few lines. */
+@supports not (field-sizing: content) { .donewhen .met .evidence { height: calc(3lh + 10px); } }
+/* Too narrow for the check and its evidence side by side: evidence goes under the check. */
+@container (max-width: 480px) {
+  .donewhen li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: start; gap: 4px 8px; }
+  .donewhen li .evidence { grid-area: 2 / 2 / auto / -1; width: 100%; }
+  .donewhen li > .link { grid-area: 1 / 3; }
+}
 .links .keyin { width: 90px; flex: none !important; min-width: 0 !important; }
 .comments li.log { background: var(--hover); border-radius: 6px; padding: 6px; }
 
@@ -308,7 +317,6 @@ ul.sessions p { font-size: 13px; }
   .panel .title { font-size: 19px; }
   .statusrow { flex-wrap: wrap; }
   .statusrow .where { flex: 1 1 100%; min-width: 0; }
-  .donewhen .evidence { width: 100%; }
   .rows .row {
     grid-template-columns: 18px auto minmax(0, 1fr) auto;
     grid-template-areas: "icon key . status" "sum sum sum sum";
@@ -323,6 +331,61 @@ ul.sessions p { font-size: 13px; }
   .trow { flex-wrap: wrap; row-gap: 2px; }
   .trow > .ellipsis { flex: 1 1 100%; order: 9; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .trow .pname { max-width: 45%; }
+  .tlist li:has(> .iconbtn) .trow > .ellipsis { -webkit-line-clamp: 3; }
   .pgrid { grid-template-columns: minmax(0, 1fr); }
   .box { padding-inline: 12px; }
+
+  .home, .about { padding: 12px 12px 40px; }
+  .settings { padding: 12px 12px 40px; gap: 16px; }
+  .box > header, .shelf .row1 { flex-wrap: wrap; }
+  .boardbar { flex-wrap: wrap; padding-inline: 12px; }
+  .workbar { flex-wrap: wrap; }
+  .filters { flex: 1 1 100%; }
+  .filters select { flex: 1 1 40%; max-width: none; min-width: 0; }
+  /* The track has its own field below; here it only had room for two letters. */
+  .crumbs > .ellipsis.muted, .crumbs > .muted:has(+ .ellipsis.muted) { display: none; }
+  .cmdlist .item > .small { flex: none; }
+  .settings section > * { min-width: 0; }
+  .inlineform > * { max-width: 100%; }
+  ul.plain li > * { min-width: 0; overflow-wrap: anywhere; }
+  .changes.costs { padding-inline: 10px; }
+  .costs th, .costs td { padding-inline: 3px; }
+  .cmdk footer .keys { display: none; }
+  .cmdk footer:not(:has(.found)) { display: none; }
+  /* A dialog taller than the screen, or than what the keyboard leaves, scrolls with its backdrop. */
+  .backdrop:not(.wk-backdrop) { overflow-y: auto; padding-block: calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-bottom)); }
+
+  /* The way out of a full-screen task stays on screen. */
+  .panel { padding-top: 0; }
+  .panel > header { position: sticky; top: 0; z-index: 3; margin: 0 -14px; padding: calc(4px + env(safe-area-inset-top)) 6px 4px 14px; background: var(--overlay); }
+
+  /* 44px to tap. Links inside a sentence stay as they are. */
+  .side { padding-inline: 2px; }
+  .ws, .ws.withpanel { --navw: 49px; }
+  .side .navlink { min-height: 44px; padding: 0; position: relative; }
+  .side .staledot { position: absolute; top: 6px; right: 5px; }
+  .side .me { justify-content: center; min-height: 44px; padding: 0; }
+  .ws :is(.top, .main, .panel, .modal) :is(button.ghost, .seg button, .create, .pickrow),
+  .modal button:not(.link, .swatch, .copybtn), .popover .menuitem, .inlineform button, .box > header button, .box > .link,
+  .answers > .link, .filters > .link, .crumb, .panel summary,
+  .ws :is(select, input:not([type=checkbox], [type=radio], [type=color])), .panel textarea, .ws .check { min-height: 44px; }
+  .ws .iconbtn, .top button.find, .top button.create { min-width: 44px; justify-content: center; }
+  .ws :is(.donewhen li, ul.plain li, .toast) > .link.muted { min-width: 44px; min-height: 44px; margin-block: -8px; }
+  .donewhen .evidence { min-height: 44px; padding: 9px 8px; }
+  .donewhen li > .tick, .donewhen li > .grow { padding-top: 2px; }
+  .swatches { gap: 12px; }
+  .swatch { width: 32px; height: 32px; position: relative; }
+  .copybtn::after, .swatch::after { content: ""; position: absolute; inset: -9px; }
+  .swatch::after { inset: -6px; }
+  .panel summary { align-content: center; }
 }
+
+/* Notch and home bar (viewport-fit=cover in index.html). Panes run to the edges; what's in them stops short. */
+.ws { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+.home, .settings, .about, .work, .changes, .board, .river { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+.mewrap { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+.mewrap .popover { bottom: calc(66px + env(safe-area-inset-bottom)); left: calc(8px + env(safe-area-inset-left)); }
+.panel { padding-bottom: calc(30px + env(safe-area-inset-bottom)); }
+.toasts { left: calc(16px + env(safe-area-inset-left)); right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); justify-items: start; pointer-events: none; }
+.toast { pointer-events: auto; }
+@media (min-width: 601px) and (max-width: 900px) { .panel { padding-top: calc(14px + env(safe-area-inset-top)); padding-right: calc(24px + env(safe-area-inset-right)); } }

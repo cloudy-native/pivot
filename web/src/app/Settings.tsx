@@ -26,7 +26,7 @@ export function Settings() {
     <div class="settings">
       <section>
         <h2>Appearance</h2>
-        <p class="muted">System follows your computer's light or dark setting. Saved on this device.</p>
+        <p class="muted">System follows your device's light or dark setting. Saved on this device.</p>
         <div class="seg themes" role="group" aria-label="Theme">
           <For each={THEMES}>
             {(t) => (

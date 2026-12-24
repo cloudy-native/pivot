@@ -42,7 +42,7 @@ What your agents do shows up here, and everywhere else in the app, within a few 
 
 In **Settings**, under **Notifications**, choose **Turn on here** on each computer or phone you use. You then hear about
 each new step, with its text, even when Pivot is closed. Click it to open the task. On iPhone and iPad, add Pivot to your
-Home Screen first. Pivot fits a phone screen: the task opens full screen, so you can answer from there. To mute a project, clear **Notify me when an agent needs me here** in its **Project** tab.
+Home Screen first. Pivot fits a phone screen: the task opens full screen, with its close button always in reach, so you can answer from there. To mute a project, clear **Notify me when an agent needs me here** in its **Project** tab.
 
 ## Connect GitHub
 

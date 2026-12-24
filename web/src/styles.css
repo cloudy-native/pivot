@@ -7,6 +7,7 @@
   --line: light-dark(#e1e4ea, #262b33);
   --accent: #3b5bdb;
   --danger: light-dark(#c92a2a, #ff8787);
+  -webkit-text-size-adjust: 100%;
   font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--fg);
   background: var(--bg);
@@ -17,8 +18,12 @@
 :root[data-theme="dark"] { color-scheme: dark; }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; }
-#root { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+/* dvh is what Safari shows with its bars open; 100vh reaches under them. */
+body { margin: 0; min-height: 100vh; min-height: 100dvh; }
+#root {
+  min-height: 100vh; min-height: 100dvh; display: grid; place-items: center;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+}
 
 .card {
   width: min(380px, 100%);
@@ -98,3 +103,8 @@ button.link { background: none; color: var(--accent); font-weight: 500; padding:
 .copybtn { position: absolute; top: 6px; right: 6px; display: inline-grid; place-items: center; padding: 5px; border-radius: 6px;
   background: var(--card); color: var(--muted); border: 1px solid color-mix(in srgb, var(--fg) 20%, transparent); font-weight: 500; }
 .copybtn:hover { color: var(--fg); }
+
+/* iOS zooms the page into any field with text under 16px, and stays zoomed. */
+@media (max-width: 600px), (pointer: coarse) {
+  input:not(.pname), select, textarea:not(.title) { font-size: 16px !important; }
+}
