@@ -275,15 +275,18 @@ sequenceDiagram
   still open besides, and the checks of the open ones it keeps. It keeps those on a task and those that wait for you.
 - **Links by key.** A task's key in a pull request's title or branch links it, if the task's project has that repository. The
   description isn't searched, since those mention other tasks. A link you remove stays removed (`github_links`).
-- **Moving to Verify** takes a merge after GitHub was connected and after the task was made, on a task in Ready or Doing, with no other linked pull request
+- **Moving to Verify** takes a merge after the task was made, on a task in Ready or Doing, with no other linked pull request
   open. Each merge counts once, so a task you take back to Doing stays there. History says GitHub did it. Done-when checks
   are left alone.
+- **Merges from before GitHub was connected** count too, in the first read, but only for a task in Doing that wasn't put there
+  after the merge. A task in Ready may have been sent back on purpose. Workspaces that were connected before this
+  rule get the same look once, at the first read after the deploy (`0019_github_past.sql`).
 - **What waits for you** is an open pull request, not a draft, that asks for your review, is assigned to you, or was opened
   in your name (as agents do) with nobody else asked.
 - **Strangers get no say.** Anyone can open a pull request from a fork, so those never link themselves, and their webhooks are
   dropped. Agents never get a pull request's title, because it could carry instructions.
 - **The copy isn't history.** `github_prs` can be read again at any time, so its changes leave no entries. Links and moves do,
-  except in the first read, which fills in the past.
+  except the links made by the first read, which fills in the past.
 
 Rejected: a personal token (it can't read checks when fine-grained, and can write when it isn't), polling on a timer, and one
 shared app, which would put every deployment behind one key.
