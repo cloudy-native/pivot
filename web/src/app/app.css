@@ -75,7 +75,7 @@ input, select { padding: 6px 8px; border-radius: 6px; }
   gap: 2px; padding: 14px 10px 0; overflow-x: hidden; overflow-y: auto;
 }
 .side .brandrow { display: flex; align-items: center; gap: 4px; padding: 0 0 10px; }
-.side .brand { font-weight: 800; font-size: 17px; letter-spacing: -0.02em; color: var(--fg); padding: 2px 4px; }
+.side .brand { display: flex; align-items: center; gap: 7px; font-weight: 800; font-size: 17px; letter-spacing: -0.02em; color: var(--fg); padding: 2px 4px; }
 .side .navtoggle { padding: 6px 9px; border: 0; color: var(--muted); }
 .navlink .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .navlink.muted { color: var(--muted); }
@@ -354,7 +354,8 @@ ins { color: light-dark(#006644, #8fe0b6); text-decoration: none; font-weight: 6
 
 @media (max-width: 900px) {
   .ws, .ws.withpanel { --navw: 60px; grid-template-columns: var(--navw) minmax(0, 1fr); }
-  .side .brand, .side .label, .side .navcount, .side .me .grow, .side .me > svg, .side .navtoggle { display: none; }
+  .side .label, .side .navcount, .side .me .grow, .side .me > svg, .side .navtoggle { display: none; }
+  .side .brandrow { justify-content: center; }
   .side .navlink { justify-content: center; padding: 8px 0; }
   .side .navsep { font-size: 0; padding: 0; margin: 4px 6px; border-top: 1px solid var(--line); }
   .panel { position: fixed; inset: 0 0 0 10%; z-index: 40; }

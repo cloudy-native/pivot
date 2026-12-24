@@ -335,6 +335,12 @@ This is separate from the nightly backup, which holds every workspace and is for
 The API puts a job on a queue. The importer reads Jira page by page, saves its place with each page, and queues itself again
 before it runs out of time. It can only send `GET`. The README has [the rules and the mapping](../README.md#import-from-jira-read-only).
 
+## Logo and icons
+
+`logo.ts` holds the logo's shape, a P that turns around a point. The app, the website and the picture shown for shared links
+draw it from there. `bun scripts/icons.ts` redraws the favicons and home-screen icons, which are checked in; a deploy of the
+app also clears them from CloudFront. The mark is blue with an amber dot, in lighter shades on dark.
+
 ## Versions and releases
 
 `VERSION` holds the current version. The API reports it (`/api/health` and MCP's `serverInfo`) and the app shows it in

@@ -16,6 +16,7 @@ bun install
 bun run dev                                       # http://localhost:4321
 bun run test && bun run build && bun run check    # check: types, every link and section, skill digests, sizes
 bun scripts/og.ts                                 # redraw the picture shown when a link is shared
+bun ../scripts/icons.ts                           # redraw the favicons and home-screen icons from logo.ts
 ```
 
 Ship it from [infra](../infra) with `bun run deploy:website` (`diff:website` shows changes first). It is one stack, `PivotWebsite`, in us-east-1: S3, CloudFront, the certificate and the DNS records. The address's zone has to be on Route 53 in the same AWS account. First time in an account: `bunx cdk bootstrap aws://<account>/us-east-1`.

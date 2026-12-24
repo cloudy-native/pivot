@@ -1,5 +1,6 @@
 import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
 import { apiCaller } from "../data/backend";
+import { Logo } from "../Logo";
 import { errorText } from "./ui";
 
 /** The page an MCP client such as claude.ai opens to ask for access (services/api/src/oauth.rs). */
@@ -50,7 +51,10 @@ export function Authorize(props: { email: string; onSignOut: () => void }) {
 
   return (
     <main class="signedout">
-      <h1>Pivot</h1>
+      <h1>
+        <Logo size={30} />
+        Pivot
+      </h1>
       <Switch>
         <Match when={ask()}>
           {(a) => (
