@@ -1,9 +1,9 @@
 ---
-name: pivot-new-project
-description: Set up a new project in Pivot by interviewing the human for its brief, rules, places, tracks and first tasks. Use when the human says "new project", "start tracking X", "promote this idea", or checks in from a repo Pivot doesn't know.
+name: stephen-new-project
+description: Set up a new project in Stephen by interviewing the human for its brief, rules, places, tracks and first tasks. Use when the human says "new project", "start tracking X", "promote this idea", or checks in from a repo Stephen doesn't know.
 ---
 
-# Pivot: set up a project
+# Stephen: set up a project
 
 A good project setup makes every later agent session faster. Interview briefly; draft, don't make the human write.
 

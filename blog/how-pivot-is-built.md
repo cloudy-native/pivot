@@ -1,12 +1,12 @@
-# How Pivot is built
+# How Stephen is built
 
-Pivot keeps track of the projects I run with AI agents. It has to be quick to open, cheap to leave running, and safe to
+Stephen keeps track of the projects I run with AI agents. It has to be quick to open, cheap to leave running, and safe to
 hand to an agent that acts on its own. This post covers how it's put together, what keeps it secure, and what separates one
 person's data from another's.
 
 ## The parts
 
-Pivot is one CloudFormation stack in your own AWS account. Nothing in it runs all the time.
+Stephen is one CloudFormation stack in your own AWS account. Nothing in it runs all the time.
 
 | Part | What it is |
 |---|---|
@@ -26,7 +26,7 @@ The web app applies your change straight away and saves it in the background. Th
 the first request after a quiet spell, which waits about 15 seconds while it wakes. I'll take that for a bill that's close to nothing
 when I'm not working.
 
-Pivot runs no AI itself. Your agents connect to it, and it sends your data to no model provider.
+Stephen runs no AI itself. Your agents connect to it, and it sends your data to no model provider.
 
 ## Secure by design
 
@@ -40,7 +40,7 @@ health check is public. The MCP address takes access tokens instead, and GitHub 
 request.
 
 **Agents get their own tokens.** A token is random and shown once, and only its SHA-256 hash is stored. Apps such as claude.ai
-don't need one: they send you to Pivot to sign in and allow them, and get a token that lasts an hour and is replaced on
+don't need one: they send you to Stephen to sign in and allow them, and get a token that lasts an hour and is replaced on
 each renewal. Either kind can be read-only or read-write. A read-only token is refused before any tool that writes gets to run.
 Revoke a token and its next request fails. Tokens don't work on the web app's API, and no MCP tool can create one, so an agent
 can't give itself more access.
@@ -57,15 +57,15 @@ tidy away its own tracks. The record stays when a task is deleted, along with th
 with AES-256-GCM before it's stored, and the key is kept outside the database.
 
 **GitHub is read-only too.** If you connect it, GitHub makes an app that belongs to you alone and may only read pull requests, checks and
-repository names. Pivot's client can send six kinds of request, all to `api.github.com`: four read, and two are for signing in. The app's keys are encrypted like the
-Jira token. GitHub's own messages to Pivot count only if they are signed with your app's secret, and they carry nothing into the
+repository names. Stephen's client can send six kinds of request, all to `api.github.com`: four read, and two are for signing in. The app's keys are encrypted like the
+Jira token. GitHub's own messages to Stephen count only if they are signed with your app's secret, and they carry nothing into the
 database: they only say that it's time to look. Pull request titles are never shown to your agents, because a stranger could write one.
 
 **So are the imports from GitHub and Linear.** They copy issues once, with a token that is used for that import and never stored. The
 code can send four requests, and [a test](../services/trackers/tests/read_only.rs) fails if one of them could write.
 
 **Notifications are sealed.** If you ask to hear when an agent needs you, the message goes through your browser maker's push
-service. It is encrypted for that one browser first, so the service can't read it. The part of Pivot that sends it refuses every
+service. It is encrypted for that one browser first, so the service can't read it. The part of Stephen that sends it refuses every
 address that isn't one of those services.
 
 **What people type never becomes SQL.** Values are always sent to the database as parameters.
@@ -87,7 +87,7 @@ written badly. There are four layers.
    can't point at another workspace's project, even by accident.
 4. **Secrets are tied to their workspace.** A stored Jira token or GitHub key copied into another workspace won't decrypt.
 5. **Text from agents can't run.** Markdown is built into the page as elements and text, never as HTML, and a
-   Content-Security-Policy lets the browser run only Pivot's own script.
+   Content-Security-Policy lets the browser run only Stephen's own script.
 
 [Tests](../services/api/src/tests/tenancy.rs) set one workspace against another. The attacker tries every app route that takes
 an id, and every MCP tool, with the other's ids. Nothing may come back and nothing may change. They run against a real
@@ -99,7 +99,7 @@ Postgres on every pull request.
   handing a restored workspace back to its owner all run as the database owner, which row-level security doesn't limit. The API holds that access and gives it up at
   the start of each workspace transaction. I keep that list short.
 - **Whoever runs the AWS account can read everything in it.** That's the point when it's your account. If you use
-  someone else's Pivot, you're trusting them.
+  someone else's Stephen, you're trusting them.
 - **Workspaces share capacity.** Request limits apply to the whole deployment, so one busy workspace can slow down another.
   Every text field has a length cap. A hosted trial stack also gives each workspace quotas and each agent token a limit of
   60 calls a minute, counted before the database sees the call.
@@ -108,5 +108,5 @@ Postgres on every pull request.
 
 ## Try it
 
-Pivot is free, with the source available under the [O'Saasy license](../LICENSE). You can
+Stephen is free, with the source available under the [O'Saasy license](../LICENSE). You can
 [install it](../docs/install.md) in your own AWS account, then [connect an agent](../docs/agents.md).

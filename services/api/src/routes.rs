@@ -1,4 +1,4 @@
-//! REST routes for Pivot's model (projects' lifecycle, tracks, milestones,
+//! REST routes for Stephen's model (projects' lifecycle, tracks, milestones,
 //! places, artifacts, Today, tokens). Thin: the work is in `db::pivot`.
 use crate::{ApiResult, App, Caller};
 use axum::{

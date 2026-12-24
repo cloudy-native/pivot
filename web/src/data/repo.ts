@@ -62,7 +62,7 @@ export interface GitHubApi {
 }
 
 /**
- * The only data boundary the UI knows about: IndexedDB offline, the Pivot
+ * The only data boundary the UI knows about: IndexedDB offline, the Stephen
  * REST API online. Both enforce the same rules (Done-when gate, stage notes).
  */
 export interface Repository {

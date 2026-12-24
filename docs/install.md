@@ -1,6 +1,6 @@
-# Install Pivot
+# Install Stephen
 
-Pivot runs in your own AWS account. There is no hosted version and nothing to buy: you deploy it once, open the address it
+Stephen runs in your own AWS account. There is no hosted version and nothing to buy: you deploy it once, open the address it
 prints, and create your account.
 
 ## What you need
@@ -52,7 +52,7 @@ do first. Then [connect an agent](agents.md).
 <img src="images/start.webp" alt="Home in a new workspace: an offer of demo projects, and three steps to get started">
 
 **Anyone who can open the address can create an account.** Each account gets a separate workspace that no other account can
-see, so friends can use your Pivot too; you pay the AWS bill for all of them.
+see, so friends can use your Stephen too; you pay the AWS bill for all of them.
 
 ## Use your own domain
 
@@ -60,7 +60,7 @@ Optional. If the domain's DNS is a hosted zone on Route 53 in the same AWS accou
 `infra/.env` and deploy again:
 
 ```sh
-PIVOT_DOMAIN=pivot.example.com
+PIVOT_DOMAIN=stephen.example.com
 ```
 
 The certificate and DNS records are made for you. Passkeys are tied to the address, so if you change it later, sign in with
@@ -90,7 +90,7 @@ cd infra && bun install && bun run deploy
 
 Keep your `infra/.env`: the update has to use the same settings. Database changes are applied for you.
 
-If you installed Pivot when it had `dev` and `prod` stages, add `PIVOT_STACK=Pivot-prod` (or `Pivot-dev`) to `infra/.env` to
+If you installed Stephen when it had `dev` and `prod` stages, add `PIVOT_STACK=Pivot-prod` (or `Pivot-dev`) to `infra/.env` to
 keep updating that one, and rename `PIVOT_DOMAIN_PROD` to `PIVOT_DOMAIN`.
 
 ## Connect GitHub
@@ -109,7 +109,7 @@ a few dollars a month, and less with a [smaller database](#choose-the-database-s
 
 Aurora keeps 35 days of backups, and a nightly export writes everything as JSON to a bucket in your account. Both are on
 from the start. The [README](../README.md#commands) has the export and restore commands, and
-[how to remove Pivot](../README.md#remove-it).
+[how to remove Stephen](../README.md#remove-it).
 
 ## Try it without AWS
 

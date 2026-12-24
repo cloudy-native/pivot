@@ -140,7 +140,7 @@ pub struct Source {
     pub name: String,
 }
 
-/// An issue as a Pivot task.
+/// An issue as a Stephen task.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Issue {
     pub id: String,

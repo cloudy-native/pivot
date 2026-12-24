@@ -1,4 +1,4 @@
-# Working on Pivot
+# Working on Stephen
 
 ## Design docs change with the code
 
@@ -14,7 +14,7 @@ behaves updates the docs that describe it, in the same pull request:
 | A skill | its example in `docs/skills.md` |
 | What people see or do in the app | `docs/guide.md`; its pictures come later, see below |
 | A noun people meet, or what it means | `docs/words.md` |
-| Something the comparison page marks for Pivot | `website/src/lib/compare.ts` |
+| Something the comparison page marks for Stephen | `website/src/lib/compare.ts` |
 | Versions, release notes, the release workflow | `docs/design/releases.md` |
 | Security or tenancy | `blog/how-pivot-is-built.md`, which makes public claims about both |
 
@@ -41,6 +41,6 @@ Every pull request description has a `## Release notes` section ([template](.git
 workflow copies its bullets into `CHANGELOG.md` and raises the version, so don't edit `CHANGELOG.md` or `VERSION` for a
 new change.
 
-- Write for people who use Pivot: one plain sentence per bullet, what they can do now, no task keys or file names.
+- Write for people who use Stephen: one plain sentence per bullet, what they can do now, no task keys or file names.
 - Start a bug fix with "Fix". Write "None" for anything they wouldn't notice (refactors, tests, internal docs).
-- Pivot is free, with the source (O'Saasy license). Don't call it open source.
+- Stephen is free, with the source (O'Saasy license). Don't call it open source.

@@ -1,4 +1,4 @@
-//! Pivot DB ops Lambda. Invoked by the CDK Trigger when the stack updates
+//! Stephen DB ops Lambda. Invoked by the CDK Trigger when the stack updates
 //! (empty payload: migrate), nightly by EventBridge (export), and by
 //! `infra/scripts/ops.sh`:
 //!   {"action": "migrate"}

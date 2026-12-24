@@ -130,7 +130,7 @@ async fn a_free_workspace_has_quotas_and_says_how_to_lift_them() {
     assert_eq!(s, StatusCode::FORBIDDEN, "{e}");
     let m = e["message"].as_str().unwrap();
     assert!(
-        m.contains("allows 3 projects") && m.contains("own Pivot stack"),
+        m.contains("allows 3 projects") && m.contains("own Stephen stack"),
         "{m}"
     );
 

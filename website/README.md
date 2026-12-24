@@ -1,13 +1,13 @@
 # Website
 
-The public website at [pivot.dinsor.org](https://pivot.dinsor.org): home page, docs, agent skills, install guide, comparison, blog, release notes. Astro, static, no sign-in. The app ([web](../web)) links here and has no pages of its own about Pivot.
+The public website at [stephen.cloud](https://stephen.cloud): home page, docs, agent skills, install guide, comparison, blog, release notes. Astro, static, no sign-in. The app ([web](../web)) links here and has no pages of its own about Stephen.
 
 Content is written once, elsewhere in the repo:
 
 - **Docs**: the Markdown in [docs](../docs), listed in [src/lib/docs.ts](src/lib/docs.ts). Links between the files become links between the pages.
 - **Blog**: the Markdown in [blog](../blog), listed with its date in [src/lib/blog.ts](src/lib/blog.ts).
 - **Release notes**: [CHANGELOG.md](../CHANGELOG.md), shown on `/releases/`. A new release shows after the next website deploy.
-- **Comparison**: `/compare/` is the exception, written here. Its marks, prices, sources and the date they were read are in [src/lib/compare.ts](src/lib/compare.ts). When Pivot gains or loses something in the grid, change its column; read the other products' pages again before you move the date.
+- **Comparison**: `/compare/` is the exception, written here. Its marks, prices, sources and the date they were read are in [src/lib/compare.ts](src/lib/compare.ts). When Stephen gains or loses something in the grid, change its column; read the other products' pages again before you move the date.
 - **Skills**: every folder in [skills](../skills), listed on `/skills/` and served at `/.well-known/agent-skills/` for `npx skills add`.
 - **Theme**: light only, on every device, so each screenshot and clip in `docs/images` exists once and is taken in the light theme. The app keeps its own theme setting.
 - **Hero screenshot**: retaken from the offline demo with `doc-shots.mjs hero` in [web/scripts](../web/scripts), which also records where the callouts point. Their words are in `src/pages/index.astro`.
@@ -22,4 +22,4 @@ bun scripts/og.ts                                 # redraw the picture shown whe
 bun ../scripts/icons.ts                           # redraw the favicons and home-screen icons from logo.ts
 ```
 
-Ship it from [infra](../infra) with `bun run deploy:website` (`diff:website` shows changes first). It is one stack, `PivotWebsite`, in us-east-1: S3, CloudFront, the certificate and the DNS records. The address's zone has to be on Route 53 in the same AWS account. First time in an account: `bunx cdk bootstrap aws://<account>/us-east-1`.
+Ship it from [infra](../infra) with `bun run deploy:website` (`diff:website` shows changes first). It is one stack, `PivotWebsite`, in us-east-1: S3, CloudFront, the certificate and the DNS records. It answers at the old address too, pivot.dinsor.org, and redirects from there. Both zones have to be on Route 53 in the same AWS account, and the first deploy to a new address needs that name free: delete any A or AAAA record it has. First time in an account: `bunx cdk bootstrap aws://<account>/us-east-1`.

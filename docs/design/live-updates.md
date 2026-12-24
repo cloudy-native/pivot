@@ -68,7 +68,7 @@ long as a tab is open.
 
 ## Notifications
 
-When an agent hands you a step, each device you turned notifications on for hears within seconds, with Pivot closed or open.
+When an agent hands you a step, each device you turned notifications on for hears within seconds, with Stephen closed or open.
 They are standard Web Push: free, with no app, email or chat account to set up.
 
 1. **Turning it on** (Settings) asks the browser for an address at its maker's push service (Google, Mozilla, Apple or
@@ -82,11 +82,11 @@ They are standard Web Push: free, with no app, email or chat account to set up.
 - **No database wake-up.** The agent's own write has it awake already. Without devices, the database isn't asked at all.
 - **Muting** is per project (`projects.notify`). Shelved projects are quiet too. Changes you make yourself send nothing.
 - **The signing key** (VAPID) is derived from the sealing secret, under its own name. Replacing that secret ends every
-  device's notifications until it opens Pivot and signs up again.
+  device's notifications until it opens Stephen and signs up again.
 - **Only push services are called.** The address comes from the browser, so the server checks it against a fixed list, when it
   is saved and again when sending.
 - **Devices are forgotten** when you turn them off or sign out, when the push service says they are gone, or after 180 days
-  without opening Pivot there.
+  without opening Stephen there.
 
 Rejected: email, where every new account would have to be verified before it could get one, and Slack, which needs an app
 installed per workspace.

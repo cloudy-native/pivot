@@ -79,7 +79,7 @@ export function createApiCaller(opts: HttpOptions): ApiCall {
   };
 }
 
-/** Repository over the Pivot REST API (services/api). */
+/** Repository over the Stephen REST API (services/api). */
 export function createHttpRepository(opts: HttpOptions): Repository {
   const call = createApiCaller(opts);
   return {

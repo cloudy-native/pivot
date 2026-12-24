@@ -1,7 +1,7 @@
-# Using Pivot
+# Using Stephen
 
-A tour of the app through the moments you meet most. The screens show the demo workspace. To set Pivot up, see
-[Install Pivot](install.md); to connect an agent, see [Connect your agents](agents.md).
+A tour of the app through the moments you meet most. The screens show the demo workspace. To set Stephen up, see
+[Install Stephen](install.md); to connect an agent, see [Connect your agents](agents.md).
 
 ## The model
 
@@ -18,16 +18,16 @@ A tour of the app through the moments you meet most. The screens show the demo w
   by git remote, then by path.
 - **Artifact**: an output worth finding again (a build, doc, video or site), usable as Done-when evidence.
 
-[The words Pivot uses](words.md) explains these and all the others, with pictures.
+[The words Stephen uses](words.md) explains these and all the others, with pictures.
 
 ## Start on Home
 
 <img src="images/home.webp" alt="Home with Standup, Today, Needs you and Projects">
 
-What your agents do shows up here, and everywhere else in the app, within a few seconds. No reload needed. If a task arrives or moves out of sight, the page scrolls to it, unless you're typing. After Pivot itself is updated, an open tab offers to reload.
+What your agents do shows up here, and everywhere else in the app, within a few seconds. No reload needed. If a task arrives or moves out of sight, the page scrolls to it, unless you're typing. After Stephen itself is updated, an open tab offers to reload.
 
-To refresh by hand, choose **Refresh** in the menu under your name, or in the command bar (⌘K). If you opened Pivot from your
-Home Screen, you can also pull down at the top of a page or an open task. Both load a new version of Pivot if there is one.
+To refresh by hand, choose **Refresh** in the menu under your name, or in the command bar (⌘K). If you opened Stephen from your
+Home Screen, you can also pull down at the top of a page or an open task. Both load a new version of Stephen if there is one.
 
 - **Standup** lists projects idle past their window (14 days unless you change it) and paused projects whose wake date has
   come, each with a suggested move. It also names milestones that need a decision: late, due within 7 days with open work, or
@@ -62,10 +62,10 @@ Answering takes one click:
 ## Get a notification when an agent needs you
 
 In **Settings**, under **Notifications**, choose **Turn on here** on each computer or phone you use. You then hear about
-each new step, with its text, even when Pivot is closed. Click it to open the task. On iPhone and iPad, add Pivot to your
+each new step, with its text, even when Stephen is closed. Click it to open the task. On iPhone and iPad, add Stephen to your
 Home Screen first. To mute a project, clear **Notify me when an agent needs me here** in its **Project** tab.
 
-Pivot fits a phone screen: the task opens full screen, with its close button always in reach, so you can answer from there.
+Stephen fits a phone screen: the task opens full screen, with its close button always in reach, so you can answer from there.
 
 <p class="phones">
 <img src="images/phone-home.webp" width="260" alt="Needs you on a phone">
@@ -92,8 +92,8 @@ A task's links, with one pull request merged and one still running its checks:
 
 <img src="images/prs.webp" width="460" alt="Links of a task: a merged pull request with checks passed, and an open one with checks running">
 
-Pivot only reads: it can't merge, comment or change anything on GitHub. News shows up within seconds while Pivot is open.
-**Disconnect** makes Pivot forget the app's keys. Delete the app itself in GitHub's settings.
+Stephen only reads: it can't merge, comment or change anything on GitHub. News shows up within seconds while Stephen is open.
+**Disconnect** makes Stephen forget the app's keys. Delete the app itself in GitHub's settings.
 
 ## Work through a project
 
@@ -153,7 +153,7 @@ When it slips, there are three moves: take tasks out, move the date, or push on.
 
 <img src="images/milestone.webp" alt="Dialog: close 2.0.0, with a place to choose for each open task, and what came out of it">
 
-Set it to **Done** in the Project tab when you get there. If tasks are still open, Pivot asks where each one goes: another
+Set it to **Done** in the Project tab when you get there. If tasks are still open, Stephen asks where each one goes: another
 milestone, no milestone, or Later. One undo puts everything back. What came out of it is listed under it (choose the
 milestone of a build or doc beside it in the artifacts), and [History](#one-project-or-one-task) marks the day.
 
@@ -171,15 +171,15 @@ Descriptions, notes, work logs and steps show their Markdown: bold, lists, code,
 it. HTML shows as the text it is, and a picture shows as a link.
 
 Every task has its own address, such as `/t/TIDE-12`, and so does every screen (`/p/TIDE/board`, `/history`). Paste one
-into a message or a PR, bookmark it, or reload: Pivot opens the same place, after sign-in if needed. Back and Forward move
+into a message or a PR, bookmark it, or reload: Stephen opens the same place, after sign-in if needed. Back and Forward move
 between screens and the tasks you opened. An old Jira key in the address still finds its task.
 
 ## Close work with evidence
 
 <img src="images/evidence.webp" alt="Dialog: close TIDE-1 without evidence for 2 checks?">
 
-A task with Done-when checks closes cleanly once each has evidence: a link, a test run, a note. Pivot
-then offers to close it, on Home and in the task's panel. Without evidence, Pivot asks
+A task with Done-when checks closes cleanly once each has evidence: a link, a test run, a note. Stephen
+then offers to close it, on Home and in the task's panel. Without evidence, Stephen asks
 first. *Don't ask again* applies to that project; turn it back on in its **Project** tab.
 
 Evidence for the last check, then **Close**:
@@ -189,7 +189,7 @@ Evidence for the last check, then **Close**:
 </a>
 
 Dropping a task asks why, or which task replaces it. Deleting is for mistakes: undo (⌘Z) brings the task back whole,
-with its notes, work log, links, blocks and place on Today. Pivot keeps a deleted task for 30 days for this, and its
+with its notes, work log, links, blocks and place on Today. Stephen keeps a deleted task for 30 days for this, and its
 [history](#see-what-changed) for good.
 
 ## Tell agents what they need to know
@@ -223,7 +223,7 @@ each capsule in it is one session, with its summary beside it.
   have scrolled down, the page goes to what is new, but not while you are still reading.
 - **Copy as a question for your agent** gives you the same question to paste to an agent, for an answer in words.
 
-Sessions from before your Pivot kept history have their summary, but not what they changed.
+Sessions from before your Stephen kept history have their summary, but not what they changed.
 
 A session arriving while you watch:
 
@@ -249,7 +249,7 @@ A line marks the day a milestone was reached, how early or late, and what is in 
 A task's own history folds out at the end of its panel.
 Or ask an agent: "what changed on this project since Monday?"
 
-- History starts when your Pivot is updated to a version that has it. Earlier changes weren't recorded.
+- History starts when your Stephen is updated to a version that has it. Earlier changes weren't recorded.
 - Nobody can edit it. It stays after a task or project is deleted, including the text that was in it, so don't put secrets
   in a task.
 - An import from Jira is one line. Reordering and Today aren't recorded.
@@ -305,12 +305,12 @@ The bottom of Settings shows the version you're running, with a link to the [rel
 **Settings → Connect an agent (MCP)** has the address to add to claude.ai, which then asks you to sign in and allow it.
 For Claude Code and others it makes a token and shows the command to paste. It's shown once. Steps for each client, the tools and the ready-made skills are in [Connect your agents](agents.md).
 
-On a hosted Free Pivot, a workspace holds 3 active projects, 300 tasks and 3 agent connections, and leaves out GitHub and
-the Jira import. When something is full, Pivot says what and how to make room. Your own Pivot stack has no such limits.
+On a hosted Free Stephen, a workspace holds 3 active projects, 300 tasks and 3 agent connections, and leaves out GitHub and
+the Jira import. When something is full, Stephen says what and how to make room. Your own Stephen stack has no such limits.
 
 ## Import from Jira
 
-Pivot only reads from Jira. Connect with a site, email and API token, choose projects, run the preview (it writes
+Stephen only reads from Jira. Connect with a site, email and API token, choose projects, run the preview (it writes
 nothing), then import. Epics become projects; stories with children become tracks. Importing again updates what earlier
 imports brought in, or starts fresh if you ask. Tasks keep their Jira keys unless you tick *Give tasks their project's
 key*; the old key still finds the task.
@@ -324,4 +324,4 @@ Import again to add new issues: tasks you already have stay as you left them.
 <img src="images/import.webp" alt="The GitHub import with a repository filled in">
 
 Issues opened by people outside the GitHub repository land in **Later**, so no agent works on a stranger's words before you've read
-them. Pivot only reads from GitHub and Linear, and doesn't store the token.
+them. Stephen only reads from GitHub and Linear, and doesn't store the token.

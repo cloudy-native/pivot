@@ -7,12 +7,12 @@ const { skills } = JSON.parse(skillFiles().get(`${SKILLS_BASE}/index.json`)!) as
   skills: { name: string; description: string; url: string }[];
 };
 ---
-<Base title="Agent skills" description="Skills that teach your agent Pivot's routines: standup, plan my day, wrap up and more.">
+<Base title="Agent skills" description="Skills that teach your agent Stephen's routines: standup, plan my day, wrap up and more.">
   <h1>Agent skills</h1>
   <p class="lede">
-    {skills.length} skills in the open <a href="https://agentskills.io">Agent Skills</a> format teach an agent Pivot's
-    routines. It picks one up when your words match, or you call it by name, such as <code>/pivot-standup</code> in
-    Claude Code. They need <a href="/docs/agents/">Pivot connected</a> as <code>pivot</code>.
+    {skills.length} skills in the open <a href="https://agentskills.io">Agent Skills</a> format teach an agent Stephen's
+    routines. It picks one up when your words match, or you call it by name, such as <code>/stephen-standup</code> in
+    Claude Code. They need <a href="/docs/agents/">Stephen connected</a> as <code>stephen</code>.
   </p>
   <pre>npx skills add {SITE_URL}</pre>
   <p>

@@ -1,4 +1,4 @@
-//! Pivot data layer: Aurora PostgreSQL over the RDS Data API.
+//! Stephen data layer: Aurora PostgreSQL over the RDS Data API.
 //!
 //! Every query returns at most one text value (usually JSON built in SQL), so
 //! the backend interface stays tiny and the HTTP layer passes JSON through.

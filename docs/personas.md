@@ -1,9 +1,9 @@
 # Personas and working styles
 
-> Out of date (Dec 2026): written for the team tracker Pivot replaced. Epics, sprints, assignees, story points, AI intake and
+> Out of date (Dec 2026): written for the team tracker Stephen replaced. Epics, sprints, assignees, story points, AI intake and
 > several keys below no longer exist. For the current app see [guide.md](guide.md).
 
-Who uses Pivot, what they come to do, and the fewest keystrokes each job should take. This is the UX checklist: a change that adds a click to a flow below needs a reason.
+Who uses Stephen, what they come to do, and the fewest keystrokes each job should take. This is the UX checklist: a change that adds a click to a flow below needs a reason.
 
 Shared rules for every persona:
 

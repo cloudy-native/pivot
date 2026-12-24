@@ -3,7 +3,7 @@
 //!
 //! Nothing runs on a timer. GitHub is read when the app opens, when an agent
 //! checks in or runs the standup, and when a webhook says there is news and
-//! someone has Pivot open; at most once a minute otherwise. A webhook never
+//! someone has Stephen open; at most once a minute otherwise. A webhook never
 //! touches Aurora: it leaves a mark in the live-updates table and tells open
 //! tabs, and one of them asks for the read. With none open, whoever comes next
 //! finds the mark.
@@ -340,7 +340,7 @@ async fn connect(
     Json(c): Json<Connect>,
 ) -> ApiResult<Json<Value>> {
     if app.free {
-        return Err(Error::Forbidden("GitHub needs your own Pivot stack".into()).into());
+        return Err(Error::Forbidden("GitHub needs your own Stephen stack".into()).into());
     }
     let gh = service(&app)?;
     let (org, login) = (c.org.trim(), c.login.trim());
@@ -362,7 +362,7 @@ async fn connect(
         .await
         .map_err(other)?;
     // App names are unique across GitHub. The person can change it on the form.
-    let name = format!("Pivot {}", &state.simple().to_string()[..8]);
+    let name = format!("Stephen {}", &state.simple().to_string()[..8]);
     Ok(Json(json!({
         "url": format!("{url}?state={state}"),
         "manifest": manifest(&app.url, &hook.to_string(), &name),
@@ -471,7 +471,7 @@ async fn refresh(
     let changed = match gh.read(&app.db, ws.0, APP_PATIENCE, r.when).await {
         Ok(c) => c,
         Err(Error::Resuming) => return Err(ApiError(Error::Resuming)),
-        // GitHub's trouble isn't Pivot's: say it only to someone who asked.
+        // GitHub's trouble isn't Stephen's: say it only to someone who asked.
         Err(e) => {
             tracing::warn!(error = %e, "GitHub not read");
             if r.when == When::Now {

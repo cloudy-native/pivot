@@ -83,13 +83,13 @@ export function GitHub() {
       <h2>GitHub</h2>
       <p class="muted">
         See on each task whether its pull requests are open, merged or failing their checks. A pull request with a task's
-        key in its title or branch links itself, and the task moves to Verify when its last one merges. Pivot only reads, and
+        key in its title or branch links itself, and the task moves to Verify when its last one merges. Stephen only reads, and
         can't change anything on GitHub.
       </p>
       <Show when={api} fallback={<p class="muted small">GitHub needs the online version.</p>}>
         <Switch>
           <Match when={state() === "unavailable"}>
-            <p class="small">GitHub can't be reached from this Pivot right now.</p>
+            <p class="small">GitHub can't be reached from this Stephen right now.</p>
           </Match>
           <Match when={state() === "off"}>
             <p class="small">

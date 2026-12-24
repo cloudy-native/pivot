@@ -57,7 +57,7 @@ test("who did it", () => {
   const name = (id: string) => (id === "m" ? "Ada" : undefined);
   expect(by(change({}), name)).toBe("Ada");
   expect(by(change({ via: "agent", agent: "Claude Code" }), name)).toBe("Claude Code");
-  expect(by(change({ memberId: null, via: "system" }), name)).toBe("Pivot");
+  expect(by(change({ memberId: null, via: "system" }), name)).toBe("Stephen (automatic)");
 });
 
 test("days are the reader's days", () => {
@@ -89,7 +89,7 @@ test("a JSON export has every page of every part", async () => {
   const tasks = ["1", "2", "3", "4", "5"].map((id) => ({ id }));
   const asked: string[] = [];
   const f = await buildExport(paged({ tasks }, asked), "json", { project: { id: "p", key: "TIDE" }, users: [], now });
-  expect(f.name).toBe("pivot-tide-2026-12-23.json");
+  expect(f.name).toBe("stephen-tide-2026-12-23.json");
   const doc = JSON.parse(f.text);
   expect(doc.tasks).toEqual(tasks);
   expect(doc.history).toEqual([]);
@@ -102,7 +102,7 @@ test("a history CSV has a line per field, oldest first", async () => {
     change({ id: "1", via: "agent", agent: "Claude Code", kind: "note", action: "created", title: "Fits", projectId: "gone" }),
   ];
   const f = await buildExport(paged({ history, projects: [{ id: "p", name: "Tidepool" } as never] }), "history", { users: [{ id: "m", name: "Ada" } as never], now });
-  expect(f.name).toBe("pivot-everything-history-2026-12-23.csv");
+  expect(f.name).toBe("stephen-everything-history-2026-12-23.csv");
   const lines = f.text.trim().split("\r\n").slice(1);
   expect(lines).toEqual([
     "2026-12-21T18:30:00.000Z,(deleted),TIDE-1,note,created,Fits,,,,Claude Code,agent",

@@ -74,7 +74,7 @@ pub async fn put_connection(
     Ok(())
 }
 
-/// Forget the stored token (Pivot side only; nothing is sent to Jira).
+/// Forget the stored token (Stephen side only; nothing is sent to Jira).
 pub async fn delete_connection(db: &Db, ws: Uuid) -> Result<()> {
     let mut tx = db.begin_ws(ws).await?;
     let r = tx.exec("DELETE FROM jira_connections", &[]).await;

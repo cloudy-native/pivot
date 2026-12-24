@@ -75,7 +75,7 @@ export function Workspace(props: WorkspaceProps) {
     load().then(
       () => {
         if (left) return;
-        // Notifications first: following the address drops the "?task=" they open Pivot with.
+        // Notifications first: following the address drops the "?task=" they open Stephen with.
         const stops = [followClock(), followChanges(), followNotifications(), followAddress()];
         stop = () => stops.forEach((f) => f());
       },
@@ -92,7 +92,7 @@ export function Workspace(props: WorkspaceProps) {
     <>
     {/* Waking can happen on any call, not just the first load: show it over whatever is on screen. */}
     <Show when={waking() && !error()}>
-      <Loading fallback={<div class="backdrop wk-backdrop"><div class="modal waking">Waking the database…</div></div>}>
+      <Loading fallback={<div class="backdrop wk-backdrop"><div class="modal waking">Waking Stephen…</div></div>}>
         <Waking />
       </Loading>
     </Show>
@@ -116,9 +116,9 @@ export function Workspace(props: WorkspaceProps) {
             <button class="ghost iconbtn navtoggle" title={navOpen() ? "Close sidebar ([)" : "Open sidebar ([)"} aria-label={navOpen() ? "Close sidebar" : "Open sidebar"} aria-expanded={navOpen() ? "true" : "false"} onClick={() => setNavOpen(!navOpen())}>
               <Icon name="panel" size={18} />
             </button>
-            <button class="brand link" aria-label="Pivot home" onClick={() => go({ view: "home" })}>
+            <button class="brand link" aria-label="Stephen home" onClick={() => go({ view: "home" })}>
               <Logo size={22} />
-              <span class="label">Pivot</span>
+              <span class="label">Stephen</span>
             </button>
           </div>
           <NavLink icon="home" label="Home" hint="g h" on={route().view === "home"} onClick={() => go({ view: "home" })}>
@@ -246,7 +246,7 @@ export function Workspace(props: WorkspaceProps) {
         <div class="toasts" aria-live="polite">
           <Show when={newBuild()}>
             <div class="toast">
-              <span>A new version of Pivot is ready.</span>
+              <span>A new version of Stephen is ready.</span>
               <button class="link" disabled={!!pending()} onClick={() => location.reload()}>
                 Reload
               </button>

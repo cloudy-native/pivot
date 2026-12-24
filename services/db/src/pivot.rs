@@ -1,4 +1,4 @@
-//! Pivot's model on top of the issue store: project lifecycle, tracks,
+//! Stephen's model on top of the issue store: project lifecycle, tracks,
 //! milestones, places, artifacts, sessions, the work log, Today and access
 //! tokens. Shared by the REST routes and the MCP server.
 //!

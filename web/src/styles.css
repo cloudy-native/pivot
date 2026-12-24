@@ -6,8 +6,6 @@
   --card: light-dark(#ffffff, #1b1d21);
   --line: light-dark(#e1e4ea, #262b33);
   --accent: #3b5bdb;
-  --logo: light-dark(#3b5bdb, #8da2fb);
-  --logo-dot: light-dark(#f08c00, #ffc04d);
   --danger: light-dark(#c92a2a, #ff8787);
   -webkit-text-size-adjust: 100%;
   font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;

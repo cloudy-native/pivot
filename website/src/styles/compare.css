@@ -20,7 +20,7 @@
 .compare .grid tbody .feature { font-weight: 600; }
 .grid small { display: block; font-size: 13px; line-height: 1.45; font-weight: 400; color: var(--muted); }
 .compare .grid .group th { padding: 26px 0 8px; text-align: left; font-size: 17px; font-weight: 700; }
-/* Pivot's column. */
+/* Stephen's column. */
 .grid tr:not(.group) > :nth-child(2) { background: color-mix(in srgb, var(--accent) 12%, var(--bg)); }
 
 .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 36px; }

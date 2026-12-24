@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 /**
  * Publishes the repo's skills/ folder at the Agent Skills discovery address,
- * so `npx skills add https://pivot.dinsor.org` finds them:
+ * so `npx skills add https://stephen.cloud` finds them:
  *
  *   /.well-known/agent-skills/index.json
  *   /.well-known/agent-skills/<name>/SKILL.md

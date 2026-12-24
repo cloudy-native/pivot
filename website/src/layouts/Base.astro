@@ -2,7 +2,7 @@
 // Every page renders through this layout.
 import "../styles/site.css";
 import { NAV, PRODUCT, TAGLINE } from "../config";
-import { LOGO_VIEWBOX, logoMarkup } from "../../../logo";
+import { LOGO_MARKUP, LOGO_VIEWBOX } from "../../../logo";
 import { REPO_URL } from "../../../site";
 
 interface Props {
@@ -51,7 +51,7 @@ const current = [...NAV].filter((n) => path.startsWith(n.href)).sort((a, b) => b
 <a class="skip" href="#content">Skip to content</a>
 <header class="top">
   <a class="brand" href="/">
-    <svg height="24" viewBox={LOGO_VIEWBOX} aria-hidden="true" set:html={logoMarkup("var(--logo)", "var(--logo-dot)")} />
+    <svg height="24" viewBox={LOGO_VIEWBOX} aria-hidden="true" set:html={LOGO_MARKUP} />
     {PRODUCT}
   </a>
   <nav aria-label="Site">

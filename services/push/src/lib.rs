@@ -1,6 +1,6 @@
 //! Web Push (RFC 8030): a message to one browser, through its maker's push
 //! service. It is encrypted for that browser (RFC 8291), so the service passes
-//! it on without being able to read it. No Pivot types here, and no Jira:
+//! it on without being able to read it. No Stephen types here, and no Jira:
 //! `http.rs` can only reach the services listed below.
 
 pub mod http;

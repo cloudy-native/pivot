@@ -1,6 +1,6 @@
-//! Read-only Jira Cloud client for the Pivot importer.
+//! Read-only Jira Cloud client for the Stephen importer.
 //!
-//! Pivot never changes anything in Jira. That is enforced, not promised:
+//! Stephen never changes anything in Jira. That is enforced, not promised:
 //! - The [`Transport`] trait has one operation, `get`, taking a
 //!   [`guard::ReadRequest`], which can only name an allowlisted read endpoint
 //!   and has no method or body.

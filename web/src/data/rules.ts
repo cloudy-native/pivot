@@ -2,7 +2,7 @@ import type { Block, Issue, IssuePatch, Milestone, Project, ProjectPatch, Ref, S
 import { ACTIVE_STAGES, isOpen, SHELVED_STAGES } from "./types";
 
 /**
- * Pivot's rules, shared by the offline repository and the optimistic store.
+ * Stephen's rules, shared by the offline repository and the optimistic store.
  * The server enforces the same ones (migration 0005 triggers), with the same
  * messages, so a change refused here would be refused there too.
  */

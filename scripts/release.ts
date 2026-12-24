@@ -83,7 +83,7 @@ function main(arg = "auto") {
   const version = nextVersion(readFileSync(file("VERSION"), "utf8").trim(), notes, arg as Bump);
   writeFileSync(file("CHANGELOG.md"), addRelease(changelog, version, new Date().toISOString().slice(0, 10), notes));
   writeFileSync(file("VERSION"), `${version}\n`);
-  console.log(`Pivot ${version}: ${notes.length} notes from ${pulls.length} pull requests`);
+  console.log(`Stephen ${version}: ${notes.length} notes from ${pulls.length} pull requests`);
 }
 
 if (import.meta.main) main(process.argv[2]);

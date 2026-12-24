@@ -2,7 +2,7 @@ import type { PushApi } from "./repo";
 
 /**
  * Notifications on this device when an agent needs you. The browser gives this
- * device an address at its maker's push service; Pivot keeps it and sends there
+ * device an address at its maker's push service; Stephen keeps it and sends there
  * (services/push). public/sw.js shows what arrives.
  */
 export type PushState = "on" | "off" | "blocked" | "install" | "unsupported";
@@ -40,7 +40,7 @@ export async function turnOn(api: PushApi): Promise<PushState> {
   // Before anything slow, while the click still counts.
   if ((await Notification.requestPermission()) !== "granted") return pushState();
   const { key } = await api.key();
-  if (!key) throw new Error("This Pivot server isn't set up for notifications.");
+  if (!key) throw new Error("This Stephen server isn't set up for notifications.");
   await navigator.serviceWorker.register("/sw.js");
   const { pushManager } = await navigator.serviceWorker.ready;
   const bytes = keyBytes(key);

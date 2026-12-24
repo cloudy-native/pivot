@@ -1,9 +1,9 @@
 ---
-name: pivot-revive-project
-description: Catch the human up on a paused, abandoned or retired Pivot project and, if they want, bring it back to active work. Use when the human says "revive X", "pick X back up", "where was I with X", or when a paused project's wake date arrives.
+name: stephen-revive-project
+description: Catch the human up on a paused, abandoned or retired Stephen project and, if they want, bring it back to active work. Use when the human says "revive X", "pick X back up", "where was I with X", or when a paused project's wake date arrives.
 ---
 
-# Pivot: revive a project
+# Stephen: revive a project
 
 ## 1. Catch up
 
@@ -34,4 +34,4 @@ Six lines at most:
 - Re-pause: ask for a new wake date; `project_stage` `paused` with `wakeOn`.
 - Leave: nothing.
 
-Offer to run the pivot-plan-day skill with the first task on Must.
+Offer to run the stephen-plan-day skill with the first task on Must.

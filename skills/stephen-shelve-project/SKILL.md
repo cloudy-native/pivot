@@ -1,9 +1,9 @@
 ---
-name: pivot-shelve-project
-description: Pause, abandon, retire or ship a Pivot project with a recorded reason and a handoff note so it can be revived later. Use when the human says "pause X", "kill X", "give up on X", "X is done", "archive X" or "shelve X".
+name: stephen-shelve-project
+description: Pause, abandon, retire or ship a Stephen project with a recorded reason and a handoff note so it can be revived later. Use when the human says "pause X", "kill X", "give up on X", "X is done", "archive X" or "shelve X".
 ---
 
-# Pivot: shelve a project
+# Stephen: shelve a project
 
 Taking a project off the active list should leave enough behind that future-you can pick it up, or know why not to.
 
@@ -39,6 +39,6 @@ Before changing the stage:
 
 Call `project_stage` with `stage`, `note` and `wakeOn` (pause). Reply in one line: the project, its new stage and
 the reason or wake date. For abandon and retire, mention that the project now lives on the Shelf and the
-pivot-revive-project skill can bring it back.
+stephen-revive-project skill can bring it back.
 
 Never use `delete_project` here. Deleting is only for mistakes and test items, and only when the human asks for it.

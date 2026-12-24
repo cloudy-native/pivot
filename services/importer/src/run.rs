@@ -176,7 +176,7 @@ async fn run_claimed(
                     let mut tx = db.begin_bulk(run.ws).await?;
                     let r = db::pivot::convert(&mut *tx, run.ws).await;
                     let n = db::finish(tx, r).await?;
-                    tracing::info!(job = %run.job, converted = n, "converted to Pivot's model");
+                    tracing::info!(job = %run.job, converted = n, "converted to Stephen's model");
                 }
                 if run.options.rekey {
                     rekey(db, &run, &cur, &mut rep).await?;
@@ -284,7 +284,7 @@ const FROM_KEYS: &str = "x.external IS NOT NULL AND x.external->>'site' = :site
     WHERE x.external->>'key' = k OR left(x.external->>'key', length(k) + 1) = k || '-')";
 
 /// Start fresh: count what goes, and unless this is a preview delete it. The
-/// imported projects go with everything in them, even things made in Pivot
+/// imported projects go with everything in them, even things made in Stephen
 /// (the preview counts those); imported tasks and tracks that were moved
 /// into other projects go on their own.
 async fn remove_imported(
@@ -360,7 +360,7 @@ async fn setup_projects(
         taken.push(pivot_key.clone());
         if existing.is_none() && pivot_key != jp.key {
             rep.warn(format!(
-                "Jira project {} becomes Pivot project {pivot_key} ({} is taken or not a valid Pivot key)",
+                "Jira project {} becomes Stephen project {pivot_key} ({} is taken or not a valid Stephen key)",
                 jp.key, jp.key
             ));
         }
@@ -432,7 +432,7 @@ async fn setup_projects(
     store::save(tx, run.job, &to_value(cur), &to_value(rep)).await
 }
 
-/// A valid, free Pivot project key for a Jira key.
+/// A valid, free Stephen project key for a Jira key.
 pub fn pick_key(jira_key: &str, taken: &[String]) -> String {
     let mut base: String = jira_key
         .to_ascii_uppercase()
@@ -944,7 +944,7 @@ async fn links(db: &Db, run: &Run, rep: &mut Report) -> Result<()> {
     rep.links_created = created;
     if missing > 0 {
         rep.warn(format!(
-            "{missing} issues have a Jira parent outside the imported projects; they are orphans in Pivot"
+            "{missing} issues have a Jira parent outside the imported projects; they are orphans in Stephen"
         ));
     }
     Ok(())

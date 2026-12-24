@@ -111,7 +111,7 @@ async fn signed_in() -> Option<Client> {
     Some(c)
 }
 
-/// A signed-in client on the test database, new to Pivot, or None to skip.
+/// A signed-in client on the test database, new to Stephen, or None to skip.
 async fn signed_in_empty() -> Option<Client> {
     let url = std::env::var("PIVOT_TEST_PG").ok()?;
     let _ = tracing_subscriber::fmt().with_test_writer().try_init();

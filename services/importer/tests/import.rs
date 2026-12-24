@@ -224,7 +224,7 @@ async fn imports_idempotently_and_resumes() {
     let job = e.job(m).await;
     assert_eq!(job["status"], "done", "{job}");
 
-    // After the import, Pivot's model: the epic DIN-1 is a project, the story
+    // After the import, Stephen's model: the epic DIN-1 is a project, the story
     // DIN-2 (it has a sub-task) a track in it, other stories plain tasks.
     let issues = e.issues().await;
     let i = |k: &str| issues[k].clone();
@@ -327,7 +327,7 @@ async fn imports_idempotently_and_resumes() {
         true
     );
 
-    // Everything Pivot sent Jira was an allowlisted GET.
+    // Everything Stephen sent Jira was an allowlisted GET.
     for r in e.jira.requests() {
         assert!(jira::guard::is_allowed(r.split('?').next().unwrap()), "{r}");
     }
@@ -436,7 +436,7 @@ async fn start_fresh_replaces_earlier_import() {
     let before = state().await;
     let mut tx = e.db.begin_ws(e.ctx.ws).await.unwrap();
     tx.exec(
-        "UPDATE issues SET summary = 'edited in Pivot' WHERE external->>'key' = 'DIN-3'",
+        "UPDATE issues SET summary = 'edited in Stephen' WHERE external->>'key' = 'DIN-3'",
         &[],
     )
     .await
@@ -456,7 +456,7 @@ async fn start_fresh_replaces_earlier_import() {
     assert_eq!(removed["madeHere"], 0, "{removed}");
     assert_eq!(
         state().await["din3"],
-        "edited in Pivot",
+        "edited in Stephen",
         "a preview deletes nothing"
     );
 

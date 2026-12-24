@@ -10,7 +10,7 @@ export const POSTS: Post[] = [
   {
     file: "how-pivot-is-built.md",
     href: "/blog/how-pivot-is-built/",
-    label: "How Pivot is built",
+    label: "How Stephen is built",
     description: "The parts, the security choices, and what keeps one workspace's data apart from another's.",
     date: "2026-12-22",
   },

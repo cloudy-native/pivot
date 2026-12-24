@@ -1,8 +1,8 @@
-//! Pivot's MCP server: Streamable HTTP at `POST /mcp`, JSON responses, no
+//! Stephen's MCP server: Streamable HTTP at `POST /mcp`, JSON responses, no
 //! server-held state (each request is authenticated by a personal access
 //! token or one from OAuth sign-in, so it fits one Lambda).
 //!
-//! An agent session maps to a Pivot session: `initialize` opens one and
+//! An agent session maps to a Stephen session: `initialize` opens one and
 //! returns its id as `Mcp-Session-Id`; tools attribute work-log entries,
 //! references and artifacts to it; `wrap_up` closes it with a summary and
 //! cost. Tools are task-shaped verbs (checkin, start, log, needs_you, verify,
@@ -53,7 +53,7 @@ struct Call {
     /// The id the client sends as Mcp-Session-Id. It stays the same for the
     /// whole connection.
     connection: Option<Uuid>,
-    /// The Pivot session that is live on it: a check-in after a wrap-up opens a new one.
+    /// The Stephen session that is live on it: a check-in after a wrap-up opens a new one.
     session: Option<Uuid>,
 }
 
@@ -159,10 +159,10 @@ async fn authenticate(app: &App, headers: &HeaderMap) -> Result<Call, Response> 
             unauthorized(
                 app,
                 None,
-                "send a Pivot access token as Authorization: Bearer pvt_...",
+                "send a Stephen access token as Authorization: Bearer pvt_...",
             )
         })?;
-    // Nothing that can't be a Pivot token reaches the database, so junk can't keep it awake.
+    // Nothing that can't be a Stephen token reaches the database, so junk can't keep it awake.
     if !token_shaped(token) {
         return Err(unauthorized(
             app,
@@ -174,7 +174,7 @@ async fn authenticate(app: &App, headers: &HeaderMap) -> Result<Call, Response> 
         let mut r = (
             StatusCode::TOO_MANY_REQUESTS,
             Json(json!({ "error": "rate_limited", "message": format!(
-                "Free Pivot allows {PER_MINUTE} agent calls a minute and {PER_DAY} a day. Try again in {wait} s, or move to your own Pivot stack."
+                "Free Stephen allows {PER_MINUTE} agent calls a minute and {PER_DAY} a day. Try again in {wait} s, or move to your own Stephen stack."
             ) })),
         )
             .into_response();
@@ -304,7 +304,7 @@ fn rpc_error(id: Value, code: i64, message: &str) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
 }
 
-const INSTRUCTIONS: &str = "Pivot tracks your human's AI-agent projects. Start every session with \
+const INSTRUCTIONS: &str = "Stephen tracks your human's AI-agent projects. Start every session with \
 `checkin` (pass the git remote and path of the repo you are in, and ephemeral true in a throwaway \
 container or CI): it returns the project's brief, its \
 rules (follow them), how the human likes to work (`human`: fit your pace, updates and suggestions to \
@@ -313,7 +313,7 @@ and the next ready tasks. Then: `start` a task before \
 working on it (if it warns that another session has it, ask first), `log` what you did and found, `link` PRs and commits, `artifact` for outputs worth \
 finding again. When a step needs the human (a device, an account, a decision), call `needs_you` with \
 the step, where it happens, and choices for a decision; record a reply given to you with `answer`. Close with `verify` (evidence for each Done-when check) or `done`. Capture stray \
-ideas with `capture` (kind spark). Tasks and projects come with a `url` that opens them in Pivot: \
+ideas with `capture` (kind spark). Tasks and projects come with a `url` that opens them in Stephen: \
 give it when you mention one to the human or in a pull request. End with `wrap_up`. When the human asks what changed or who changed \
 something, call `changes` with since (\"monday\", \"3d\", \"last looked\", a date).";
 
@@ -344,7 +344,7 @@ async fn initialize(app: &App, call: &Call, params: &Value) -> db::Result<(Value
                 "resources": { "listChanged": false, "subscribe": false },
                 "prompts": { "listChanged": false },
             },
-            "serverInfo": { "name": "pivot", "title": "Pivot", "version": crate::VERSION },
+            "serverInfo": { "name": "stephen", "title": "Stephen", "version": crate::VERSION },
             "instructions": INSTRUCTIONS,
         }),
         session,

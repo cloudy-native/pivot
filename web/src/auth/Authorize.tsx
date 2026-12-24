@@ -53,7 +53,7 @@ export function Authorize(props: { email: string; onSignOut: () => void }) {
     <main class="signedout">
       <h1>
         <Logo size={30} />
-        Pivot
+        Stephen
       </h1>
       <Switch>
         <Match when={ask()}>
@@ -65,7 +65,7 @@ export function Authorize(props: { email: string; onSignOut: () => void }) {
                 void answer(a().write && write() ? "write" : "read");
               }}
             >
-              <h2>Let {a().name} use your Pivot?</h2>
+              <h2>Let {a().name} use your Stephen?</h2>
               <p>
                 It will reach every project in the workspace of <b>{props.email}</b>.
               </p>
@@ -76,7 +76,7 @@ export function Authorize(props: { email: string; onSignOut: () => void }) {
                 <p class="error">
                   {a().local
                     ? "Only allow this if you just started connecting an app on this computer."
-                    : `Pivot doesn't know ${a().host}. Only allow this if you do, and you just started connecting it.`}
+                    : `Stephen doesn't know ${a().host}. Only allow this if you do, and you just started connecting it.`}
                 </p>
               </Show>
               <Show when={a().write} fallback={<p>It can look, but not change anything.</p>}>
@@ -116,7 +116,7 @@ export function Authorize(props: { email: string; onSignOut: () => void }) {
           </div>
         </Match>
         <Match when={true}>
-          <p class="lede">{waking() ? "Waking the database. This takes about 15 seconds…" : "Loading…"}</p>
+          <p class="lede">{waking() ? "Waking Stephen. This takes about 15 seconds…" : "Loading…"}</p>
         </Match>
       </Switch>
       <Show when={ask()}>

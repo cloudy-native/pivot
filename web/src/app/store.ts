@@ -495,7 +495,7 @@ function writeUrl() {
 }
 
 const VIEW_TITLE: Record<Exclude<Route["view"], "project">, string> = {
-  home: "Pivot",
+  home: "Stephen",
   tasks: "Tasks",
   history: "History",
   cost: "Cost",
@@ -508,7 +508,7 @@ const VIEW_TITLE: Record<Exclude<Route["view"], "project">, string> = {
 function titleOf({ route: r, open }: Spot) {
   const i = open ? db.issues[open] : undefined;
   const name = i ? `${i.key} ${i.summary}` : r.view === "project" ? db.projects[r.id]?.name : VIEW_TITLE[r.view];
-  return !name || name === "Pivot" ? "Pivot" : `${name} · Pivot`;
+  return !name || name === "Stephen" ? "Stephen" : `${name} · Stephen`;
 }
 
 function showPlace(p: Spot) {

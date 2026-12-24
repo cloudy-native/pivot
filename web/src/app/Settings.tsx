@@ -14,7 +14,7 @@ import { me, pending, repo, toast, updateProfile } from "./store";
 
 /**
  * Your preferences, your time zone (what "today" means), and the tokens
- * your agents use to reach Pivot over MCP.
+ * your agents use to reach Stephen over MCP.
  */
 export function Settings() {
   const persona = () => PERSONAS.find((p) => p.id === me()?.persona);
@@ -124,7 +124,7 @@ export function Settings() {
         <ExportButtons />
       </section>
       <p class="muted small">
-        Pivot {VERSION.trim()} ·{" "}
+        Stephen {VERSION.trim()} ·{" "}
         <a href={RELEASES_URL} target="_blank" rel="noopener">
           Release notes
         </a>
@@ -181,10 +181,10 @@ function Notifications() {
             </div>
           </Match>
           <Match when={state() === "blocked"}>
-            <p class="small">Your browser blocks notifications from Pivot. Allow them in its settings for this site, then reload.</p>
+            <p class="small">Your browser blocks notifications from Stephen. Allow them in its settings for this site, then reload.</p>
           </Match>
           <Match when={state() === "install"}>
-            <p class="small">On iPhone and iPad, add Pivot to your Home Screen first (Share, then Add to Home Screen) and open it from there.</p>
+            <p class="small">On iPhone and iPad, add Stephen to your Home Screen first (Share, then Add to Home Screen) and open it from there.</p>
           </Match>
           <Match when={state() === "unsupported"}>
             <p class="small">This browser has no push notifications.</p>
@@ -224,9 +224,9 @@ function Agents() {
     if (!api) return;
     await api.revoke(t.id).then(() => setList(list().filter((x) => x.id !== t.id)), (e) => toast(String(e), undefined, true));
   };
-  const cli = () => `claude mcp add --transport http pivot ${url} --header "Authorization: Bearer ${fresh()?.token ?? "<token>"}"`;
+  const cli = () => `claude mcp add --transport http stephen ${url} --header "Authorization: Bearer ${fresh()?.token ?? "<token>"}"`;
   const json = () =>
-    JSON.stringify({ mcpServers: { pivot: { type: "http", url, headers: { Authorization: `Bearer ${fresh()?.token ?? "<token>"}` } } } }, null, 2);
+    JSON.stringify({ mcpServers: { stephen: { type: "http", url, headers: { Authorization: `Bearer ${fresh()?.token ?? "<token>"}` } } } }, null, 2);
   return (
     <section id="agents">
       <h2>Connect an agent (MCP)</h2>

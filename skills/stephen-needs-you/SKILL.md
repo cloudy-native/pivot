@@ -1,9 +1,9 @@
 ---
-name: pivot-needs-you
-description: Walk the human through Pivot's needs-you queue grouped by where each step happens, and record what they did so agents can continue. Use when the human says "what do you need from me", "clear my queue", or is at a device or account where steps are waiting.
+name: stephen-needs-you
+description: Walk the human through Stephen's needs-you queue grouped by where each step happens, and record what they did so agents can continue. Use when the human says "what do you need from me", "clear my queue", or is at a device or account where steps are waiting.
 ---
 
-# Pivot: clear the needs-you queue
+# Stephen: clear the needs-you queue
 
 Steps only the human can do pile up by place: a laptop, a phone, an App Store console, a decision. Clear them a place
 at a time.

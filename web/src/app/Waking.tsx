@@ -54,7 +54,7 @@ export default function Waking() {
         <circle class="wk-led wk-l2" cx="46" cy="51" r="2" />
         <circle class="wk-led wk-l3" cx="46" cy="64" r="2" />
       </svg>
-      <h2 id="wk-title">Waking the database…</h2>
+      <h2 id="wk-title">Waking Stephen…</h2>
       <p class="muted" id="wk-why">
         After a long idle break the database pauses itself, so it costs nothing while nobody's using it. The first
         request back wakes it up, which takes about 15 seconds. Nothing you just did is lost: it saves as soon as
