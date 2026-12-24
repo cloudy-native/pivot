@@ -17,6 +17,8 @@ import { launch, nav, openDemo, project, task, toWebp } from "./doc-demo.mjs";
 
 const out = fileURLToPath(new URL("../../docs/images/", import.meta.url));
 const SIZE = { width: 960, height: 600 };
+/** Five columns need more room. The same shape, so every clip is as large on the page. */
+const SIZES = { board: { width: 1200, height: 750 } };
 
 /** A pointer the recording can see, moved like a hand would. */
 async function hand(p) {
@@ -149,7 +151,8 @@ const CLIPS = {
 
 async function record(browser, name, colorScheme) {
   const [ready, act] = CLIPS[name];
-  const p = await openDemo(browser, { colorScheme, viewport: SIZE });
+  const size = SIZES[name] ?? SIZE;
+  const p = await openDemo(browser, { colorScheme, viewport: size });
   const dir = mkdtempSync(join(tmpdir(), "clip-"));
   try {
     await ready(p);
@@ -162,7 +165,7 @@ async function record(browser, name, colorScheme) {
       frames.push({ at: metadata.timestamp, data });
       void cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
     });
-    await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: SIZE.width * 2, maxHeight: SIZE.height * 2 });
+    await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: size.width * 2, maxHeight: size.height * 2 });
     await act(p, h, () => (mark = Date.now() / 1000));
     const end = Date.now() / 1000;
     await cdp.send("Page.stopScreencast");

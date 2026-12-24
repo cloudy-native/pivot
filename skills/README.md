@@ -17,6 +17,7 @@ A conversation and a picture for each skill: [docs/skills.md](../docs/skills.md)
 | [pivot-triage-ideas](pivot-triage-ideas/SKILL.md) | Clear the ideas inbox: explore, fold in, keep or let go |
 | [pivot-plan-day](pivot-plan-day/SKILL.md) | Propose and save today's Must and Stretch |
 | [pivot-weekly-review](pivot-weekly-review/SKILL.md) | Review every project once a week and pick next week's focus |
+| [pivot-milestone](pivot-milestone/SKILL.md) | Plan a version, launch or deadline, check whether its date holds, or close it |
 | [pivot-whats-changed](pivot-whats-changed/SKILL.md) | Hear what changed since a day or time, and who did it |
 | [pivot-needs-you](pivot-needs-you/SKILL.md) | Walk the human through steps waiting on them, one place at a time |
 | [pivot-verify-task](pivot-verify-task/SKILL.md) | Close a task against its Done-when checks with real evidence |

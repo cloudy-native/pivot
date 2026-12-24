@@ -27,6 +27,7 @@ const HERO_SPOTS = {
   today: [0, ".homecol > .box:first-child"],
   needs: [12, ".homegrid > .box:last-child > header", ".homegrid .place:last-of-type"],
   verify: [12, '.homegrid h3.sub:text-is("Verify")', '.homegrid h3.sub:text-is("Verify") + .tlist'],
+  coming: [0, ".homecol > .box:last-child"],
   recent: [0, ".recent"],
 };
 /** Sizes other than the default window. */
@@ -34,7 +35,7 @@ const PHONE = { width: 390, height: 760 };
 /** For one box: its text comes out about as large as the text around the picture. */
 const NARROW = { width: 1000, height: 900 };
 const VIEWPORTS = {
-  hero: { width: 1060, height: 860 },
+  hero: { width: 1060, height: 960 },
   recent: NARROW,
   blocked: NARROW,
   shelf: NARROW,
@@ -47,6 +48,7 @@ const VIEWPORTS = {
   "skill-shelve-project": NARROW,
   "skill-triage-ideas": NARROW,
   "skill-weekly-review": NARROW,
+  "skill-milestone": { width: 1100, height: 640 },
   "skill-revive": { width: 1100, height: 440 },
   "skill-new-project": { width: 1200, height: 1010 },
   "skill-whats-changed": { width: 1100, height: 640 },
@@ -136,6 +138,11 @@ const SHOTS = {
     await project(p, "Tidepool", "Tasks");
     await p.click('li.row:has-text("fails to load in Reaper")');
     await p.selectOption('.panel select[aria-label="Status"]', "done");
+    return p.locator(".modal");
+  },
+  milestone: async (p) => {
+    await project(p, "Tidepool", "Project");
+    await p.selectOption('select[aria-label="State of 2.0.0"]', "done");
     return p.locator(".modal");
   },
   project: (p) => project(p, "Tidepool", "Project"),
@@ -313,12 +320,14 @@ const SHOTS = {
     return box(p, "Agent sessions");
   },
   "words-today": async (p) => box(p, "Today"),
+  "words-coming": async (p) => box(p, "Coming up"),
 
   // docs/skills.md: Pivot after (once: before) the example conversation
   "skill-standup": async (p) => {
     await after(p, {
       change: {
         projects: { BOOK: { stage: "paused", stageNote: "Waiting for the holiday photos.", wakeOn: "2027-02-01", stageAt: "@0" } },
+        milestones: { m4: { due: "2027-02-15" } },
         issues: { "TIDE-13": { status: "ready", needsWhere: null, needsStep: "", needsChoices: [], answered: { step: "", answer: "A synth that writes its own patches", at: "@0" } } },
       },
       clear: ["dayplan"],
@@ -427,7 +436,7 @@ const SHOTS = {
           }),
         ],
         issues: ["Train times for one route", "Ask for budget and mood", "Three plans side by side"].map((t, n) => newTask("x9", `TRIP-${n + 1}`, n + 1, t, { milestoneId: "x9m" })),
-        milestones: [{ id: "x9m", projectId: "x9", name: "First real weekend", due: "2027-03-01", state: "open" }],
+        milestones: [{ id: "x9m", projectId: "x9", name: "First real weekend", description: "Three plans for one real weekend, with times and prices that check out.", due: "2027-03-01", state: "open", closedAt: null }],
         places: [
           { id: "x9a", projectId: "x9", kind: "git", location: "github.com/example/trip-planner", description: "", paths: {} },
           { id: "x9b", projectId: "x9", kind: "local", location: "~/source/trip-planner", description: "", paths: { MacBook: "~/source/trip-planner" } },
@@ -435,6 +444,11 @@ const SHOTS = {
       },
     });
     await project(p, "Trip planner", "Project");
+  },
+  "skill-milestone": async (p) => {
+    await after(p, { change: { issues: { "TIDE-12": { milestoneId: "m2" } } } });
+    await project(p, "Tidepool", "Tasks");
+    await p.selectOption(".groupby", "milestone");
   },
   "skill-weekly-review": async (p) => {
     await after(p, { change: { projects: { RECIPE: { stage: "building", stageAt: "@0", activeAt: "@0" } }, issues: { "TIDE-12": { status: "later" } } } });
