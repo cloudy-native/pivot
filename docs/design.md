@@ -104,6 +104,9 @@ Each task and project in a tool's reply gets a `url`, its [address in the app](#
 finished reply adds them (`add_urls` in `mcp.rs`), so a new tool has them too. `changes` leaves them out: its entries may be
 about tasks that are gone.
 
+`mcp.rs` holds the protocol, the token check and the list of tools. A tool's description and code are together in the file
+of its feature, such as `mcp/milestones.rs`.
+
 ## Markdown
 
 Descriptions, notes, log entries and steps are stored as they were written and rendered in the browser
