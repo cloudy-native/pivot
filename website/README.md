@@ -9,6 +9,7 @@ Content is written once, elsewhere in the repo:
 - **Release notes**: [CHANGELOG.md](../CHANGELOG.md), shown on `/releases/`. A new release shows after the next website deploy.
 - **Skills**: every folder in [skills](../skills), listed on `/skills/` and served at `/.well-known/agent-skills/` for `npx skills add`.
 - **Hero screenshot**: retaken from the offline demo with `doc-shots.mjs hero` in [web/scripts](../web/scripts), which also records where the callouts point. Their words are in `src/pages/index.astro`.
+- **Clips**: `docs/images/clip-*.mp4`, recorded from the offline demo with `doc-clips.mjs`. In the Markdown each is a still that links to its video; the site plays it in place, muted, while it is on screen, and leaves the still for people who asked for less motion.
 - **Address**: [site.ts](../site.ts), also read by the app's Docs links and the hosting stack.
 
 ```bash

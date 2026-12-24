@@ -48,7 +48,7 @@ code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 .copyblock { position: relative; margin: 14px 0; }
 .copybtn { position: absolute; top: 7px; right: 7px; font: 500 12px/1.4 system-ui, sans-serif; padding: 4px 9px; border-radius: 6px; cursor: pointer; background: var(--card); color: var(--muted); border: 1px solid color-mix(in srgb, var(--fg) 20%, transparent); }
 .copybtn:hover { color: var(--fg); }
-.site img { display: block; max-width: 100%; height: auto; margin: 16px 0; border: 1px solid var(--line); border-radius: 10px; }
+.site :is(img, video) { display: block; max-width: 100%; height: auto; margin: 16px 0; border: 1px solid var(--line); border-radius: 10px; }
 .site .phones { display: flex; gap: 16px; }
 .site .phones img { margin: 0; }
 .site blockquote { margin: 14px 0; padding: 2px 16px; border-left: 3px solid var(--line); }

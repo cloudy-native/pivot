@@ -11,7 +11,7 @@ export const URL_ = process.env.PIVOT_URL ?? "http://localhost:5199/";
 /** When every picture is taken, so that retaking one changes only what changed in the app. */
 const NOW = new Date("2026-12-24T10:30:00Z");
 
-export const launch = () => chromium.launch({ executablePath: process.env.CHROME || undefined, args: ["--no-sandbox"] });
+export const launch = (args = []) => chromium.launch({ executablePath: process.env.CHROME || undefined, args: ["--no-sandbox", ...args] });
 
 /** The offline demo has no server, so no tokens: give it an example one for the "connect" shot. */
 const FAKE_TOKENS = `{
@@ -77,6 +77,9 @@ const FAKE_HISTORY = `{
       ["s9", "p1", -150, 1, "Made the editor scale to low-resolution screens", []],
     ];
     const COST = { s2: 0.42, s3: 0.31, s4: 1.12, s5: 1.84, s7: 2.4, s8: 0.95 };
+    // For the clip where a session arrives while you watch.
+    if (localStorage.getItem("example.arrived"))
+      rows.unshift(["s0", "p2", (Date.now() - nine) / HOUR - 0.02, 0.01, "", [[0.005, 20, status("ready", "doing")]], "running"]);
     const looked = iso(-38);
     const waits = [[1, "p1", -45, -38.49], [13, "p1", -19.35, null], [24, "p3", -129.1, null], [5, "p1", -160, null]].map(([n, projectId, since, until]) => {
       const i = issues.find((x) => x.id === "i" + n);

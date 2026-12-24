@@ -50,6 +50,15 @@ Home Screen, you can also pull down at the top of a page or an open task. Both l
   <img src="images/needs-light.webp" width="560" alt="Needs you: steps grouped under Decide, Mac and Windows laptop, then Verify and Stuck in Doing">
 </picture>
 
+Answering takes one click:
+
+<a class="clip" href="images/clip-answer-light.mp4">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/clip-answer-dark.webp">
+  <img src="images/clip-answer-light.webp" alt="Clip: a click on one of two choices, and the decision leaves Needs you">
+</picture>
+</a>
+
 **Since yesterday**, with each session's tasks and cost:
 
 <picture>
@@ -135,6 +144,13 @@ task is done or dropped. Set what blocks what in a task's panel, under **Links**
 **Board** shows the same tasks by status. Drag a card to change its status, or between lanes to change its track. Later and
 dropped tasks don't appear here.
 
+<a class="clip" href="images/clip-board-light.mp4">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/clip-board-dark.webp">
+  <img src="images/clip-board-light.webp" alt="Clip: a card dragged from Ready to Doing">
+</picture>
+</a>
+
 **Tasks** in the sidebar (`g t`) shows every project at once, with the same menus. It starts with what is in Doing.
 Projects on the Shelf are left out.
 
@@ -178,6 +194,15 @@ between screens and the tasks you opened. An old Jira key in the address still f
 A task with Done-when checks closes cleanly once each has evidence: a link, a test run, a note. Pivot
 then offers to close it, on Home and in the task's panel. Without evidence, Pivot asks
 first. *Don't ask again* applies to that project; turn it back on in its **Project** tab.
+
+Evidence for the last check, then **Close**:
+
+<a class="clip" href="images/clip-evidence-light.mp4">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/clip-evidence-dark.webp">
+  <img src="images/clip-evidence-light.webp" alt="Clip: evidence typed for the last check, then the task closed with one click">
+</picture>
+</a>
 
 Dropping a task asks why, or which task replaces it. Deleting is for mistakes: undo (⌘Z) brings the task back whole,
 with its notes, work log, links, blocks and place on Today. Pivot keeps a deleted task for 30 days for this, and its
@@ -223,6 +248,15 @@ each capsule in it is one session, with its summary beside it.
 - **Copy as a question for your agent** gives you the same question to paste to an agent, for an answer in words.
 
 Sessions from before your Pivot kept history have their summary, but not what they changed.
+
+A session arriving while you watch:
+
+<a class="clip" href="images/clip-live-light.mp4">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/clip-live-dark.webp">
+  <img src="images/clip-live-light.webp" alt="Clip: a new agent session drops in on top of History">
+</picture>
+</a>
 
 ### What it cost
 
@@ -289,10 +323,12 @@ is for mistakes: it can't be undone.
 
 ## Do anything from the keyboard
 
+<a class="clip" href="images/clip-command-light.mp4">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/command-dark.webp">
-  <img src="images/command-light.webp" alt="The command bar showing results for release">
+  <source media="(prefers-color-scheme: dark)" srcset="images/clip-command-dark.webp">
+  <img src="images/clip-command-light.webp" alt="Clip: the command bar finds a task by a word in its title and opens it">
 </picture>
+</a>
 
 `⌘K` (`Ctrl K`) finds tasks (by key, title or label) and projects, and runs actions. `c` makes a task, `⇧P` a project, `s` sets status, `p` priority,
 and `?` lists every shortcut. `j` and `k`, or `Tab`, move through tasks and `⏎` opens the selected one. `Escape` in a
