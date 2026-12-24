@@ -206,8 +206,8 @@ export function CommandBar(props: { query?: string; hasAuth: boolean }) {
           </For>
         </ul>
         <footer class="muted small">
-          <Show when={unknownKey()}>{(k) => <>{looking() ? `Looking for ${k()}…` : `No task ${k()}.`} · </>}</Show>
-          ↑↓ select · ⏎ run · esc close · try a key like TIDE-3, or “pause”
+          <Show when={unknownKey()}>{(k) => <span class="found">{looking() ? `Looking for ${k()}…` : `No task ${k()}.`} </span>}</Show>
+          <span class="keys">↑↓ select · ⏎ run · esc close · try a key like TIDE-3, or “pause”</span>
         </footer>
       </div>
     </div>

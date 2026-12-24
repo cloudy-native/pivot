@@ -330,10 +330,13 @@ function DoneWhen(props: { issue: Issue; set: (p: IssuePatch, label?: string) =>
             <li class={{ met: !!c.evidence }}>
               <span class="tick">{c.evidence ? "✓" : "○"}</span>
               <span class="grow">{c.text}</span>
-              <input
+              <textarea
                 class="evidence"
+                rows={1}
+                aria-label={`Evidence for: ${c.text}`}
                 placeholder="Evidence: link, test run, note"
                 value={c.evidence ?? ""}
+                onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), e.currentTarget.blur())}
                 onChange={(e) =>
                   save(
                     checks().map((x, k) => (k === n() ? { ...x, evidence: e.currentTarget.value.trim() || null } : { ...x })),
