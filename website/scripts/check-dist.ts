@@ -8,6 +8,7 @@ import { gzipSync } from "node:zlib";
 const DIST = new URL("../dist/", import.meta.url).pathname;
 const MAX_HTML_GZ = 20 * 1024;
 const MAX_JS_GZ = 20 * 1024;
+const MAX_CLIP = 300 * 1024;
 const files = readdirSync(DIST, { recursive: true, encoding: "utf8" }).filter((f) => statSync(join(DIST, f)).isFile());
 const problems: string[] = [];
 const read = (f: string) => readFileSync(join(DIST, f), "utf8");
@@ -25,6 +26,11 @@ for (const f of files.filter((f) => f.endsWith(".html"))) {
     if (!existsSync(join(DIST, target))) problems.push(`${f}: broken link ${url}`);
     else if (hash && !read(target).includes(`id="${hash}"`)) problems.push(`${f}: no such section ${url}`);
   }
+}
+
+for (const f of files.filter((f) => f.endsWith(".mp4"))) {
+  const size = statSync(join(DIST, f)).size;
+  if (size > MAX_CLIP) problems.push(`${f}: ${size} B > ${MAX_CLIP}`);
 }
 
 const js = files.filter((f) => f.endsWith(".js")).reduce((n, f) => n + gz(f), 0);

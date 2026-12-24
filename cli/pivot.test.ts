@@ -1,7 +1,10 @@
-import { afterAll, beforeEach, expect, test } from "bun:test";
+import { afterAll, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { copyFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+// Every test starts Node, and the first start on a busy CI runner has taken over 5 seconds, the default.
+setDefaultTimeout(30_000);
 
 /** What the fake Pivot was sent, and what it answers next. */
 let sent: { session: string | null; auth: string | null; method: string; params: Record<string, unknown> }[] = [];

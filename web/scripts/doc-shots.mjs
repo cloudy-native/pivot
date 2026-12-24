@@ -164,12 +164,6 @@ const SHOTS = {
     await p.click('button.navlink[aria-label="Shelf"]');
     return box(p, "Shelf");
   },
-  command: async (p) => {
-    await project(p, "Tidepool", "Tasks");
-    await p.keyboard.press("Control+k");
-    await p.keyboard.type("release");
-    return p.locator(".modal");
-  },
   connect: async (p) => {
     await p.click('button.navlink[aria-label="Settings"]');
     await p.click('button:has-text("Create token")');

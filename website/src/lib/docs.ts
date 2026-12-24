@@ -94,8 +94,8 @@ export function renderDoc(file: string, dir = "docs"): Rendered {
   });
   const html = (md.parse(readFileSync(join(ROOT, dir, file), "utf8")) as string)
     .replace(/<img [^>]*>/g, image)
-    .replace(/(src|srcset)="images\//g, '$1="/docs/images/');
+    .replace(/(src|srcset|href)="images\//g, '$1="/docs/images/');
   return { title, html, sections };
 }
 
-export const imageFiles = () => readdirSync(IMAGES_DIR).filter((f) => f.endsWith(".webp"));
+export const imageFiles = () => readdirSync(IMAGES_DIR).filter((f) => /\.(webp|mp4)$/.test(f));
