@@ -160,12 +160,66 @@ export interface ProjectPulse {
 
 export interface Recommendation {
   projectId: string;
+  /** Set when it is about a milestone. */
+  milestoneId?: string;
   recommend: string;
   why: string;
 }
 
 /** Milestones in the order they come up: by date, then those without one. */
 export const byDue = (a: Milestone, b: Milestone) => (a.due ?? "9999").localeCompare(b.due ?? "9999") || a.name.localeCompare(b.name);
+
+/** A project's open milestones, the current one first. */
+export const openMilestones = (all: readonly Milestone[], projectId: string) => all.filter((m) => m.projectId === projectId && m.state === "open").sort(byDue);
+
+export interface Progress {
+  /** Dropped tasks don't count. */
+  total: number;
+  done: number;
+  /** Doing and Verify. */
+  active: number;
+  /** Needs you. */
+  waiting: number;
+  rest: number;
+}
+
+/** How far a milestone's tasks are. The server counts the same way (milestone_progress). */
+export function progress(issues: readonly Issue[], milestoneId: string): Progress {
+  const p: Progress = { total: 0, done: 0, active: 0, waiting: 0, rest: 0 };
+  for (const i of issues) {
+    if (i.milestoneId !== milestoneId || i.status === "dropped") continue;
+    p.total++;
+    p[i.status === "done" ? "done" : i.status === "doing" || i.status === "verify" ? "active" : i.status === "needs_you" ? "waiting" : "rest"]++;
+  }
+  return p;
+}
+
+/** A milestone due within this many days with open work gets a word in the standup. pivot.rs uses the same number. */
+export const DUE_SOON = 7;
+
+/** What to do about an open milestone, and why, when there is something to decide. */
+export function milestoneAdvice(m: Milestone, p: Progress, today: string): Omit<Recommendation, "projectId"> | null {
+  const open = p.total - p.done;
+  if (p.total && !open) return { milestoneId: m.id, recommend: "Close it", why: `every task of ${m.name} is done` };
+  if (!m.due) return null;
+  const due = daysBetween(today, m.due);
+  if (due > DUE_SOON || (due > 0 && !open)) return null;
+  const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
+  const when = due < 0 ? `was due ${days(-due)} ago` : due === 0 ? "is due today" : `is due in ${days(due)}`;
+  const left = open === 0 ? "no tasks in it" : `${open} ${open === 1 ? "task" : "tasks"} open`;
+  return { milestoneId: m.id, recommend: "Move the date", why: `${m.name} ${when} with ${left}` };
+}
+
+/**
+ * What is coming up across projects: the milestone each one is heading for, and any other due within a month.
+ * The undated go last.
+ */
+export function comingUp(s: Pick<Snapshot, "projects" | "milestones">, today: string): Milestone[] {
+  return s.projects
+    .filter((p) => ACTIVE_STAGES.includes(p.stage))
+    .flatMap((p) => openMilestones(s.milestones, p.id).filter((m, n) => n === 0 || (m.due && daysBetween(today, m.due) <= 30)))
+    .sort(byDue);
+}
 
 /** The Home screen's numbers, as the server's /api/home computes them. */
 export function pulse(s: Pick<Snapshot, "projects" | "issues" | "milestones">, today: string) {
@@ -175,15 +229,19 @@ export function pulse(s: Pick<Snapshot, "projects" | "issues" | "milestones">, t
     .filter((p) => ACTIVE_STAGES.includes(p.stage))
     .map((p) => {
       const idle = Math.max(0, daysBetween(p.activeAt, today));
-      const nextMilestone =
-        s.milestones
-          .filter((m) => m.projectId === p.id && m.state === "open")
-          .sort(byDue)[0] ?? null;
+      const nextMilestone = openMilestones(s.milestones, p.id)[0] ?? null;
       return { project: p, idle, stale: idle >= p.idleDays, open: open.get(p.id) ?? 0, nextMilestone };
     })
     .sort((a, b) => b.project.activeAt.localeCompare(a.project.activeAt));
   const waking = s.projects.filter((p) => p.stage === "paused" && p.wakeOn && p.wakeOn <= today);
   const recommendations: Recommendation[] = [
+    ...alive
+      .flatMap((a) => openMilestones(s.milestones, a.project.id))
+      .sort(byDue)
+      .flatMap((m) => {
+        const advice = milestoneAdvice(m, progress(s.issues, m.id), today);
+        return advice ? [{ projectId: m.projectId, ...advice }] : [];
+      }),
     ...alive
       .filter((a) => a.stale)
       .map((a) =>

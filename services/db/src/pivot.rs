@@ -865,6 +865,12 @@ pub async fn home(db: &Db, ctx: Ctx, day: Option<&str>) -> Result<Value> {
                          ORDER BY m.due NULLS LAST, m.name LIMIT 1))
                      ORDER BY p.active_at DESC)
                      FROM projects p WHERE p.stage IN ('exploring', 'building', 'shipped')), '[]'),
+                   'milestones', COALESCE((SELECT jsonb_agg(x.v ORDER BY x.due NULLS LAST, x.name)
+                     FROM (SELECT milestone_json(m) || jsonb_build_object('project', p.name, 'dueIn', m.due - d.day,
+                         'progress', milestone_progress(m.id)) AS v, m.due, m.name
+                       FROM milestones m JOIN projects p ON p.id = m.project_id
+                       WHERE m.state = 'open' AND p.stage IN ('exploring', 'building', 'shipped')
+                       ORDER BY m.due NULLS LAST, m.name LIMIT 30) x), '[]'),
                    'waking', COALESCE((SELECT jsonb_agg(project_json(p)) FROM projects p
                      WHERE p.stage = 'paused' AND p.wake_on <= d.day), '[]'),
                    'ideas', (SELECT count(*) FROM projects p WHERE p.stage = 'spark'),
@@ -893,6 +899,36 @@ fn untitled(reviews: &mut Value) {
     }
 }
 
+/// A milestone due within this many days with open work gets a word in the standup. rules.ts uses the same number.
+const DUE_SOON: i64 = 7;
+
+/// What to do about an open milestone, and why, when there is something to decide.
+fn milestone_advice(m: &Value) -> Option<(&'static str, String)> {
+    let name = m["name"].as_str().unwrap_or("");
+    let total = m["progress"]["total"].as_i64().unwrap_or(0);
+    let open = total - m["progress"]["done"].as_i64().unwrap_or(0);
+    if total > 0 && open == 0 {
+        return Some(("close it", format!("every task of {name} is done")));
+    }
+    let due = m["dueIn"].as_i64()?;
+    let days = |n: i64| format!("{n} {}", if n == 1 { "day" } else { "days" });
+    let when = match due {
+        ..0 => format!("was due {} ago", days(-due)),
+        0 => "is due today".to_owned(),
+        _ if due <= DUE_SOON && open > 0 => format!("is due in {}", days(due)),
+        _ => return None,
+    };
+    let left = match open {
+        0 => "no tasks in it".to_owned(),
+        1 => "1 task open".to_owned(),
+        n => format!("{n} tasks open"),
+    };
+    Some((
+        "move the date, cut scope or push on",
+        format!("{name} {when} with {left}"),
+    ))
+}
+
 /// What the standup says about each project.
 const STANDUP_PROJECT: &[&str] = &[
     "id",
@@ -910,11 +946,20 @@ const STANDUP_PROJECT: &[&str] = &[
     "nextMilestone",
 ];
 
-/// What the daily standup reads: home, plus a recommendation for each stale
-/// project and each paused project due to wake.
+/// What the daily standup reads: home, plus a recommendation for each
+/// milestone that needs a decision, each stale project and each paused project
+/// due to wake.
 pub async fn standup(db: &Db, ctx: Ctx, day: Option<&str>) -> Result<Value> {
     let mut h = home(db, ctx, day).await?;
     let mut recs = Vec::new();
+    for m in h["milestones"].as_array().into_iter().flatten() {
+        if let Some((action, why)) = milestone_advice(m) {
+            recs.push(json!({
+                "projectId": m["projectId"], "project": m["project"], "milestone": m["name"], "due": m["due"],
+                "recommend": action, "why": why,
+            }));
+        }
+    }
     for p in h["projects"].as_array().into_iter().flatten() {
         if p["stale"] == true {
             let open = p["open"].as_i64().unwrap_or(0);
