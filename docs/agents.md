@@ -332,9 +332,9 @@ app, for a message to you or a pull request description.
 | `project_stage` ✎ | Spark, exploring, building, shipped, paused (wake date or note), abandoned (note), retired. |
 | `project_update` ✎ | Name, badge, colour, brief, rules, idle window. |
 | `track_add` ✎ | Add a track. |
-| `milestone_add` ✎ / `milestone_update` ✎ | Add a milestone with what done looks like and an optional date, or change those, rename it, or close it (`state`: done or dropped). An unknown name is refused, with the names there are. When `capture` or `update` makes a milestone because the name is new, the reply says so (`newMilestone`). |
+| `milestone_add` ✎ / `milestone_update` ✎ | Add a milestone with what done looks like and an optional date, or change those, rename it, or close it (`state`: done or dropped), which returns the `openTasks` left in it and its `artifacts`. An unknown name is refused, with the names there are. When `capture` or `update` makes a milestone because the name is new, the reply says so (`newMilestone`). |
 | `place_add` ✎ / `place_remove` ✎ | Record or remove where the work lives (local folder per device, git remote, synced folder, cloud, site, app). |
-| `artifact` ✎ / `artifact_remove` ✎ | Record or remove an output worth finding again (build, release, doc, video, site, dataset, model). |
+| `artifact` ✎ / `artifact_remove` ✎ | Record or remove an output worth finding again (build, release, doc, video, site, dataset, model). It goes under its task's milestone unless you name another. |
 | `merge_projects` ✎ | Fold one project into another. |
 | `delete_task` ✎ / `delete_project` ✎ | Remove mistakes for good. The key must be typed back, and only a spark, abandoned or retired project can go. Marked destructive, so good clients ask first. |
 | `wrap_up` ✎ | End the session with a summary and cost, and optionally propose tomorrow's plan. |

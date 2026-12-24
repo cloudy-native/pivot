@@ -32,7 +32,8 @@ Then a short cross-project section: Spark count, paused projects with wake dates
 Go project by project, only where there is a decision:
 
 1. **Milestone at risk**: "Move the date, cut scope, or push harder?" (`milestone_update` with a new date, or
-   `update` tasks to another milestone or Later). One that was reached: `milestone_update` with `state: "done"`.
+   `update` tasks to another milestone or Later). One that was reached: ask where its
+   open tasks go, move them with `update`, then `milestone_update` with `state: "done"`.
 2. **Stage**: "Still Building, or ship / pause / abandon / retire?" Use the pivot-shelve-project skill for anything
    that leaves the active list.
 3. **Brief and rules**: "Is the brief still true? Any rule agents should follow from now on?" Update with

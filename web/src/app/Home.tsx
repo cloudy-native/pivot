@@ -8,7 +8,7 @@ import { GetStarted } from "./GetStarted";
 import { CardMilestone, ComingUp, editDate, showTasks } from "./Milestones";
 import { Recent } from "./Recent";
 import { Step } from "./Step";
-import { closeTask, cursor, db, go, home, issues, openIssue, openProject, planToggle, projects, setOverlay, setToday, today, updateMilestone } from "./store";
+import { closeMilestone, closeTask, cursor, db, go, home, issues, openIssue, openProject, planToggle, projects, setOverlay, setToday, today } from "./store";
 
 /**
  * Home: what needs you, today's plan, and the pulse of every live project.
@@ -64,7 +64,7 @@ export function Home() {
                           <button class="link" onClick={() => showTasks(m())}>
                             See its tasks
                           </button>
-                          <button class="ghost" onClick={() => (r.recommend === "Close it" ? updateMilestone(m().id, { state: "done" }) : editDate(m()))}>
+                          <button class="ghost" onClick={() => (r.recommend === "Close it" ? closeMilestone(m().id) : editDate(m()))}>
                             {r.recommend}
                           </button>
                         </>

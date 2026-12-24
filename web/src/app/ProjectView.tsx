@@ -3,7 +3,7 @@ import type { Issue, IssuePatch, Milestone, PlaceKind, Project, Status } from ".
 import { isFiltering, matches } from "../data/filter";
 import { byDue, openBlockers } from "../data/rules";
 import { FilterBar, projectFilter, setProjectFilter } from "./Filters";
-import { MilestoneChip, MilestoneHead, MilestoneStrip } from "./Milestones";
+import { CameOut, milestoneArtifacts, MilestoneChip, MilestoneHead, MilestoneStrip } from "./Milestones";
 import { placeIn } from "./order";
 import { ARTIFACT_KINDS, FLOW, isOpen, PLACE_KINDS, PLACE_LABEL, STAGE_LABEL, STATUS_LABEL } from "../data/types";
 import { badgeError, BadgeEditor, BlockedMark, Icon, PriorityIcon, ProjBadge, relDay, relTime, StagePill, StatusPill, TypeIcon } from "./bits";
@@ -33,6 +33,8 @@ import {
   setOverlay,
   today,
   updateIssue,
+  closeMilestone,
+  updateArtifact,
   updateMilestone,
   updateProject,
   updateTrack,
@@ -607,7 +609,13 @@ function MilestoneRow(props: { milestone: Milestone; open: number }) {
         {props.open} open
       </span>
       <span class="spacer" />
-      <select class="small" aria-label={`State of ${m().name}`} value={m().state} onChange={(e) => updateMilestone(m().id, { state: e.currentTarget.value as never })}>
+      <select class="small" aria-label={`State of ${m().name}`} value={m().state} onChange={(e) => {
+          const state = e.currentTarget.value as Milestone["state"];
+          // Until it is closed, and if that is called off, it still is what it was.
+          e.currentTarget.value = m().state;
+          if (m().state === "open" && state !== "open") closeMilestone(m().id, state);
+          else void updateMilestone(m().id, { state });
+        }}>
         <option value="open">Open</option>
         <option value="done">Done</option>
         <option value="dropped">Dropped</option>
@@ -624,6 +632,9 @@ function MilestoneRow(props: { milestone: Milestone; open: number }) {
           if (v !== m().description) updateMilestone(m().id, { description: v });
         }}
       />
+      <Show when={milestoneArtifacts(m().id).length}>
+        <CameOut artifacts={milestoneArtifacts(m().id)} />
+      </Show>
     </li>
   );
 }
@@ -783,6 +794,12 @@ function About(props: { project: Project }) {
                       {i().key}
                     </button>
                   )}
+                </Show>
+                <Show when={milestones().length}>
+                  <select class="small" aria-label={`Milestone of ${a.name}`} value={a.milestoneId ?? ""} onChange={(e) => updateArtifact(a.id, { milestoneId: e.currentTarget.value || null })}>
+                    <option value="">No milestone</option>
+                    <For each={milestones()}>{(m) => <option value={m.id}>{m.name}</option>}</For>
+                  </select>
                 </Show>
                 <Show when={a.expiresAt}>{(x) => <span class="muted small">expires {relDay(x(), today())}</span>}</Show>
                 <span class="spacer" />

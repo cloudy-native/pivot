@@ -188,6 +188,13 @@ forecast: Pivot has no estimates to base one on.
 - **The standup speaks up** when a milestone is late, due within 7 days with open work, or has every task done but is
   still open. The rule is in both `milestone_advice` (`pivot.rs`) and `milestoneAdvice` (`rules.ts`), since Home works
   without asking the server.
+- **Closing** places what is still open first. The app asks where each open task goes, moves them, then closes the
+  milestone, and undoes all of it in one step. Over MCP, `milestone_update` closes it and returns the open tasks left in it
+  and its artifacts.
+- **Artifacts** belong to a milestone directly. The `artifact` tool files one under its task's milestone unless told
+  otherwise; it stays there if the task moves.
+- **In the histories**, a line marks where a milestone was reached. The app draws it from `closed_at` and counts what is in
+  the milestone now, so it changes if tasks are moved later. It isn't an entry; the entry is the change of state.
 
 ## Limits
 

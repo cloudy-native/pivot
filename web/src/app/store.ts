@@ -368,6 +368,7 @@ export function setOpenId(id: string | null, mode: UrlMode = "push") {
   setOpenIdRaw(id);
   writeUrlSoon(mode);
 }
+type ClosedState = Exclude<Milestone["state"], "open">;
 export type Overlay =
   | { kind: "cmdk"; query?: string }
   | { kind: "create"; projectId?: string; trackId?: string | null; status?: Issue["status"] }
@@ -376,6 +377,7 @@ export type Overlay =
   | { kind: "help" }
   | { kind: "doneWarn"; issueId: string; patch: IssuePatch; undo?: string | false }
   | { kind: "drop"; issueId: string; patch: IssuePatch; undo?: string | false }
+  | { kind: "closeMilestone"; milestoneId: string; state: ClosedState }
   | { kind: "offScreen"; action: HistoryAction; label: string; projectId: string; issueId?: string; proceed: () => void }
   | { kind: "pick"; field: "status" | "priority"; issueId: string };
 export const [overlay, setOverlay] = createSignal<Overlay | null>(null);
@@ -977,6 +979,38 @@ export const createMilestone = (projectId: string, name: string, due: string | n
   saved("milestones", repo.createMilestone({ projectId, name, due }), "add the milestone");
 export const updateMilestone = (id: string, patch: Parameters<Repository["updateMilestone"]>[1]) =>
   saved("milestones", repo.updateMilestone(id, patch), "update the milestone");
+
+/** Closes a milestone. Open tasks in it need a place first, so it asks for one; with none it closes at once. */
+export function closeMilestone(id: string, state: ClosedState = "done") {
+  if (projectIssues(db.milestones[id]?.projectId ?? "").some((i) => i.milestoneId === id && isOpen(i.status))) return void setOverlay({ kind: "closeMilestone", milestoneId: id, state });
+  void placeAndClose(id, state, {});
+}
+
+/** Changes its open tasks as `places` says, by task id, then closes the milestone. One step to undo. */
+export async function placeAndClose(id: string, state: ClosedState, places: Record<string, IssuePatch>) {
+  const m = db.milestones[id];
+  if (!m) return;
+  const { name, projectId } = m;
+  const before: Record<string, IssuePatch> = {};
+  for (const [task, patch] of Object.entries(places)) {
+    const plain = db.issues[task] && (snapshot(db.issues[task]) as Issue);
+    const r = plain && applyIssue(plain, patch);
+    if (!r || "error" in r) continue;
+    const keys = (Object.keys(r.next) as (keyof Issue)[]).filter((k) => JSON.stringify(r.next[k]) !== JSON.stringify(plain[k]));
+    before[task] = Object.fromEntries(keys.map((k) => [k, plain[k]])) as IssuePatch;
+  }
+  const move = (to: Record<string, IssuePatch>) => Promise.all(Object.entries(to).map(([task, patch]) => updateIssue(task, patch, { undo: false, confirmed: true })));
+  // A task that couldn't move has said so: the milestone stays open.
+  if ((await move(places)).some((x) => !x)) return;
+  if (!(await updateMilestone(id, { state }))) return;
+  pushUndo(
+    `${name} ${state === "done" ? "reached" : "dropped"}`,
+    { projectId },
+    () => void updateMilestone(id, { state: "open" }).then(() => move(before)),
+    true,
+    () => void move(places).then(() => updateMilestone(id, { state })),
+  );
+}
 export const createPlace = (input: Parameters<Repository["createPlace"]>[0]) => saved("places", repo.createPlace(input), "add the place");
 export const updatePlace = (id: string, patch: Parameters<Repository["updatePlace"]>[1]) =>
   saved("places", repo.updatePlace(id, patch), "update the place");

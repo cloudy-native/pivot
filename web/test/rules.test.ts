@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { blockersByTask, groupCommands, openBlockers, openMilestones, progress, comingUp, milestoneAdvice, applyIssue, applyStage, liveIssues, needsYouByPlace, prName, projectKey, projectShort, pulse, readyToClose, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
+import { reachedNote, blockersByTask, groupCommands, openBlockers, openMilestones, progress, comingUp, milestoneAdvice, applyIssue, applyStage, liveIssues, needsYouByPlace, prName, projectKey, projectShort, pulse, readyToClose, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
 import { seed } from "../src/data/seed";
 import type { Issue, Milestone, Project } from "../src/data/types";
 
@@ -201,4 +201,12 @@ test("coming up: each active project's current milestone, and others within a mo
   const m = (name: string, projectId: string, due: string | null) => ({ name, projectId, due, state: "open" }) as Milestone;
   const milestones = [m("a3", "a", "2027-06-01"), m("a2", "a", "2027-01-30"), m("a1", "a", "2027-01-20"), m("b1", "b", "2027-01-15"), m("c1", "c", null)];
   expect(comingUp({ projects, milestones }, "2027-01-10").map((x) => x.name)).toEqual(["a1", "a2", "c1"]);
+});
+
+test("a reached milestone says how early or late it was, by the person's day", () => {
+  const note = (due: string | null, closedAt: string, tasks = 7, artifacts = 1) => reachedNote({ id: "m", due, closedAt } as Milestone, tasks, artifacts, "Asia/Bangkok");
+  expect(note("2027-01-13", "2027-01-12T03:00:00Z")).toBe("1 day early. 7 tasks, 1 artifact.");
+  expect(note("2027-01-13", "2027-01-12T20:00:00Z")).toBe("On the day. 7 tasks, 1 artifact.");
+  expect(note("2027-01-10", "2027-01-12T03:00:00Z", 0, 0)).toBe("2 days late.");
+  expect(note(null, "2027-01-12T03:00:00Z", 1, 0)).toBe("1 task.");
 });

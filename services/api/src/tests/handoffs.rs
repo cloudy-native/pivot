@@ -514,6 +514,21 @@ async fn milestones_over_mcp() {
     assert!(t.get("newMilestone").is_none(), "{t}");
     let (_, t) = run("update", json!({ "task": t["key"], "milestone": "2,1,0" })).await;
     assert_eq!(t["newMilestone"], "2,1,0", "{t}");
+
+    // An artifact goes with its task's milestone, and closing one says what is left in it.
+    let (err, a) = run(
+        "artifact",
+        json!({ "task": t["key"], "name": "Beta", "location": "https://example.com/b", "kind": "build" }),
+    )
+    .await;
+    assert!(!err, "{a}");
+    let (_, m) = run(
+        "milestone_update",
+        json!({ "project": "TIDE", "milestone": "2,1,0", "state": "done" }),
+    )
+    .await;
+    assert_eq!(m["openTasks"][0]["key"], t["key"], "{m}");
+    assert_eq!(m["artifacts"][0]["name"], "Beta", "{m}");
 }
 
 /// The standup says which milestones need a decision, and how far each one is.

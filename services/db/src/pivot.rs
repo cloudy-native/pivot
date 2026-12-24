@@ -1389,6 +1389,25 @@ pub async fn find_milestone(db: &Db, ctx: Ctx, project: Uuid, r: &str) -> Result
     })
 }
 
+/// What a milestone leaves behind when it closes: the tasks still open in it, and the artifacts filed under it.
+pub async fn milestone_left(db: &Db, ctx: Ctx, id: Uuid) -> Result<Value> {
+    in_ws!(db, ctx, |tx| async {
+        json(
+            tx.query(
+                "SELECT CAST(jsonb_build_object(
+                   'openTasks', COALESCE((SELECT jsonb_agg(jsonb_build_object('key', i.key, 'summary', i.summary,
+                       'status', i.status) ORDER BY i.rank)
+                     FROM issues i WHERE i.milestone_id = CAST(:id AS uuid) AND i.status NOT IN ('done', 'dropped')), '[]'),
+                   'artifacts', COALESCE((SELECT jsonb_agg(jsonb_build_object('name', a.name, 'kind', a.kind,
+                       'location', a.location) ORDER BY a.created_at DESC)
+                     FROM artifacts a WHERE a.milestone_id = CAST(:id AS uuid)), '[]')) AS text)",
+                &[("id", p(id))],
+            )
+            .await?,
+        )
+    })
+}
+
 /// The names of a project's milestones, open ones first.
 pub async fn milestone_names(db: &Db, ctx: Ctx, project: Uuid) -> Result<Vec<String>> {
     in_ws!(db, ctx, |tx| async {
