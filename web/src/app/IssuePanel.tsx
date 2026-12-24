@@ -329,13 +329,13 @@ export function IssuePanel(props: { id: string }) {
   );
 }
 
-/** Done-when checks: the task can close when each has evidence. */
 /** Escape in a field that saves on leaving it: put the stored text back, then leave. */
 const undoTyping = (e: { currentTarget: HTMLInputElement | HTMLTextAreaElement }, stored: string) => {
   e.currentTarget.value = stored;
   e.currentTarget.blur();
 };
 
+/** Done-when checks: the task can close when each has evidence. */
 function DoneWhen(props: { issue: Issue; set: (p: IssuePatch, label?: string) => unknown }) {
   const [text, setText] = createSignal("");
   const checks = () => props.issue.doneWhen;
