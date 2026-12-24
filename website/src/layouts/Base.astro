@@ -15,7 +15,7 @@ interface Props {
 }
 
 const { title, description = TAGLINE, noindex = false, class: layout } = Astro.props;
-const fullTitle = title ? `${title} · ${PRODUCT}` : `${PRODUCT}: the tracker built for the agentic age`;
+const fullTitle = title ? `${title} · ${PRODUCT}` : `${PRODUCT}: work with your agents, not around them`;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const path = Astro.url.pathname;
 // Install is one of the docs, so only the longest match is current.

@@ -1,6 +1,6 @@
 # Stephen
 
-A tracker for one person's AI-agent projects, with MCP front and center. New here? Read the docs at [stephen.cloud](https://stephen.cloud/docs/), or here: [using Stephen](docs/guide.md), [installing it](docs/install.md), [connecting an agent](docs/agents.md). Changing it? Start with [how it works inside](docs/design.md).
+Where you and your AI agents manage projects together, with MCP front and center. New here? Read the docs at [stephen.cloud](https://stephen.cloud/docs/), or here: [using Stephen](docs/guide.md), [installing it](docs/install.md), [connecting an agent](docs/agents.md). Changing it? Start with [how it works inside](docs/design.md).
 
 ![Home: standup, Today, Needs you and projects](docs/images/home.webp)
 
