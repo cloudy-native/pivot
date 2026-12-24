@@ -1,9 +1,9 @@
 ---
-name: pivot-checkin
-description: Check in with Pivot at the start of a coding session, load the project's brief and rules, and pick a task with the human. Use at the start of any session in a repo tracked by Pivot, or when the human says "check in" or "what should I work on here".
+name: stephen-checkin
+description: Check in with Stephen at the start of a coding session, load the project's brief and rules, and pick a task with the human. Use at the start of any session in a repo tracked by Stephen, or when the human says "check in" or "what should I work on here".
 ---
 
-# Pivot check-in
+# Stephen check-in
 
 Start every working session here, before touching code.
 
@@ -19,7 +19,7 @@ Start every working session here, before touching code.
 2. Call `checkin` with those. It returns the project's brief, rules, places, what needs the human, what
    they answered (`answered`), where the last session stopped (`lastSession`), Doing tasks and the next ready tasks.
 3. If no project matches, ask the human which project this repo belongs to (offer the names from `projects`), then
-   call `checkin` again with `project` set. If it is a new project, use the pivot-new-project skill.
+   call `checkin` again with `project` set. If it is a new project, use the stephen-new-project skill.
 
 ## 2. Follow the rules
 
@@ -31,7 +31,7 @@ project rule wins where the two differ.
 
 ## 3. Pick the work
 
-First see how the PRs of the Doing tasks stand. `doing[].prStatus` says so when GitHub is connected to Pivot (`state`, `checks`).
+First see how the PRs of the Doing tasks stand. `doing[].prStatus` says so when GitHub is connected to Stephen (`state`, `checks`).
 For a URL in `prs` that it lacks, use your own GitHub access, such as `gh pr view <url> --json state`, or skip it if you have none.
 
 Tell the human in six lines at most:
@@ -60,4 +60,4 @@ Then ask: **"Pick one of these, continue the Doing task, or something else?"**
   step so they can act on it alone. For a decision, give 2 to 4 short `choices`.
 - Ideas that don't belong to this task: `capture` with `kind: "spark"`, and keep going.
 
-End the session with the pivot-wrap-up skill.
+End the session with the stephen-wrap-up skill.

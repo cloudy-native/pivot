@@ -7,8 +7,6 @@
   --card: #ffffff;
   --line: #e1e4ea;
   --accent: #3b5bdb;
-  --logo: #3b5bdb;
-  --logo-dot: #f08c00;
   --link: #3b5bdb;
   font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--fg);

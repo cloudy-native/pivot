@@ -1,4 +1,4 @@
-//! Everything Pivot may ask GitHub. A [`Request`] can only be made for one of
+//! Everything Stephen may ask GitHub. A [`Request`] can only be made for one of
 //! these, and the transport takes nothing else. All of them read, but two:
 //! trading the setup code for the new app's keys, and asking for the hour-long
 //! token that reads. Neither changes anything in a repository, and the app has

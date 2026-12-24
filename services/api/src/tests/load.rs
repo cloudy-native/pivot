@@ -15,7 +15,7 @@ fn setting<T: std::str::FromStr>(name: &str, default: T) -> T {
         .unwrap_or(default)
 }
 
-/// What one person who uses Pivot that day does. Guesses: change them here.
+/// What one person who uses Stephen that day does. Guesses: change them here.
 mod day {
     pub const AGENT_SESSIONS: f64 = 3.0;
     pub const VISITS: f64 = 4.0;

@@ -10,7 +10,7 @@ import { go, me, openAgentSettings, projects, repo, setOverlay } from "./store";
 const KEY = "pivot.start";
 
 /**
- * First steps on a fresh Pivot, on Home until they are done or hidden. Online
+ * First steps on a fresh Stephen, on Home until they are done or hidden. Online
  * only: the offline demo has no server for agents to reach.
  */
 export function GetStarted() {
@@ -33,7 +33,7 @@ export function GetStarted() {
           <button class="link" onClick={openAgentSettings}>
             Create a token
           </button>{" "}
-          and paste the command it gives you. Then teach the agent to use Pivot:
+          and paste the command it gives you. Then teach the agent to use Stephen:
           <CopyBlock text={`npx skills add ${SITE_URL}`} label="Copy command" />
         </>
       ),

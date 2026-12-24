@@ -1,24 +1,24 @@
 # Agent skills by example
 
-A skill teaches your agent one routine. Pivot has 14, and this page shows one conversation for each, with what Pivot looks like
+A skill teaches your agent one routine. Stephen has 14, and this page shows one conversation for each, with what Stephen looks like
 afterwards.
 
-The conversations are made up, around the demo projects, and shortened. Your agent finds its own words. What it does in Pivot, and
+The conversations are made up, around the demo projects, and shortened. Your agent finds its own words. What it does in Stephen, and
 what it asks you before it does it, is what the skill tells it.
 
 To get them, see [Install the skills](agents.md#install-the-skills). Then say something close to the first line of an example, or
-call the skill by name, such as `/pivot-standup` in Claude Code.
+call the skill by name, such as `/stephen-standup` in Claude Code.
 
 | When | Skills |
 | --- | --- |
-| Every day | [standup](#pivot-standup), [plan-day](#pivot-plan-day), [needs-you](#pivot-needs-you) |
-| Every session | [checkin](#pivot-checkin), [capture](#pivot-capture), [verify-task](#pivot-verify-task), [wrap-up](#pivot-wrap-up) |
-| Now and then | [whats-changed](#pivot-whats-changed), [weekly-review](#pivot-weekly-review), [milestone](#pivot-milestone), [triage-ideas](#pivot-triage-ideas) |
-| For a project | [new-project](#pivot-new-project), [shelve-project](#pivot-shelve-project), [revive-project](#pivot-revive-project) |
+| Every day | [standup](#stephen-standup), [plan-day](#stephen-plan-day), [needs-you](#stephen-needs-you) |
+| Every session | [checkin](#stephen-checkin), [capture](#stephen-capture), [verify-task](#stephen-verify-task), [wrap-up](#stephen-wrap-up) |
+| Now and then | [whats-changed](#stephen-whats-changed), [weekly-review](#stephen-weekly-review), [milestone](#stephen-milestone), [triage-ideas](#stephen-triage-ideas) |
+| For a project | [new-project](#stephen-new-project), [shelve-project](#stephen-shelve-project), [revive-project](#stephen-revive-project) |
 
 ## Every day
 
-### pivot-standup
+### stephen-standup
 
 What waits for you, what got stuck and what went quiet, across all projects. It asks about each, and changes nothing until you
 answer.
@@ -44,7 +44,7 @@ Home afterwards. The decision and the photo book are gone from it:
 
 <img src="images/skill-standup.webp" alt="Home without the Standup box: Today, Coming up, and two steps left under Needs you">
 
-### pivot-plan-day
+### stephen-plan-day
 
 At most three Must and three Stretch, starting with what slipped.
 
@@ -66,7 +66,7 @@ At most three Must and three Stretch, starting with what slipped.
 
 <img src="images/skill-plan-day.webp" width="560" alt="Today with two Must and two Stretch tasks">
 
-### pivot-needs-you
+### stephen-needs-you
 
 The steps only you can do, one place at a time. Say where you are.
 
@@ -84,7 +84,7 @@ The next session that takes the task sees your answer:
 
 ## Every session
 
-### pivot-checkin
+### stephen-checkin
 
 The start of a session. The agent finds the project by its repository, reads the brief and rules, and picks a task with you.
 
@@ -100,7 +100,7 @@ The start of a session. The agent finds the project by its repository, reads the
 
 <img src="images/skill-checkin.webp" alt="The Website track, with TIDE-12 in Doing">
 
-### pivot-capture
+### stephen-capture
 
 A sentence in, a task out, in the right project. It asks at most one question.
 
@@ -114,7 +114,7 @@ It proposes the checks from what you said:
 
 "Idea: a lamp that follows the tide" makes an [idea](words.md#idea) instead.
 
-### pivot-verify-task
+### stephen-verify-task
 
 Goes through the checks and closes the task only with proof it has seen.
 
@@ -128,9 +128,9 @@ Goes through the checks and closes the task only with proof it has seen.
 
 If a check fails, the task stays open and it tells you which. If only you can check, it becomes a step under Needs you.
 
-### pivot-wrap-up
+### stephen-wrap-up
 
-The end of a session. The log, links and next step go into Pivot, so the next session can start cold.
+The end of a session. The log, links and next step go into Stephen, so the next session can start cold.
 
 > **You:** wrap up
 >
@@ -146,7 +146,7 @@ The end of a session. The log, links and next step go into Pivot, so the next se
 
 ## Now and then
 
-### pivot-whats-changed
+### stephen-whats-changed
 
 What happened, who did it and why. It only reads.
 
@@ -167,7 +167,7 @@ The same question in the app's History, by pressing "4 tasks finished":
 
 Also try "who changed the priority of TIDE-3?" or "did an agent delete anything this week?".
 
-### pivot-weekly-review
+### stephen-weekly-review
 
 Every project once, then the focus for next week.
 
@@ -189,7 +189,7 @@ Every project once, then the focus for next week.
 
 <img src="images/skill-weekly-review.webp" alt="Projects on Home, with Recipe agent now in Building">
 
-### pivot-milestone
+### stephen-milestone
 
 Plans a version, a launch or a deadline, says whether it holds, or closes it. This is the middle one.
 
@@ -214,7 +214,7 @@ The project's tasks by milestone afterwards:
 Also try "plan 2.1", which asks what done looks like and which tasks are in, or "we shipped 2.0", which asks where the open
 tasks go. [Head for a milestone](guide.md#head-for-a-milestone) shows the same in the app.
 
-### pivot-triage-ideas
+### stephen-triage-ideas
 
 One idea at a time: explore it, fold it into a project, keep it, or let it go.
 
@@ -240,7 +240,7 @@ An idea you let go waits on the [Shelf](words.md#shelf), in case you change your
 
 ## For a project
 
-### pivot-new-project
+### stephen-new-project
 
 A short interview. It writes the brief, rules, places and first tasks, so you don't have to.
 
@@ -262,7 +262,7 @@ A short interview. It writes the brief, rules, places and first tasks, so you do
 
 <img src="images/skill-new-project.webp" alt="The new project's Project tab: brief, rules, a milestone and two places">
 
-### pivot-shelve-project
+### stephen-shelve-project
 
 Pause, abandon, retire or ship. It asks for the reason, because the reason is what lets you come back.
 
@@ -278,7 +278,7 @@ Pause, abandon, retire or ship. It asks for the reason, because the reason is wh
 
 <img src="images/skill-shelve-project.webp" alt="The Shelf with Family photo book, paused, with the reason and its wake date">
 
-### pivot-revive-project
+### stephen-revive-project
 
 Catches you up on a project you left, then brings it back.
 

@@ -91,7 +91,7 @@ async fn mcp_hides_shelved_projects_from_the_standup() {
         &token,
         Some(&sid),
         json!({ "jsonrpc": "2.0", "id": 9,
-        "method": "resources/read", "params": { "uri": "pivot://needs-you" } }),
+        "method": "resources/read", "params": { "uri": "stephen://needs-you" } }),
     )
     .await;
     assert!(

@@ -3,7 +3,7 @@ import type { PersonaId } from "./personas";
 /**
  * Domain types shared by the UI and every Repository implementation.
  *
- * Pivot's model: Project (with a lifecycle stage) > Track (optional grouping)
+ * Stephen's model: Project (with a lifecycle stage) > Track (optional grouping)
  * > Task or Bug, plus Milestones. Places say where a project's work lives;
  * Artifacts are outputs worth finding again.
  */
@@ -144,7 +144,7 @@ export interface Milestone {
   /** YYYY-MM-DD */
   due: string | null;
   state: "open" | "done" | "dropped";
-  /** When it was reached or dropped. Null while open, and for those closed before Pivot kept it. */
+  /** When it was reached or dropped. Null while open, and for those closed before Stephen kept it. */
   closedAt: string | null;
 }
 
@@ -382,7 +382,7 @@ export interface Change {
   id: string;
   at: string;
   memberId: string | null;
-  /** app: a person here. agent: over MCP. import: a Jira import. system: Pivot itself. github: a merge there. */
+  /** app: a person here. agent: over MCP. import: a Jira import. system: Stephen itself. github: a merge there. */
   via: "app" | "agent" | "import" | "system" | "github";
   agent: string;
   sessionId: string | null;

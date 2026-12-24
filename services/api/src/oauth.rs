@@ -3,7 +3,7 @@
 //! authorization spec: protected resource metadata, authorization server
 //! metadata, dynamic client registration, code + PKCE, refresh.
 //!
-//! Pivot is its own authorization server because Cognito has no client
+//! Stephen is its own authorization server because Cognito has no client
 //! registration, which claude.ai needs. People still sign in with Cognito:
 //! `/oauth/authorize` is a page of the web app, and its Allow button calls
 //! `/api/oauth/authorize` with the ID token like any other app request. That
@@ -41,7 +41,7 @@ async fn resource(State(app): State<App>) -> Json<Value> {
     let base = &app.url;
     Json(json!({
         "resource": format!("{base}/mcp"),
-        "resource_name": "Pivot",
+        "resource_name": "Stephen",
         "authorization_servers": [&**base],
         "scopes_supported": SCOPES.split(' ').collect::<Vec<_>>(),
         "bearer_methods_supported": ["header"],
@@ -211,7 +211,7 @@ impl Request {
     fn client(&self) -> Result<(Client, Url), ApiError> {
         let bad = |m: &str| ApiError(Error::BadRequest(m.into()));
         let client = Client::from_id(&self.client_id).ok_or_else(|| {
-            bad("This app isn't registered with Pivot. Start again from the app.")
+            bad("This app isn't registered with Stephen. Start again from the app.")
         })?;
         if !client.allows(&self.redirect_uri) {
             return Err(bad(
@@ -233,7 +233,7 @@ impl Request {
             return Some(("invalid_request", "PKCE with S256 is required"));
         }
         if !for_us(app, self.resource.as_deref()) {
-            return Some(("invalid_target", "resource must be this Pivot's /mcp"));
+            return Some(("invalid_target", "resource must be this Stephen's /mcp"));
         }
         None
     }
@@ -354,7 +354,7 @@ async fn token(
     };
     let get = |k: &str| f.get(k).map_or("", String::as_str);
     if !for_us(&app, f.get("resource").map(String::as_str)) {
-        return refuse("invalid_target", "resource must be this Pivot's /mcp");
+        return refuse("invalid_target", "resource must be this Stephen's /mcp");
     }
     let client = get("client_id");
     let issued = match get("grant_type") {

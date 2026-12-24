@@ -12,7 +12,7 @@
 
 .hero { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 40px; align-items: center; }
 .site.landing .hero > div:first-child > p { font-size: 20px; margin-top: 22px; }
-/* What Pivot isn't. Period grey: it's a relic, not part of the page. */
+/* What Stephen isn't. Period grey: it's a relic, not part of the page. */
 .nineties { justify-self: center; width: 100%; max-width: 320px; rotate: 3deg; padding: 3px; font: 14px/1.4 Tahoma, "MS Sans Serif", Geneva, sans-serif; color: #000; background: #c0c0c0; border: 2px solid; border-color: #fff #404040 #404040 #fff; box-shadow: 0 24px 40px -20px rgb(10 14 40 / .5); }
 .nineties .bar { display: flex; justify-content: space-between; align-items: center; padding: 3px 4px 3px 7px; font-weight: 700; color: #fff; background: #000080; }
 .nineties .bar i, .nineties .ok { color: #000; background: #c0c0c0; border: 2px solid; border-color: #fff #404040 #404040 #fff; }

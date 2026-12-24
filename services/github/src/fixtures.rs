@@ -61,7 +61,7 @@ impl Fake {
         let signed_in = bearer == Some("installation-token");
         match parts.as_slice() {
             ["app-manifests", "good-code", "conversions"] => Some(json!({
-                "id": 7, "slug": "pivot-test", "name": "Pivot test", "html_url": "https://github.com/apps/pivot-test",
+                "id": 7, "slug": "pivot-test", "name": "Stephen test", "html_url": "https://github.com/apps/pivot-test",
                 "owner": { "login": "me" }, "pem": pem(), "webhook_secret": "hook-secret",
             })),
             ["app", "installations"] => Some(if *self.installed.lock().unwrap() {

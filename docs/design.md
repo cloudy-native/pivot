@@ -1,7 +1,7 @@
-# How Pivot works inside
+# How Stephen works inside
 
 The technical design as built. A pull request that changes any of this changes these pages too ([CLAUDE.md](../CLAUDE.md)).
-For what the words mean and how to run Pivot, see the [README](../README.md); for the MCP tools, see
+For what the words mean and how to run Stephen, see the [README](../README.md); for the MCP tools, see
 [Connect your agents](agents.md).
 
 ## The parts
@@ -32,6 +32,20 @@ try things on is the same stack under another name. An app with its own domain a
 us-east-1, and the public website is a separate stack, `PivotWebsite`. The website has one theme, light, so each picture in
 `docs/images` exists once; the light, dark and system setting is the app's alone.
 
+The website also answers at its old address, pivot.dinsor.org, where a CloudFront function sends every page to the same one at
+stephen.cloud.
+
+### Names
+
+The product was called Pivot until December 2026. These keep that name, because people don't meet them and changing them
+would break something:
+
+- **The stacks**, `Pivot` and `PivotWebsite`, what they hold, and the `PIVOT_` settings. A stack with another name is a new, empty one.
+- **The database**: the role `pivot_app`, and functions such as `pivot_convert`. Migrations are never edited.
+- **What browsers and files already hold**: `localStorage` keys, the demo's database, the `pivot-export` format, and the OAuth scopes
+  `pivot:read` and `pivot:write` that connected apps ask for.
+- **Tokens** still start with `pvt_`. The command line also reads its settings under their old names, `PIVOT_URL` and so on.
+
 Choices everything else depends on:
 
 - **Idle costs nothing much.** Aurora pauses after 30 minutes without a query (5 or 15 with a smaller
@@ -39,9 +53,9 @@ Choices everything else depends on:
   timer. The one scheduled job is the nightly export.
 - **One API program.** The app's REST routes and the MCP tools are in the same Rust Lambda and use the same data layer
   (`services/db`), so a rule is written once.
-- **The command line has no API of its own.** `cli/pivot.mjs` is one file without dependencies that calls the MCP tools, so every
-  rule stays on the server. It keeps nothing on disk: its session is an id in `PIVOT_SESSION`.
-- **No AI inside.** Agents connect to Pivot. It calls no model.
+- **The command line has no API of its own.** `cli/stephen.mjs` is one file without dependencies that calls the MCP tools, so every
+  rule stays on the server. It keeps nothing on disk: its session is an id in `STEPHEN_SESSION`.
+- **No AI inside.** Agents connect to Stephen. It calls no model.
 - **Lambdas stay out of the VPC.** They reach Aurora only through the RDS Data API.
 - **Migrations go first.** A deploy migrates the database before it updates the API and importer Lambdas, so a migration must
   also suit the code that is still running.

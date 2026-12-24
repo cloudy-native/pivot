@@ -98,7 +98,7 @@ export function diffs(c: Change): Diff[] {
 export function by(c: Change, nameOf: (id: string) => string | undefined): string {
   if (c.via === "agent") return c.agent || "An agent";
   if (c.via === "github") return "GitHub";
-  return (c.memberId && nameOf(c.memberId)) || (c.via === "system" ? "Pivot" : "Someone");
+  return (c.memberId && nameOf(c.memberId)) || (c.via === "system" ? "Stephen (automatic)" : "Someone");
 }
 
 /** Entries under the day they happened, in this time zone; newest first, as they come. */

@@ -1,6 +1,6 @@
-# Pivot
+# Stephen
 
-A tracker for one person's AI-agent projects, with MCP front and center. New here? Read the docs at [pivot.dinsor.org](https://pivot.dinsor.org/docs/), or here: [using Pivot](docs/guide.md), [installing it](docs/install.md), [connecting an agent](docs/agents.md). Changing it? Start with [how it works inside](docs/design.md).
+A tracker for one person's AI-agent projects, with MCP front and center. New here? Read the docs at [stephen.cloud](https://stephen.cloud/docs/), or here: [using Stephen](docs/guide.md), [installing it](docs/install.md), [connecting an agent](docs/agents.md). Changing it? Start with [how it works inside](docs/design.md).
 
 ![Home: standup, Today, Needs you and projects](docs/images/home.webp)
 
@@ -18,13 +18,13 @@ Runs in your own AWS account: see [Deploy to AWS](#deploy-to-aws). Serverless; i
 
 ## Connect an agent (MCP)
 
-Settings → Connect an agent creates a personal access token (`pvt_…`, read-only or read-write) and shows the client config. The server is Streamable HTTP at `https://<your Pivot>/mcp` (CloudFront proxies it to the API Lambda; the Lambda checks the token, no Cognito):
+Settings → Connect an agent creates a personal access token (`pvt_…`, read-only or read-write) and shows the client config. The server is Streamable HTTP at `https://<your Stephen>/mcp` (CloudFront proxies it to the API Lambda; the Lambda checks the token, no Cognito):
 
 ```sh
-claude mcp add --transport http pivot https://<your Pivot>/mcp --header "Authorization: Bearer pvt_..."
+claude mcp add --transport http stephen https://<your Stephen>/mcp --header "Authorization: Bearer pvt_..."
 ```
 
-claude.ai and other clients that sign in through a browser use OAuth instead: add `https://<your Pivot>/mcp` as a custom connector, sign in, and allow it ([steps](docs/agents.md#claudeai-web-mobile-claude-desktop)). Pivot is its own authorization server (`services/api/src/oauth.rs`), because Cognito has no dynamic client registration; people still sign in with Cognito, on the app's `/oauth/authorize` page. Access tokens last an hour, refresh tokens rotate, and only hashes are stored.
+claude.ai and other clients that sign in through a browser use OAuth instead: add `https://<your Stephen>/mcp` as a custom connector, sign in, and allow it ([steps](docs/agents.md#claudeai-web-mobile-claude-desktop)). Stephen is its own authorization server (`services/api/src/oauth.rs`), because Cognito has no dynamic client registration; people still sign in with Cognito, on the app's `/oauth/authorize` page. Access tokens last an hour, refresh tokens rotate, and only hashes are stored.
 
 The tools, resources and prompts are listed in [Connect your agents](docs/agents.md#what-the-server-offers). Tasks from paused, abandoned and retired projects stay out of Needs you, Verify and Today. Read-only tokens see only the read tools.
 
@@ -67,7 +67,7 @@ bun run bootstrap      # once per account and region
 bun run deploy
 ```
 
-CDK lists the IAM changes and asks before it creates anything. At the end it prints the stack's outputs; **`WebUrl`** is your Pivot.
+CDK lists the IAM changes and asks before it creates anything. At the end it prints the stack's outputs; **`WebUrl`** is your Stephen.
 
 ### 4. Create your account
 
@@ -75,7 +75,7 @@ Open `WebUrl`, choose **Create account**, and enter the code Cognito emails you 
 
 ### Use your own domain
 
-Any domain or subdomain works, such as `pivot.example.com`, if its DNS is a public hosted zone on Route 53 in the same AWS account. Set it in `infra/.env`, for example `PIVOT_DOMAIN=pivot.example.com`, and run `bun run deploy`. The script finds the zone, creates a certificate (in us-east-1, where CloudFront needs it, as the small stack `Pivot-<region>-Cert`), and adds the DNS records.
+Any domain or subdomain works, such as `stephen.example.com`, if its DNS is a public hosted zone on Route 53 in the same AWS account. Set it in `infra/.env`, for example `PIVOT_DOMAIN=stephen.example.com`, and run `bun run deploy`. The script finds the zone, creates a certificate (in us-east-1, where CloudFront needs it, as the small stack `Pivot-<region>-Cert`), and adds the DNS records.
 
 - You can add it on day one or later. If you add, change or remove it later, **passkeys stop working**, because they are tied to the address. Sign in with your password and add a new one in Security.
 - The CloudFront address keeps answering, so agents already connected to it carry on.
@@ -92,7 +92,7 @@ Set `PIVOT_DB_SIZE` in `infra/.env` and run `bun run deploy`.
 | `small` | 2 ACUs (about 4 GB) | 15 minutes idle |
 | `large` (default) | 4 ACUs (about 8 GB) | 30 minutes idle |
 
-All three cost nothing for compute while paused. `nano` is the least Aurora allows. It bills the shortest tail after each visit, but you see "Waking the database" more often, and big imports and exports run slower.
+All three cost nothing for compute while paused. `nano` is the least Aurora allows. It bills the shortest tail after each visit, but you see "Waking Stephen" more often, and big imports and exports run slower.
 
 You can change size at any time, up or down. The same cluster is updated in place, with its data and address; if it was paused, the change wakes it. If you leave the setting out, the next deploy goes back to `large`. Expect the database to restart once: it did when we went from `large` to `nano`. A misspelled setting in `infra/.env` stops the deploy.
 
@@ -100,7 +100,7 @@ How many people each size carries is in [the load test](docs/load-test.md).
 
 ### Update
 
-[CHANGELOG.md](CHANGELOG.md) says what is new in each version, also on [the website](https://pivot.dinsor.org/releases/). `GET /api/health` and the bottom of Settings show the version you run.
+[CHANGELOG.md](CHANGELOG.md) says what is new in each version, also on [the website](https://stephen.cloud/releases/). `GET /api/health` and the bottom of Settings show the version you run.
 
 ```bash
 git pull
@@ -131,7 +131,7 @@ About $1 a month when idle (storage and two secrets), plus roughly $0.09 for eac
 | `Has the environment been bootstrapped?` | `bun run bootstrap`, with the same `PIVOT_REGION` |
 | `No public Route 53 zone for ...` | The zone is in another account, or the domain's DNS is hosted elsewhere |
 | The certificate stack waits for more than a few minutes | The domain's registrar doesn't point at the zone's name servers. Fix that and it finishes by itself |
-| "Waking the database" | Normal after a quiet spell; about 15 seconds |
+| "Waking Stephen" | Normal after a quiet spell; about 15 seconds |
 
 ### Remove it
 
@@ -150,7 +150,7 @@ On purpose, this leaves a final database snapshot, the backup bucket, the user p
 
 ## Workspaces and tenancy
 
-Pivot is multitenant. Anyone who signs up with an email they can verify gets a workspace of their own on their first call; there is no setting for it and no way to join someone else's. What keeps workspaces apart:
+Stephen is multitenant. Anyone who signs up with an email they can verify gets a workspace of their own on their first call; there is no setting for it and no way to join someone else's. What keeps workspaces apart:
 
 - **The workspace comes from who is calling**, never from the request: the Cognito `sub` in the ID token for the app, the token's own row for MCP (`pvt_…`, or `pvto_…` from OAuth sign-in, stored as a SHA-256). An OAuth connection is written into the workspace of whoever pressed Allow; nothing the client sends names one.
 - **Postgres enforces it.** Every tenant table has row-level security on its workspace. Requests and import jobs run as the role `pivot_app`, with the workspace set for one transaction; with none set, they see nothing.
@@ -161,7 +161,7 @@ Pivot is multitenant. Anyone who signs up with an email they can verify gets a w
 
 `services/db/tests/tenancy.rs` checks the live schema and every table, so a new table without a policy fails the build. `services/api/src/tests/tenancy.rs` has one workspace attack another through every REST route that takes an id and every MCP tool.
 
-Shared, not separate: the API's rate limit, the two import slots, the database's capacity, and the AWS bill. Every text field has a length cap and requests stop at 512 KB. A stack with `PIVOT_PLAN=free` adds quotas per workspace and a limit on each agent token's calls ([limits](docs/design/accounts.md#limits)). Cognito's own mail sender allows about 50 emails a day for the whole deployment. Backups hold every workspace, and whoever runs the AWS account can read them all. What forbids selling hosted Pivot is the [license](#license).
+Shared, not separate: the API's rate limit, the two import slots, the database's capacity, and the AWS bill. Every text field has a length cap and requests stop at 512 KB. A stack with `PIVOT_PLAN=free` adds quotas per workspace and a limit on each agent token's calls ([limits](docs/design/accounts.md#limits)). Cognito's own mail sender allows about 50 emails a day for the whole deployment. Backups hold every workspace, and whoever runs the AWS account can read them all. What forbids selling hosted Stephen is the [license](#license).
 
 ## Layout
 
@@ -177,20 +177,20 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 | `services/trackers` | Read-only GitHub and Linear issue client for the one-time import: four fixed requests, mapping to tasks |
 | `services/importer` | Jira import jobs (shared with the API) and the importer Lambda (SQS, resumable steps) |
 | `services/live` | Live updates (shared with the API and the importer) and the Lambda that lets a browser onto the WebSocket |
-| `cli` | `pivot`, a one-file command line for CI and agents without MCP ([how](docs/agents.md#the-command-line)) |
-| `infra` | AWS CDK (TypeScript): one stack, `Pivot` |
-| `website` | The public website, [pivot.dinsor.org](https://pivot.dinsor.org): home page, docs, skills, blog, release notes. Static Astro, no sign-in, its own stack (`PivotWebsite`) |
+| `cli` | `stephen`, a one-file command line for CI and agents without MCP ([how](docs/agents.md#the-command-line)) |
+| `infra` | AWS CDK (TypeScript): one stack, `Pivot`, the product's first name ([why it stays](docs/design.md#names)) |
+| `website` | The public website, [stephen.cloud](https://stephen.cloud): home page, docs, skills, blog, release notes. Static Astro, no sign-in, its own stack (`PivotWebsite`) |
 | `docs` | The docs, written once as Markdown and published by `website`, plus the technical design, [`design.md`](docs/design.md) |
 | `blog` | Blog posts, as Markdown, published by `website` |
 | `skills` | Agent skills, published by `website` |
 | `CHANGELOG.md`, `VERSION`, `scripts` | Release notes (published by `website`), the current version, and the script that writes both ([how](docs/design/releases.md)) |
-| `web` | SolidJS 2 SPA (Vite, Amplify Auth): sign-in, MFA, passkeys, and Pivot (Home, projects, board, Ideas, Shelf, task panel, command bar, agent tokens) on the API, or offline on IndexedDB |
+| `web` | SolidJS 2 SPA (Vite, Amplify Auth): sign-in, MFA, passkeys, and Stephen (Home, projects, board, Ideas, Shelf, task panel, command bar, agent tokens) on the API, or offline on IndexedDB |
 
 ## What the stack holds
 
 - CloudFront + private S3 (OAC) for the SPA; `/api/*` proxied to the HTTP API (same origin, no CORS)
 - API Gateway HTTP API, throttled, to the API Lambda (arm64, `provided.al2023`). `GET /api/health` is public; `/mcp`, `/oauth/*`, `/.well-known/*` and `/hooks/*` (GitHub's signed webhooks) are checked by the Lambda; the rest of `/api` needs a Cognito ID token (JWT authorizer)
-- Aurora Serverless v2 PostgreSQL 17 (pgvector), 0 ACU minimum, up to 4 ACUs with auto-pause after 30 min (less with [a smaller size](#choose-the-database-size)), Data API only: Lambdas stay out of the VPC (isolated subnets, no NAT). First request after a pause gets a 503 for ~15 s; the SPA shows "Waking the database" and retries, and `/mcp` and token requests wait it out
+- Aurora Serverless v2 PostgreSQL 17 (pgvector), 0 ACU minimum, up to 4 ACUs with auto-pause after 30 min (less with [a smaller size](#choose-the-database-size)), Data API only: Lambdas stay out of the VPC (isolated subnets, no NAT). First request after a pause gets a 503 for ~15 s; the SPA shows "Waking Stephen" and retries, and `/mcp` and token requests wait it out
 - Row-level security: request traffic runs as role `pivot_app` with `app.ws` set per transaction. An account's first API call creates its workspace, empty until the person adds a project or asks for the demo ones
 - EventBridge bus `pivot`; rule `source: pivot.*` to an SQS work queue + DLQ, drained by the worker. In place for later: nothing publishes to it yet
 - Cognito user pool (Essentials plan, free to 10k MAU): email sign-up, password or passkey sign-in, optional TOTP MFA. Passkey relying party is the app's own domain, or the CloudFront one without it. The SPA reads pool ids from `/config.json`, written by CDK
@@ -198,12 +198,12 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 - GitHub: nothing of its own. The API reads it when someone is there, and webhooks go through the live-updates table, so they don't wake Aurora
 - Jira importer: its own SQS queue (+ DLQ) feeding the importer Lambda (5 min, 2 at a time); a Secrets Manager secret holds the key that seals Jira API tokens and GitHub app keys
 - Logs with fixed retention; no NAT, RDS Proxy, KMS keys, or provisioned concurrency. Idle cost: Aurora storage plus two Secrets Manager secrets (~$0.80/month)
-- Pivot data: Aurora keeps 35 days of automated backups (point-in-time restore), has deletion protection, and leaves a final snapshot if the cluster is ever deleted or replaced. A nightly export (19:00 UTC) writes every table as JSON to a versioned backup bucket that is retained when the stack is deleted (exports kept 365 days)
+- Stephen data: Aurora keeps 35 days of automated backups (point-in-time restore), has deletion protection, and leaves a final snapshot if the cluster is ever deleted or replaced. A nightly export (19:00 UTC) writes every table as JSON to a versioned backup bucket that is retained when the stack is deleted (exports kept 365 days)
 - Termination protection on the stack and deletion protection on Cognito; the user pool, site bucket, logs and sealing key are retained if the stack is deleted
 
 ## Commands
 
-For working on Pivot. The tools are the ones in [Deploy to AWS](#1-get-ready); `bun run preflight` in `infra` names what is missing.
+For working on Stephen. The tools are the ones in [Deploy to AWS](#1-get-ready); `bun run preflight` in `infra` names what is missing.
 
 ```bash
 cd services && cargo test        # DB tests skip unless PIVOT_TEST_PG points at Postgres 17+ with pgvector
@@ -232,7 +232,7 @@ bun run ops restore exports/2026/12/21/pivot-20261221T190000Z.json
 bun run ops restore ./pivot-20261221T190000Z.json                       # a local file is uploaded first
 ```
 
-A fresh stack has a fresh user pool, so everyone signs up again and Pivot can't tell that they are the same people. After restoring into one, and before anyone signs in, release the workspaces: the next sign-in with the same verified email takes its workspace over. An email alone is never enough, because an address can change hands. Agent tokens from before the restore keep working.
+A fresh stack has a fresh user pool, so everyone signs up again and Stephen can't tell that they are the same people. After restoring into one, and before anyone signs in, release the workspaces: the next sign-in with the same verified email takes its workspace over. An email alone is never enough, because an address can change hands. Agent tokens from before the restore keep working.
 
 ```bash
 bun run ops release you@example.com     # one owner
@@ -243,7 +243,7 @@ For a lost cluster, restore Aurora from its automated backups or final snapshot 
 
 ## Import from Jira (read-only)
 
-**Pivot never changes anything in Jira.** This is enforced in code, not just promised:
+**Stephen never changes anything in Jira.** This is enforced in code, not just promised:
 
 - Only `services/jira`, `services/push` (notifications, which can reach browsers' push services and nothing else), `services/github` (which can reach `api.github.com` and nothing else) and `services/trackers` (which can only read from GitHub and Linear) are allowed an HTTP client, and the Jira transport (`src/http.rs`) has a single call: `GET`. No other verb, no request body, no redirects.
 - Every request is a `ReadRequest`, which can only be built for this allowlist of read endpoints: `/rest/api/3/myself`, `/field`, `/project/search`, `/project/{key}`, `/search/jql` (the GET form, paged by `nextPageToken`; no POST needed), `/issue/{id}/comment`, `/rest/agile/1.0/board`, `/board/{id}/sprint`.
@@ -253,9 +253,9 @@ Connect with a Jira Cloud site (`https://<name>.atlassian.net` only), an account
 
 Flow (**Import → Jira**, or `g j`): connect, pick projects, **preview (dry run, the default)**, then import. The importer reads in pages, saves its cursor with each page, re-queues itself before the Lambda times out, and waits out `429 Retry-After` (re-queuing with an SQS delay when long). Imported rows get deterministic ids (UUID v5 of workspace, site and Jira id), so re-running updates and never duplicates; a failed job resumes from its last page.
 
-Mapping. The import first lands Jira's hierarchy, then converts it to Pivot's model (migration `0005_pivot.sql`, `pivot_convert`):
+Mapping. The import first lands Jira's hierarchy, then converts it to Stephen's model (migration `0005_pivot.sql`, `pivot_convert`):
 
-| Jira | Pivot |
+| Jira | Stephen |
 |---|---|
 | Epic | **project** (stage Building; Retired if done). The epic's description and comments become the brief. Its tasks move in with it. Jira keys stay as they were, unless you tick *Give tasks their project's key* (old keys still resolve) |
 | Story with children | **track** in that project; its sub-tasks become its tasks |
@@ -278,14 +278,14 @@ Tests use hand-written fixtures in the documented response shapes (`services/jir
 
 ## Import from GitHub and Linear (read-only)
 
-**Import → GitHub** takes a repository (and a [token](https://github.com/settings/personal-access-tokens/new) with *Issues: read* if it's private). **Import → Linear** takes a [personal API key](https://linear.app/settings/account/security) and a team. Each becomes a project. The token goes with each request and is never stored. Importing again adds new issues only: a task that is already in Pivot stays as it is, and nothing comes in twice.
+**Import → GitHub** takes a repository (and a [token](https://github.com/settings/personal-access-tokens/new) with *Issues: read* if it's private). **Import → Linear** takes a [personal API key](https://linear.app/settings/account/security) and a team. Each becomes a project. The token goes with each request and is never stored. Importing again adds new issues only: a task that is already in Stephen stays as it is, and nothing comes in twice.
 
 `services/trackers` can send four requests: two `GET`s to `api.github.com`, and two fixed GraphQL queries to `api.linear.app`. `services/trackers/tests/read_only.rs` fails if it gains another address, verb or query, or a mutation.
 
-| GitHub | Linear | Pivot |
+| GitHub | Linear | Stephen |
 |---|---|---|
 | Repository | Team | project (stage Building). A Linear project takes the team's key if it's free |
-| Issue `#12` | `ENG-12` | `APP-12`, `ENG-12`; the next free number if a task made in Pivot has that one. Each task links back |
+| Issue `#12` | `ENG-12` | `APP-12`, `ENG-12`; the next free number if a task made in Stephen has that one. Each task links back |
 | Title, description, labels | same | same; the first 20 labels. The label `bug`, or GitHub's type Bug, makes a bug |
 | Open, by an owner, member or collaborator | Unstarted | Ready |
 | Open, by anyone else | Triage, Backlog | Later |

@@ -726,11 +726,11 @@ async fn mcp_gives_nothing_across_workspaces() {
         assert!(err, "{name}: {v}");
     }
     for uri in [
-        "pivot://today".to_owned(),
-        "pivot://needs-you".to_owned(),
-        format!("pivot://project/{KEY}/brief"),
-        format!("pivot://project/{KEY}/rules"),
-        format!("pivot://project/{}/places", x.ids["project"]),
+        "stephen://today".to_owned(),
+        "stephen://needs-you".to_owned(),
+        format!("stephen://project/{KEY}/brief"),
+        format!("stephen://project/{KEY}/rules"),
+        format!("stephen://project/{}/places", x.ids["project"]),
     ] {
         let (_, _, v) = mcp(
             &x.b.app,

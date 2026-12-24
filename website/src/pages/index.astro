@@ -14,7 +14,7 @@ const CALLOUTS = [
   { spot: "today", title: "Keep today short", text: "Two musts and a stretch. ↻2 means it has slipped twice." },
   { spot: "needs", title: "See what needs you", text: "Steps your agents can't do, grouped by where you do them." },
   { spot: "coming", title: "Know what's coming", text: "The next milestone of each project, and how far along it is." },
-  { spot: "verify", title: "Ask for proof", text: "An agent says it's fixed. Pivot asks for the evidence." },
+  { spot: "verify", title: "Ask for proof", text: "An agent says it's fixed. Stephen would like to see it." },
   { spot: "recent", title: "Catch up on your agents", text: "Every session since yesterday: what it did, what it touched and what it cost." },
 ] as const;
 const FIRST = "needs";
@@ -33,7 +33,7 @@ const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0
     <div>
       <h1>Not your 1990s ticket tracker.</h1>
       <p>
-        Pivot is built from the ground up for the agentic age. Your agents pick up the work, log it and show proof.
+        Stephen is not an AI. Stephen is a list. Your agents pick up the work, log it and show proof.
         You get the short list that needs you.
       </p>
     </div>
@@ -47,7 +47,7 @@ const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0
   <figure class="shot" style={`--ratio: ${hero.width} / ${hero.height}`}>
     <div class="view">
       <div class="pan">
-        <img src="/docs/images/hero.webp" width={hero.width} height={hero.height} fetchpriority="high" alt="Pivot's Home screen with example projects: Standup, Today, Needs you, Coming up, Verify and Since yesterday">
+        <img src="/docs/images/hero.webp" width={hero.width} height={hero.height} fetchpriority="high" alt="Stephen's Home screen with example projects: Standup, Today, Needs you, Coming up, Verify and Since yesterday">
         {CALLOUTS.map((c, i) => {
           const { x, y, w, h } = hero.spots[c.spot];
           return (
@@ -80,7 +80,7 @@ const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0
 
   <div class="free">
     <p>
-      <b>Free, and the source is yours to change.</b> I built Pivot for myself and I'm giving it away. There's nothing to buy
+      <b>Free, and the source is yours to change.</b> I built Stephen for myself and I'm giving it away. There's nothing to buy
       and nobody to pay but AWS: it runs in your own account, for pennies a day.
     </p>
     <div class="row">
@@ -115,7 +115,7 @@ const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0
   <section class="tech">
     <div class="sleep">
       <h2>The database sleeps when you do.</h2>
-      <p>Pivot is 100% serverless. Stop working and the database switches itself off. It takes about 15 seconds to wake.</p>
+      <p>Stephen is 100% serverless. Stop working and the database switches itself off. It takes about 15 seconds to wake.</p>
       <figure>
         <svg viewBox="0 0 480 84" role="img" aria-label="An example day: the database is off except for three short stretches of work">
           {DAY.map((v, i) => (
@@ -156,7 +156,7 @@ const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0
   </section>
 
   <section class="style">
-    <h2>Tell Pivot how you work. Your agents read it.</h2>
+    <h2>Tell Stephen how you work. Your agents read it.</h2>
     <blockquote>Small PRs. One question at a time. Ask before touching CI. No calls before ten.</blockquote>
     <p>Write it once in Settings. Every agent gets it when it checks in, whichever project it's on.</p>
   </section>
@@ -164,7 +164,7 @@ const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0
   <section class="price">
     <h2>Less than a Starbucks a month.</h2>
     <p>
-      Pivot only wakes when you look at your projects or an agent has something to tell it. The rest of the time it's
+      Stephen only wakes when you look at your projects or an agent has something to tell it. The rest of the time it's
       asleep and out of your way.
     </p>
     <p>Industrial-strength, on your own AWS account. That's the whole bill for light use, and it goes to AWS.</p>

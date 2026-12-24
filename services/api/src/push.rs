@@ -263,7 +263,7 @@ async fn remove(
 
 /// Send a sample to every device.
 async fn test(State(app): State<App>, ws: live::Workspace) -> ApiResult<Json<Value>> {
-    let note = json!({ "title": "Pivot can reach you", "body": "You'll hear when an agent needs you.", "task": "" });
+    let note = json!({ "title": "Stephen can reach you", "body": "You'll hear when an agent needs you.", "task": "" });
     let sent = service(&app)?.send(&app, ws.0, "test", &note).await?;
     Ok(Json(json!({ "sent": sent })))
 }

@@ -369,7 +369,7 @@ async fn bad_requests_are_refused() {
     );
 }
 
-/// Two people connect the same app (same client id) to the same Pivot. Each
+/// Two people connect the same app (same client id) to the same Stephen. Each
 /// connection sees its own workspace, before and after a refresh.
 #[tokio::test]
 async fn a_grant_stays_in_the_workspace_of_whoever_gave_it() {
@@ -396,7 +396,7 @@ async fn a_grant_stays_in_the_workspace_of_whoever_gave_it() {
         let (err, v) = tool(&a.app, access, "", "search", args).await;
         assert_eq!(err, !sees, "{v}");
         let brief = json!({ "jsonrpc": "2.0", "id": 1, "method": "resources/read",
-            "params": { "uri": "pivot://project/ZSEC/brief" } });
+            "params": { "uri": "stephen://project/ZSEC/brief" } });
         let (_, _, v) = mcp(&a.app, access, None, brief).await;
         assert_eq!(v.to_string().contains(&marker), sees, "{v}");
         let args = json!({ "project": "ZSEC", "name": "taken" });

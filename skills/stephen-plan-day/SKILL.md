@@ -1,9 +1,9 @@
 ---
-name: pivot-plan-day
-description: Plan the human's day in Pivot, proposing Must and Stretch items from carry-overs, needs-you steps and ready work, then saving the plan they agree to. Use when the human says "plan my day", "what should I do today", or after a standup with no plan.
+name: stephen-plan-day
+description: Plan the human's day in Stephen, proposing Must and Stretch items from carry-overs, needs-you steps and ready work, then saving the plan they agree to. Use when the human says "plan my day", "what should I do today", or after a standup with no plan.
 ---
 
-# Pivot: plan the day
+# Stephen: plan the day
 
 A day plan is small on purpose: at most 3 Must and 3 Stretch.
 

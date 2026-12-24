@@ -21,10 +21,10 @@ pub struct ProjectPlan {
     pub jira_id: String,
     pub jira_key: String,
     pub name: String,
-    /// Key the Pivot project has (or will get).
+    /// Key the Stephen project has (or will get).
     pub pivot_key: String,
     pub pivot_id: Uuid,
-    /// The Pivot project already exists from an earlier import.
+    /// The Stephen project already exists from an earlier import.
     pub existing: bool,
     pub issues: u64,
 }
@@ -44,7 +44,7 @@ pub struct Removed {
     pub tracks: u64,
     pub tasks: u64,
     pub comments: u64,
-    /// Tasks made in Pivot inside the imported projects: they go too.
+    /// Tasks made in Stephen inside the imported projects: they go too.
     pub made_here: u64,
 }
 
@@ -78,7 +78,7 @@ pub struct RekeyProject {
 pub struct Report {
     pub projects: Vec<ProjectPlan>,
     pub issues: u64,
-    /// Pivot type -> count.
+    /// Stephen type -> count.
     pub kinds: BTreeMap<String, u64>,
     pub comments: u64,
     /// Not imported; counted so nothing goes missing silently.
@@ -89,13 +89,13 @@ pub struct Report {
     pub sprints: u64,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub sprint_keys: BTreeSet<String>,
-    /// Jira type / status / priority name -> Pivot value and count.
+    /// Jira type / status / priority name -> Stephen value and count.
     pub types: BTreeMap<String, Mapping>,
     pub statuses: BTreeMap<String, Mapping>,
     pub priorities: BTreeMap<String, Mapping>,
     /// Jira account id -> plan.
     pub users: BTreeMap<String, UserPlan>,
-    /// Parent links kept / dropped because Pivot's hierarchy can't hold them.
+    /// Parent links kept / dropped because Stephen's hierarchy can't hold them.
     pub parents_kept: u64,
     pub parents_dropped: u64,
     /// Parents not found among the imported issues (other projects).

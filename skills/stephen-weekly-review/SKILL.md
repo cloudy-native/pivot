@@ -1,9 +1,9 @@
 ---
-name: pivot-weekly-review
-description: Run a weekly review across all Pivot projects, covering what shipped, what stalled, stage changes, milestones and next week's focus, asking the human for each decision. Use when the human says "weekly review", "how did the week go", or on Fridays or Mondays.
+name: stephen-weekly-review
+description: Run a weekly review across all Stephen projects, covering what shipped, what stalled, stage changes, milestones and next week's focus, asking the human for each decision. Use when the human says "weekly review", "how did the week go", or on Fridays or Mondays.
 ---
 
-# Pivot weekly review
+# Stephen weekly review
 
 Wider and slower than the standup: once a week, look at every project and set next week's focus.
 
@@ -34,7 +34,7 @@ Go project by project, only where there is a decision:
 1. **Milestone at risk**: "Move the date, cut scope, or push harder?" (`milestone_update` with a new date, or
    `update` tasks to another milestone or Later). One that was reached: ask where its
    open tasks go, move them with `update`, then `milestone_update` with `state: "done"`.
-2. **Stage**: "Still Building, or ship / pause / abandon / retire?" Use the pivot-shelve-project skill for anything
+2. **Stage**: "Still Building, or ship / pause / abandon / retire?" Use the stephen-shelve-project skill for anything
    that leaves the active list.
 3. **Brief and rules**: "Is the brief still true? Any rule agents should follow from now on?" Update with
    `project_update`.
@@ -44,6 +44,6 @@ Then ask: **"What are the 1 to 3 projects for next week?"**
 
 ## 4. Apply and close
 
-Apply only what the human agreed. If they named focus projects, offer to run the pivot-plan-day skill for Monday.
+Apply only what the human agreed. If they named focus projects, offer to run the stephen-plan-day skill for Monday.
 
 Finish with: the focus projects, stage changes made, and anything still waiting on the human.

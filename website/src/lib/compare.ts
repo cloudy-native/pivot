@@ -1,10 +1,10 @@
 /**
- * What /compare/ says about Pivot and the alternatives. Everything here was read on the products' own pages, listed in
+ * What /compare/ says about Stephen and the alternatives. Everything here was read on the products' own pages, listed in
  * SOURCES, on CHECKED. Change a mark only after reading the page again, and move the date.
  */
 export const CHECKED = "2026-12-24";
 
-export const PRODUCTS = ["Pivot", "Linear", "GitHub Issues", "Jira", "Beads", "Backlog.md", "Task Master", "Done", "Weft", "Hamloy"] as const;
+export const PRODUCTS = ["Stephen", "Linear", "GitHub Issues", "Jira", "Beads", "Backlog.md", "Task Master", "Done", "Weft", "Hamloy"] as const;
 
 /** y yes, p partly (the note says how), n no, s coming soon, ? not found in the public docs. */
 export type Mark = "y" | "p" | "n" | "s" | "?";
@@ -25,10 +25,10 @@ export const GROUPS: { name: string; rows: Row[] }[] = [
       { feature: "The next task skips blocked work", marks: "y?p?yyyy?y", note: "GitHub Issues can filter out blocked issues, but doesn't pick one." },
       { feature: "Two agents can't take the same task", marks: "y???yy?yyy" },
       { feature: "An agent can ask you a question", marks: "yy?ypy?yyy", note: "Beads lists tasks labelled for a human, and you answer on the command line." },
-      { feature: "Asks for proof before a task is done", marks: "y???pp?ypp", note: "Pivot and Backlog.md let you close anyway. Beads can hold a task until a pull request merges or you approve. Backlog.md wants its checks ticked. Weft takes links as evidence. Hamloy shows the tests that ran." },
+      { feature: "Asks for proof before a task is done", marks: "y???pp?ypp", note: "Stephen and Backlog.md let you close anyway. Beads can hold a task until a pull request merges or you approve. Backlog.md wants its checks ticked. Weft takes links as evidence. Hamloy shows the tests that ran." },
       { feature: "A session starts where the last one stopped", marks: "y???p??ppp", note: "Beads reprints saved memories. Done returns what changed since. Weft returns recent decisions and lessons. Hamloy returns open lists and the next task." },
       { feature: "Pull requests show on the task", marks: "yyyyp???ny", note: "Beads can wait for a pull request and record a link to it." },
-      { feature: "What a session cost", marks: "y?????pp?p", note: "Pivot adds up what agents report, and many don't. Task Master shows the API cost of its own commands. Done has budgets in calls or minutes. Hamloy shows it for Claude Code, by session." },
+      { feature: "What a session cost", marks: "y?????pp?p", note: "Stephen adds up what agents report, and many don't. Task Master shows the API cost of its own commands. Done has budgets in calls or minutes. Hamloy shows it for Claude Code, by session." },
       { feature: "Starts the agent for you", marks: "nppp??ynny", note: "Linear, GitHub Issues and Jira need a paid plan for this. Task Master and Hamloy start agents on your own computer." },
     ],
   },
@@ -41,14 +41,14 @@ export const GROUPS: { name: string; rows: Row[] }[] = [
       { feature: "A plan for today", marks: "y??????y??" },
       { feature: "One history of every agent session", marks: "yppp???ppp", note: "Linear, GitHub Issues and Jira list the sessions they started. Done has a searchable activity feed. Weft keeps history by task, Hamloy by project." },
       { feature: "A push when an agent needs you", marks: "y?p?nnnyy?", note: "GitHub Issues shows live progress of cloud sessions that have a pull request." },
-      { feature: "Phone apps", marks: "pyyynnnyyp", note: "Pivot is a web app you add to your Home Screen. Hamloy is a web page." },
+      { feature: "Phone apps", marks: "pyyynnnyyp", note: "Stephen is a web app you add to your Home Screen. Hamloy is a web page." },
       { feature: "Made for teams", marks: "nyyypppyyy", note: "Beads and Backlog.md share through git. Task Master does it through Hamster, a separate product." },
     ],
   },
   {
     name: "Getting in and out",
     rows: [
-      { feature: "Start without a cloud account of your own", marks: "syyyyyyyyy", note: "Coming soon to Pivot! Today it needs an AWS account and a deploy." },
+      { feature: "Start without a cloud account of your own", marks: "syyyyyyyyy", note: "Coming soon to Stephen! Today it needs an AWS account and a deploy." },
       { feature: "Import from other trackers", marks: "yy?yy??yyp", note: "Hamloy has your assistant copy the work in." },
       { feature: "Export your work", marks: "yypyyyy??y", note: "GitHub Issues exports through its API and command line." },
       { feature: "Runs on your own computer or cloud", marks: "ynppyyy?nn", note: "GitHub Issues comes with Enterprise Server, which is sold to companies. Jira does with Data Center, which Atlassian is retiring." },
@@ -57,13 +57,13 @@ export const GROUPS: { name: string; rows: Row[] }[] = [
 ];
 
 export const KINDS = [
-  { name: "Team trackers", products: "Linear, GitHub Issues, Jira", text: "You assign an issue to an agent and review its pull request. They are mature, with phone apps and many more integrations than Pivot. They are built around a team's plan, not one person's pile of projects." },
+  { name: "Team trackers", products: "Linear, GitHub Issues, Jira", text: "You assign an issue to an agent and review its pull request. They are mature, with phone apps and many more integrations than Stephen. They are built around a team's plan, not one person's pile of projects." },
   { name: "Trackers in your repo", products: "Beads, Backlog.md, Task Master", text: "Free, and stored next to the code. They are very good at which task is ready. Beads and Backlog.md can span several repos. They live on your computer, so nothing reaches your phone." },
-  { name: "Small hosted trackers", products: "Done, Weft, Hamloy", text: "The closest to Pivot. Agents claim tasks and ask you questions, and you sign up in a browser. Your data is on their servers, and the free plans limit agent calls, tasks or projects." },
+  { name: "Small hosted trackers", products: "Done, Weft, Hamloy", text: "The closest to Stephen. Agents claim tasks and ask you questions, and you sign up in a browser. Your data is on their servers, and the free plans limit agent calls, tasks or projects." },
 ];
 
 export const PRICES = [
-  { product: "Pivot", free: "Everything, with the source", paid: "Nothing to us. AWS bills you: about $1 a month fixed, plus about $0.09 for each hour the database is awake" },
+  { product: "Stephen", free: "Everything, with the source", paid: "Nothing to us. AWS bills you: about $1 a month fixed, plus about $0.09 for each hour the database is awake" },
   { product: "Linear", free: "2 teams, 250 issues", paid: "$10 or $16 per user a month, billed yearly. Coding sessions use credits" },
   { product: "GitHub Issues", free: "With every repo", paid: "Copilot from $10 a month, with a monthly allowance of AI credits" },
   { product: "Jira", free: "Up to 10 users", paid: "$8.48 per user a month (Standard), with 25 AI credits. Extra credits are $0.01 each" },

@@ -116,7 +116,7 @@ export function Changes(props: { project: Project }) {
           </Show>
           <More h={h} />
           <Show when={!h.page()?.next && !since() && h.page()?.recordedFrom}>
-            {(from) => <p class="muted small">Pivot started keeping history on {from().slice(0, 10)}. Changes before that weren't recorded.</p>}
+            {(from) => <p class="muted small">Stephen started keeping history on {from().slice(0, 10)}. Changes before that weren't recorded.</p>}
           </Show>
         </Show>
       </Show>

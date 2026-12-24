@@ -1,7 +1,7 @@
 # Milestones
 
 A milestone is a name, what done looks like, an optional date and a state (open, done, dropped). It has no start date and no
-forecast: Pivot has no estimates to base one on.
+forecast: Stephen has no estimates to base one on.
 
 - **The current one** of a project is the open one due first; those without a date come last. Nothing stores it.
 - **Progress** counts tasks by status, leaving out dropped ones. The app counts from its own copy (`progress()` in

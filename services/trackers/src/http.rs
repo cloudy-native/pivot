@@ -15,7 +15,7 @@ impl Http {
             // A redirect could lead elsewhere with the token.
             .redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(12))
-            .user_agent("pivot (read-only)")
+            .user_agent("stephen (read-only)")
             .build()
             .map(Self)
             .map_err(|e| Error::Http(e.to_string()))

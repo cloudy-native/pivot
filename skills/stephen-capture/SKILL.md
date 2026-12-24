@@ -1,9 +1,9 @@
 ---
-name: pivot-capture
-description: Capture a task, bug or idea into Pivot from one sentence, filing it in the right project and track with Done-when checks. Use when the human says "add a task", "log a bug", "remember to", "idea:", or mentions work that should not be lost.
+name: stephen-capture
+description: Capture a task, bug or idea into Stephen from one sentence, filing it in the right project and track with Done-when checks. Use when the human says "add a task", "log a bug", "remember to", "idea:", or mentions work that should not be lost.
 ---
 
-# Pivot capture
+# Stephen capture
 
 Fast in, low friction. Ask at most one question.
 

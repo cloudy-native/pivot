@@ -33,10 +33,10 @@ test("a push that can't be read still shows something", async () => {
   const w = worker();
   await w.fire("push", { data: { json: () => JSON.parse("{") } });
   await w.fire("push", { data: null });
-  expect(w.shown.map((n) => n.title)).toEqual(["Pivot", "Pivot"]);
+  expect(w.shown.map((n) => n.title)).toEqual(["Stephen", "Stephen"]);
 });
 
-test("pressing it opens the task, in Pivot if it is open", async () => {
+test("pressing it opens the task, in Stephen if it is open", async () => {
   const closed = worker();
   await closed.fire("notificationclick", press("abc"));
   await closed.fire("notificationclick", press(""));

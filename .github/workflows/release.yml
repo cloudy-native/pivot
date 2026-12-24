@@ -39,4 +39,4 @@ jobs:
           tag="v$(cat VERSION)"
           git ls-remote --exit-code --tags origin "refs/tags/$tag" && exit 0
           bun scripts/release.ts notes > "$RUNNER_TEMP/notes.md"
-          gh release create "$tag" --target "$(git log -1 --format=%H -- VERSION)" --title "Pivot $(cat VERSION)" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" --target "$(git log -1 --format=%H -- VERSION)" --title "Stephen $(cat VERSION)" --notes-file "$RUNNER_TEMP/notes.md"

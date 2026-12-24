@@ -63,17 +63,17 @@ export function App() {
   );
 }
 
-/** Signed out: just the way in. What Pivot is lives on the public website. */
+/** Signed out: just the way in. What Stephen is lives on the public website. */
 function SignedOut() {
   return (
     <main class="signedout">
       <h1>
         <Logo size={30} />
-        Pivot
+        Stephen
       </h1>
       <Show when={isAuthorizePage()}>
         <p class="lede">
-          <b>An app wants to connect to your Pivot.</b> Sign in to choose what it may do.
+          <b>An app wants to connect to your Stephen.</b> Sign in to choose what it may do.
         </p>
       </Show>
       <p class="lede">

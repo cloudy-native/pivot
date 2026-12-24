@@ -169,7 +169,7 @@ const SHOTS = {
     await p.waitForSelector(".fresh");
     // The demo runs on localhost; show what a deployed address looks like.
     await p.$$eval("#agents pre", (els, from) => {
-      for (const e of els) e.textContent = e.textContent.replaceAll(from, "https://<your-pivot>");
+      for (const e of els) e.textContent = e.textContent.replaceAll(from, "https://<your-stephen>");
     }, new URL(URL_).origin);
     return p.locator(".settings > section", { has: p.locator('h2:has-text("Connect an agent")') });
   },
@@ -239,7 +239,7 @@ const SHOTS = {
     await nav(p, "Settings");
     await p.waitForSelector("#agents ul li");
     await p.$$eval("#agents pre", (els, from) => {
-      for (const e of els) e.textContent = e.textContent.replaceAll(from, "https://<your-pivot>");
+      for (const e of els) e.textContent = e.textContent.replaceAll(from, "https://<your-stephen>");
     }, new URL(URL_).origin);
     return p.locator("#agents");
   },
@@ -321,7 +321,7 @@ const SHOTS = {
   "words-today": async (p) => box(p, "Today"),
   "words-coming": async (p) => box(p, "Coming up"),
 
-  // docs/skills.md: Pivot after (once: before) the example conversation
+  // docs/skills.md: Stephen after (once: before) the example conversation
   "skill-standup": async (p) => {
     await after(p, {
       change: {

@@ -155,10 +155,10 @@ function Flow() {
 
   const ask = async () => {
     const at = from ? new Date(from).toLocaleString("sv-SE", { timeZone: zone(), dateStyle: "short", timeStyle: "short" }) : "yesterday";
-    const text = `What did each session do in Pivot since ${at}, and what waits for me?`;
+    const text = `What did each session do in Stephen since ${at}, and what waits for me?`;
     try {
       await navigator.clipboard.writeText(text);
-      toast("Copied. Paste it to an agent that is connected to Pivot.");
+      toast("Copied. Paste it to an agent that is connected to Stephen.");
     } catch {
       toast(`Ask your agent: ${text}`);
     }
@@ -269,7 +269,7 @@ function Flow() {
             </For>
             <Show when={unasked().length}>
               <div class="rvold">
-                <p class="muted small">Asked before Pivot kept history, so no session is known:</p>
+                <p class="muted small">Asked before Stephen kept history, so no session is known:</p>
                 <For each={unasked()}>
                   {(w) => (
                     <button class="rvtask" onClick={() => openIssue(w.issueId)}>
@@ -286,7 +286,7 @@ function Flow() {
               <Show when={!kind() && page()?.recordedFrom}>
                 {(at) => (
                   <p class="muted small rvend">
-                    Pivot started keeping history on {at().slice(0, 10)}. Sessions before that have their summary, but not what they changed.
+                    Stephen started keeping history on {at().slice(0, 10)}. Sessions before that have their summary, but not what they changed.
                   </p>
                 )}
               </Show>
@@ -317,7 +317,7 @@ function Item(props: { item: HistoryItem; waits: Wait[]; zone: string; open: Rea
   const time = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { timeZone: props.zone, hour: "2-digit", minute: "2-digit" });
   const isOpen = () => props.open.has(it().id);
   const project = () => (it().projectId ? (db.projects[it().projectId!]?.name ?? "A deleted project") : "No project");
-  const who = () => (it().type === "human" ? "You" : it().type === "import" ? "Import" : it().type === "system" ? "Pivot" : it().type === "github" ? "GitHub" : it().agent || "An agent");
+  const who = () => (it().type === "human" ? "You" : it().type === "import" ? "Import" : it().type === "system" ? "Stephen (automatic)" : it().type === "github" ? "GitHub" : it().agent || "An agent");
   const shipped = (id: string) => ["build", "release"].includes(db.artifacts[id]?.kind ?? "");
   /** The rest of a summary whose first line is the headline. */
   const rest = () => (it().summary.trim() === headline(it()) ? "" : it().summary);
@@ -354,7 +354,7 @@ function Item(props: { item: HistoryItem; waits: Wait[]; zone: string; open: Rea
           </Show>
           <Show when={!it().total}>
             <p class="muted small rvnote">
-              {it().type === "session" ? "Nothing more is known: it changed nothing, or it ran before Pivot kept history." : ""}
+              {it().type === "session" ? "Nothing more is known: it changed nothing, or it ran before Stephen kept history." : ""}
             </p>
           </Show>
         </div>

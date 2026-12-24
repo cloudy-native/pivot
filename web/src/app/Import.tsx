@@ -50,7 +50,7 @@ export function Import() {
 
 /**
  * Import from Jira Cloud: connect, choose projects, preview (dry run), then
- * import. Pivot only reads from Jira; the promise is enforced in the server's
+ * import. Stephen only reads from Jira; the promise is enforced in the server's
  * Jira client (GET-only, allowlisted read endpoints) and stated up front.
  */
 function JiraImport() {
@@ -193,7 +193,7 @@ function JiraImport() {
       <section class="promise">
         <h2>Read-only, always</h2>
         <p>
-          Pivot <b>only reads</b> from Jira. Its Jira client can send nothing but GET requests to a fixed list of read
+          Stephen <b>only reads</b> from Jira. Its Jira client can send nothing but GET requests to a fixed list of read
           endpoints (projects, fields, issue search, comments, boards, sprints); it has no code path that creates,
           edits, transitions, comments on or deletes anything in Jira. Disconnecting only forgets the token here.
         </p>
@@ -204,7 +204,7 @@ function JiraImport() {
         </p>
       </section>
 
-      <Show when={api} fallback={<p>Import runs on the Pivot API. Sign in on a deployed stage to use it.</p>}>
+      <Show when={api} fallback={<p>Import runs on the Stephen API. Sign in on a deployed stage to use it.</p>}>
         <Show when={error()}>
           <p class="err" role="alert">
             {error()}
@@ -573,7 +573,7 @@ function ReportView(props: { report: ImportReport; dry: boolean; keys?: KeyEdito
       <For each={r().projects ?? []}>
         {(p) => (
           <p class="small">
-            Jira <b>{p.jiraKey}</b> → Pivot <b>{p.pivotKey}</b> ({p.existing ? "updates the earlier import" : "new project"}),{" "}
+            Jira <b>{p.jiraKey}</b> → Stephen <b>{p.pivotKey}</b> ({p.existing ? "updates the earlier import" : "new project"}),{" "}
             {p.issues} issues. Old keys stay on each issue as a link to Jira.
           </p>
         )}
@@ -688,7 +688,7 @@ function Removed(props: { r: ImportReport }) {
       {s(n().comments, "comment", "comments")}
       <Show when={n().madeHere}>
         {" "}
-        (<b>{s(n().madeHere, "task", "tasks")} you added in Pivot</b>)
+        (<b>{s(n().madeHere, "task", "tasks")} you added in Stephen</b>)
       </Show>
     </>
   );
@@ -700,7 +700,7 @@ function MapTable(props: { title: string; map?: Record<string, Mapping>; label: 
       <thead>
         <tr>
           <th>{props.title} in Jira</th>
-          <th>In Pivot</th>
+          <th>In Stephen</th>
           <th>Issues</th>
         </tr>
       </thead>

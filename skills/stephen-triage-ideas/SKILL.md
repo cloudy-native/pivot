@@ -1,9 +1,9 @@
 ---
-name: pivot-triage-ideas
-description: Go through Pivot's ideas inbox (Spark projects) with the human and decide for each one, explore, fold into a project, or let go. Use when the human says "triage ideas", "clean up the inbox", or the standup shows many sparks.
+name: stephen-triage-ideas
+description: Go through Stephen's ideas inbox (Spark projects) with the human and decide for each one, explore, fold into a project, or let go. Use when the human says "triage ideas", "clean up the inbox", or the standup shows many sparks.
 ---
 
-# Pivot: triage ideas
+# Stephen: triage ideas
 
 ## 1. Load
 
@@ -26,7 +26,7 @@ Suggest:
 - **Keep** otherwise.
 
 Batch: if there are more than 8, offer to go through them in groups of 5, and accept answers like "1 go, 2 keep,
-3 fold into Pivot".
+3 fold into Stephen".
 
 ## 3. Apply
 

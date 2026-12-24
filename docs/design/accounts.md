@@ -10,7 +10,7 @@
 | A tab opening the WebSocket | one-time ticket | the connect Lambda | live updates |
 | GitHub, with news | a signature made with the webhook secret | the API Lambda | `/hooks/github` |
 
-Pivot is its own OAuth 2.1 server for `/mcp` (`services/api/src/oauth.rs`), because Cognito has no dynamic client
+Stephen is its own OAuth 2.1 server for `/mcp` (`services/api/src/oauth.rs`), because Cognito has no dynamic client
 registration and claude.ai needs it. People still sign in with Cognito.
 
 1. The client finds the endpoints under `/.well-known/` and registers at `/oauth/register`. Nothing is stored: the client id

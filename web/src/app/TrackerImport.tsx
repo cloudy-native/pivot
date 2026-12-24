@@ -65,7 +65,7 @@ export function TrackerImport(props: { tracker: Tracker }) {
       <section class="promise">
         <h2>Read-only, one time</h2>
         <p>
-          Pivot <b>only reads</b> from {NAME[tracker]}. Issues become tasks in a project of their own. Import again to add
+          Stephen <b>only reads</b> from {NAME[tracker]}. Issues become tasks in a project of their own. Import again to add
           new ones: tasks that are here already stay as they are, and nothing comes in twice.
         </p>
         <p class="muted small">
@@ -74,7 +74,7 @@ export function TrackerImport(props: { tracker: Tracker }) {
         </p>
       </section>
 
-      <Show when={api} fallback={<p>Import runs on the Pivot API. Sign in on a deployed stage to use it.</p>}>
+      <Show when={api} fallback={<p>Import runs on the Stephen API. Sign in on a deployed stage to use it.</p>}>
         <Show when={error()}>
           <p class="err" role="alert">
             {error()}

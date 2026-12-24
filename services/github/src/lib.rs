@@ -1,10 +1,10 @@
-//! What Pivot knows of GitHub: which pull requests a workspace's repositories
+//! What Stephen knows of GitHub: which pull requests a workspace's repositories
 //! have, how each stands, and how its checks went. It only reads (guard.rs).
 //!
 //! Each workspace registers a GitHub App of its own, private to its owner, so
 //! deployments and workspaces share no key. The app signs a short-lived token
 //! with its private key, trades it for one that lasts an hour, and reads with
-//! that. No Pivot types here, and nothing of Jira.
+//! that. No Stephen types here, and nothing of Jira.
 
 #[cfg(feature = "fixtures")]
 pub mod fixtures;
@@ -363,7 +363,7 @@ pub fn manifest(home: &str, hook: &str, name: &str) -> Value {
     json!({
         "name": name,
         "url": home,
-        "description": "Shows pull requests on Pivot tasks. It only reads.",
+        "description": "Shows pull requests on Stephen tasks. It only reads.",
         "public": false,
         "redirect_url": format!("{home}/github/registered"),
         "setup_url": format!("{home}/github/installed"),
@@ -434,8 +434,8 @@ fn unhex(s: &str) -> Option<Vec<u8>> {
         .collect()
 }
 
-/// Whether an event can change what Pivot shows. Strangers' pull requests
-/// (from forks) can't, so they make nobody's Pivot do any work.
+/// Whether an event can change what Stephen shows. Strangers' pull requests
+/// (from forks) can't, so they make nobody's Stephen do any work.
 pub fn matters(event: &str, body: &Value) -> bool {
     match event {
         "pull_request" => {
@@ -585,7 +585,7 @@ mod tests {
 
     #[test]
     fn the_app_asks_only_to_read() {
-        let m = manifest("https://pivot.example.com", "h", "Pivot");
+        let m = manifest("https://pivot.example.com", "h", "Stephen");
         assert_eq!(m["public"], false);
         for (k, v) in m["default_permissions"].as_object().unwrap() {
             assert_eq!(v, "read", "{k}");

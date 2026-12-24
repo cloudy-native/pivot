@@ -20,7 +20,7 @@ once signed in.
 3. The query runs in a transaction as the role `pivot_app`, confined to that workspace.
 4. The other open tabs are told that something changed ([live updates](live-updates.md#live-updates)).
 
-If Aurora is asleep, the API answers 503 and the app shows "Waking the database" and tries again. `/mcp` and `/oauth/token`
+If Aurora is asleep, the API answers 503 and the app shows "Waking Stephen" and tries again. `/mcp` and `/oauth/token`
 wait up to about 20 seconds instead, because agents don't retry well.
 
 ## Markdown

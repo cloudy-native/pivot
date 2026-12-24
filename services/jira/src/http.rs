@@ -1,4 +1,4 @@
-//! The only HTTP client in Pivot that talks to Jira. It sends GET and nothing
+//! The only HTTP client in Stephen that talks to Jira. It sends GET and nothing
 //! else: there is one `.get(` call below, no other verb, no redirects.
 //! `tests/read_only.rs` checks this file (and that no other file uses reqwest).
 
@@ -18,7 +18,7 @@ impl HttpTransport {
             // A redirect could lead off the Jira site with our credentials.
             .redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(30))
-            .user_agent("pivot-importer (read-only)")
+            .user_agent("stephen-importer (read-only)")
             .build()
             .map_err(|e| Error::Http(e.to_string()))?;
         Ok(Self {

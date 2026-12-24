@@ -13,7 +13,7 @@ self.addEventListener("push", (e) => {
   }
   const task = note.task || "";
   e.waitUntil(
-    self.registration.showNotification(note.title || "Pivot", {
+    self.registration.showNotification(note.title || "Stephen", {
       body: note.body || "",
       icon: "/icon-192.png",
       // A task's newer step replaces its older one.
@@ -28,7 +28,7 @@ self.addEventListener("notificationclick", (e) => {
   e.waitUntil(open(e.notification.data?.task || ""));
 });
 
-/** Go to Pivot if it is open here, or open it. app/store.ts (followNotifications) then shows the task. */
+/** Go to Stephen if it is open here, or open it. app/store.ts (followNotifications) then shows the task. */
 async function open(task) {
   const [tab] = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
   if (!tab) return self.clients.openWindow(task ? `/?task=${encodeURIComponent(task)}` : "/");

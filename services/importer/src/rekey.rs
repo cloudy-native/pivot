@@ -26,7 +26,7 @@ pub struct Options {
     pub keys: HashMap<Uuid, String>,
 }
 
-/// A project key Pivot accepts (projects.key's check).
+/// A project key Stephen accepts (projects.key's check).
 pub fn valid_key(k: &str) -> bool {
     let b = k.as_bytes();
     (2..=10).contains(&b.len())
@@ -42,7 +42,7 @@ pub struct ProjectIn {
     pub name: String,
     pub key: String,
     pub next: i64,
-    /// Exists in Pivot already (else the import creates it).
+    /// Exists in Stephen already (else the import creates it).
     #[serde(default = "yes")]
     pub exists: bool,
 }
@@ -59,7 +59,7 @@ pub struct TaskIn {
     pub key: String,
     /// Its Jira key, for imported tasks: they are numbered in Jira order.
     pub jira: Option<String>,
-    /// ISO time, for tasks made in Pivot.
+    /// ISO time, for tasks made in Stephen.
     #[serde(default)]
     pub created: String,
 }
@@ -249,7 +249,7 @@ pub struct Node {
     pub project: usize,
 }
 
-/// What Pivot holds now in the projects an import touches.
+/// What Stephen holds now in the projects an import touches.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct Existing {
@@ -260,7 +260,7 @@ pub struct Existing {
     pub others: Vec<String>,
 }
 
-/// The preview's inputs: Pivot as it would be after the import converts
+/// The preview's inputs: Stephen as it would be after the import converts
 /// epics to projects and stories with children to tracks.
 pub fn simulate(nodes: &[Node], now: &Existing, rep: &Report) -> (Vec<ProjectIn>, Vec<TaskIn>) {
     let mut projects = now.projects.clone();

@@ -5,7 +5,7 @@ import type { Repository } from "./repo";
 
 /**
  * Which Repository the app uses. Set once at startup, before the workspace
- * loads: "idb" (offline prototype, IndexedDB) or "api" (Pivot API + Aurora).
+ * loads: "idb" (offline prototype, IndexedDB) or "api" (Stephen API + Aurora).
  */
 export type Backend = { kind: "idb" } | ({ kind: "api" } & Omit<HttpOptions, "onWaking">);
 
@@ -47,7 +47,7 @@ export const liveCaller = (): ApiCall | null => (backend.kind === "api" ? create
 
 /** Plain calls to the API, for pages outside the workspace. */
 export function apiCaller(onWaking?: (waking: boolean) => void): ApiCall {
-  if (backend.kind !== "api") throw new Error("This needs the online version of Pivot.");
+  if (backend.kind !== "api") throw new Error("This needs the online version of Stephen.");
   return createApiCaller({ ...backend, onWaking });
 }
 

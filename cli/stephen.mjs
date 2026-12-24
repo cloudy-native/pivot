@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Pivot from a shell: for CI and agents without MCP. Node 20 or later (or Bun), no dependencies.
+// Stephen from a shell: for CI and agents without MCP. Node 20 or later (or Bun), no dependencies.
 // Install and use: docs/agents.md, "The command line".
 //
 // It calls the MCP tools at /mcp, so the rules live on the server. Only globals here, no imports or exports:
-// saved as plain "pivot", Node may read this file as either kind of module.
+// saved as plain "stephen", Node may read this file as either kind of module.
 
-const HELP = `Usage: pivot <command>
+const HELP = `Usage: stephen <command>
 
   next [PROJECT] [--limit N]      ready tasks, best first
   get TASK                        a task with its checks, links and work log
@@ -18,9 +18,9 @@ const HELP = `Usage: pivot <command>
   --json                          print the server's reply as JSON
 
 Settings, from the environment:
-  PIVOT_URL       your Pivot's address, https://...
-  PIVOT_TOKEN     an access token (Settings > Connect an agent)
-  PIVOT_SESSION   optional, from "pivot session": ties your work together and claims what you start
+  STEPHEN_URL       your Stephen's address, https://...
+  STEPHEN_TOKEN     an access token (Settings > Connect an agent)
+  STEPHEN_SESSION   optional, from "stephen session": ties your work together and claims what you start
 
 Exit status: 0 done, 1 refused or failed, 2 wrong usage or settings.`;
 
@@ -40,7 +40,7 @@ class Failure extends Error {
     this.code = code;
   }
 }
-const usage = (message) => new Failure(`${message}\nSee: pivot help`, 2);
+const usage = (message) => new Failure(`${message}\nSee: stephen help`, 2);
 
 /** Text from the server, without codes that could drive the terminal. */
 const clean = (s) => String(s).replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, "");
@@ -63,7 +63,7 @@ function parse(argv) {
       const eq = a.indexOf("=");
       const key = a.slice(2, eq < 0 ? undefined : eq);
       if (key === "json" && eq < 0) opts.json = true;
-      else if (!Object.hasOwn(options, key)) throw usage(`pivot ${name} has no option ${a}`);
+      else if (!Object.hasOwn(options, key)) throw usage(`stephen ${name} has no option ${a}`);
       else if (!options[key]) {
         if (eq >= 0) throw usage(`--${key} takes no value`);
         opts[key] = true;
@@ -75,23 +75,25 @@ function parse(argv) {
       }
     }
   }
-  if (words.length < min) throw usage(`pivot ${name} needs a task, such as TIDE-12`);
-  if (words.length > max) throw usage(`Too many words for pivot ${name}. Put text in quotes.`);
+  if (words.length < min) throw usage(`stephen ${name} needs a task, such as TIDE-12`);
+  if (words.length > max) throw usage(`Too many words for stephen ${name}. Put text in quotes.`);
   return { name, words, opts };
 }
 
-function settings(env) {
-  if (!env.PIVOT_URL) throw new Failure("Set PIVOT_URL to your Pivot's address, such as https://pivot.example.com", 2);
-  if (!env.PIVOT_TOKEN) throw new Failure("Set PIVOT_TOKEN to an access token. Create one in Pivot: Settings > Connect an agent.", 2);
+function settings(vars) {
+  // PIVOT_...: their names before the product was called Stephen.
+  const env = Object.fromEntries(["URL", "TOKEN", "SESSION"].map((k) => [`STEPHEN_${k}`, vars[`STEPHEN_${k}`] ?? vars[`PIVOT_${k}`]]));
+  if (!env.STEPHEN_URL) throw new Failure("Set STEPHEN_URL to your Stephen's address, such as https://stephen.example.com", 2);
+  if (!env.STEPHEN_TOKEN) throw new Failure("Set STEPHEN_TOKEN to an access token. Create one in Stephen: Settings > Connect an agent.", 2);
   let url;
   try {
-    url = new URL(env.PIVOT_URL.trim());
+    url = new URL(env.STEPHEN_URL.trim());
   } catch {
-    throw new Failure(`PIVOT_URL is not an address: ${env.PIVOT_URL}`, 2);
+    throw new Failure(`STEPHEN_URL is not an address: ${env.STEPHEN_URL}`, 2);
   }
   // The token goes with every request.
-  if (url.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(url.hostname)) throw new Failure("PIVOT_URL must start with https://", 2);
-  return { url: new URL("/mcp", url), token: env.PIVOT_TOKEN.trim(), session: env.PIVOT_SESSION?.trim() };
+  if (url.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(url.hostname)) throw new Failure("STEPHEN_URL must start with https://", 2);
+  return { url: new URL("/mcp", url), token: env.STEPHEN_TOKEN.trim(), session: env.STEPHEN_SESSION?.trim() };
 }
 
 const WAKING = Symbol("waking");
@@ -112,19 +114,19 @@ async function post(to, method, params) {
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
     });
   } catch (e) {
-    throw new Failure(`Can't reach ${to.url.origin}: ${e.cause?.message ?? e.message}. Check PIVOT_URL.`);
+    throw new Failure(`Can't reach ${to.url.origin}: ${e.cause?.message ?? e.message}. Check STEPHEN_URL.`);
   }
   if (res.status === 503) return WAKING;
-  if (res.status === 401) throw new Failure("Pivot doesn't accept this token: it is wrong, expired or revoked. Create one in Settings > Connect an agent, and set PIVOT_TOKEN.");
+  if (res.status === 401) throw new Failure("Stephen doesn't accept this token: it is wrong, expired or revoked. Create one in Settings > Connect an agent, and set STEPHEN_TOKEN.");
   if (res.status === 429) throw new Failure("Too many requests. Try again in a minute.");
   const reply = await res.json().catch(() => null);
-  if (!res.ok || reply?.jsonrpc !== "2.0") throw new Failure(`${to.url.origin} answered ${res.status}, not as a Pivot does. Check PIVOT_URL.`);
+  if (!res.ok || reply?.jsonrpc !== "2.0") throw new Failure(`${to.url.origin} answered ${res.status}, not as a Stephen does. Check STEPHEN_URL.`);
   if (reply.error) throw new Failure(reply.error.message);
   if (reply.result?.isError && /waking up/.test(reply.result.content?.[0]?.text)) return WAKING;
   return { result: reply.result, session: res.headers.get("mcp-session-id") };
 }
 
-/** One request. A Pivot that slept needs about 15 seconds, and does nothing until it's awake, so asking again is safe. */
+/** One request. A Stephen that slept needs about 15 seconds, and does nothing until it's awake, so asking again is safe. */
 async function ask(to, method, params) {
   for (let i = 0; i < 12; i++) {
     const r = await post(to, method, params);
@@ -140,7 +142,7 @@ async function tool(to, name, args) {
   if (!result.isError) return result.structuredContent;
   const message = result.content?.[0]?.text ?? "refused";
   if (message === "not found") throw new Failure(`No such ${name === "whats_next" ? "project" : "task"}: ${args.task ?? args.project}`);
-  if (/read-only/.test(message)) throw new Failure(`This token can only read. pivot ${to.command} needs a "Read and write" token.`);
+  if (/read-only/.test(message)) throw new Failure(`This token can only read. stephen ${to.command} needs a "Read and write" token.`);
   throw new Failure(message.replace("call start again with takeOver true", "run it again with --take-over"));
 }
 
@@ -183,7 +185,7 @@ async function run(argv, env) {
       const { session } = await ask({ ...to, session: undefined }, "initialize", {
         protocolVersion: "2025-06-18",
         capabilities: {},
-        clientInfo: { name: "pivot-cli", version: "1" },
+        clientInfo: { name: "stephen-cli", version: "1" },
       });
       if (!session) throw new Failure('This token can only read. A session needs a "Read and write" token.');
       return out({ session }, () => say(session));
@@ -203,7 +205,7 @@ async function run(argv, env) {
       return out(reply, (t) => {
         say(`Started ${heading(t)}`);
         if (t.answered) say(`Answered: ${t.answered.answer}`);
-        if (!t.claimed) warn("Not claimed, so another agent could start it too. Set PIVOT_SESSION first: export PIVOT_SESSION=$(pivot session)");
+        if (!t.claimed) warn("Not claimed, so another agent could start it too. Set STEPHEN_SESSION first: export STEPHEN_SESSION=$(stephen session)");
       });
     }
     case "log": {
@@ -227,6 +229,6 @@ async function run(argv, env) {
 }
 
 run(process.argv.slice(2), process.env).catch((e) => {
-  warn(e instanceof Failure ? `pivot: ${e.message}` : `pivot: ${e?.stack ?? e}`);
+  warn(e instanceof Failure ? `stephen: ${e.message}` : `stephen: ${e?.stack ?? e}`);
   process.exitCode = e instanceof Failure ? e.code : 1;
 });

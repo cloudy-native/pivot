@@ -1,9 +1,9 @@
 ---
-name: pivot-milestone
-description: Plan, check or close a milestone of a Pivot project, such as a version, a launch or a deadline. Use when the human says "plan 2.0", "what's left for the launch", "are we on track", "will we make the date", "close the milestone" or "we shipped 2.0".
+name: stephen-milestone
+description: Plan, check or close a milestone of a Stephen project, such as a version, a launch or a deadline. Use when the human says "plan 2.0", "what's left for the launch", "are we on track", "will we make the date", "close the milestone" or "we shipped 2.0".
 ---
 
-# Pivot: head for a milestone
+# Stephen: head for a milestone
 
 A milestone says what a project is heading for and what done looks like. It has a date only if there is a real one.
 
@@ -36,7 +36,7 @@ Say in four lines at most:
 - Days left, and done out of total.
 - What waits for the human in it, with the step and where. This is often what decides the date.
 - What is in Doing, and what is blocked.
-- Your honest view of whether it holds, and why. Pivot has no estimates, so don't give a percentage or a forecast date.
+- Your honest view of whether it holds, and why. Stephen has no estimates, so don't give a percentage or a forecast date.
 
 If it doesn't hold, offer three moves: take tasks out (name which), move the date, or push on. Make the change they pick.
 

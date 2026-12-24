@@ -3,13 +3,13 @@ import Base from "../layouts/Base.astro";
 import { longDate } from "../lib/blog";
 import { releases } from "../lib/releases";
 ---
-<Base title="Release notes" description="What's new in each version of Pivot.">
+<Base title="Release notes" description="What's new in each version of Stephen.">
   <h1>Release notes</h1>
-  <p class="lede">What's new in each version. To get the latest, <a href="/docs/install/#update-it">update your Pivot</a>.</p>
+  <p class="lede">What's new in each version. To get the latest, <a href="/docs/install/#update-it">update your Stephen</a>.</p>
   <div class="releases">
     {releases().map((r) => (
       <section id={`v${r.version}`}>
-        <h2><a href={`#v${r.version}`}>Pivot {r.version}</a></h2>
+        <h2><a href={`#v${r.version}`}>Stephen {r.version}</a></h2>
         <time datetime={r.date}>{longDate(r.date)}</time>
         <ul>{r.notes.map((n) => <li set:html={n} />)}</ul>
       </section>

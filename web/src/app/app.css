@@ -1,4 +1,4 @@
-/* Pivot workspace. Dense, keyboard-first, light/dark via light-dark(). */
+/* Stephen workspace. Dense, keyboard-first, light/dark via light-dark(). */
 :root {
   --hover: light-dark(#eef0f4, #23262c);
   --sel: light-dark(#e7edff, #1f2a4a);

@@ -1,19 +1,19 @@
-//! How a Jira issue becomes a Pivot issue. Pure functions, no I/O.
+//! How a Jira issue becomes a Stephen issue. Pure functions, no I/O.
 //!
-//! Hierarchy (Pivot: epic > story > task/bug, orphans allowed):
+//! Hierarchy (Stephen: epic > story > task/bug, orphans allowed):
 //! - Epic level (hierarchyLevel >= 1, so Premium initiatives too) -> epic.
 //! - Standard level: Bug -> bug; Story, Task and every other type -> story,
 //!   so a Jira Task keeps its epic and its sub-tasks. The Jira type name is
 //!   kept on the issue's external reference.
 //! - Sub-task level -> task (bug if its type name says bug), under its parent.
-//! - A parent link Pivot can't hold (a bug under an epic, a sub-task of a bug,
+//! - A parent link Stephen can't hold (a bug under an epic, a sub-task of a bug,
 //!   an epic under an initiative) is dropped: the issue becomes an orphan and
 //!   the import report says so.
 //!
 //! Statuses go by Jira status category: To Do -> ready, In Progress ->
 //! doing (verify when the name says review, verify or test), Done -> done
 //! (dropped when the name says won't do, cancelled, duplicate...). After the
-//! import, Pivot turns epics into projects and stories into tracks or tasks
+//! import, Stephen turns epics into projects and stories into tracks or tasks
 //! (`pivot_convert` in services/db/migrations/0005_pivot.sql).
 
 use crate::adf;
@@ -44,7 +44,7 @@ impl Kind {
         }
     }
 
-    /// The parent type Pivot allows (same rule as migration 0002).
+    /// The parent type Stephen allows (same rule as migration 0002).
     pub fn parent(self) -> Option<Kind> {
         match self {
             Kind::Epic => None,
@@ -216,9 +216,9 @@ pub struct Mapped {
     pub sprint: Option<Sprint>,
     /// Every sprint the issue was ever in.
     pub sprints: Vec<Sprint>,
-    /// Jira id of the parent, when Pivot can keep the link.
+    /// Jira id of the parent, when Stephen can keep the link.
     pub parent: Option<String>,
-    /// Jira had a parent Pivot's hierarchy can't hold (see `warnings`).
+    /// Jira had a parent Stephen's hierarchy can't hold (see `warnings`).
     pub parent_dropped: bool,
     pub created: Option<String>,
     pub updated: Option<String>,
@@ -272,7 +272,7 @@ pub fn map_issue(issue: &Issue, ids: &FieldIds, site: &str) -> Mapped {
         } else {
             parent_dropped = true;
             warnings.push(format!(
-                "{}: parent {} dropped (a Pivot {} can't sit under {})",
+                "{}: parent {} dropped (a Stephen {} can't sit under {})",
                 issue.key,
                 p.key.as_deref().unwrap_or(&p.id),
                 kind.as_str(),
@@ -372,7 +372,7 @@ fn current_sprint(sprints: &[Sprint]) -> Option<Sprint> {
         .cloned()
 }
 
-/// Comment body as Markdown, clipped; never empty (Pivot requires a body).
+/// Comment body as Markdown, clipped; never empty (Stephen requires a body).
 pub fn comment_body(c: &Comment) -> String {
     let md = c.body.as_ref().map(adf::to_markdown).unwrap_or_default();
     let (md, _) = clip(&md, COMMENT_MAX);

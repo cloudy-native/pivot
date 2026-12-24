@@ -39,7 +39,7 @@ async fn mcp_session_end_to_end() {
     .await;
     assert_eq!(s, StatusCode::OK, "{init}");
     assert_eq!(init["result"]["protocolVersion"], "2025-06-18");
-    assert_eq!(init["result"]["serverInfo"]["name"], "pivot");
+    assert_eq!(init["result"]["serverInfo"]["name"], "stephen");
     assert_eq!(init["result"]["serverInfo"]["version"], crate::VERSION);
     let sid = sid.expect("a session id");
     let (s, _, _) = mcp(
@@ -290,7 +290,7 @@ async fn mcp_session_end_to_end() {
         &token,
         Some(&sid),
         json!({ "jsonrpc": "2.0", "id": 3, "method": "resources/read",
-        "params": { "uri": "pivot://project/TIDE/rules" } }),
+        "params": { "uri": "stephen://project/TIDE/rules" } }),
     )
     .await;
     assert!(

@@ -3,8 +3,8 @@
 ## Release notes
 
 <!--
-Bullets for people who use Pivot, one plain sentence each. They go into the next release as written.
-Start a bug fix with "Fix". Write "None" if nobody using Pivot would notice.
+Bullets for people who use Stephen, one plain sentence each. They go into the next release as written.
+Start a bug fix with "Fix". Write "None" if nobody using Stephen would notice.
 -->
 
 ## Docs

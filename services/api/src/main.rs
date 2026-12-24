@@ -1,4 +1,4 @@
-//! Pivot API: one Lambda, modular monolith. Routes mirror the SPA's
+//! Stephen API: one Lambda, modular monolith. Routes mirror the SPA's
 //! `Repository` interface (web/src/data/repo.ts). API Gateway validates the
 //! Cognito ID token; the handler reads its claims from the request context.
 use axum::{

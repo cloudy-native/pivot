@@ -1,13 +1,13 @@
 # Connect your agents
 
-For the app itself, with screenshots, see [Using Pivot](guide.md). To set Pivot up, see [Install Pivot](install.md).
+For the app itself, with screenshots, see [Using Stephen](guide.md). To set Stephen up, see [Install Stephen](install.md).
 
-Pivot is an organiser. It does no AI itself: your coding agents connect to it over MCP, check in to a project, log
+Stephen is an organiser. It does no AI itself: your coding agents connect to it over MCP, check in to a project, log
 what they did, hand you the steps only you can do, and close work with evidence.
 
 ## Tokens and access
 
-- **Endpoint**: `https://<your-pivot>/mcp` (for the hosted instance, the app's own address plus `/mcp`). It speaks
+- **Endpoint**: `https://<your-stephen>/mcp` (for the hosted instance, the app's own address plus `/mcp`). It speaks
   MCP Streamable HTTP: JSON-RPC over `POST`, one message per request, JSON replies, no server-sent stream (`GET`
   returns 405). Protocol versions `2025-11-25`, `2025-06-18` and `2025-03-26`.
 - **Token**: open **Settings → Connect an agent (MCP)**, name the token after the agent ("Claude Code on MacBook"),
@@ -22,57 +22,57 @@ what they did, hand you the steps only you can do, and close work with evidence.
     Any other tool (including `checkin`, which records a session) returns "this access token is read-only". Use it
     for dashboards, reporting agents or anything you don't fully trust.
 - **One token per agent and machine**, so a leaked or retired one can be revoked alone.
-- **Sessions**: with a write token, `initialize` opens a Pivot session and returns its id in the
+- **Sessions**: with a write token, `initialize` opens a Stephen session and returns its id in the
   `Mcp-Session-Id` response header. Clients that follow the spec (all the ones below) send it back on every later
   request, which ties work-log entries, links and artifacts to that session. `wrap_up` (or `DELETE /mcp` with the
   header) ends it. The next `checkin` starts a new session, even though the client keeps sending the same id. If you script the server by hand, you must copy that header yourself (see the
   [curl example](#generic-curl)).
-- **Sign-in (OAuth)**: apps that can open a browser, such as claude.ai, don't need a token. They send you to your Pivot
+- **Sign-in (OAuth)**: apps that can open a browser, such as claude.ai, don't need a token. They send you to your Stephen
   to sign in and choose **Read and write** or **Read only** ([below](#claudeai-web-mobile-claude-desktop)). The
   connection reaches the workspace of the account you sign in with and no other, is listed in the same place as tokens,
   and is revoked there. It lapses after 90 days without use.
 - The REST API (`/api`) accepts neither; it is for the web app only.
 
-Below, replace `https://<your-pivot>/mcp` with your address and `pvt_...` with your token. Where a client can read
+Below, replace `https://<your-stephen>/mcp` with your address and `pvt_...` with your token. Where a client can read
 an environment variable, prefer that to pasting the token into a file:
 
 ```sh
-export PIVOT_TOKEN=pvt_...   # in ~/.zshrc or ~/.bashrc
+export STEPHEN_TOKEN=pvt_...   # in ~/.zshrc or ~/.bashrc
 ```
 
 ## Connect an agent
 
-Name the server `pivot`: the skills and the server's own instructions refer to it by that name.
+Name the server `stephen`: the skills and the server's own instructions refer to it by that name.
 
 ### Claude Code
 
 ```sh
-claude mcp add --transport http --scope user pivot https://<your-pivot>/mcp \
+claude mcp add --transport http --scope user stephen https://<your-stephen>/mcp \
   --header "Authorization: Bearer pvt_..."
 ```
 
 `--scope user` makes it available in every repo on this machine (it is saved in `~/.claude.json`). Leave it out to
 add it to the current project only, or use `--scope project` to write a shared `.mcp.json` (don't commit a token;
-use `"Authorization": "Bearer ${PIVOT_TOKEN}"` in that file instead). Check with `claude mcp list` or `/mcp` inside a
+use `"Authorization": "Bearer ${STEPHEN_TOKEN}"` in that file instead). Check with `claude mcp list` or `/mcp` inside a
 session. Then install the [skills](#agent-skills).
 
 ### claude.ai (web, mobile, Claude Desktop)
 
-No token needed: you sign in to Pivot and allow it. One connector covers claude.ai on the web, the mobile apps and
+No token needed: you sign in to Stephen and allow it. One connector covers claude.ai on the web, the mobile apps and
 Claude Desktop.
 
 1. In claude.ai, open **Customize → Connectors → Add custom connector**. On a Team or Enterprise plan, an owner first
    adds it under **Organization settings → Connectors → Add → Custom**, and each member then connects with their own
-   Pivot account.
-2. Name it `pivot` and enter the URL `https://<your-pivot>/mcp`. Leave the OAuth client ID and secret empty.
-3. If it asks for more, choose **Authentication: Sign in now** and **OAuth client: Register automatically**. (Pivot
+   Stephen account.
+2. Name it `stephen` and enter the URL `https://<your-stephen>/mcp`. Leave the OAuth client ID and secret empty.
+3. If it asks for more, choose **Authentication: Sign in now** and **OAuth client: Register automatically**. (Stephen
    doesn't support *Claude's published identity*.)
-4. **Add**, then **Connect**. Your Pivot opens: sign in, check that it says you'll be sent to **claude.ai**, choose the
+4. **Add**, then **Connect**. Your Stephen opens: sign in, check that it says you'll be sent to **claude.ai**, choose the
    access, and **Allow**.
 
-<img src="images/consent.webp" width="340" alt="Pivot asks: let Claude use your Pivot? You will be sent to claude.ai. Read and write, or read only.">
+<img src="images/consent.webp" width="340" alt="Stephen asks: let Claude use your Stephen? You will be sent to claude.ai. Read and write, or read only.">
 
-In a chat, turn it on from **+ → Connectors**. To disconnect, press **Revoke** next to "Claude (claude.ai)" in Pivot's
+In a chat, turn it on from **+ → Connectors**. To disconnect, press **Revoke** next to "Claude (claude.ai)" in Stephen's
 **Settings → Connect an agent (MCP)**, and remove the connector in claude.ai.
 
 <img src="images/tokens.webp" width="560" alt="Settings: three connections with their access and when each was last used">
@@ -90,14 +90,14 @@ To use a token of its own instead of the claude.ai connector, bridge with
 ```json
 {
   "mcpServers": {
-    "pivot": {
+    "stephen": {
       "command": "npx",
       "args": [
-        "-y", "mcp-remote", "https://<your-pivot>/mcp",
+        "-y", "mcp-remote", "https://<your-stephen>/mcp",
         "--transport", "http-only",
-        "--header", "Authorization:${PIVOT_AUTH}"
+        "--header", "Authorization:${STEPHEN_AUTH}"
       ],
-      "env": { "PIVOT_AUTH": "Bearer pvt_..." }
+      "env": { "STEPHEN_AUTH": "Bearer pvt_..." }
     }
   }
 }
@@ -113,9 +113,9 @@ is fine. Quit and reopen Claude Desktop.
 ```json
 {
   "mcpServers": {
-    "pivot": {
-      "url": "https://<your-pivot>/mcp",
-      "headers": { "Authorization": "Bearer ${env:PIVOT_TOKEN}" }
+    "stephen": {
+      "url": "https://<your-stephen>/mcp",
+      "headers": { "Authorization": "Bearer ${env:STEPHEN_TOKEN}" }
     }
   }
 }
@@ -131,13 +131,13 @@ token once and stores it securely:
 ```json
 {
   "inputs": [
-    { "type": "promptString", "id": "pivot-token", "description": "Pivot access token (pvt_...)", "password": true }
+    { "type": "promptString", "id": "stephen-token", "description": "Stephen access token (pvt_...)", "password": true }
   ],
   "servers": {
-    "pivot": {
+    "stephen": {
       "type": "http",
-      "url": "https://<your-pivot>/mcp",
-      "headers": { "Authorization": "Bearer ${input:pivot-token}" }
+      "url": "https://<your-stephen>/mcp",
+      "headers": { "Authorization": "Bearer ${input:stephen-token}" }
     }
   }
 }
@@ -149,10 +149,10 @@ or a workspace `.mcp.json` with an environment variable:
 ```json
 {
   "mcpServers": {
-    "pivot": {
+    "stephen": {
       "type": "http",
-      "url": "https://<your-pivot>/mcp",
-      "headers": { "Authorization": "Bearer ${PIVOT_TOKEN}" }
+      "url": "https://<your-stephen>/mcp",
+      "headers": { "Authorization": "Bearer ${STEPHEN_TOKEN}" }
     }
   }
 }
@@ -166,9 +166,9 @@ Open **Cascade → MCP servers → Open MCP config file** (`mcp_config.json`; on
 ```json
 {
   "mcpServers": {
-    "pivot": {
-      "serverUrl": "https://<your-pivot>/mcp",
-      "headers": { "Authorization": "Bearer ${env:PIVOT_TOKEN}" }
+    "stephen": {
+      "serverUrl": "https://<your-stephen>/mcp",
+      "headers": { "Authorization": "Bearer ${env:STEPHEN_TOKEN}" }
     }
   }
 }
@@ -181,9 +181,9 @@ Then press **Refresh** in the MCP panel.
 `~/.codex/config.toml`; Codex reads the token from the environment variable you name:
 
 ```toml
-[mcp_servers.pivot]
-url = "https://<your-pivot>/mcp"
-bearer_token_env_var = "PIVOT_TOKEN"
+[mcp_servers.stephen]
+url = "https://<your-stephen>/mcp"
+bearer_token_env_var = "STEPHEN_TOKEN"
 ```
 
 Check with `codex mcp list`, or `/mcp` in a session.
@@ -192,7 +192,7 @@ Check with `codex mcp list`, or `/mcp` in a session.
 
 ```sh
 gemini mcp add --scope user --transport http \
-  --header "Authorization: Bearer pvt_..." pivot https://<your-pivot>/mcp
+  --header "Authorization: Bearer pvt_..." stephen https://<your-stephen>/mcp
 ```
 
 Or by hand in `~/.gemini/settings.json` (all projects) or `.gemini/settings.json` (one). Use `httpUrl`, not `url`
@@ -201,8 +201,8 @@ Or by hand in `~/.gemini/settings.json` (all projects) or `.gemini/settings.json
 ```json
 {
   "mcpServers": {
-    "pivot": {
-      "httpUrl": "https://<your-pivot>/mcp",
+    "stephen": {
+      "httpUrl": "https://<your-stephen>/mcp",
       "headers": { "Authorization": "Bearer pvt_..." }
     }
   }
@@ -219,9 +219,9 @@ Check with `/mcp` in a session.
 ```json
 {
   "mcpServers": {
-    "pivot": {
+    "stephen": {
       "type": "streamableHttp",
-      "url": "https://<your-pivot>/mcp",
+      "url": "https://<your-stephen>/mcp",
       "headers": { "Authorization": "Bearer pvt_..." },
       "disabled": false,
       "autoApprove": ["whats_next", "get", "search", "standup", "projects", "where", "changes"]
@@ -239,9 +239,9 @@ Most clients accept this shape (some call the transport `http`, `streamable-http
 ```json
 {
   "mcpServers": {
-    "pivot": {
+    "stephen": {
       "type": "http",
-      "url": "https://<your-pivot>/mcp",
+      "url": "https://<your-stephen>/mcp",
       "headers": { "Authorization": "Bearer pvt_..." }
     }
   }
@@ -255,8 +255,8 @@ A client that only runs local (stdio) servers can use the `mcp-remote` bridge sh
 Useful for checking a token or scripting (for everyday work there is [a command](#the-command-line)). Keep the session id from `initialize` and send it back:
 
 ```sh
-P=https://<your-pivot>/mcp
-AUTH="Authorization: Bearer $PIVOT_TOKEN"
+P=https://<your-stephen>/mcp
+AUTH="Authorization: Bearer $STEPHEN_TOKEN"
 J="Content-Type: application/json"
 
 # 1. initialize: note the mcp-session-id response header
@@ -280,29 +280,29 @@ A read-only token gets no session id; that's expected.
 
 ## The command line
 
-For CI, scripts and agents that can't use MCP there is `pivot`, one file that needs [Node.js](https://nodejs.org) 20 or later (or
+For CI, scripts and agents that can't use MCP there is `stephen`, one file that needs [Node.js](https://nodejs.org) 20 or later (or
 Bun) and nothing else. It calls the tools below, with the same token and the same rules.
 
 ```sh
 mkdir -p ~/.local/bin   # or any folder on your PATH
-curl -fsSL https://raw.githubusercontent.com/cloudy-native/pivot/main/cli/pivot.mjs -o ~/.local/bin/pivot
-chmod +x ~/.local/bin/pivot
+curl -fsSL https://raw.githubusercontent.com/cloudy-native/pivot/main/cli/stephen.mjs -o ~/.local/bin/stephen
+chmod +x ~/.local/bin/stephen
 
-export PIVOT_URL=https://<your-pivot> PIVOT_TOKEN=pvt_...
-export PIVOT_SESSION=$(pivot session)   # optional: ties the work together and claims what you start
+export STEPHEN_URL=https://<your-stephen> STEPHEN_TOKEN=pvt_...
+export STEPHEN_SESSION=$(stephen session)   # optional: ties the work together and claims what you start
 ```
 
 | Command | What it does |
 | --- | --- |
-| `pivot next [PROJECT] [--limit N]` | Ready tasks, best first (`whats_next`) |
-| `pivot get TIDE-12` | The task with its checks, links and work log |
-| `pivot start TIDE-12 [--take-over]` | Move it to Doing. With a session, claim it |
-| `pivot log TIDE-12 "Fixed the export" [--found TEXT] [--next TEXT]` | Add a work-log entry |
-| `pivot done TIDE-12 --evidence "1=tests pass, run 4312"` | Close it with evidence for each Done-when check, by number. If some still lack it, the task goes to Verify and the command fails |
-| `pivot done TIDE-12 [--because TEXT]` | Close it without evidence, saying why |
+| `stephen next [PROJECT] [--limit N]` | Ready tasks, best first (`whats_next`) |
+| `stephen get TIDE-12` | The task with its checks, links and work log |
+| `stephen start TIDE-12 [--take-over]` | Move it to Doing. With a session, claim it |
+| `stephen log TIDE-12 "Fixed the export" [--found TEXT] [--next TEXT]` | Add a work-log entry |
+| `stephen done TIDE-12 --evidence "1=tests pass, run 4312"` | Close it with evidence for each Done-when check, by number. If some still lack it, the task goes to Verify and the command fails |
+| `stephen done TIDE-12 [--because TEXT]` | Close it without evidence, saying why |
 
 Add `--json` for the server's reply as JSON. Errors go to standard error and say what to fix. The exit status is 0 when it
-worked, 1 when Pivot refused or couldn't be reached, and 2 for wrong usage or settings. In CI, keep the token in the CI's
+worked, 1 when Stephen refused or couldn't be reached, and 2 for wrong usage or settings. In CI, keep the token in the CI's
 secrets. For anything else, use MCP or [curl](#generic-curl).
 
 ## What the server offers
@@ -363,69 +363,69 @@ Log entries, links and other changes made in a session are listed under that ses
 
 ### Resources
 
-`pivot://today`, `pivot://needs-you`, and per project `pivot://project/{key}/brief`, `/rules` and `/places`. Clients
+`stephen://today`, `stephen://needs-you`, and per project `stephen://project/{key}/brief`, `/rules` and `/places`. Clients
 that support resources (Claude Code's `@` mentions, for example) can attach them to a prompt.
 
 ### Prompts
 
 `standup`, `plan-my-day`, `wrap-up`, `triage-ideas` and `revive-project` (takes a project). In Claude Code they show
-up as `/mcp__pivot__standup` and so on. The skills below are fuller versions of the same routines.
+up as `/mcp__stephen__standup` and so on. The skills below are fuller versions of the same routines.
 
 ## Agent skills
 
 The repo's [`skills/`](../skills) folder holds 14 skills in the open
-[Agent Skills](https://agentskills.io) format (`SKILL.md` per folder). Each teaches an agent one Pivot routine. The
+[Agent Skills](https://agentskills.io) format (`SKILL.md` per folder). Each teaches an agent one Stephen routine. The
 agent loads a skill when your words match its description, or you can call it by name. [Skills by example](skills.md) shows a
 conversation and a picture for each.
 
 | Skill | Say | What it does |
 | --- | --- | --- |
-| `pivot-standup` | "run my standup" | Gathers needs-you, verify, stale and waking projects, then asks about each judgment call before changing anything. |
-| `pivot-checkin` | "check in", or just start a session | Checks in with remote, path, branch, device and model; reads the rules; picks a task with you; `start`s it. |
-| `pivot-wrap-up` | "wrap up", "end of session" | Logs, links PRs and commits, records artifacts and needs-you steps, proposes tomorrow, calls `wrap_up`. |
-| `pivot-capture` | "add a task", "log a bug", "idea: ..." | Files a sentence as a task, bug or spark in the right project and track, with Done-when checks. |
-| `pivot-triage-ideas` | "triage ideas" | One spark at a time: explore, fold into a project, keep, or let go. |
-| `pivot-plan-day` | "plan my day" | Proposes at most 3 Must and 3 Stretch from carry-overs, needs-you and ready work; saves what you agree to. |
-| `pivot-weekly-review` | "weekly review" | Every project once: shipped, stalled, milestones, and next week's focus. |
-| `pivot-milestone` | "plan 2.0", "are we on track", "close the milestone" | Sets what done looks like and which tasks are in, says whether the date holds, or closes it and places what is left. |
-| `pivot-whats-changed` | "what changed since Monday", "who changed this" | Reads the history and retells it: finished, moved, new, decisions, and what waits on you. |
-| `pivot-needs-you` | "what do you need from me" | Walks the needs-you queue one place at a time and records what you did. |
-| `pivot-verify-task` | "verify PIVO-12", "is it done" | Checks each Done-when against evidence it actually saw, then closes or reports what's missing. |
-| `pivot-shelve-project` | "pause X", "kill X", "X is done" | Pause, abandon, retire or ship with a reason and a handoff note. |
-| `pivot-revive-project` | "pick X back up" | Catches you up on a shelved project and brings it back. |
-| `pivot-new-project` | "new project", "start tracking X" | Interviews you for a brief, rules, places, tracks and first tasks. |
+| `stephen-standup` | "run my standup" | Gathers needs-you, verify, stale and waking projects, then asks about each judgment call before changing anything. |
+| `stephen-checkin` | "check in", or just start a session | Checks in with remote, path, branch, device and model; reads the rules; picks a task with you; `start`s it. |
+| `stephen-wrap-up` | "wrap up", "end of session" | Logs, links PRs and commits, records artifacts and needs-you steps, proposes tomorrow, calls `wrap_up`. |
+| `stephen-capture` | "add a task", "log a bug", "idea: ..." | Files a sentence as a task, bug or spark in the right project and track, with Done-when checks. |
+| `stephen-triage-ideas` | "triage ideas" | One spark at a time: explore, fold into a project, keep, or let go. |
+| `stephen-plan-day` | "plan my day" | Proposes at most 3 Must and 3 Stretch from carry-overs, needs-you and ready work; saves what you agree to. |
+| `stephen-weekly-review` | "weekly review" | Every project once: shipped, stalled, milestones, and next week's focus. |
+| `stephen-milestone` | "plan 2.0", "are we on track", "close the milestone" | Sets what done looks like and which tasks are in, says whether the date holds, or closes it and places what is left. |
+| `stephen-whats-changed` | "what changed since Monday", "who changed this" | Reads the history and retells it: finished, moved, new, decisions, and what waits on you. |
+| `stephen-needs-you` | "what do you need from me" | Walks the needs-you queue one place at a time and records what you did. |
+| `stephen-verify-task` | "verify PIVO-12", "is it done" | Checks each Done-when against evidence it actually saw, then closes or reports what's missing. |
+| `stephen-shelve-project` | "pause X", "kill X", "X is done" | Pause, abandon, retire or ship with a reason and a handoff note. |
+| `stephen-revive-project` | "pick X back up" | Catches you up on a shelved project and brings it back. |
+| `stephen-new-project` | "new project", "start tracking X" | Interviews you for a brief, rules, places, tracks and first tasks. |
 
 House rules every skill follows: read first, ask, then write (stage changes, drops and plan replacements wait for
 your answer); one question at a time; evidence is something the agent actually saw; never delete unless you ask;
-never write secrets into Pivot.
+never write secrets into Stephen.
 
 ### Install the skills
 
-Pivot's website serves them at the standard Agent Skills address, so the usual installer works (needs Node.js). It asks
+Stephen's website serves them at the standard Agent Skills address, so the usual installer works (needs Node.js). It asks
 which skills and which agents:
 
 ```sh
-npx skills add https://pivot.dinsor.org
+npx skills add https://stephen.cloud
 ```
 
 Every skill for Claude Code in every project, no questions:
 
 ```sh
-npx skills add https://pivot.dinsor.org --skill '*' -a claude-code -g -y
+npx skills add https://stephen.cloud --skill '*' -a claude-code -g -y
 ```
 
 Leave out `-g` to install into the current repo only. `npx skills update` fetches newer versions.
 
 | URL | What it is |
 | --- | --- |
-| `https://pivot.dinsor.org/.well-known/agent-skills/index.json` | Every skill with its description, URL and digest ([discovery format 0.2.0](https://schemas.agentskills.io/discovery/0.2.0/schema.json)) |
-| `https://pivot.dinsor.org/.well-known/agent-skills/<name>/SKILL.md` | One skill, as plain Markdown |
+| `https://stephen.cloud/.well-known/agent-skills/index.json` | Every skill with its description, URL and digest ([discovery format 0.2.0](https://schemas.agentskills.io/discovery/0.2.0/schema.json)) |
+| `https://stephen.cloud/.well-known/agent-skills/<name>/SKILL.md` | One skill, as plain Markdown |
 
 Without Node.js, download one by hand:
 
 ```sh
-curl -fsSL --create-dirs -o ~/.claude/skills/pivot-standup/SKILL.md \
-  https://pivot.dinsor.org/.well-known/agent-skills/pivot-standup/SKILL.md
+curl -fsSL --create-dirs -o ~/.claude/skills/stephen-standup/SKILL.md \
+  https://stephen.cloud/.well-known/agent-skills/stephen-standup/SKILL.md
 ```
 
 Codex CLI, Windsurf and most other [Agent Skills](https://agentskills.io) readers use `~/.agents/skills/` (or a
@@ -433,13 +433,13 @@ repo's `.agents/skills/`) instead of `~/.claude/skills/`. From a clone of the re
 `git pull` keeps the skills current:
 
 ```sh
-for d in "$PWD"/skills/pivot-*; do ln -sfn "$d" ~/.claude/skills/"$(basename "$d")"; done
+for d in "$PWD"/skills/stephen-*; do ln -sfn "$d" ~/.claude/skills/"$(basename "$d")"; done
 ```
 
-Start a new session afterwards, then say "run my standup", or call the skill by name: `/pivot-standup` in Claude
-Code, `$pivot-standup` in Codex.
+Start a new session afterwards, then say "run my standup", or call the skill by name: `/stephen-standup` in Claude
+Code, `$stephen-standup` in Codex.
 
-Agents without skill support can still use Pivot: the server's own instructions (sent at `initialize`) describe
+Agents without skill support can still use Stephen: the server's own instructions (sent at `initialize`) describe
 the checkin → start → log → verify → wrap_up loop, and the MCP prompts cover the routines. You can also paste a
 `SKILL.md` body into the agent's rules file (`AGENTS.md`, `GEMINI.md`, `.cursor/rules`, `.windsurfrules`,
 `.clinerules`).
@@ -452,7 +452,7 @@ abandon?"), a paused project whose wake date came. Nothing changes until you ans
 Must and Stretch (yesterday's unfinished items first, with how many days they've slipped) and saves what you agree
 to with `plan_day`.
 
-**Start a session in a repo.** The agent runs `checkin` with the git remote, path, branch and device. Pivot answers
+**Start a session in a repo.** The agent runs `checkin` with the git remote, path, branch and device. Stephen answers
 with the project's brief and rules (which the agent follows), what needs you there, where the last session stopped, and ready work. You agree on a
 task; the agent calls `start`.
 
@@ -485,11 +485,11 @@ caring about get shelved with a reason, so future you knows why.
 | --- | --- |
 | `401 unknown or revoked access token` | Check for a stray space or newline in the token; create a new one if it was revoked. |
 | `this access token is read-only` | The tool needs a Read and write token. |
-| `429 rate_limited` | Only on a hosted Free Pivot: each token gets 60 calls a minute and 2,000 a day. Wait the `Retry-After` seconds, or move to your own Pivot stack. |
-| `403 Free Pivot allows …` | A hosted Free workspace is full (projects, tasks, connections and so on). Remove some, or move to your own Pivot stack. |
+| `429 rate_limited` | Only on a hosted Free Stephen: each token gets 60 calls a minute and 2,000 a day. Wait the `Retry-After` seconds, or move to your own Stephen stack. |
+| `403 Free Stephen allows …` | A hosted Free workspace is full (projects, tasks, connections and so on). Remove some, or move to your own Stephen stack. |
 | Agent can't find the project | Add the repo's git remote or local path as a place on the project, or pass `project` to `checkin`. |
 | Work isn't attached to a session | Your client isn't sending `Mcp-Session-Id`, or you used a read-only token. |
 | Client says SSE / 405 on GET | Set the transport to Streamable HTTP (`type: "http"`, `httpUrl` in Gemini, `streamableHttp` in Cline). |
 | Client tries to sign in with OAuth though you gave it a token | The token is wrong, revoked or not being sent. Check the header, or let it sign in. |
 | claude.ai can't connect | Check the URL ends in `/mcp`, and that **OAuth client** is **Register automatically** if it shows. Then remove the connector and add it again. |
-| Skills don't appear | Start a new session; check the folder holds `pivot-*/SKILL.md` directly, not a nested `skills/` folder. |
+| Skills don't appear | Start a new session; check the folder holds `stephen-*/SKILL.md` directly, not a nested `skills/` folder. |

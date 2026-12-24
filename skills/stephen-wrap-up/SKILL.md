@@ -1,11 +1,11 @@
 ---
-name: pivot-wrap-up
-description: End a working session in Pivot, logging work, linking PRs, recording artifacts and needs-you steps, and proposing tomorrow's plan. Use when the human says "wrap up", "that's it for today", "end session" or is about to leave.
+name: stephen-wrap-up
+description: End a working session in Stephen, logging work, linking PRs, recording artifacts and needs-you steps, and proposing tomorrow's plan. Use when the human says "wrap up", "that's it for today", "end session" or is about to leave.
 ---
 
-# Pivot wrap-up
+# Stephen wrap-up
 
-Leave Pivot so that the next session, yours or another agent's, can pick up cold.
+Leave Stephen so that the next session, yours or another agent's, can pick up cold.
 
 ## 1. Account for every task you touched
 
@@ -15,7 +15,7 @@ For each task you started, changed or discussed this session:
 2. `link` each PR, commit, branch and deploy that isn't linked yet.
 3. `artifact` for builds, docs, videos or sites made this session, with `status` and `expiresAt` for CI artifacts.
 4. Status:
-   - Work done and checks met: use the pivot-verify-task skill.
+   - Work done and checks met: use the stephen-verify-task skill.
    - Waiting on the human: `needs_you` with the step, `where`, and `choices` if it is a decision.
    - Unfinished: leave it in Doing if you will be back tomorrow; otherwise `update` `status: "ready"`.
 

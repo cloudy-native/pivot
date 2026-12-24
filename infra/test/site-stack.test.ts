@@ -3,7 +3,9 @@ import { Match, Template } from "aws-cdk-lib/assertions";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { redirectAndIndex, redirectOnly } from "../lib/constructs/static-site";
 import { SiteStack } from "../lib/site-stack";
 
 function fakeSite(): string {
@@ -20,22 +22,41 @@ describe("SiteStack", () => {
     new SiteStack(new App(), "PivotWebsite", {
       env: { account: "111111111111", region: "us-east-1" },
       siteDir: fakeSite(),
-      domainName: "pivot.example.org",
+      domainName: "example.org",
+      oldDomainName: "old.example.com",
     }),
   );
 
   it("answers at its own address, with a certificate and records in the given zone", () => {
-    const zone = { Ref: "HostedZoneId" };
+    const zone = { Ref: "SiteHostedZoneId" };
+    const oldZone = { Ref: "HostedZoneId" };
     site.hasResourceProperties("AWS::CloudFront::Distribution", {
-      DistributionConfig: Match.objectLike({ Aliases: ["pivot.example.org"] }),
+      DistributionConfig: Match.objectLike({ Aliases: ["example.org", "old.example.com"] }),
     });
     site.hasResourceProperties("AWS::CertificateManager::Certificate", {
-      DomainName: "pivot.example.org",
-      DomainValidationOptions: [{ DomainName: "pivot.example.org", HostedZoneId: zone }],
+      DomainName: "example.org",
+      SubjectAlternativeNames: ["old.example.com"],
+      DomainValidationOptions: [
+        { DomainName: "example.org", HostedZoneId: zone },
+        { DomainName: "old.example.com", HostedZoneId: oldZone },
+      ],
     });
     for (const Type of ["A", "AAAA"]) {
-      site.hasResourceProperties("AWS::Route53::RecordSet", { Type, Name: "pivot.example.org.", HostedZoneId: zone });
+      site.hasResourceProperties("AWS::Route53::RecordSet", { Type, Name: "example.org.", HostedZoneId: zone });
+      site.hasResourceProperties("AWS::Route53::RecordSet", { Type, Name: "old.example.com.", HostedZoneId: oldZone });
     }
+  });
+
+  it("sends the old address to the same page at the new one", () => {
+    const run = (code: string, host: string, uri: string, querystring = {}) =>
+      new Function(`${code}; return handler;`)()({ request: { headers: { host: { value: host } }, uri, querystring } });
+    const both = redirectAndIndex("old.example.com", "example.org");
+    const files = redirectOnly("old.example.com", "example.org");
+    const q = { a: { value: "1", multiValue: [{ value: "1" }, { value: "2" }] }, b: { value: "" } };
+    assert.equal(run(both, "old.example.com", "/docs/", q).headers.location.value, "https://example.org/docs/?a=1&a=2&b");
+    assert.equal(run(files, "old.example.com", "/.well-known/x.json").statusCode, 301);
+    assert.equal(run(both, "example.org", "/docs/").uri, "/docs/index.html");
+    assert.equal(run(files, "example.org", "/.well-known/x.json").uri, "/.well-known/x.json");
   });
 
   it("serves a private bucket through CloudFront with OAC", () => {
@@ -48,7 +69,7 @@ describe("SiteStack", () => {
   it("publishes agent skills with CORS", () => {
     site.hasResourceProperties("AWS::CloudFront::Distribution", {
       DistributionConfig: Match.objectLike({
-        CacheBehaviors: [Match.objectLike({ PathPattern: "/.well-known/*", FunctionAssociations: Match.absent() })],
+        CacheBehaviors: [Match.objectLike({ PathPattern: "/.well-known/*" })],
       }),
     });
   });

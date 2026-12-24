@@ -1,7 +1,7 @@
-# The words Pivot uses
+# The words Stephen uses
 
 Every noun you meet in the app, in these docs and in what your agent tells you. For a tour of the app itself, see
-[Using Pivot](guide.md).
+[Using Stephen](guide.md).
 
 ## At a glance
 
@@ -99,7 +99,7 @@ Where a task stands:
 
 ### Blocked by
 
-A task that can't start before another one is finished. Pivot marks it, and leaves it out when an agent asks what is next.
+A task that can't start before another one is finished. Stephen marks it, and leaves it out when an agent asks what is next.
 
 *Not the same as* Needs you. Blocked waits for a task, Needs you waits for a person.
 
@@ -161,13 +161,13 @@ which task made it, and when it expires if it does.
 
 ### Agent
 
-An AI tool that you connected, such as Claude Code, Cursor or Codex. Pivot itself runs no AI. It keeps what your agents and you
+An AI tool that you connected, such as Claude Code, Cursor or Codex. Stephen itself runs no AI. It keeps what your agents and you
 write in it.
 
 ### Skill
 
 A short set of instructions that teaches an agent one routine, such as the standup. Skills are installed in the agent, not
-in Pivot. See [Agent skills](../skills).
+in Stephen. See [Agent skills](../skills).
 
 ### Session
 
@@ -183,7 +183,7 @@ takes over only if you say so. The claim ends when the session wraps up, or afte
 
 ### Token
 
-What an agent shows to get into your Pivot, made in Settings. Agents that can open a browser, such as claude.ai, sign in instead.
+What an agent shows to get into your Stephen, made in Settings. Agents that can open a browser, such as claude.ai, sign in instead.
 
 ## Your day
 
@@ -205,4 +205,4 @@ How many days a project may be quiet before the standup asks about it: 14, unles
 
 ### History
 
-Every change in Pivot, with who made it and what was there before. You can read it but not edit it.
+Every change in Stephen, with who made it and what was there before. You can read it but not edit it.

@@ -26,13 +26,28 @@ export interface StaticSiteProps {
   siteDir: string;
   /** Folder of content-hashed files, cached for a year. Astro: `_astro`. */
   assetsDir?: string;
-  /** The certificate must be in us-east-1. */
-  domain: { name: string; certificate: ICertificate };
+  /** `oldName` redirects to `name`. The certificate covers both, and must be in us-east-1. */
+  domain: { name: string; oldName: string; certificate: ICertificate };
 }
 
+/** The old address answers with the same page at the new one, query and all. */
+const redirect = (from: string, to: string) => `
+  if (req.headers.host && req.headers.host.value === '${from}') {
+    var q = Object.keys(req.querystring).map(function (k) {
+      var v = req.querystring[k];
+      return (v.multiValue || [v]).map(function (x) { return x.value ? k + '=' + x.value : k; }).join('&');
+    }).join('&');
+    return { statusCode: 301, statusDescription: 'Moved Permanently', headers: { location: { value: 'https://${to}' + req.uri + (q ? '?' + q : '') } } };
+  }`;
+
+export const redirectOnly = (from: string, to: string) => `function handler(event) {
+  var req = event.request;${redirect(from, to)}
+  return req;
+}`;
+
 // Directory URLs: "/about/" and "/about" both serve "/about/index.html".
-const INDEX_REWRITE = `function handler(event) {
-  var req = event.request;
+export const redirectAndIndex = (from: string, to: string) => `function handler(event) {
+  var req = event.request;${redirect(from, to)}
   var uri = req.uri;
   if (uri.endsWith('/')) { req.uri = uri + 'index.html'; }
   else if (uri.lastIndexOf('.') < uri.lastIndexOf('/')) { req.uri = uri + '/index.html'; }
@@ -80,7 +95,8 @@ export class StaticSite extends Construct {
             "frame-ancestors 'none'; object-src 'none'",
           override: true,
         },
-        strictTransportSecurity: { accessControlMaxAge: Duration.days(365), includeSubdomains: true, override: true },
+        // Not for subdomains: the site is at the top of its domain, which has other things under it.
+        strictTransportSecurity: { accessControlMaxAge: Duration.days(365), includeSubdomains: false, override: true },
         contentTypeOptions: { override: true },
         frameOptions: { frameOption: HeadersFrameOption.DENY, override: true },
         referrerPolicy: { referrerPolicy: HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN, override: true },
@@ -89,15 +105,19 @@ export class StaticSite extends Construct {
 
     const rewrite = new CfFunction(this, "IndexRewrite", {
       runtime: FunctionRuntime.JS_2_0,
-      code: FunctionCode.fromInline(INDEX_REWRITE),
+      code: FunctionCode.fromInline(redirectAndIndex(domain.oldName, domain.name)),
+    });
+    const moved = new CfFunction(this, "Moved", {
+      runtime: FunctionRuntime.JS_2_0,
+      code: FunctionCode.fromInline(redirectOnly(domain.oldName, domain.name)),
     });
 
     this.distribution = new Distribution(this, "Cdn", {
-      comment: `Pivot website (${domain.name})`,
+      comment: `Stephen website (${domain.name})`,
       defaultRootObject: "index.html",
       priceClass: PriceClass.PRICE_CLASS_100,
       httpVersion: HttpVersion.HTTP2_AND_3,
-      domainNames: [domain.name],
+      domainNames: [domain.name, domain.oldName],
       certificate: domain.certificate,
       defaultBehavior: {
         origin,
@@ -115,6 +135,7 @@ export class StaticSite extends Construct {
           cachePolicy: CachePolicy.CACHING_OPTIMIZED,
           compress: true,
           responseHeadersPolicy: ResponseHeadersPolicy.CORS_ALLOW_ALL_ORIGINS_AND_SECURITY_HEADERS,
+          functionAssociations: [{ function: moved, eventType: FunctionEventType.VIEWER_REQUEST }],
         },
       },
       // Without s3:ListBucket, S3 answers a missing key with 403.

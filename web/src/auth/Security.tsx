@@ -46,7 +46,7 @@ export function Security(props: { email: string }) {
 
   const startTotp = run(async () => {
     const out = await setUpTOTP();
-    const uri = out.getSetupUri("Pivot", props.email).toString();
+    const uri = out.getSetupUri("Stephen", props.email).toString();
     setSetup({ qr: await QRCode.toDataURL(uri, { margin: 1, width: 192 }), secret: out.sharedSecret });
   });
 
