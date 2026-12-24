@@ -3,17 +3,7 @@ use super::*;
 use ::live::{Live, connect, fixtures::Sent};
 
 fn with_live(live: Option<Live>, url: &str) -> Router {
-    router(App {
-        db: Db(Arc::new(Pg::new(url))),
-        url: URL.into(),
-        import: None,
-        live,
-        push: None,
-        github: None,
-        trackers: None,
-        ctx_cache: Default::default(),
-        free: false,
-    })
+    router(App { live, ..base(url) })
 }
 
 /// Open a tab the way the browser does.

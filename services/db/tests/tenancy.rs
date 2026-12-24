@@ -284,6 +284,20 @@ async fn rows_never_cross_workspaces() {
     e.drop().await;
 }
 
+/// Every source file under `dir`, but api/src/tests/.
+fn sources(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut found = Vec::new();
+    for f in std::fs::read_dir(dir).unwrap() {
+        let path = f.unwrap().path();
+        if !path.is_dir() {
+            found.push(path);
+        } else if !path.ends_with("api/src/tests") {
+            found.extend(sources(&path));
+        }
+    }
+    found
+}
+
 /// Statements outside `begin_ws` run as the owner, past row-level security.
 /// Each one is listed here; adding one means arguing for it in review.
 #[test]
@@ -307,14 +321,9 @@ fn owner_access_is_listed() {
         .unwrap();
     let mut found = Vec::new();
     for krate in [
-        "api", "db", "github", "importer", "jira", "live", "ops", "push", "worker",
+        "api", "db", "github", "importer", "jira", "live", "ops", "push", "trackers", "worker",
     ] {
-        for f in std::fs::read_dir(root.join(krate).join("src")).unwrap() {
-            let path = f.unwrap().path();
-            // api/src/tests/
-            if path.is_dir() {
-                continue;
-            }
+        for path in sources(&root.join(krate).join("src")) {
             let code: String = std::fs::read_to_string(&path)
                 .unwrap()
                 .split_whitespace()

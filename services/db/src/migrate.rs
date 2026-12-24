@@ -3,64 +3,9 @@
 
 use crate::{Db, Result, finish, json, p, sqlsplit};
 
-pub const MIGRATIONS: &[(&str, &str)] = &[
-    ("0001_init", include_str!("../migrations/0001_init.sql")),
-    (
-        "0002_hierarchy",
-        include_str!("../migrations/0002_hierarchy.sql"),
-    ),
-    (
-        "0003_profile",
-        include_str!("../migrations/0003_profile.sql"),
-    ),
-    ("0004_import", include_str!("../migrations/0004_import.sql")),
-    ("0005_pivot", include_str!("../migrations/0005_pivot.sql")),
-    (
-        "0006_project_external_kind",
-        include_str!("../migrations/0006_project_external_kind.sql"),
-    ),
-    (
-        "0007_import_mode",
-        include_str!("../migrations/0007_import_mode.sql"),
-    ),
-    (
-        "0008_project_badge",
-        include_str!("../migrations/0008_project_badge.sql"),
-    ),
-    ("0009_rekey", include_str!("../migrations/0009_rekey.sql")),
-    ("0010_trash", include_str!("../migrations/0010_trash.sql")),
-    ("0011_oauth", include_str!("../migrations/0011_oauth.sql")),
-    ("0012_demo", include_str!("../migrations/0012_demo.sql")),
-    (
-        "0013_changes",
-        include_str!("../migrations/0013_changes.sql"),
-    ),
-    (
-        "0014_handoffs",
-        include_str!("../migrations/0014_handoffs.sql"),
-    ),
-    ("0015_notify", include_str!("../migrations/0015_notify.sql")),
-    (
-        "0015_sessions",
-        include_str!("../migrations/0015_sessions.sql"),
-    ),
-    ("0016_role", include_str!("../migrations/0016_role.sql")),
-    ("0017_claims", include_str!("../migrations/0017_claims.sql")),
-    ("0018_github", include_str!("../migrations/0018_github.sql")),
-    (
-        "0019_github_past",
-        include_str!("../migrations/0019_github_past.sql"),
-    ),
-    ("0020_limits", include_str!("../migrations/0020_limits.sql")),
-    (
-        "0021_milestones",
-        include_str!("../migrations/0021_milestones.sql"),
-    ),
-    (
-        "0022_milestone_progress",
-        include_str!("../migrations/0022_milestone_progress.sql"),
-    ),
-];
+/// `migrations/*.sql` by name, listed by `build.rs`. A name that has run somewhere never changes: it is how a database
+/// knows what it has.
+pub const MIGRATIONS: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/migrations.rs"));
 
 /// Apply pending migrations; returns the versions applied.
 pub async fn run(db: &Db) -> Result<Vec<String>> {
