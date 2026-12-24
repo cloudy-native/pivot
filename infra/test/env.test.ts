@@ -37,6 +37,12 @@ describe("infra/.env", () => {
     assert.deepEqual(load("AWS_REGION=eu-west-1\nPIVOT_REGION=us-east-1\n"), ["us-east-1", "unset"]);
   });
 
+  it("stops at a misspelled setting, which would otherwise be ignored", () => {
+    assert.throws(() => load("PIIVOT_DB_SIZE=nano\n"), /PIIVOT_DB_SIZE is not a setting/);
+    assert.throws(() => load("PIVOT_DBSIZE=nano\n"), /PIVOT_DBSIZE is not a setting/);
+    assert.deepEqual(load("PIVOT_DB_SIZE=nano\nPIVOT_PLAN=free\nPIVOT_STACK=Pivot-hosted\nEDITOR=vi\n"), ["unset", "unset"]);
+  });
+
   it("is loaded by every script that reads settings", () => {
     for (const f of ["app.sh", "bootstrap.sh", "ops.sh", "website.sh"]) {
       assert.match(readFileSync(path.join(scripts, f), "utf8"), /^source .*env\.sh"$/m, f);
