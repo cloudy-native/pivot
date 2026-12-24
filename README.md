@@ -57,7 +57,7 @@ cp .env.example .env
 | `PIVOT_REGION` | Region for the app, default `us-east-1`. Pick the one nearest you that has Aurora Serverless v2 and Cognito. A region that is off by default has to be enabled in the account first. |
 | `PIVOT_DOMAIN` | Optional: [the app's own address](#use-your-own-domain). Without it, the app answers on its CloudFront address |
 | `PIVOT_DB_SIZE` | Optional: [the size of the database](#choose-the-database-size), `nano`, `small` or `large` (the default) |
-| `PIVOT_PLAN` | Optional: `own` (the default) for your own stack, or `free` for a hosted trial that strangers sign up to: quotas per workspace, a limit on agent calls, no Jira import or GitHub ([limits](docs/design.md#limits)) |
+| `PIVOT_PLAN` | Optional: `own` (the default) for your own stack, or `free` for a hosted trial that strangers sign up to: quotas per workspace, a limit on agent calls, no Jira import or GitHub ([limits](docs/design/accounts.md#limits)) |
 | `PIVOT_STACK` | Optional: the stack's name, default `Pivot`. Another name, such as `Pivot-test`, is [a separate copy](#try-a-change-on-a-copy) |
 
 ### 3. Deploy
@@ -161,7 +161,7 @@ Pivot is multitenant. Anyone who signs up with an email they can verify gets a w
 
 `services/db/tests/tenancy.rs` checks the live schema and every table, so a new table without a policy fails the build. `services/api/src/tests/tenancy.rs` has one workspace attack another through every REST route that takes an id and every MCP tool.
 
-Shared, not separate: the API's rate limit, the two import slots, the database's capacity, and the AWS bill. Every text field has a length cap and requests stop at 512 KB. A stack with `PIVOT_PLAN=free` adds quotas per workspace and a limit on each agent token's calls ([limits](docs/design.md#limits)). Cognito's own mail sender allows about 50 emails a day for the whole deployment. Backups hold every workspace, and whoever runs the AWS account can read them all. What forbids selling hosted Pivot is the [license](#license).
+Shared, not separate: the API's rate limit, the two import slots, the database's capacity, and the AWS bill. Every text field has a length cap and requests stop at 512 KB. A stack with `PIVOT_PLAN=free` adds quotas per workspace and a limit on each agent token's calls ([limits](docs/design/accounts.md#limits)). Cognito's own mail sender allows about 50 emails a day for the whole deployment. Backups hold every workspace, and whoever runs the AWS account can read them all. What forbids selling hosted Pivot is the [license](#license).
 
 ## Layout
 
@@ -172,7 +172,7 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 | `services/ops` | Rust ops Lambda: runs migrations (each stack update, via a CDK Trigger), nightly JSON export and restore |
 | `services/worker` | Rust SQS worker for domain events (partial batch failures, DLQ). Nothing publishes events yet |
 | `services/push` | Web Push: encrypts a notification for one browser and posts it to that browser's push service; reaches no other host |
-| `services/github` | Read-only GitHub client: pull requests and checks, a fixed list of requests to `api.github.com`, app sign-in, webhook signatures ([how](docs/design.md#github)) |
+| `services/github` | Read-only GitHub client: pull requests and checks, a fixed list of requests to `api.github.com`, app sign-in, webhook signatures ([how](docs/design/github.md)) |
 | `services/jira` | Read-only Jira Cloud client: GET-only transport, endpoint allowlist, ADF to Markdown, mapping rules, token sealing |
 | `services/trackers` | Read-only GitHub and Linear issue client for the one-time import: four fixed requests, mapping to tasks |
 | `services/importer` | Jira import jobs (shared with the API) and the importer Lambda (SQS, resumable steps) |
@@ -183,7 +183,7 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 | `docs` | The docs, written once as Markdown and published by `website`, plus the technical design, [`design.md`](docs/design.md) |
 | `blog` | Blog posts, as Markdown, published by `website` |
 | `skills` | Agent skills, published by `website` |
-| `CHANGELOG.md`, `VERSION`, `scripts` | Release notes (published by `website`), the current version, and the script that writes both ([how](docs/design.md#versions-and-releases)) |
+| `CHANGELOG.md`, `VERSION`, `scripts` | Release notes (published by `website`), the current version, and the script that writes both ([how](docs/design/releases.md)) |
 | `web` | SolidJS 2 SPA (Vite, Amplify Auth): sign-in, MFA, passkeys, and Pivot (Home, projects, board, Ideas, Shelf, task panel, command bar, agent tokens) on the API, or offline on IndexedDB |
 
 ## What the stack holds
