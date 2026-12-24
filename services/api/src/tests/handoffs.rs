@@ -583,3 +583,64 @@ async fn standup_speaks_up_about_milestones() {
         json!({ "total": 1, "done": 0, "active": 0, "waiting": 0, "rest": 1 })
     );
 }
+
+/// Agents work toward the milestone that is due: it is counted at check-in, comes first in what's next, and can be searched.
+#[tokio::test]
+async fn agents_work_toward_a_milestone() {
+    let Some((c, token, sid)) = mcp_client().await else {
+        return;
+    };
+    let p =
+        call!(c, token, sid, "capture", { "kind": "spark", "text": "Lighthouse" })["spark"]["key"]
+            .clone();
+    call!(c, token, sid, "project_stage", { "project": p, "stage": "building" });
+    for (name, due) in [("Late", "2020-01-31"), ("Far", "2099-01-31")] {
+        call!(c, token, sid, "milestone_add", { "project": p, "name": name, "due": due });
+    }
+    // New tasks go on top, so by rank alone the order is plain, far, late, urgent.
+    let add = async |text: &str, more: Value| {
+        let mut b = json!({ "project": p, "text": text });
+        b.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        call!(c, token, sid, "capture", b)["key"].clone()
+    };
+    add("urgent", json!({ "priority": "high" })).await;
+    add("late", json!({ "milestone": "Late" })).await;
+    add("far", json!({ "milestone": "Far" })).await;
+    add("plain", json!({})).await;
+
+    let next = call!(c, token, sid, "whats_next", { "project": p });
+    let order: Vec<_> = next["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["summary"].as_str().unwrap())
+        .collect();
+    assert_eq!(order, ["urgent", "late", "plain", "far"]);
+    assert_eq!(next["items"][1]["milestone"], "Late");
+    assert_eq!(next["items"][1]["due"], "2020-01-31");
+    assert_eq!(next["items"][2]["milestone"], Value::Null);
+
+    let brief = call!(c, token, sid, "checkin", { "project": p });
+    assert_eq!(brief["milestones"][0]["name"], "Late", "{brief}");
+    assert_eq!(brief["milestones"][0]["progress"]["rest"], 1);
+    assert!(brief["milestones"][0]["dueIn"].as_i64().unwrap() < 0);
+
+    let hits = call!(c, token, sid, "search", { "project": p, "milestone": "late" });
+    assert_eq!(
+        (&hits["total"], &hits["items"][0]["summary"]),
+        (&json!(1), &json!("late")),
+        "{hits}"
+    );
+    assert_eq!(hits["items"][0]["milestone"], "Late");
+    let (err, e) = tool(
+        &c.app,
+        &token,
+        &sid,
+        "search",
+        json!({ "project": p, "milestone": "Lat" }),
+    )
+    .await;
+    assert!(err && e.to_string().contains("Late"), "{e}");
+}

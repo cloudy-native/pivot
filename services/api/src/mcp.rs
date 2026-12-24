@@ -397,7 +397,7 @@ fn tools() -> Vec<Value> {
         tool(
             "whats_next",
             "What's next",
-            "Ready tasks, ranked: today's plan first, then priority and rank. One project or all active ones. Blocked tasks are left out; blocked counts them.",
+            "Ready tasks, ranked: today's plan first, then high priority, then those whose milestone is late or due within 7 days, then rank. Each names its open milestone and when that is due. One project or all active ones. Blocked tasks are left out; blocked counts them.",
             json!({ "project": project.clone(), "limit": { "type": "integer", "minimum": 1, "maximum": 50 } }),
             &[],
             true,
@@ -617,11 +617,12 @@ fn tools() -> Vec<Value> {
         tool(
             "search",
             "Search",
-            "Find tasks by key, or by words in the title, description, labels, notes or work log, optionally in one project and some statuses. total counts every match; items holds the first ones.",
+            "Find tasks by key, or by words in the title, description, labels, notes or work log, optionally in one project, one milestone and some statuses. total counts every match; items holds the first ones.",
             json!({
                 "limit": { "type": "integer", "minimum": 1, "maximum": 50, "description": "Default 20" },
                 "text": s("Words or a key"),
                 "project": project.clone(),
+                "milestone": s("Milestone name: only its tasks"),
                 "status": { "type": "array", "items": { "type": "string", "enum": pivot::STATUSES } },
             }),
             &[],
@@ -871,6 +872,27 @@ fn short(i: &Value) -> Value {
         }
     }
     Value::Object(m)
+}
+
+/// A milestone by name, or an error that lists the ones there are.
+async fn known_milestone(
+    db: &db::Db,
+    ctx: db::repo::Ctx,
+    project: Uuid,
+    r: &str,
+) -> Result<Value, Error> {
+    if let Some(m) = pivot::find_milestone(db, ctx, project, r).await? {
+        return Ok(m);
+    }
+    let names = pivot::milestone_names(db, ctx, project).await?;
+    Err(Error::BadRequest(if names.is_empty() {
+        "the project has no milestones; add one with milestone_add".into()
+    } else {
+        format!(
+            "no milestone \"{r}\"; the project has: {}",
+            names.join(", ")
+        )
+    }))
 }
 
 /// Says so when a task's milestone didn't exist yet: a mistyped name makes a new one.
@@ -1354,17 +1376,7 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
         "milestone_update" => {
             let id = project_of(app, call, a).await?;
             let r = need(a, "milestone")?;
-            let Some(found) = pivot::find_milestone(db, ctx, id, r).await? else {
-                let names = pivot::milestone_names(db, ctx, id).await?;
-                return Err(Error::BadRequest(if names.is_empty() {
-                    "the project has no milestones; add one with milestone_add".into()
-                } else {
-                    format!(
-                        "no milestone \"{r}\"; the project has: {}",
-                        names.join(", ")
-                    )
-                }));
-            };
+            let found = known_milestone(db, ctx, id, r).await?;
             let mut p = Map::new();
             for k in ["name", "state"] {
                 if let Some(v) = arg(a, k) {
@@ -1409,6 +1421,11 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
                 Some(p) => Some(pivot::resolve_project(db, ctx, p).await?),
                 None => None,
             };
+            let milestone = arg(a, "milestone");
+            // A mistyped name would look like a milestone with nothing in it.
+            if let (Some(p), Some(m)) = (project, milestone) {
+                known_milestone(db, ctx, p, m).await?;
+            }
             let statuses: Vec<String> = a["status"]
                 .as_array()
                 .into_iter()
@@ -1420,6 +1437,7 @@ async fn run_tool(app: &App, call: &Call, name: &str, a: &Value) -> db::Result<V
                 ctx,
                 arg(a, "text").unwrap_or(""),
                 project,
+                milestone,
                 &statuses,
                 a["limit"].as_i64().unwrap_or(20),
             )
