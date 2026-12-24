@@ -1,6 +1,6 @@
 # Agent skills by example
 
-A skill teaches your agent one routine. Pivot has 13, and this page shows one conversation for each, with what Pivot looks like
+A skill teaches your agent one routine. Pivot has 14, and this page shows one conversation for each, with what Pivot looks like
 afterwards.
 
 The conversations are made up, around the demo projects, and shortened. Your agent finds its own words. What it does in Pivot, and
@@ -13,7 +13,7 @@ call the skill by name, such as `/pivot-standup` in Claude Code.
 | --- | --- |
 | Every day | [standup](#pivot-standup), [plan-day](#pivot-plan-day), [needs-you](#pivot-needs-you) |
 | Every session | [checkin](#pivot-checkin), [capture](#pivot-capture), [verify-task](#pivot-verify-task), [wrap-up](#pivot-wrap-up) |
-| Now and then | [whats-changed](#pivot-whats-changed), [weekly-review](#pivot-weekly-review), [triage-ideas](#pivot-triage-ideas) |
+| Now and then | [whats-changed](#pivot-whats-changed), [weekly-review](#pivot-weekly-review), [milestone](#pivot-milestone), [triage-ideas](#pivot-triage-ideas) |
 | For a project | [new-project](#pivot-new-project), [shelve-project](#pivot-shelve-project), [revive-project](#pivot-revive-project) |
 
 ## Every day
@@ -28,23 +28,23 @@ answer.
 > **Agent:** **Needs you.** Decide: TIDE-13, the store listing's opening line. Mac: TIDE-5. Windows laptop: TIDE-1.
 >
 > **To verify.** TIDE-8, one check still lacks evidence.
-> **Idle.** Family photo book, 19 days with a window of 14. I suggest pausing it.
+> **Due soon.** Family photo book: "Order the print" is in 6 days with 3 tasks open, and the project has been idle for 19 days.
 >
 > First, TIDE-13: "Patches that surprise you", or "A synth that writes its own patches"?
 >
 > **You:** the second
 >
-> **Agent:** And the photo book: keep going, pause or let it go?
+> **Agent:** And the photo book: push on, move the print date, or pause it?
 >
-> **You:** pause it till february, we're waiting for the holiday photos
+> **You:** pause it till february and print by the 15th, we're waiting for the holiday photos
 >
-> **Agent:** Done. Your answer is on TIDE-13, so an agent can pick it up, and the photo book wakes on February 1. First for you today: TIDE-1, on the Windows laptop.
+> **Agent:** Done. Your answer is on TIDE-13, so an agent can pick it up, and the photo book wakes on February 1, with the print due on February 15. First for you today: TIDE-1, on the Windows laptop.
 
 Home afterwards. The decision and the photo book are gone from it:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/skill-standup-dark.webp">
-  <img src="images/skill-standup-light.webp" alt="Home without the Standup box: Today, and two steps left under Needs you">
+  <img src="images/skill-standup-light.webp" alt="Home without the Standup box: Today, Coming up, and two steps left under Needs you">
 </picture>
 
 ### pivot-plan-day
@@ -99,7 +99,7 @@ The start of a session. The agent finds the project by its repository, reads the
 
 > **You:** check in
 >
-> **Agent:** Tidepool synth. Last session: the DLL loads late now, rc1 is built, and the check in Reaper is yours.
+> **Agent:** Tidepool synth. Last session: the DLL loads late now, rc1 is built, and the check in Reaper is yours. It's heading for 2.0.0: 20 days left, 2 of 9 done.
 >
 > Ready: TIDE-6 release test plan, TIDE-4 wrong install folder, TIDE-12 new screenshots for the docs. Pick one of these, continue TIDE-3, or something else?
 >
@@ -215,6 +215,34 @@ Every project once, then the focus for next week.
   <source media="(prefers-color-scheme: dark)" srcset="images/skill-weekly-review-dark.webp">
   <img src="images/skill-weekly-review-light.webp" alt="Projects on Home, with Recipe agent now in Building">
 </picture>
+
+### pivot-milestone
+
+Plans a version, a launch or a deadline, says whether it holds, or closes it. This is the middle one.
+
+> **You:** are we on track for 2.0?
+>
+> **Agent:** 20 days to January 13, 2 of 9 done.
+>
+> - Three wait for you: TIDE-1 on the Windows laptop, TIDE-5 on the Mac, and TIDE-13, a decision.
+> - TIDE-3, the signed builds, is in Doing. Nothing is blocked.
+> - It holds if you get to the laptop and the Mac this week. The release test plan can't mean much before that.
+>
+> If you want room: take the screenshots out (TIDE-12), move the date, or push on?
+>
+> **You:** screenshots can go with the launch
+>
+> **Agent:** TIDE-12 is in Launch week. 2.0.0 has 6 tasks left.
+
+The project's tasks by milestone afterwards:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/skill-milestone-dark.webp">
+  <img src="images/skill-milestone-light.webp" alt="Tidepool synth's tasks grouped by milestone, with TIDE-12 now under Launch week">
+</picture>
+
+Also try "plan 2.1", which asks what done looks like and which tasks are in, or "we shipped 2.0", which asks where the open
+tasks go. [Head for a milestone](guide.md#head-for-a-milestone) shows the same in the app.
 
 ### pivot-triage-ideas
 

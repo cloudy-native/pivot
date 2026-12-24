@@ -19,7 +19,7 @@ import { withBadges } from "./rules";
 
 /**
  * Deterministic demo workspace: one person running AI-agent projects at every
- * stage of the lifecycle. Shows tracks, a milestone, "needs you" steps by
+ * stage of the lifecycle. Shows tracks, milestones, "needs you" steps by
  * place, Done-when checks, a carried-over Today plan, places and artifacts.
  */
 
@@ -135,7 +135,7 @@ interface TaskRow {
   summary: string;
   status: Status;
   priority?: Priority;
-  milestone?: boolean;
+  milestone?: string;
   needsWhere?: string;
   needsStep?: string;
   needsChoices?: string[];
@@ -156,7 +156,7 @@ const TASKS: TaskRow[] = [
     summary: "Windows: plugin fails to load in Reaper (DLL not found)",
     status: "needs_you",
     priority: "highest",
-    milestone: true,
+    milestone: "m1",
     needsWhere: "Windows laptop",
     needsStep: "Install the release build and open the VST3 and the CLAP in Reaper. Do both load?",
     description:
@@ -168,34 +168,34 @@ const TASKS: TaskRow[] = [
     ageDays: 12,
     touched: 0,
   },
-  { project: "p1", track: "t1", summary: "Editor scales to fit low-resolution screens", status: "done", milestone: true, doneWhen: [{ text: "Checked at 1366x768 on Windows and macOS", evidence: "Screenshots attached to the PR" }], ageDays: 12, touched: 3 },
-  { project: "p1", track: "t1", summary: "Build signed release artifacts from the 2.0.0 tag", status: "doing", labels: ["installer"], priority: "high", milestone: true, ageDays: 20, touched: 0 },
+  { project: "p1", track: "t1", summary: "Editor scales to fit low-resolution screens", status: "done", milestone: "m1", doneWhen: [{ text: "Checked at 1366x768 on Windows and macOS", evidence: "Screenshots attached to the PR" }], ageDays: 12, touched: 3 },
+  { project: "p1", track: "t1", summary: "Build signed release artifacts from the 2.0.0 tag", status: "doing", labels: ["installer"], priority: "high", milestone: "m1", ageDays: 20, touched: 0 },
   { project: "p1", track: "t1", type: "bug", summary: "Windows build copies the VST3 to Program Files (x86)", status: "ready", labels: ["windows", "installer"], priority: "medium", ageDays: 12, touched: 4 },
-  { project: "p1", track: "t1", summary: "macOS regression check for the DLL fix", status: "needs_you", labels: ["mac"], needsWhere: "Mac", needsStep: "Open the 2.0 build in Logic and Reaper on the Mac and play a preset.", milestone: true, ageDays: 10, touched: 1 },
-  { project: "p1", track: "t1", summary: "Run the manual release test plan on the 2.0 builds", status: "ready", priority: "high", milestone: true, ageDays: 20, touched: 2 },
+  { project: "p1", track: "t1", summary: "macOS regression check for the DLL fix", status: "needs_you", labels: ["mac"], needsWhere: "Mac", needsStep: "Open the 2.0 build in Logic and Reaper on the Mac and play a preset.", milestone: "m1", ageDays: 10, touched: 1 },
+  { project: "p1", track: "t1", summary: "Run the manual release test plan on the 2.0 builds", status: "ready", priority: "high", milestone: "m1", ageDays: 20, touched: 2 },
   { project: "p1", track: "t1", summary: "Add AUv3 format", status: "dropped", resolution: "Too few hosts use it; revisit after 2.0.", ageDays: 25, touched: 15 },
   // Tidepool: patch generator
-  { project: "p1", track: "t2", type: "bug", summary: "Generator gives identical patches at the default randomness", status: "verify", priority: "high", milestone: true, doneWhen: [{ text: "Ten generations at default settings are all different", evidence: "test run 2026-12-19, 10/10 distinct" }, { text: "Unit test added", evidence: null }], ageDays: 8, touched: 1 },
+  { project: "p1", track: "t2", type: "bug", summary: "Generator gives identical patches at the default randomness", status: "verify", priority: "high", milestone: "m1", doneWhen: [{ text: "Ten generations at default settings are all different", evidence: "test run 2026-12-19, 10/10 distinct" }, { text: "Unit test added", evidence: null }], ageDays: 8, touched: 1 },
   { project: "p1", track: "t2", summary: "Raise test coverage from 63% to 75%", status: "later", ageDays: 40, touched: 30 },
   { project: "p1", track: "t2", summary: "Train on phrase and cadence tokens", status: "later", ageDays: 40, touched: 30 },
   // Tidepool: website
-  { project: "p1", track: "t3", summary: "Website docs for the resizable editor", status: "done", milestone: true, ageDays: 10, touched: 6 },
-  { project: "p1", track: "t3", summary: "Take new screenshots for the docs", status: "ready", milestone: true, ageDays: 6, touched: 1 },
-  { project: "p1", track: "t3", summary: "Approve the store listing copy", status: "needs_you", needsWhere: "Decide", needsStep: "Which opening line should the listing use?", needsChoices: ["Patches that surprise you", "A synth that writes its own patches"], milestone: true, ageDays: 15, touched: 2 },
+  { project: "p1", track: "t3", summary: "Website docs for the resizable editor", status: "done", milestone: "m1", ageDays: 10, touched: 6 },
+  { project: "p1", track: "t3", summary: "Take new screenshots for the docs", status: "ready", milestone: "m1", ageDays: 6, touched: 1 },
+  { project: "p1", track: "t3", summary: "Approve the store listing copy", status: "needs_you", needsWhere: "Decide", needsStep: "Which opening line should the listing use?", needsChoices: ["Patches that surprise you", "A synth that writes its own patches"], milestone: "m1", ageDays: 15, touched: 2 },
   // Tidepool: launch media
-  { project: "p1", track: "t4", summary: "Hero loop: refresh the 10 s teaser", status: "ready", ageDays: 15, touched: 5 },
-  { project: "p1", track: "t4", summary: "Long form walkthrough, about 5 minutes", status: "doing", ageDays: 15, touched: 1 },
+  { project: "p1", track: "t4", summary: "Hero loop: refresh the 10 s teaser", milestone: "m2", status: "ready", ageDays: 15, touched: 5 },
+  { project: "p1", track: "t4", summary: "Long form walkthrough, about 5 minutes", milestone: "m2", status: "doing", ageDays: 15, touched: 1 },
   { project: "p1", track: "t4", summary: "Overview video, 2-3 minutes", status: "dropped", resolution: "Superseded by the long form walkthrough.", ageDays: 15, touched: 4 },
   { project: "p1", track: "t4", summary: "Orchestral demo: audio plus multi-track footage", status: "later", ageDays: 15, touched: 15 },
   // Recipe agent
-  { project: "p2", summary: "Spike: fridge photo to ingredient list with a vision model", status: "done", doneWhen: [{ text: "20 test photos, ingredients listed", evidence: "notebook run: 17/20 correct" }], ageDays: 9, touched: 3 },
-  { project: "p2", summary: "Spike: plan 7 dinners from an ingredient list", status: "doing", ageDays: 5, touched: 1 },
-  { project: "p2", summary: "Decide: keep exploring or shelve", status: "ready", ageDays: 2, touched: 2 },
+  { project: "p2", summary: "Spike: fridge photo to ingredient list with a vision model", milestone: "m3", status: "done", doneWhen: [{ text: "20 test photos, ingredients listed", evidence: "notebook run: 17/20 correct" }], ageDays: 9, touched: 3 },
+  { project: "p2", summary: "Spike: plan 7 dinners from an ingredient list", milestone: "m3", status: "doing", ageDays: 5, touched: 1 },
+  { project: "p2", summary: "Decide: keep exploring or shelve", milestone: "m3", status: "ready", ageDays: 2, touched: 2 },
   // Photo book
-  { project: "p3", track: "t5", summary: "Sort 2026 photos by month and drop near-duplicates", status: "done", ageDays: 40, touched: 20 },
-  { project: "p3", track: "t5", summary: "Caption the best 200 photos", status: "doing", ageDays: 30, touched: 19 },
-  { project: "p3", track: "t6", summary: "Pick a print service and page size", status: "ready", ageDays: 30, touched: 19 },
-  { project: "p3", track: "t6", summary: "Choose the cover photo", status: "needs_you", needsWhere: "Decide", needsStep: "Pick one of the three cover photos in the Covers folder.", ageDays: 25, touched: 19 },
+  { project: "p3", track: "t5", summary: "Sort 2026 photos by month and drop near-duplicates", milestone: "m4", status: "done", ageDays: 40, touched: 20 },
+  { project: "p3", track: "t5", summary: "Caption the best 200 photos", milestone: "m4", status: "doing", ageDays: 30, touched: 19 },
+  { project: "p3", track: "t6", summary: "Pick a print service and page size", milestone: "m4", status: "ready", ageDays: 30, touched: 19 },
+  { project: "p3", track: "t6", summary: "Choose the cover photo", milestone: "m4", status: "needs_you", needsWhere: "Decide", needsStep: "Pick one of the three cover photos in the Covers folder.", ageDays: 25, touched: 19 },
   // Chess
   { project: "p4", summary: "Self-play data generator", status: "done", ageDays: 70, touched: 35 },
   { project: "p4", summary: "Train the first NNUE net", status: "ready", ageDays: 60, touched: 30 },
@@ -253,7 +253,15 @@ export function seed(): Seed {
     order: i,
   }));
 
-  const milestones: Milestone[] = [{ id: "m1", projectId: "p1", name: "2.0.0", description: "Signed builds load in Logic and Reaper on both systems, and the release page is up.", due: date(t0 + 20 * day), state: "open", closedAt: null }];
+  const milestones: Milestone[] = (
+    [
+      ["m1", "p1", "2.0.0", "Signed builds load in Logic and Reaper on both systems, and the release page is up.", 20],
+      ["m2", "p1", "Launch week", "The walkthrough and the teaser are out, and people can find them.", 34],
+      // An experiment heads for a decision, not a date.
+      ["m3", "p2", "Keep it or drop it", "I know whether it plans a week of dinners I would cook.", null],
+      ["m4", "p3", "Order the print", "The book is at the printer in time for the family dinner.", 6],
+    ] as const
+  ).map(([id, projectId, name, description, due]) => ({ id, projectId, name, description, due: due === null ? null : date(t0 + due * day), state: "open", closedAt: null }));
 
   const issues: Issue[] = TASKS.map((t, n) => {
     const p = byId[t.project];
@@ -270,7 +278,7 @@ export function seed(): Seed {
       assigneeId: null,
       reporterId: "u1",
       trackId: t.track ?? null,
-      milestoneId: t.milestone ? "m1" : null,
+      milestoneId: t.milestone ?? null,
       needsWhere: t.status === "needs_you" ? (t.needsWhere ?? null) : null,
       needsStep: t.status === "needs_you" ? (t.needsStep ?? "") : "",
       needsChoices: t.status === "needs_you" ? (t.needsChoices ?? []) : [],
@@ -341,7 +349,7 @@ export function seed(): Seed {
       issueId: issues[14].id,
       sessionId: null,
       placeId: "pl4",
-      milestoneId: null,
+      milestoneId: "m2",
       name: "Walkthrough rough cut",
       kind: "video",
       location: "iCloud Drive/Tidepool/Media/walkthrough-v3.mov",

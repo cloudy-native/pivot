@@ -159,6 +159,33 @@ Projects on the Shelf are left out.
   <img src="images/create-light.webp" width="520" alt="The New task dialog with a bug filled in">
 </picture>
 
+## Head for a milestone
+
+A milestone answers "what are we heading for, and what is still in the way?" It is worth having when several tasks
+must land together: a version, a launch, a decision, a day that won't move. A project that is only being tidied up doesn't
+need one.
+
+- **Say what done looks like**, in a sentence somebody could check: "Signed builds load in Logic and Reaper." Agents read it.
+- **Give it a date only if there is a real one.** An experiment can head for "Keep it or drop it" with no date. A made-up date
+  only teaches you to ignore the red ones.
+- **Keep one or two open.** The one due first is where the project is heading. What isn't needed for it goes in the next one,
+  or in Later.
+- **Use tracks for kinds of work, milestones for when it's enough.** A track such as Website goes on; a milestone ends.
+
+Add one in the **Project** tab, then put tasks in it from a task's panel, by dragging in **By milestone**, or by asking an
+agent: "plan 2.0".
+
+When it slips, there are three moves: take tasks out, move the date, or push on. The standup asks a week before.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/milestone-dark.webp">
+  <img src="images/milestone-light.webp" alt="Dialog: close 2.0.0, with a place to choose for each open task, and what came out of it">
+</picture>
+
+Set it to **Done** in the Project tab when you get there. If tasks are still open, Pivot asks where each one goes: another
+milestone, no milestone, or Later. One undo puts everything back. What came out of it is listed under it (choose the
+milestone of a build or doc beside it in the artifacts), and [History](#one-project-or-one-task) marks the day.
+
 ## Open a task
 
 <picture>
@@ -203,9 +230,8 @@ with its notes, work log, links, blocks and place on Today. Pivot keeps a delete
 
 The **Project** tab holds the brief (what and why) and rules ("never push tags without asking") that every agent session
 reads first. Below are milestones, where you change a name, a date or what done looks like in place, and mark one done or
-dropped. If it has open tasks, Pivot asks where each one goes: another milestone, no milestone, or Later. What came out of a
-milestone is listed under it; choose the milestone of a build or doc beside it in the artifacts. Then **places** (where the work lives, which is how an agent finds the project), artifacts and
-past agent sessions.
+dropped. Then **places** (where the work lives, which is how an agent finds the project), artifacts and past agent sessions.
+[Head for a milestone](#head-for-a-milestone) says how to use them.
 
 **Settings → How you work** holds what's true for every project: your priorities, your work style ("small PRs, ask before
 touching CI") and an optional persona. Agents get all three from `checkin` and `standup`.
