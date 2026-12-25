@@ -1,7 +1,7 @@
 # The explainer video
 
 "A day with Stephen": two minutes, 1920x1080, captions burned in. [stephen-day.mp4](stephen-day.mp4) is the current
-render. It is a draft: no voiceover or music yet, and it isn't on the website or YouTube.
+render. It is a draft: no voiceover or music yet.
 
 | File | What it is |
 | --- | --- |
