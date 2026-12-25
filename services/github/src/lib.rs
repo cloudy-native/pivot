@@ -6,6 +6,7 @@
 //! with its private key, trades it for one that lasts an hour, and reads with
 //! that. No Stephen types here, and nothing of Jira.
 
+pub mod alerts;
 pub mod builds;
 #[cfg(feature = "fixtures")]
 pub mod fixtures;
@@ -605,8 +606,7 @@ pub fn matters(event: &str, body: &Value) -> bool {
                     .is_some_and(|p| !p.is_empty())
         }
         "release" => releases::came_out(body),
-        "installation" | "installation_repositories" => true,
-        _ => false,
+        _ => alerts::told(event, body),
     }
 }
 

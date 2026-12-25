@@ -90,6 +90,8 @@ async fn fill(db: &Db, ctx: repo::Ctx) {
         "INSERT INTO github_prs (ref, url, state) VALUES ('o/r/pull/1', 'https://github.com/o/r/pull/1', 'open')",
         "INSERT INTO github_links (issue_id, ref) SELECT id, 'o/r/pull/1' FROM issues LIMIT 1",
         "INSERT INTO builds (issue_id, repo, workflow, kind, target) SELECT id, 'o/r', 'ci.yml', 'ref', 'main' FROM issues LIMIT 1",
+        "INSERT INTO github_alerts (repo, kind, number, what, state, url, issue_id)
+           SELECT 'o/r', 'secret', 1, '1', 'open', 'https://github.com/o/r', id FROM issues LIMIT 1",
         "INSERT INTO issue_trash (issue_id, project_id, data) SELECT gen_random_uuid(), id, '{}' FROM projects LIMIT 1",
     ] {
         tx.exec(sql, &[]).await.unwrap();

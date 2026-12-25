@@ -24,6 +24,10 @@ pub const READS: &[&str] = &[
     "/repos/*/*/actions/runs/*/jobs",
     "/repos/*/*/actions/runs/*/artifacts",
     "/repos/*/*/releases",
+    // Security alerts of three kinds. Lists only.
+    "/repos/*/*/dependabot/alerts",
+    "/repos/*/*/code-scanning/alerts",
+    "/repos/*/*/secret-scanning/alerts",
     // The same by the repository's number: where GitHub sends requests for its old name.
     "/repositories/*/pulls",
     "/repositories/*/pulls/*",
@@ -33,6 +37,9 @@ pub const READS: &[&str] = &[
     "/repositories/*/actions/runs/*/jobs",
     "/repositories/*/actions/runs/*/artifacts",
     "/repositories/*/releases",
+    "/repositories/*/dependabot/alerts",
+    "/repositories/*/code-scanning/alerts",
+    "/repositories/*/secret-scanning/alerts",
 ];
 pub const POSTS: &[&str] = &[
     "/app-manifests/*/conversions",
@@ -162,6 +169,7 @@ mod tests {
             "/repos/o/r/commits/abc/check-runs",
             "/repos/o/r/actions/workflows/ci.yml/runs",
             "/repos/o/r/actions/runs/1/jobs",
+            "/repos/o/r/secret-scanning/alerts",
         ] {
             assert!(!Request::read(ok).unwrap().is_post(), "{ok}");
             assert!(Request::post(ok).is_err(), "{ok}");
@@ -177,6 +185,9 @@ mod tests {
             "/repos/o/r/actions/artifacts/1/zip",
             "/repos/o/r/actions/workflows/ci.yml/dispatches",
             "/repos/o/r/actions/secrets",
+            "/repos/o/r/secret-scanning/alerts/1",
+            "/repos/o/r/secret-scanning/alerts/1/locations",
+            "/repos/o/r/code-scanning/analyses",
             "/repos/o/../pulls",
             "/repos/o/r?x=/pulls",
             "/repos/o/r%2F/pulls",
