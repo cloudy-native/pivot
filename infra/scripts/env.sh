@@ -3,6 +3,7 @@
 # Settings were PIVOT_... before the product was called Stephen. Those names still work: they set the STEPHEN_ one unless
 # it is set in the same place, and the environment wins over the file whichever name each uses.
 settings="REGION DOMAIN STACK DB_SIZE PLAN SIGNUPS"
+# STEPHEN_ACCOUNT came later and has no old name.
 old_names=
 # use_old <prefix>: STEPHEN_X takes the value of <prefix>PIVOT_X if it has none.
 use_old() {
@@ -27,7 +28,7 @@ if [ -f "$env_file" ]; then
     key=${BASH_REMATCH[2]} value=${BASH_REMATCH[3]}
     var=$key
     case $key in
-      STEPHEN_REGION | STEPHEN_DOMAIN | STEPHEN_STACK | STEPHEN_DB_SIZE | STEPHEN_PLAN | STEPHEN_SIGNUPS) ;;
+      STEPHEN_REGION | STEPHEN_DOMAIN | STEPHEN_STACK | STEPHEN_DB_SIZE | STEPHEN_PLAN | STEPHEN_SIGNUPS | STEPHEN_ACCOUNT) ;;
       # Kept aside until the whole file is read: a new name further down wins.
       PIVOT_REGION | PIVOT_DOMAIN | PIVOT_STACK | PIVOT_DB_SIZE | PIVOT_PLAN | PIVOT_SIGNUPS) var=file_$key ;;
       # app.sh says what became of these.
@@ -40,7 +41,7 @@ if [ -f "$env_file" ]; then
         ;;
       # So is a misspelled one: STEPHN_DB_SIZE=nano would leave the database large without a word.
       STEPHEN_* | PIVOT_* | *_DOMAIN | *_STACK | *_DB_SIZE | *_PLAN | *_SIGNUPS)
-        echo "infra/.env: $key is not a setting. The settings are STEPHEN_REGION, STEPHEN_DOMAIN, STEPHEN_DB_SIZE, STEPHEN_PLAN, STEPHEN_SIGNUPS and STEPHEN_STACK." >&2
+        echo "infra/.env: $key is not a setting. The settings are STEPHEN_REGION, STEPHEN_DOMAIN, STEPHEN_DB_SIZE, STEPHEN_PLAN, STEPHEN_SIGNUPS, STEPHEN_STACK and STEPHEN_ACCOUNT." >&2
         exit 1
         ;;
     esac
@@ -58,3 +59,14 @@ fi
 if [ -n "$old_names" ]; then
   echo "Old setting names, which still work: $old_names. They now start with STEPHEN_ instead of PIVOT_." >&2
 fi
+
+# Stop unless the AWS CLI is signed in to STEPHEN_ACCOUNT, if that is set. An AWS_PROFILE left in the shell wins over the one
+# in the file, so the file alone can't say which account a command reaches.
+check_account() {
+  local account
+  [ -n "${STEPHEN_ACCOUNT:-}" ] || return 0
+  account=$(aws sts get-caller-identity --query Account --output text)
+  [ "$account" = "$STEPHEN_ACCOUNT" ] && return 0
+  echo "You are signed in to AWS account $account, but STEPHEN_ACCOUNT is $STEPHEN_ACCOUNT. Check AWS_PROFILE${AWS_PROFILE:+ (now $AWS_PROFILE)}." >&2
+  exit 1
+}

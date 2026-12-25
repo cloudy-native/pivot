@@ -17,6 +17,7 @@ action=${1:?action (migrate|invite|release|export|restore)}
 arg=${2:-}
 region=${STEPHEN_REGION:-us-east-1}
 stack=${STEPHEN_STACK:-Stephen}
+check_account
 name=$(tr '[:upper:]' '[:lower:]' <<<"$stack")
 fn="$name-ops"
 case "$action" in

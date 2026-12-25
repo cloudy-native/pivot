@@ -10,6 +10,7 @@ action=${1:?action (diff|deploy)}
 case "$action" in diff | deploy) ;; *) echo "unknown action: $action" >&2; exit 2 ;; esac
 shift
 cd "$(dirname "$0")/.."
+check_account
 
 read -r domain old < <(bun -e 'import { OLD_SITE_HOST, SITE_URL } from "../site"; console.log(new URL(SITE_URL).hostname, OLD_SITE_HOST)')
 zone=$(scripts/zone.sh "$domain")

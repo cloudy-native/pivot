@@ -9,6 +9,8 @@
 #   STEPHEN_DB_SIZE  size of the database: nano, small or large (default large)
 #   STEPHEN_SIGNUPS  open lets anyone create an account; closed (default) leaves it to `bun run ops invite`
 #   STEPHEN_STACK    name of the stack (default Stephen); another name is a separate copy with its own data
+#   STEPHEN_ACCOUNT  the AWS account number to insist on (optional)
+#   STEPHEN_PLAN     own (default), or free for the hosted app: see docs/design/hosted.md
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 action=${1:?action (diff|deploy)}
@@ -18,11 +20,31 @@ cd "$(dirname "$0")/.."
 region=${STEPHEN_REGION:-us-east-1}
 stack=${STEPHEN_STACK:-Stephen}
 domain=${STEPHEN_DOMAIN:-}
+lower() { tr '[:upper:]' '[:lower:]' <<<"$1"; }
+plan=$(lower "${STEPHEN_PLAN:-own}")
 
 if [ -n "${PIVOT_DOMAIN_PROD:-}${PIVOT_DOMAIN_DEV:-}" ] && [ -z "$domain" ]; then
   echo "PIVOT_DOMAIN_PROD and PIVOT_DOMAIN_DEV are now one setting: STEPHEN_DOMAIN. Rename it in infra/.env." >&2
   exit 1
 fi
+
+if [ "$action" = deploy ]; then
+  if [ "$(lower "${STEPHEN_SIGNUPS:-closed}")" = open ] && [ "$plan" != free ]; then
+    echo "STEPHEN_SIGNUPS=open needs STEPHEN_PLAN=free, or strangers get accounts without limits. To add people you know, use: bun run ops invite <email>" >&2
+    exit 1
+  fi
+  # Other people's data only meets released code. A -test stack is for trying the Free plan on a branch.
+  if [ "$plan" = free ] && [[ $stack != *-test ]]; then
+    changes=$(git status --porcelain)
+    tag=$(git describe --tags --exact-match --match 'v[0-9]*' 2>/dev/null) || tag=
+    if [ -n "$changes" ] || [ -z "$tag" ]; then
+      echo "$stack is on the free plan, which deploys only a release without local changes. Run: git fetch --tags && git checkout <tag>" >&2
+      exit 1
+    fi
+    echo "Deploying $tag to $stack" >&2
+  fi
+fi
+check_account
 
 # The database's name and admin are fixed when it is created, so build with the ones it has.
 db_names() {
@@ -48,7 +70,9 @@ db_names() {
     exit 1
   fi
   export PIVOT_DB_NAME PIVOT_DB_ADMIN
+  live=1
 }
+live=
 unset PIVOT_DB_NAME PIVOT_DB_ADMIN
 db_names
 db=(--parameters "$stack:DatabaseName=${PIVOT_DB_NAME:-pivot}")
@@ -73,12 +97,36 @@ if [ -z "${STEPHEN_STACK:-}" ] && ! exists Stephen; then
   done
 fi
 
-if [ -z "$domain" ]; then
-  # A forgotten setting would delete the address and strand the passkeys tied to it.
-  if live=$(aws cloudformation describe-stacks --region "$region" --stack-name "$stack" \
-    --query "Stacks[0].Parameters[?ParameterKey=='HostedZoneId'].ParameterValue" --output text 2>/dev/null) && [ -n "$live" ] && [ "$live" != None ]; then
+# Changing either of these by accident does harm that deploying again doesn't undo, so ask.
+if [ -n "$live" ]; then
+  live_host=$(aws cloudformation describe-stacks --region "$region" --stack-name "$stack" \
+    --query "Stacks[0].Outputs[?contains(OutputKey,'WebUrl')].OutputValue | [0]" --output text)
+  live_host=${live_host#https://}
+  # Its CloudFront address is not one it can lose.
+  case "$live_host" in *.cloudfront.net | None) live_host= ;; esac
+  live_plan=$(aws lambda get-function-configuration --region "$region" --function-name "$(lower "$stack")-ops" \
+    --query Environment.Variables.PIVOT_PLAN --output text)
+  # A stack from before there were plans.
+  if [ -z "$live_plan" ] || [ "$live_plan" = None ]; then live_plan=own; fi
+
+  if [ -n "$live_host" ] && [ -z "$domain" ]; then
     echo "$stack has its own domain, but STEPHEN_DOMAIN is not set. Set it in infra/.env, or set it to none to remove the domain." >&2
     exit 1
+  fi
+  changes=
+  if [ -n "$live_host" ] && [ "$domain" != none ] && [ "$(lower "$domain")" != "$live_host" ]; then
+    changes+="  Its address goes from $live_host to $domain. Passkeys made at the old one stop working."$'\n'
+  fi
+  if [ "$plan" != "$live_plan" ]; then
+    changes+="  Its plan goes from $live_plan to $plan."
+    if [ "$plan" = free ]; then changes+=" New accounts get limits, and nightly exports older than 35 days are deleted."; fi
+    changes+=$'\n'
+  fi
+  if [ -n "$changes" ]; then
+    printf 'This changes %s:\n%s' "$stack" "$changes" >&2
+    confirm=
+    read -r -p "Type $stack to go on: " confirm || true
+    [ "$confirm" = "$stack" ] || { echo "Nothing was deployed." >&2; exit 1; }
   fi
 fi
 if [ "$domain" = none ]; then domain=; fi

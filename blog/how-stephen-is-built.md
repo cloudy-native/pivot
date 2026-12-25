@@ -105,8 +105,7 @@ outlives the stack.
 
 ## Keeping workspaces apart
 
-New accounts are closed unless you open them: the sign-in service itself refuses sign-ups, and you invite the people you
-want. Every account gets its own workspace. Workspaces share one database, so the separation has to hold even when a query is
+On your own Stephen, only people you invite get an account: the sign-in service itself refuses sign-ups. Every account gets its own workspace. Workspaces share one database, so the separation has to hold even when a query is
 written badly.
 
 <img src="../docs/images/blog-workspaces.svg" width="600" alt="Diagram: a request from Ana's agent runs a query that forgot to filter by workspace. The workspace comes from the token, and Postgres checks every row against it, so only Ana's two tasks come back and Ben's two are never returned.">
