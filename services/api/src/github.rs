@@ -219,6 +219,50 @@ impl GitHub {
     }
 }
 
+/// The first release of each milestone that was heading for one, as
+/// `db::pivot::released` takes them. A release that fits several is nobody's.
+async fn releases(reader: &Reader, plan: &Value) -> ::github::Result<Vec<Value>> {
+    // Repository -> the milestones it could release.
+    let mut repos: BTreeMap<String, Vec<&Value>> = BTreeMap::new();
+    for m in plan["milestones"].as_array().into_iter().flatten() {
+        let places = m["places"].as_array().into_iter().flatten();
+        let names: BTreeSet<String> = places
+            .map(|l| db::pivot::normalize_remote(l.as_str().unwrap_or("")))
+            .filter_map(|at| at.strip_prefix("github.com/").map(str::to_owned))
+            .filter(|n| n.split('/').count() == 2)
+            .collect();
+        for name in names {
+            if repos.contains_key(&name) || repos.len() < MAX_REPOS {
+                repos.entry(name).or_default().push(m);
+            }
+        }
+    }
+    let read = join_all(repos.keys().map(|r| reader.releases(r))).await;
+    let mut out: BTreeMap<&str, Value> = BTreeMap::new();
+    for (ours, list) in repos.values().zip(read) {
+        let list = match list {
+            Ok(l) => l,
+            Err(Refused::NotFound | Refused::NotAllowed(_)) => continue,
+            Err(e) => return Err(e),
+        };
+        // Oldest first.
+        for r in list.iter().rev() {
+            let at = r.published_at.as_deref().unwrap_or("");
+            let fits: Vec<&str> = ours
+                .iter()
+                .filter(|m| m["since"].as_str().and_then(|s| s.get(..19)) <= at.get(..19))
+                .filter(|m| r.reaches(m["name"].as_str().unwrap_or("")))
+                .filter_map(|m| m["id"].as_str())
+                .collect();
+            if let [one] = fits.as_slice() {
+                out.entry(one)
+                    .or_insert_with(|| json!({ "id": one, "tag": r.tag_name, "url": r.html_url }));
+            }
+        }
+    }
+    Ok(out.into_values().collect())
+}
+
 /// How the builds that tasks wait for stand, as `db::pivot::settle` takes them.
 async fn builds(
     reader: &Reader,
@@ -383,6 +427,7 @@ async fn look(client: &Client, plan: &Value, pem: &str) -> ::github::Result<stor
         .map(|(at, (repo, p))| (at, (repo.clone(), p.commit().to_owned())))
         .collect();
     let builds = builds(&reader, plan, &mut moved).await?;
+    let releases = releases(&reader, plan).await?;
     let commits: Vec<_> = open.iter().map(|(_, c)| c.clone()).collect();
     let ids = open.iter().map(|(at, _)| pulls[*at].1.node_id.clone());
     let (checks, threads) =
@@ -424,6 +469,7 @@ async fn look(client: &Client, plan: &Value, pem: &str) -> ::github::Result<stor
         error: None,
         prs,
         builds,
+        releases,
         repos: read,
         moved: moved.into_iter().collect(),
     })

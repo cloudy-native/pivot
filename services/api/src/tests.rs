@@ -34,6 +34,7 @@ mod milestones;
 mod oauth;
 mod projects;
 mod push;
+mod releases;
 mod sessions;
 mod tasks;
 mod tenancy;

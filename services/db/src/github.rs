@@ -82,10 +82,10 @@ pub async fn disconnect(db: &Db, ctx: Ctx) -> Result<()> {
 }
 
 /// What to read, or null without a connection:
-/// `{app, login, secret, hook, repos: [{location, key}], follow: [ref], builds}`.
+/// `{app, login, secret, hook, repos: [{location, key}], follow: [ref], builds, milestones}`.
 /// `follow` are single pull requests to look at even if they aren't among a
 /// repository's latest: linked ones not known yet, and those still open.
-/// `builds` are those that tasks wait for (`pivot::awaited`).
+/// `builds` are those that tasks wait for (`pivot::awaited`), `milestones` those without a release (`pivot::unreleased`).
 pub async fn plan(db: &Db, ws: Uuid) -> Result<Value> {
     let mut tx = db.begin_github(ws).await?;
     let r = tx
@@ -105,9 +105,10 @@ pub async fn plan(db: &Db, ws: Uuid) -> Result<Value> {
                        LEFT JOIN github_prs g ON g.ref = l.ref
                      WHERE l.ref IS NOT NULL AND (g.ref IS NULL OR g.state IN ('open', 'draft')
                        OR (g.state = 'unseen' AND g.read_at < now() - interval '1 day'))) f), '[]'),
-                   'builds', {})
+                   'builds', {}, 'milestones', {})
                  FROM github_connections c), 'null') AS text)",
-                pivot::awaited()
+                pivot::awaited(),
+                pivot::unreleased()
             ),
             &[],
         )
@@ -128,6 +129,8 @@ pub struct Found {
     pub prs: Vec<Value>,
     /// See `pivot::settle`.
     pub builds: Vec<Value>,
+    /// See `pivot::released`.
+    pub releases: Vec<Value>,
     pub repos: Vec<String>,
     pub moved: Vec<(String, String)>,
 }
@@ -297,6 +300,7 @@ pub async fn save(db: &Db, ws: Uuid, f: &Found) -> Result<bool> {
             )
             .await?;
         n += pivot::settle(&mut *tx, &f.builds).await?;
+        n += pivot::released(&mut *tx, &f.releases).await?;
         // Not before it is on a task: agents often link one after merging it.
         tx.exec(
             "UPDATE github_prs g SET applied = true

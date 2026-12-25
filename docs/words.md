@@ -75,7 +75,7 @@ there is a real one. Tasks from any track can count toward it. The open one due 
 
 <img src="images/words-coming.webp" width="480" alt="Coming up: Order the print in 6 days, 2.0.0 in 20 days, and Keep it or drop it with no date, each with its progress">
 
-A milestone ends, by being done or dropped. [Head for a milestone](guide.md#head-for-a-milestone) says when one is worth having.
+A milestone ends, by being done or dropped. A release on GitHub can close it. [Head for a milestone](guide.md#head-for-a-milestone) says when one is worth having.
 
 ### Task and Bug
 

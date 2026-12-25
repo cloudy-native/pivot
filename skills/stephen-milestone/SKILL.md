@@ -42,6 +42,8 @@ If it doesn't hold, offer three moves: take tasks out (name which), move the dat
 
 ## 4. Close
 
+If the milestone has a `release`, it is out on GitHub and filed already: only the open tasks are left to place.
+
 1. Read what done looks like back to them: "Is this true now?" If you can check a part of it yourself, do, and say what you saw.
 2. For the tasks still open, propose where each goes: the next milestone, or Later. Numbered, so they can answer "1 next,
    2 later". Drop one only with their reason.

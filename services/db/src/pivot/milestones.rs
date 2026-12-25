@@ -51,6 +51,16 @@ pub(super) fn milestone_advice(m: &Value) -> Option<(&'static str, String)> {
     if total > 0 && open == 0 {
         return Some(("close it", format!("every task of {name} is done")));
     }
+    if let Some(tag) = m["release"]["tag"].as_str() {
+        let left = match open {
+            0 => format!("{name} is still open"),
+            n => format!(
+                "{n} {} of {name} open",
+                if n == 1 { "task" } else { "tasks" }
+            ),
+        };
+        return Some(("close it", format!("{tag} is out with {left}")));
+    }
     let due = m["dueIn"].as_i64()?;
     let days = |n: i64| format!("{n} {}", if n == 1 { "day" } else { "days" });
     let when = match due {

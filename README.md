@@ -182,7 +182,7 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 | `services/ops` | Rust ops Lambda: runs migrations (each stack update, via a CDK Trigger), nightly JSON export and restore |
 | `services/worker` | Rust SQS worker for domain events (partial batch failures, DLQ). Nothing publishes events yet |
 | `services/push` | Web Push: encrypts a notification for one browser and posts it to that browser's push service; reaches no other host |
-| `services/github` | Read-only GitHub client: pull requests, their checks and review threads, workflow runs, a fixed list of requests to `api.github.com`, app sign-in, webhook signatures ([how](docs/design/github.md)) |
+| `services/github` | Read-only GitHub client: pull requests, their checks and review threads, workflow runs, releases, a fixed list of requests to `api.github.com`, app sign-in, webhook signatures ([how](docs/design/github.md)) |
 | `services/jira` | Read-only Jira Cloud client: GET-only transport, endpoint allowlist, ADF to Markdown, mapping rules, token sealing |
 | `services/trackers` | Read-only GitHub and Linear issue client for the one-time import: four fixed requests, mapping to tasks |
 | `services/importer` | Jira import jobs (shared with the API) and the importer Lambda (SQS, resumable steps) |

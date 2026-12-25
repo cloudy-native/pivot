@@ -107,7 +107,7 @@ Each has a page of its own, in [`design/`](design):
 | [Agents](design/agents.md) | A tool call, sessions, what passes between sessions and to you |
 | [Accounts](design/accounts.md) | Sign-in, tokens, workspaces, limits |
 | [The hosted app](design/hosted.md) | The stack strangers sign up to, beside your own; its settings and releases |
-| [Milestones](design/milestones.md) | Which one is current, what closing does |
+| [Milestones](design/milestones.md) | Which one is current, what closing does, releases that close one |
 | [Live updates and notifications](design/live-updates.md) | How open tabs and devices hear about a change |
 | [GitHub](design/github.md) | Pull request status, read-only |
 | [Builds](design/builds.md) | A task that waits for a GitHub Actions workflow: states, and who tells whom |
