@@ -1,0 +1,52 @@
+@font-face{font-family:"Inter";src:url("assets/fonts/inter-latin-wght-normal.woff2") format("woff2");font-weight:100 900}
+@font-face{font-family:"Film Mono";src:url("assets/fonts/DejaVuSansMono.ttf");font-weight:400}
+@font-face{font-family:"Film Mono";src:url("assets/fonts/DejaVuSansMono-Bold.ttf");font-weight:700}
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#0d1233}
+#root{position:absolute;inset:0;overflow:hidden;font-family:Inter,sans-serif}
+.f-stage{position:absolute;inset:0;perspective:2200px;overflow:hidden}
+.f-win{position:absolute;left:50%;top:50%;transform-origin:50% 50%;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px rgb(0 0 0/.18),0 50px 110px rgb(10 14 40/.42);will-change:transform}
+.f-bar{height:44px;display:flex;align-items:center;gap:9px;padding:0 16px;box-sizing:border-box;position:relative}
+.f-bar i{width:13px;height:13px;border-radius:50%;background:#ff5f57}.f-bar i:nth-child(2){background:#febc2e}.f-bar i:nth-child(3){background:#28c840}
+.f-bar span{position:absolute;left:0;right:0;text-align:center;font:500 14px/44px Inter;color:#4a4f5c}
+.f-web .f-bar{background:#e9ebf0}.f-web .f-bar span b{display:inline-block;background:#fff;border-radius:7px;font-weight:500;line-height:28px;width:420px}
+.f-web{width:1280px;height:764px;margin:-382px 0 0 -640px;background:#f4f5f7}
+.f-web .view{position:relative;width:1280px;height:720px;overflow:hidden}
+.f-st{position:absolute;inset:0;opacity:0}
+.f-term{width:1500px;height:800px;margin:-400px 0 0 -750px;background:#0c0d10;color:#e8e9ec}
+.f-term .f-bar{background:#2c2d31;height:40px}.f-term .f-bar span{color:#c9ccd3;line-height:40px}
+.f-term .body{position:relative;padding:22px 30px;font:25px/1.5 "Film Mono",monospace;white-space:pre;height:716px;box-sizing:border-box;overflow:hidden}
+.f-term .ln{opacity:0;min-height:1.5em}.f-term .hd{opacity:1}
+.f-term .o{color:#d97757}.f-term .g{color:#4eba65}.f-term .d{color:#8b8f99}.f-term b{color:#fff}
+.f-term .you{background:#2a2c32;margin:0 -10px;padding:2px 10px;color:#fff}
+.f-term .box{position:absolute;left:30px;right:30px;bottom:26px;border-top:1px solid #565a66;border-bottom:1px solid #565a66;padding:8px 0;color:#8b8f99;background:#0c0d10}
+.f-term .box u{display:inline-block;width:.6em;height:1.15em;background:#e8e9ec;vertical-align:-4px}
+.f-typed{display:inline-block;vertical-align:top}
+.f-cur{position:absolute;left:0;top:0;width:44px;height:44px;z-index:30;opacity:0;filter:drop-shadow(0 3px 4px rgb(0 0 0/.35))}
+.f-dim{position:absolute;inset:0;background:#0d1233;opacity:0}
+.f-note{position:absolute;right:44px;top:44px;width:620px;box-sizing:border-box;padding:20px 22px;border-radius:26px;background:rgb(247 248 252/.97);box-shadow:0 24px 60px rgb(10 14 40/.4);display:grid;grid-template-columns:72px 1fr;gap:18px;align-items:center;color:#14182b;opacity:0}
+.f-note svg{width:72px;height:72px}.f-note b{font:700 25px/1.25 Inter;display:block}.f-note p{margin:4px 0 0;font:450 23px/1.3 Inter}
+/* GitHub, as it looks today */
+.f-gh{width:1280px;height:764px;margin:-382px 0 0 -640px;background:#fff;color:#1f2328;font-family:Inter}
+.f-gh .f-bar{background:#e9ebf0}.f-gh .f-bar b{display:inline-block;background:#fff;border-radius:7px;font-weight:500;line-height:28px;width:520px}
+.f-gh .top{height:60px;background:#f6f8fa;border-bottom:1px solid #d1d9e0;display:flex;align-items:center;gap:14px;padding:0 28px;font:600 17px Inter}
+.f-gh .top svg{width:32px;height:32px}.f-gh .top em{font-style:normal;color:#59636e;font-weight:400}
+.f-gh main{padding:28px 60px}.f-gh h1{font:400 34px/1.25 Inter;margin:0 0 12px}.f-gh h1 em{font-style:normal;color:#59636e}
+.f-gh .pill{display:inline-flex;align-items:center;gap:8px;color:#fff;font:600 17px/36px Inter;padding:0 16px;border-radius:99px;background:#1a7f37}
+.f-gh .meta{color:#59636e;font:400 17px Inter;margin-left:12px}.f-gh .rel{position:relative;height:36px}.f-gh .rel>div{position:absolute;inset:0;display:flex;align-items:center}
+.f-gh code{background:#ddf4ff;color:#0969da;border-radius:6px;padding:3px 7px;font:16px "Film Mono"}
+.f-gh .mb{margin-top:34px;border:1px solid #1a7f37;border-radius:10px;overflow:hidden;position:relative}
+.f-gh .r{display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:center;padding:20px 22px;border-bottom:1px solid #d1d9e0}
+.f-gh .r s{width:40px;height:40px;border-radius:50%;background:#1a7f37;color:#fff;text-decoration:none;display:grid;place-items:center;font:700 22px Inter}
+.f-gh .r b{font:600 21px Inter;display:block}.f-gh .r p{margin:4px 0 0;color:#59636e;font:400 17px Inter}
+.f-gh .btn{display:inline-block;margin:22px;padding:0 24px;border-radius:8px;background:#1f883d;color:#fff;font:600 20px/50px Inter}
+.f-gh .merged{position:absolute;inset:0;background:#fff;opacity:0;display:grid;align-content:center;padding:0 24px}
+.f-gh .merged .r{border:0}.f-gh .merged s{background:#8250df}
+.f-cap{position:absolute;left:0;right:0;bottom:62px;text-align:center;opacity:0}
+.f-cap>div{display:inline-block;background:#14182b;color:#fff;border-radius:18px;padding:12px 30px 15px;font:800 58px/1.12 Inter;letter-spacing:-.035em;max-width:1560px;box-shadow:0 14px 40px rgb(10 14 40/.3)}
+.f-cap span{display:inline-block;white-space:pre}
+.f-chip{position:absolute;left:56px;bottom:58px;background:#ffc04d;border-radius:16px;padding:7px;box-shadow:0 12px 30px rgb(10 14 40/.3)}
+.f-chip div{background:#fff;border-radius:10px;color:#14182b;font:800 40px/1 Inter;letter-spacing:-.03em;padding:9px 16px;font-variant-numeric:tabular-nums}
+/* the app itself: its own stylesheet, held inside .app */
+.app .ws{width:1280px!important;height:720px!important}
+.app .toasts{position:absolute!important}
+.app.quiet .recent,.app.quiet .toasts{display:none!important}
