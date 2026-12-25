@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { reachedNote, buildsByTask, isRun, groupCommands, openMilestones, progress, comingUp, milestoneAdvice, applyIssue, applyStage, liveIssues, needsYouByPlace, prName, projectKey, projectShort, pulse, readyToClose, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
+import { reachedNote, buildsByTask, isRun, groupCommands, openMilestones, progress, comingUp, milestoneAdvice, applyIssue, applyStage, liveIssues, needsYouByPlace, prName, reposOf, projectKey, projectShort, pulse, readyToClose, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
 import { seed } from "../src/data/seed";
 import type { Build, Issue, Milestone, Project } from "../src/data/types";
 
@@ -154,6 +154,9 @@ test("builds by the task that waits for them, and addresses that name one run", 
   expect(buildsByTask(undefined)).toEqual({});
   expect(isRun(" https://github.com/me/app/actions/runs/12/job/3")).toBe(true);
   for (const no of ["release.yml", "https://github.com/me/app/actions/workflows/ci.yml", ""]) expect(isRun(no)).toBe(false);
+  const place = (projectId: string, repo?: string) => ({ projectId, repo });
+  const places = { a: place("p", "me/site"), b: place("p", "me/app"), c: place("p", "me/app"), d: place("p"), e: place("q", "me/other") };
+  expect(reposOf(places, "p")).toEqual(["me/app", "me/site"]);
 });
 
 describe("Command bar order", () => {

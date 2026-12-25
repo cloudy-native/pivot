@@ -158,6 +158,8 @@ export interface Place {
   description: string;
   /** Device name -> path there. */
   paths: Record<string, string>;
+  /** A GitHub repository's "owner/repo", by the name it has now. */
+  repo?: string;
 }
 
 export interface Artifact {
@@ -323,6 +325,8 @@ export interface Build {
 export interface NewBuild {
   workflow: string;
   ref: string;
+  /** "owner/repo", if the project has more than one. */
+  repository?: string;
 }
 
 /** An issue with everything around it (the task panel). */

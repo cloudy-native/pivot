@@ -29,7 +29,7 @@ pub async fn connect(db: &Db, ctx: Ctx, c: &Connection<'_>) -> Result<()> {
              VALUES (CAST(:app AS bigint), :slug, :owner, :login, :secret, CAST(:hook AS uuid), CAST(:me AS uuid))
              ON CONFLICT (workspace_id) DO UPDATE SET app_id = EXCLUDED.app_id, slug = EXCLUDED.slug,
                owner = EXCLUDED.owner, login = EXCLUDED.login, secret = EXCLUDED.secret, hook = EXCLUDED.hook,
-               installed = false, lacks = '[]', read_at = NULL, alerts_at = NULL, error = NULL, created_by = EXCLUDED.created_by, created_at = now()",
+               installed = false, lacks = '[]', read_at = NULL, alerts_at = NULL, renamed = '{}', error = NULL, created_by = EXCLUDED.created_by, created_at = now()",
             &[
                 ("app", p(c.app)),
                 ("slug", p(c.slug)),
@@ -342,6 +342,17 @@ pub async fn save(db: &Db, ws: Uuid, f: &Found) -> Result<bool> {
                 .exec(
                     "UPDATE github_connections SET lacks = CAST(:lacks AS jsonb) WHERE lacks <> CAST(:lacks AS jsonb)",
                     &[("lacks", p(json!(f.lacks)))],
+                )
+                .await?;
+            let renamed: serde_json::Map<String, Value> = f
+                .moved
+                .iter()
+                .map(|(old, new)| (old.clone(), json!(new.to_ascii_lowercase())))
+                .collect();
+            n += tx
+                .exec(
+                    "UPDATE github_connections SET renamed = CAST(:renamed AS jsonb) WHERE renamed <> CAST(:renamed AS jsonb)",
+                    &[("renamed", p(json!(renamed)))],
                 )
                 .await?;
             tx.exec("UPDATE github_connections SET read_at = now()", &[]).await?;
