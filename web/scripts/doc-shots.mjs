@@ -287,7 +287,7 @@ const SHOTS = {
       [1, panel.locator(".statusrow select")],
       [2, panel.locator(".statusrow input.where")],
       [3, panel.locator(".stepedit")],
-      [4, panel.locator(".donewhen li .tick").first(), "left"],
+      [4, panel.locator(".donewhen li .grow").first(), "left"],
       [5, panel.locator(".donewhen li .evidence").first(), "left"],
     ]);
     return part(panel, { last: panel.locator(".donewhen") });

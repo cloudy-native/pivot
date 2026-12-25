@@ -99,7 +99,8 @@ Where a task stands:
 
 ### Blocked by
 
-A task that can't start before another one is finished. Stephen marks it, and leaves it out when an agent asks what is next.
+A task that can't start before another one is finished. Stephen draws a line from each one it waits for to an arrow, which
+fills when the task can start, and leaves the task out when an agent asks what is next.
 
 *Not the same as* Needs you. Blocked waits for a task, Needs you waits for a person.
 

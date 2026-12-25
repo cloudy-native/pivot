@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import { choices, isFiltering, matches, NO_FILTER, type Filter } from "../data/filter";
 import { liveIssues } from "../data/rules";
 import { PRIORITIES, STATUS_LABEL, STATUSES, type Issue } from "../data/types";
+import { anyGate, GateKey } from "./Gates";
 import { ProjBadge } from "./bits";
 import { TaskRow } from "./ProjectView";
 import { db, issues, openProject, projects } from "./store";
@@ -97,6 +98,9 @@ export function AllTasks() {
           </section>
         )}
       </For>
+      <Show when={anyGate(shown())}>
+        <GateKey />
+      </Show>
       <Show when={!groups().length}>
         <p class="muted">No task matches.</p>
       </Show>

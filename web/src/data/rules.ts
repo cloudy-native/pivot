@@ -32,10 +32,6 @@ export function blockersByTask(blocks: Block[] = []): Record<string, string[]> {
   return out;
 }
 
-/** What an open task still waits for. Closed blockers don't count, nor does one that was deleted. */
-export const openBlockers = (i: Pick<Issue, "id" | "status">, blockers: Record<string, string[]>, issues: Record<string, Issue>): Issue[] =>
-  isOpen(i.status) ? (blockers[i.id] ?? []).map((id) => issues[id]).filter((b) => b && isOpen(b.status)) : [];
-
 /** Open, with evidence for every check: nothing is left but to close it. */
 export const readyToClose = (i: Pick<Issue, "doneWhen" | "status">) => isOpen(i.status) && i.doneWhen.length > 0 && !unmetChecks(i).length;
 

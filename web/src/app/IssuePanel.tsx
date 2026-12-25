@@ -1,8 +1,10 @@
 import { createEffect, createSignal, flush, For, Show } from "solid-js";
 import type { DoneCheck, Issue, IssuePatch } from "../data/types";
-import { byDue, prName, readyToClose, webUrl } from "../data/rules";
+import { awaited, checked } from "../data/gates";
+import { byDue, prName, readyToClose, unmetChecks, webUrl } from "../data/rules";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
 import { TaskHistory } from "./Changes";
+import { GateJoin } from "./Gates";
 import { Markdown } from "./Markdown";
 import { MilestoneNote, shortDate } from "./Milestones";
 import { Step } from "./Step";
@@ -185,6 +187,7 @@ export function IssuePanel(props: { id: string }) {
             )}
           </Show>
 
+          <BeforeStart issue={i()} />
           <DoneWhen issue={i()} set={set} />
 
           <Show when={needsResolution()}>
@@ -395,6 +398,38 @@ const undoTyping = (e: { currentTarget: HTMLInputElement | HTMLTextAreaElement }
   e.currentTarget.blur();
 };
 
+/** The tasks this one waits for. Add one under Links. */
+function BeforeStart(props: { issue: Issue }) {
+  let list!: HTMLUListElement;
+  const tasks = () => db.details[props.issue.id]?.blockedBy ?? [];
+  const states = () => awaited(tasks()).map((t) => t.state);
+  return (
+    <Show when={tasks().length}>
+      <section class="beforestart">
+        <h3>Before it can start</h3>
+        <div class="gated">
+          <ul ref={list}>
+            <For each={tasks()} keyed={(b) => b.id}>
+              {(b) => (
+                <li>
+                  <button class="link ellipsis" onClick={() => openIssue(b().id)}>
+                    {b().key} {b().summary}
+                  </button>
+                  <StatusPill status={b().status} />
+                  <button class="link muted" aria-label={`Don't wait for ${b().key}`} title="Remove" onClick={() => setBlock(b().id, props.issue.id, false)}>
+                    ×
+                  </button>
+                </li>
+              )}
+            </For>
+          </ul>
+          <GateJoin to="start" states={states()} open={states().every((s) => s === "in")} list={() => list} />
+        </div>
+      </section>
+    </Show>
+  );
+}
+
 /** Done-when checks: the task can close when each has evidence. */
 function DoneWhen(props: { issue: Issue; set: (p: IssuePatch, label?: string) => unknown }) {
   const [text, setText] = createSignal("");
@@ -417,40 +452,44 @@ function DoneWhen(props: { issue: Issue; set: (p: IssuePatch, label?: string) =>
           {checks().filter((c) => c.evidence).length}/{checks().length} with evidence
         </span>
       </h3>
-      <ul ref={list}>
-        {/* By place: saving replaces every check, and rows drawn again would lose the focus on its way to the next box. */}
-        <For each={checks()} keyed={false}>
-          {(c, n) => (
-            <li class={{ met: !!c().evidence }}>
-              <span class="tick">{c().evidence ? "✓" : "○"}</span>
-              <span class="grow">{c().text}</span>
-              <textarea
-                class="evidence"
-                rows={1}
-                aria-label={`Evidence for: ${c().text}`}
-                aria-keyshortcuts="Meta+Backspace Control+Backspace"
-                placeholder="Evidence: link, test run, note"
-                value={c().evidence ?? ""}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) (e.preventDefault(), e.currentTarget.blur());
-                  if (e.key === "Escape") undoTyping(e, c().evidence ?? "");
-                  // Nothing saved here either: clearing a box must not run on into removing its check.
-                  if (e.key === "Backspace" && (e.metaKey || e.ctrlKey) && !e.repeat && !e.currentTarget.value && !c().evidence) (e.preventDefault(), removeHere(n));
-                }}
-                onChange={(e) => {
-                  const evidence = e.currentTarget.value.trim() || null;
-                  if (evidence === (c().evidence ?? null)) return;
-                  save(checks().map((x, k) => (k === n ? { ...x, evidence } : { ...x })), "evidence");
-                }}
-              />
-              {/* Not a Tab stop, so that Tab goes from box to box; the keyboard has the shortcut above. */}
-              <button class="link muted" tabindex="-1" aria-label="Remove check" title="Remove check" onClick={() => remove(n)}>
-                ×
-              </button>
-            </li>
-          )}
-        </For>
-      </ul>
+      <div class="gated">
+        <ul ref={list}>
+          {/* By place: saving replaces every check, and rows drawn again would lose the focus on its way to the next box. */}
+          <For each={checks()} keyed={false}>
+            {(c, n) => (
+              <li class={{ met: !!c().evidence }}>
+                <span class="grow">{c().text}</span>
+                <textarea
+                  class="evidence"
+                  rows={1}
+                  aria-label={`Evidence for: ${c().text}`}
+                  aria-keyshortcuts="Meta+Backspace Control+Backspace"
+                  placeholder="Evidence: link, test run, note"
+                  value={c().evidence ?? ""}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) (e.preventDefault(), e.currentTarget.blur());
+                    if (e.key === "Escape") undoTyping(e, c().evidence ?? "");
+                    // Nothing saved here either: clearing a box must not run on into removing its check.
+                    if (e.key === "Backspace" && (e.metaKey || e.ctrlKey) && !e.repeat && !e.currentTarget.value && !c().evidence) (e.preventDefault(), removeHere(n));
+                  }}
+                  onChange={(e) => {
+                    const evidence = e.currentTarget.value.trim() || null;
+                    if (evidence === (c().evidence ?? null)) return;
+                    save(checks().map((x, k) => (k === n ? { ...x, evidence } : { ...x })), "evidence");
+                  }}
+                />
+                {/* Not a Tab stop, so that Tab goes from box to box; the keyboard has the shortcut above. */}
+                <button class="link muted" tabindex="-1" aria-label="Remove check" title="Remove check" onClick={() => remove(n)}>
+                  ×
+                </button>
+              </li>
+            )}
+          </For>
+        </ul>
+        <Show when={checks().length}>
+          <GateJoin to="close" states={checked(props.issue).map((c) => c.state)} open={!unmetChecks(props.issue).length} list={() => list} />
+        </Show>
+      </div>
       <Show when={readyToClose(props.issue)}>
         <p class="offer">
           <span>Every check has evidence.</span>
@@ -498,20 +537,6 @@ function Links(props: { issue: Issue }) {
               </a>
               <Show when={r.pr}>{(pr) => <PrPill pr={pr()} />}</Show>
               <button class="link muted" aria-label={`Remove link ${r.title || r.url}`} title="Remove link" onClick={() => removeRef(props.issue.id, { ...r })}>
-                ×
-              </button>
-            </li>
-          )}
-        </For>
-        <For each={extra()?.blockedBy ?? []}>
-          {(b) => (
-            <li>
-              <span class="kind">blocked by</span>
-              <button class="link ellipsis" onClick={() => openIssue(b.id)}>
-                {b.key} {b.summary}
-              </button>
-              <StatusPill status={b.status} />
-              <button class="link muted" aria-label="Remove" onClick={() => setBlock(b.id, props.issue.id, false)}>
                 ×
               </button>
             </li>

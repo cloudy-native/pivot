@@ -125,8 +125,16 @@ columns.
 
 <img src="images/board.webp" alt="The board with one lane per track">
 
-A task that waits for another one says so, in the list and on the board: **Blocked by TIDE-3**. The mark goes away when that
-task is done or dropped. Set what blocks what in a task's panel, under **Links**.
+A task that waits for something shows it as a small drawing, in the list and on the board, with a dot and a line for each thing:
+
+- **Lines into an arrow** are the tasks it waits for. The arrow fills when it can start.
+- **Lines that split and meet at a ring** are its own [Done-when checks](#close-work-with-evidence). The ring fills when it can
+  close.
+- **A dashed line** isn't in yet, and a **solid green** one is. A **blue dot with a ring** is under way. An **orange** one needs
+  you.
+
+The words beside it name only what is in the way, such as TIDE-3. Open the task to see all of it, line by line. Set what waits
+for what in a task's panel, under **Links**.
 
 <img src="images/blocked.webp" alt="A task list where TIDE-6 is marked Blocked by TIDE-3">
 
@@ -227,7 +235,7 @@ touching CI") and an optional persona. Agents get all three from `checkin` and `
 **History** in the sidebar (`g y`) shows what your agents did, across all projects. Each project has a lane, newest on top, and
 each capsule in it is one session, with its summary beside it.
 
-- **A longer capsule** ran longer. A **hollow** one never wrapped up. A **round** one is you.
+- **A longer capsule** ran longer. One **with a ring** is still running. A **hollow** one never wrapped up. A **round** one is you.
 - **A dashed orange line** means that project was waiting for you, from when an agent asked until you answered.
 - **The sentence on top** says what happened since you last looked. Press a part of it, such as "4 tasks finished", to see
   only the sessions it counts. Press it again to see everything.
