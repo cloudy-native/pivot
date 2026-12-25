@@ -37,7 +37,7 @@ the smallest Aurora Serverless size. It is not the smallest database AWS sells: 
   the change. The display then adds its own delay, which a web page can't see: up to 17 ms at 60 Hz.
 - **Saved or loaded** runs from the same moment until the server's answer has arrived: network, Lambda and database together.
 - **Another tab:** two tabs in one browser, from the key press in one to the frame in the other.
-- The pictures on the website are from the same session, cropped.
+- [The pictures](#what-it-looked-like) are from the same session, cropped.
 
 | Not measured | |
 | --- | --- |
@@ -46,8 +46,19 @@ the smallest Aurora Serverless size. It is not the smallest database AWS sells: 
 | Phones, slower computers, Safari and Firefox | |
 | Many people at once | See [the load test](load-test.md) |
 
+## What it looked like
+
+| | |
+| --- | --- |
+| Add a task: before | ![The new task is typed in the box under the list](images/speed-add-before.webp) |
+| 6.4 ms later | ![The task is in the list as HR-21, Ready](images/speed-add-after.webp) |
+| Start working on it: before | ![The first task in the list is Ready](images/speed-status-before.webp) |
+| 5.3 ms later | ![The first task in the list is Doing](images/speed-status-after.webp) |
+| Switch to the board, 11.8 ms | ![The same tasks as cards on a board, one column for each status](images/speed-board.webp) |
+| Find a task, 3.2 ms | ![Typing gull finds the task Find a second gull](images/speed-find.webp) |
+
 ## Take them again
 
 `web/scripts/speed-probe.mjs` does the timing and explains how to use it: paste it into the console of a signed-in tab. If the
-numbers change, change them here and in `website/src/pages/index.astro` together, with new pictures
-(`docs/images/speed-*.webp`).
+numbers change, change them here, with new pictures (`docs/images/speed-*.webp`), and in `website/src/pages/index.astro`
+together.

@@ -28,8 +28,14 @@
 }
 @keyframes pick { from { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--fg) 22%, transparent); } 50% { scale: .94; } }
 @keyframes say { from { opacity: 0; translate: 0 8px; } }
+/* The two-minute film. A poster until pressed, then the video in its place (scripts/film.ts). */
+.film { position: relative; display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; margin-top: 44px; border-radius: 14px; overflow: hidden; background: var(--night); box-shadow: 0 24px 60px -24px rgb(10 14 40 / .4); }
+.site.landing .film img { display: block; width: 100%; height: 100%; margin: 0; border: 0; border-radius: 0; }
+.film .play { position: absolute; inset: 0; margin: auto; width: clamp(56px, 7.5vw, 88px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; color: var(--due-ink); background: var(--due); box-shadow: 0 0 0 5px rgb(255 255 255 / .9); }
+.film .play svg { width: 56%; fill: currentColor; }
+.film:hover .play { background: color-mix(in srgb, var(--due) 85%, #fff); }
 /* The app, with callouts. Pointing at one, on either side, lights its part of the picture and draws the arrow. */
-.site.landing .shot { --mark: var(--due); position: relative; margin: 44px 0 0; display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 52px; align-items: center; }
+.site.landing .shot { --mark: var(--due); position: relative; margin: 64px 0 0; display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 52px; align-items: center; }
 .shot .view { border-radius: 14px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); box-shadow: 0 24px 60px -24px rgb(10 14 40 / .4); }
 .shot .pan { position: relative; aspect-ratio: var(--ratio); overflow: hidden; }
 .site.landing .shot img { width: 100%; height: 100%; margin: 0; border: 0; border-radius: 0; }
@@ -72,18 +78,10 @@
 .poster.night .big { font-weight: 200; font-variant-numeric: tabular-nums; opacity: .9; }
 .poster.due { color: var(--due-ink); background: var(--due); }
 
-.fast .intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 20px 48px; align-items: end; }
-.site.landing .fast h2 { font-size: clamp(38px, 5vw, 66px); letter-spacing: -0.045em; line-height: 1; margin: 0; }
-.site.landing .fast .intro p { margin: 0; }
-.timed { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 28px; margin-top: 36px; align-items: start; }
-.timed figure { margin: 0; display: grid; gap: 10px; }
-.timed figcaption { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 16px; }
-.site.landing .timed h3 { margin: 0; font-size: 20px; }
-.timed b { font-size: 34px; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-.timed span { grid-column: 1 / -1; font-size: 14px; color: var(--muted); }
-.timed i { display: block; margin-bottom: 4px; font-style: normal; font-size: 13px; font-weight: 600; color: var(--muted); }
-.site.landing .timed img { display: block; width: 100%; height: auto; margin: 0; border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); border-radius: 10px; }
-.site.landing .fast .how { margin: 28px 0 0; font-size: 14px; color: var(--muted); max-width: 90ch; }
+.fast { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 48px; align-items: center; }
+.fast dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 28px; margin: 0; }
+.fast dt { font-size: 14px; color: var(--muted); }
+.fast dd { margin: 0; font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 
 .tech { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 14px; }
 .tech > div { border-radius: 18px; padding: 28px; }
@@ -114,7 +112,7 @@
 
 /* No room beside the picture: it zooms to the chosen part instead, and only that callout explains itself. */
 @media (max-width: 900px) {
-  .site.landing .shot { grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 28px; }
+  .site.landing .shot { grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 44px; }
   .shot .arrow { display: none; }
   .shot.live .view { aspect-ratio: 4 / 3; }
   .shot.live .pan { width: var(--zoom, 100%); translate: var(--tx, 0) var(--ty, 0); }
@@ -128,10 +126,13 @@
 @media (max-width: 760px) {
   .site.landing { padding-top: 28px; }
   .site.landing section { margin-top: 60px; }
-  .hero, .fast .intro, .timed, .tech, .drive { grid-template-columns: minmax(0, 1fr); }
+  .hero, .fast, .tech, .drive { grid-template-columns: minmax(0, 1fr); }
   .hero, .drive { gap: 28px; }
   .site.landing .modes { flex-direction: column; gap: 22px; }
   .site.landing .serious { margin-top: 60px; }
+  .film { margin-top: 28px; }
+  /* Lower and smaller, clear of the name on the poster. */
+  .film .play { top: 14%; width: 44px; box-shadow: 0 0 0 3px rgb(255 255 255 / .9); }
   .free { flex-direction: column; align-items: flex-start; margin-top: 28px; }
   .poster { min-height: 210px; }
   .poster .big { font-size: 60px; }

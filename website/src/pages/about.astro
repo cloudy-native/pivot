@@ -1,7 +1,9 @@
 ---
+// The product is "it" and never says "I". Only "Who makes it" does: there the maker is speaking.
 import Base from "../layouts/Base.astro";
+import { REPO_URL } from "../../../site";
 ---
-<Base title="About" description="Why Stephen is built for one person working with agents, not for a team.">
+<Base title="About" description="Why Stephen is built for one person working with agents, and the person it is named after.">
   <h1>A tracker for the way one person works with agents</h1>
   <p class="lede">
     Team trackers assume people hand work to people. Working with AI agents is different: you run many small projects at
@@ -16,4 +18,23 @@ import Base from "../layouts/Base.astro";
   </ul>
   <p>There's no AI in Stephen. Your agents bring the intelligence. Stephen brings the list.</p>
   <p>See <a href="/compare/">how it compares</a> with Linear, Jira, Beads and others.</p>
+  <h2>Who makes it</h2>
+  <p>
+    Hi, I'm Stephen. That's my real name, and I named the product after me. It's software; I'm the person who builds it.
+  </p>
+  <p>
+    I grew up in the UK, then worked in research and tech in the US, from early-stage startups to large companies. Now I'm
+    based in Bangkok, Thailand. Along the way I've taught music composition, furniture making, photography and cloud
+    architecture.
+  </p>
+  <p>
+    I build web applications that solve real problems. Most of them start when I need a tool that doesn't exist, or when the
+    ones that do are incomplete or hard to trust. Stephen started that way too: I built it for myself, to keep track of the
+    projects I run with agents.
+  </p>
+  <p>
+    I give it away for free, and <a href={REPO_URL}>the source is on GitHub</a>. You run it in your own AWS account, so your
+    projects stay with you.
+  </p>
+  <p>My other projects, and more about me, are at <a href="https://dinsor.org">dinsor.org</a>.</p>
 </Base>
