@@ -20,7 +20,7 @@ use ::live::Live;
 use axum::{body::Bytes, http::HeaderMap, routing::post};
 use db::github as store;
 use futures_util::future::join_all;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 #[derive(Clone)]
@@ -193,22 +193,18 @@ async fn look(client: &Client, plan: &Value, pem: &str) -> ::github::Result<stor
                 .extend(r["key"].as_str().map(str::to_owned));
         }
     }
-    let follow: Vec<&str> = plan["follow"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .collect();
-
     let listed = join_all(repos.keys().map(async |r| (r, reader.pulls(r).await))).await;
     let mut pulls: BTreeMap<String, (String, Pull)> = BTreeMap::new();
     let mut read = Vec::new();
+    // Repositories that have a new name: the old one -> the new one.
+    let mut moved: BTreeMap<String, String> = BTreeMap::new();
     for (repo, list) in listed {
         match list {
             Ok(list) => {
                 read.push(repo.clone());
                 for p in list {
-                    pulls.insert(format!("{repo}/pull/{}", p.number), (repo.clone(), p));
+                    let now = named(repo, &p, &mut moved);
+                    pulls.insert(format!("{now}/pull/{}", p.number), (now, p));
                 }
             }
             // Not one the app was given: its pull requests just stay unknown.
@@ -216,12 +212,32 @@ async fn look(client: &Client, plan: &Value, pem: &str) -> ::github::Result<stor
             Err(e) => return Err(e),
         }
     }
+    // A place may still have the old name, or both may have one.
+    for (old, new) in &moved {
+        let new = new.to_ascii_lowercase();
+        let keys = repos.get(old).cloned().unwrap_or_default();
+        repos.entry(new.clone()).or_default().extend(keys);
+        read.push(new);
+    }
+    // The pull requests to follow, by the names their repositories have now.
+    let follow: BTreeSet<String> = plan["follow"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(|at| match at.split_once("/pull/") {
+            Some((repo, n)) if moved.contains_key(repo) => {
+                format!("{}/pull/{n}", moved[repo].to_ascii_lowercase())
+            }
+            _ => at.to_owned(),
+        })
+        .collect();
     pulls.retain(|at, (repo, p)| {
-        follow.contains(&at.as_str())
+        follow.contains(at)
             || p.waits_for(login)
             || (p.from_inside() && !p.keys(&repos[repo]).is_empty())
     });
-    let (mut prs, more) = single(&reader, &follow, &pulls).await?;
+    let (mut prs, more) = single(&reader, &follow, &pulls, &mut moved).await?;
     pulls.extend(more);
 
     let open: Vec<(&String, (String, String))> = pulls
@@ -258,21 +274,35 @@ async fn look(client: &Client, plan: &Value, pem: &str) -> ::github::Result<stor
         error: None,
         prs,
         repos: read,
+        moved: moved.into_iter().collect(),
     })
+}
+
+/// The repository of a pull request that was asked for in `repo`, in lower
+/// case. Notes it in `moved` if GitHub answered from a new name.
+fn named(repo: &str, p: &Pull, moved: &mut BTreeMap<String, String>) -> String {
+    match p.repo() {
+        Some(now) if !now.eq_ignore_ascii_case(repo) => {
+            moved.insert(repo.to_owned(), now.to_owned());
+            now.to_ascii_lowercase()
+        }
+        _ => repo.to_owned(),
+    }
 }
 
 /// Those to follow that no list had: the ones the app can't see, and the rest.
 async fn single(
     reader: &Reader,
-    follow: &[&str],
+    follow: &BTreeSet<String>,
     have: &BTreeMap<String, (String, Pull)>,
+    moved: &mut BTreeMap<String, String>,
 ) -> ::github::Result<(Vec<Value>, Vec<(String, (String, Pull))>)> {
     let missing: Vec<(&str, String, u64)> = follow
         .iter()
-        .filter(|at| !have.contains_key(**at))
+        .filter(|at| !have.contains_key(*at))
         .filter_map(|at| {
             let (repo, n) = parse_url(&format!("https://github.com/{at}"))?;
-            Some((*at, repo, n))
+            Some((at.as_str(), repo, n))
         })
         .take(MAX_SINGLE)
         .collect();
@@ -280,7 +310,10 @@ async fn single(
     let (mut unseen, mut seen) = (Vec::new(), Vec::new());
     for ((at, repo, _), r) in missing.into_iter().zip(got) {
         match r {
-            Ok(p) => seen.push((at.to_owned(), (repo, p))),
+            Ok(p) => {
+                let now = named(&repo, &p, moved);
+                seen.push((format!("{now}/pull/{}", p.number), (now, p)));
+            }
             Err(Refused::NotFound | Refused::NotAllowed(_)) => unseen.push(json!({
                 "ref": at, "url": format!("https://github.com/{at}"), "title": "", "state": "unseen",
                 "checks": "none", "waits": false, "mergedAt": null, "keys": [],

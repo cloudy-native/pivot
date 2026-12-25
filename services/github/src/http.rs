@@ -1,5 +1,6 @@
 //! The only way to GitHub: a [`Request`] from the list in guard.rs, to
-//! api.github.com, with no body and no redirects.
+//! api.github.com, with no body. A redirect isn't
+//! taken here: where it leads is told, if that is on the same host.
 
 use crate::{Error, Reply, Request, Result, Transport};
 use std::time::Duration;
@@ -47,9 +48,16 @@ impl Transport for Http {
                 .get("x-ratelimit-remaining")
                 .is_some_and(|v| v == "0")
                 && status == 403;
+        let moved = res
+            .headers()
+            .get("location")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|to| to.strip_prefix(API))
+            .map(str::to_owned);
         Ok(Reply {
             status,
             limited,
+            moved,
             body: res.text().await.map_err(failed)?,
         })
     }

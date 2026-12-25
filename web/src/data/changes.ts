@@ -44,6 +44,8 @@ export function said(c: Change, own = false): { lead: string; key: string; tail:
     case "note":
     case "log":
     case "link": {
+      // A renamed repository: its links on many tasks, in one entry.
+      if (!c.key) return { lead: "edited links", key: "", tail: "" };
       const [did, to] = c.action === "created" ? ["added", "to"] : c.action === "deleted" ? ["removed", "from"] : ["edited", "on"];
       return { lead: `${did} ${n}${own ? "" : ` ${to}`}`, key, tail: "" };
     }

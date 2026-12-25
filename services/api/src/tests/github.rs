@@ -488,3 +488,119 @@ async fn settings_say_what_is_wrong() {
             .contains("connect again")
     );
 }
+
+/// The addresses and states of a task's links.
+fn links(t: &Value) -> Vec<(String, String)> {
+    let text = |v: &Value| v.as_str().unwrap_or("").to_owned();
+    t["refs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| (text(&r["url"]), text(&r["pr"]["state"])))
+        .collect()
+}
+
+fn at(url: &str, state: &str) -> (String, String) {
+    (format!("https://github.com/{url}"), state.to_owned())
+}
+
+#[tokio::test]
+async fn a_renamed_repository_keeps_its_pull_requests() {
+    let Some(e) = env().await else { return };
+    let (one, key) = e.task("doing").await;
+    let (old, old_key) = e.task("doing").await;
+    e.put(1, pull(1, &key, "a"));
+    e.put(2, pull(2, &old_key, "b"));
+    e.put(3, pull(3, "Mine, on no task", "c"));
+    e.connect().await;
+    e.merge(2, LATER);
+    e.read().await;
+    // Its merge has moved it once; it was taken back.
+    let path = format!("/api/issues/{old}");
+    e.c.call("PATCH", &path, Some(json!({ "status": "doing" })))
+        .await;
+    for (kind, url) in [
+        ("commit", "https://github.com/Me/App/commit/abc"),
+        ("url", "https://github.com/me/app-two/pull/1"),
+    ] {
+        let link = json!({ "kind": kind, "url": url });
+        e.c.call("POST", &format!("/api/issues/{one}/refs"), Some(link))
+            .await;
+    }
+
+    // Renamed, and the project has both names as places; then one merges.
+    *e.gh.renamed.lock().unwrap() = Some("Me/New.App".into());
+    let place =
+        json!({ "projectId": e.project, "kind": "git", "location": "github.com/me/new.app" });
+    e.c.call("POST", "/api/places", Some(place)).await;
+    e.merge(1, LATER);
+    assert!(e.read().await);
+    let t = e.get(&one).await;
+    assert_eq!(t["status"], "verify");
+    assert_eq!(
+        links(&t),
+        [
+            at("Me/New.App/pull/1", "merged"),
+            at("Me/New.App/commit/abc", ""),
+            at("me/app-two/pull/1", ""),
+        ]
+    );
+    let t = e.get(&old).await;
+    assert_eq!(t["status"], "doing", "its merge doesn't count again");
+    assert_eq!(links(&t), [at("Me/New.App/pull/2", "merged")]);
+    let (_, snap) = e.c.call("GET", "/api/snapshot", None).await;
+    let waits = snap["reviews"].as_array().unwrap();
+    assert_eq!(waits.len(), 1, "{snap}");
+    assert_eq!(waits[0]["url"], "https://github.com/Me/New.App/pull/3");
+    assert_eq!(waits[0]["projectId"], json!(e.project));
+
+    // One entry for all of it.
+    let (_, h) = e.c.call("GET", "/api/changes", None).await;
+    let said: Vec<_> = h["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["via"] == "github" && c["kind"] == "link" && c["action"] == "changed")
+        .collect();
+    assert_eq!(said.len(), 1, "{h}");
+    assert_eq!(said[0]["title"], "Renamed on GitHub, 3 links");
+    assert_eq!(said[0]["projectId"], json!(e.project));
+    assert_eq!(said[0]["fields"][0]["to"], "https://github.com/Me/New.App");
+    assert!(!e.read().await, "nothing new, nothing said");
+}
+
+#[tokio::test]
+async fn an_old_place_and_a_lost_repository_stop_nothing() {
+    let Some(e) = env().await else { return };
+    let (one, key) = e.task("doing").await;
+    e.put(1, pull(1, &key, "a"));
+    e.connect().await;
+    // Linked under both names, and one that redirects out of reach.
+    for url in ["Me/New/pull/1", "me/lost/pull/9"] {
+        let link = json!({ "kind": "pr", "url": format!("https://github.com/{url}") });
+        e.c.call("POST", &format!("/api/issues/{one}/refs"), Some(link))
+            .await;
+    }
+    let lost = json!({ "projectId": e.project, "kind": "git", "location": "github.com/me/lost" });
+    e.c.call("POST", "/api/places", Some(lost)).await;
+    *e.gh.renamed.lock().unwrap() = Some("Me/New".into());
+    e.merge(1, LATER);
+    // The only live place has the old name.
+    assert!(e.read().await);
+    let t = e.get(&one).await;
+    assert_eq!(
+        links(&t),
+        [at("Me/New/pull/1", "merged"), at("me/lost/pull/9", "")]
+    );
+    assert_eq!(t["status"], "verify");
+    // A new one links itself, though the place has the old name.
+    let (two, key) = e.task("doing").await;
+    e.put(2, pull(2, &key, "b"));
+    e.read().await;
+    assert_eq!(links(&e.get(&two).await), [at("Me/New/pull/2", "open")]);
+    let (_, p) = e.c.call("GET", "/api/snapshot", None).await;
+    assert!(
+        p.to_string().contains("github.com/Me/App"),
+        "the place stays"
+    );
+}
