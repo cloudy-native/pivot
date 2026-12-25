@@ -146,6 +146,8 @@ export interface Milestone {
   state: "open" | "done" | "dropped";
   /** When it was reached or dropped. Null while open, and for those closed before Stephen kept it. */
   closedAt: string | null;
+  /** Its release on GitHub, once that is out. */
+  release?: { tag: string; url: string };
 }
 
 export interface Place {

@@ -201,6 +201,8 @@ test("the standup speaks up about a milestone only when there is something to de
   expect(why("2027-01-10", p(0, 0))).toBe("1.0 is due today with no tasks in it");
   expect(why("2027-01-17", p(2, 1))).toBe("1.0 is due in 7 days with 1 task open");
   expect(why(null, p(2, 2))).toBe("every task of 1.0 is done");
+  const out = (of: ReturnType<typeof p>) => milestoneAdvice({ id: "m", name: "1.0", due: "2027-01-01", release: { tag: "v1.0.0", url: "" } } as Milestone, of, "2027-01-10");
+  expect(out(p(3, 1))).toEqual({ milestoneId: "m", recommend: "Close it", why: "v1.0.0 is out with 2 tasks of 1.0 open" });
   for (const quiet of [why("2027-01-18"), why(null), why("2027-01-12", p(0, 0))]) expect(quiet).toBeNull();
 });
 

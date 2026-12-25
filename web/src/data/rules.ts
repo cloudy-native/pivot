@@ -220,6 +220,10 @@ export const DUE_SOON = 7;
 export function milestoneAdvice(m: Milestone, p: Progress, today: string): Omit<Recommendation, "projectId"> | null {
   const open = p.total - p.done;
   if (p.total && !open) return { milestoneId: m.id, recommend: "Close it", why: `every task of ${m.name} is done` };
+  if (m.release) {
+    const left = open ? `${open} ${open === 1 ? "task" : "tasks"} of ${m.name} open` : `${m.name} is still open`;
+    return { milestoneId: m.id, recommend: "Close it", why: `${m.release.tag} is out with ${left}` };
+  }
   if (!m.due) return null;
   const due = daysBetween(today, m.due);
   if (due > DUE_SOON || (due > 0 && !open)) return null;

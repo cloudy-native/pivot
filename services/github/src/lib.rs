@@ -11,6 +11,7 @@ pub mod builds;
 pub mod fixtures;
 pub mod guard;
 pub mod http;
+pub mod releases;
 
 use aws_lc_rs::{
     hmac,
@@ -603,6 +604,7 @@ pub fn matters(event: &str, body: &Value) -> bool {
                     .as_array()
                     .is_some_and(|p| !p.is_empty())
         }
+        "release" => releases::came_out(body),
         "installation" | "installation_repositories" => true,
         _ => false,
     }

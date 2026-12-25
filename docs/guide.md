@@ -30,8 +30,8 @@ To refresh by hand, choose **Refresh** in the menu under your name, or in the co
 Home Screen, you can also pull down at the top of a page or an open task. Both load a new version of Stephen if there is one.
 
 - **Standup** lists projects idle past their window (14 days unless you change it) and paused projects whose wake date has
-  come, each with a suggested move. It also names milestones that need a decision: late, due within 7 days with open work, or
-  with every task done but still open.
+  come, each with a suggested move. It also names milestones that need a decision: late, due within 7 days with open work, with
+  every task done but still open, or with its release out.
 - **Today** holds a short *Must* and *Stretch* list. Unfinished items carry over: `↻2` means two days late. Press `t` on
   any task to add it.
 - **Coming up** lists the milestone each active project is heading for, and any other due within a month, with how far each
@@ -109,6 +109,12 @@ wait for the release build of v1.4.0."
 
 On a branch or tag, only a run that ends after you started waiting counts. Runs from forks never do.
 
+### Close a milestone with a release
+
+When you publish a release on GitHub, the milestone it is named after closes: `v1.4.0` closes **1.4** or **LucidHarmony 1.4**. The
+release is listed under what came out of it. If tasks are still open, the milestone stays open, and the standup on
+Home offers to close it and asks where they go. Drafts and pre-releases don't count.
+
 ### If something is missing
 
 **If Settings says the app may not read something**, it was made before Stephen asked for that. Choose **Reconnect**: GitHub makes
@@ -183,7 +189,7 @@ When it slips, there are three moves: take tasks out, move the date, or push on.
 
 <img src="images/milestone.webp" alt="Dialog: close 2.0.0, with a place to choose for each open task, and what came out of it">
 
-Set it to **Done** in the Project tab when you get there. If tasks are still open, Stephen asks where each one goes: another
+Set it to **Done** in the Project tab when you get there, or let [a release on GitHub](#close-a-milestone-with-a-release) close it. If tasks are still open, Stephen asks where each one goes: another
 milestone, no milestone, or Later. One undo puts everything back. What came out of it is listed under it (choose the
 milestone of a build or doc beside it in the artifacts), and [History](#one-project-or-one-task) marks the day.
 

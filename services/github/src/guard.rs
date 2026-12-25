@@ -18,11 +18,12 @@ pub const READS: &[&str] = &[
     "/repos/*/*/pulls/*",
     // Results of the checks on a commit.
     "/repos/*/*/commits/*/check-runs",
-    // Runs of a workflow, one run, its jobs, and the names of what it made.
+    // Runs of a workflow, one run, its jobs, and the names of what it made. Releases.
     "/repos/*/*/actions/workflows/*/runs",
     "/repos/*/*/actions/runs/*",
     "/repos/*/*/actions/runs/*/jobs",
     "/repos/*/*/actions/runs/*/artifacts",
+    "/repos/*/*/releases",
     // The same by the repository's number: where GitHub sends requests for its old name.
     "/repositories/*/pulls",
     "/repositories/*/pulls/*",
@@ -31,6 +32,7 @@ pub const READS: &[&str] = &[
     "/repositories/*/actions/runs/*",
     "/repositories/*/actions/runs/*/jobs",
     "/repositories/*/actions/runs/*/artifacts",
+    "/repositories/*/releases",
 ];
 pub const POSTS: &[&str] = &[
     "/app-manifests/*/conversions",
