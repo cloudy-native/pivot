@@ -20,6 +20,7 @@ macro_rules! in_ws {
     }};
 }
 
+mod alerts;
 mod artifacts;
 mod builds;
 mod home;
@@ -31,6 +32,7 @@ mod sessions;
 mod tasks;
 mod tokens;
 
+pub(crate) use alerts::*;
 pub use artifacts::*;
 pub use builds::*;
 pub use home::*;

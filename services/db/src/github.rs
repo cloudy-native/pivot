@@ -29,7 +29,7 @@ pub async fn connect(db: &Db, ctx: Ctx, c: &Connection<'_>) -> Result<()> {
              VALUES (CAST(:app AS bigint), :slug, :owner, :login, :secret, CAST(:hook AS uuid), CAST(:me AS uuid))
              ON CONFLICT (workspace_id) DO UPDATE SET app_id = EXCLUDED.app_id, slug = EXCLUDED.slug,
                owner = EXCLUDED.owner, login = EXCLUDED.login, secret = EXCLUDED.secret, hook = EXCLUDED.hook,
-               installed = false, lacks = '[]', read_at = NULL, error = NULL, created_by = EXCLUDED.created_by, created_at = now()",
+               installed = false, lacks = '[]', read_at = NULL, alerts_at = NULL, error = NULL, created_by = EXCLUDED.created_by, created_at = now()",
             &[
                 ("app", p(c.app)),
                 ("slug", p(c.slug)),
@@ -82,10 +82,11 @@ pub async fn disconnect(db: &Db, ctx: Ctx) -> Result<()> {
 }
 
 /// What to read, or null without a connection:
-/// `{app, login, secret, hook, repos: [{location, key}], follow: [ref], builds, milestones}`.
+/// `{app, login, secret, hook, repos: [{location, key}], follow: [ref], builds, milestones, alerts}`.
 /// `follow` are single pull requests to look at even if they aren't among a
 /// repository's latest: linked ones not known yet, and those still open.
-/// `builds` are those that tasks wait for (`pivot::awaited`), `milestones` those without a release (`pivot::unreleased`).
+/// `builds` are those that tasks wait for (`pivot::awaited`), `milestones` those without a release (`pivot::unreleased`),
+/// `alerts` are `{due, open}` (`pivot::watched`).
 pub async fn plan(db: &Db, ws: Uuid) -> Result<Value> {
     let mut tx = db.begin_github(ws).await?;
     let r = tx
@@ -105,10 +106,11 @@ pub async fn plan(db: &Db, ws: Uuid) -> Result<Value> {
                        LEFT JOIN github_prs g ON g.ref = l.ref
                      WHERE l.ref IS NOT NULL AND (g.ref IS NULL OR g.state IN ('open', 'draft')
                        OR (g.state = 'unseen' AND g.read_at < now() - interval '1 day'))) f), '[]'),
-                   'builds', {}, 'milestones', {})
+                   'builds', {}, 'milestones', {}, 'alerts', {})
                  FROM github_connections c), 'null') AS text)",
                 pivot::awaited(),
-                pivot::unreleased()
+                pivot::unreleased(),
+                pivot::watched()
             ),
             &[],
         )
@@ -131,6 +133,8 @@ pub struct Found {
     pub builds: Vec<Value>,
     /// See `pivot::released`.
     pub releases: Vec<Value>,
+    /// See `pivot::alerted`. None if they weren't read.
+    pub alerts: Option<Vec<Value>>,
     pub repos: Vec<String>,
     pub moved: Vec<(String, String)>,
 }
@@ -201,6 +205,7 @@ async fn rename(tx: &mut dyn Tx, old: &str, new: &str) -> Result<u64> {
         )
         .await?;
     n += pivot::rename_builds(tx, old, new).await?;
+    n += pivot::rename_alerts(tx, old, new).await?;
     // Links it has made, so that one that was removed isn't made again.
     tx.exec(
         "INSERT INTO github_links (issue_id, ref) SELECT issue_id, lower(:new) || substr(ref, length(:old) + 1)
@@ -301,6 +306,10 @@ pub async fn save(db: &Db, ws: Uuid, f: &Found) -> Result<bool> {
             .await?;
         n += pivot::settle(&mut *tx, &f.builds).await?;
         n += pivot::released(&mut *tx, &f.releases).await?;
+        if let Some(alerts) = &f.alerts {
+            n += pivot::alerted(&mut *tx, alerts).await?;
+            tx.exec("UPDATE github_connections SET alerts_at = now()", &[]).await?;
+        }
         // Not before it is on a task: agents often link one after merging it.
         tx.exec(
             "UPDATE github_prs g SET applied = true

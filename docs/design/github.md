@@ -31,7 +31,7 @@ sequenceDiagram
   the new app exists. Changing the old app by hand would take eight menus, and then an approval on the installation.
 - **The keys** are sealed with the workspace id, like the Jira token. To read, the API signs a token with the private key and trades it
   for one that lasts an hour, which it doesn't keep.
-- **The client can send twelve kinds of request** (`guard.rs`), all to `api.github.com`. Ten read, four of them for [builds](builds.md). The other two, `POST`s without a body, trade the setup
+- **The client can send fifteen kinds of request** (`guard.rs`), all to `api.github.com`. Thirteen read, four of them for [builds](builds.md) and three for [security alerts](alerts.md). The other two, `POST`s without a body, trade the setup
   code and get the hour-long token. One of the reads is a `POST` too: GitHub tells whether a review thread is resolved only in
   GraphQL. Its question is a constant (`THREADS`), and only the ids of the pull requests in it differ. A read follows one redirect, if it leads to the same read on `api.github.com` by the
   repository's number or new name. Any other redirect counts as a pull request the app can't see.
@@ -42,7 +42,7 @@ sequenceDiagram
   table can be lost: each read writes the webhook's secret there again.
 - **What it reads**: the 50 pull requests that changed last in each repository that is a Git place of a live project, linked ones
   still open besides, the checks of the open ones it keeps, and the [builds](builds.md) that tasks wait for. It reads
-  the last 10 releases only of a repository whose project has an open [milestone](milestones.md) without one. It keeps those on a task and those that wait for you.
+  the last 10 releases only of a repository whose project has an open [milestone](milestones.md) without one, and [security alerts](alerts.md) once a day or when there is news about them. It keeps those on a task and those that wait for you.
 - **Links by key.** A task's key in a pull request's title or branch links it, if the task's project has that repository. The
   description isn't searched, since those mention other tasks. A link you remove stays removed (`github_links`).
 - **Moving to Verify** takes a merge after the task was made, on a task in Ready or Doing, with no other linked pull request

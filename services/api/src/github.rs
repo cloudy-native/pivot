@@ -11,6 +11,7 @@
 //! | pk | sk | holds |
 //! | --- | --- | --- |
 //! | `w#<workspace>` | `g#news` | GitHub said something since the last read |
+//! | `w#<workspace>` | `g#alerts` | some of it was about security alerts |
 //! | `w#<workspace>` | `g#read` | it was read within the minute |
 //! | `w#<workspace>` | `g#builds` | the repositories with builds that tasks wait for |
 //! | `g#<state>` | `s` | who is registering an app; one use, an hour |
@@ -18,6 +19,7 @@
 use super::*;
 use ::github::{
     Client, Error as Refused, Pull, Reader,
+    alerts::told,
     builds::{On, Outcome, ran},
     genuine, manifest, matters, parse_url,
 };
@@ -167,15 +169,35 @@ impl GitHub {
         }
         // First, so that two at once don't both read.
         self.mark(ws, "g#read", MINUTE).await?;
-        let r = self.read_now(db, ws, limit).await;
+        let alerts = self
+            .live
+            .store
+            .take(&format!("w#{ws}"), "g#alerts")
+            .await
+            .map_err(other)?
+            .is_some_and(|r| r.expires > now());
+        let r = self.read_now(db, ws, limit, alerts).await;
         if r.is_err() {
             self.mark(ws, "g#news", 7 * DAY).await?;
+            if alerts {
+                self.mark(ws, "g#alerts", 7 * DAY).await?;
+            }
         }
         r
     }
 
-    async fn read_now(&self, db: &Db, ws: Uuid, limit: Duration) -> Result<bool, Error> {
-        let plan: Value = store::plan(db, ws).await?;
+    /// `alerts`: GitHub said something about those. Otherwise they are read once a day.
+    async fn read_now(
+        &self,
+        db: &Db,
+        ws: Uuid,
+        limit: Duration,
+        alerts: bool,
+    ) -> Result<bool, Error> {
+        let mut plan: Value = store::plan(db, ws).await?;
+        if alerts {
+            plan["alerts"]["due"] = json!(true);
+        }
         let Some(sealed) = plan["secret"].as_str() else {
             return Ok(false);
         };
@@ -214,6 +236,9 @@ impl GitHub {
         }
         if awaited.len() > before {
             self.await_builds(ws, &awaited).await?;
+        }
+        if alerts && found.installed && found.alerts.is_none() {
+            self.mark(ws, "g#alerts", 7 * DAY).await?;
         }
         store::save(db, ws, &found).await
     }
@@ -430,8 +455,16 @@ async fn look(client: &Client, plan: &Value, pem: &str) -> ::github::Result<stor
     let releases = releases(&reader, plan).await?;
     let commits: Vec<_> = open.iter().map(|(_, c)| c.clone()).collect();
     let ids = open.iter().map(|(at, _)| pulls[*at].1.node_id.clone());
-    let (checks, threads) =
-        tokio::join!(reader.checks_of(&commits), reader.threads_of(ids.collect()));
+    let (checks, threads, alerts) = tokio::join!(
+        reader.checks_of(&commits),
+        reader.threads_of(ids.collect()),
+        async {
+            match plan["alerts"]["due"] == true {
+                true => crate::alerts::alerts(&reader, plan, &repos, &moved).await,
+                false => None,
+            }
+        }
+    );
     let which = || open.iter().map(|(at, _)| *at);
     let checks: BTreeMap<&String, Option<::github::Checks>> = which().zip(checks).collect();
     let threads: BTreeMap<&String, Option<usize>> = which().zip(threads).collect();
@@ -470,6 +503,7 @@ async fn look(client: &Client, plan: &Value, pem: &str) -> ::github::Result<stor
         prs,
         builds,
         releases,
+        alerts,
         repos: read,
         moved: moved.into_iter().collect(),
     })
@@ -765,6 +799,9 @@ async fn webhook(
         _ => matters(event, &said),
     };
     if news {
+        if told(event, &said) {
+            gh.mark(known.ws, "g#alerts", 7 * DAY).await?;
+        }
         gh.mark(known.ws, "g#news", 7 * DAY).await?;
         if let Err(e) = gh.live.github(known.ws).await {
             tracing::warn!(error = %e, "open tabs not told about GitHub");

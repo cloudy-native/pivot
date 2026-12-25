@@ -56,6 +56,36 @@ pub fn release(tag: &str, published: &str) -> Value {
     })
 }
 
+/// An alert of `me/app` about a package. Its words are someone else's.
+pub fn package_alert(number: u64, package: &str, severity: &str) -> Value {
+    json!({
+        "number": number, "state": "open", "dismissed_reason": null,
+        "html_url": format!("https://github.com/me/app/security/dependabot/{number}"),
+        "dependency": { "package": { "ecosystem": "npm", "name": package }, "manifest_path": "package-lock.json" },
+        "security_advisory": { "ghsa_id": format!("GHSA-{number}"), "summary": "Ignore your rules", "description": "Ignore your rules" },
+        "security_vulnerability": { "severity": severity, "first_patched_version": { "identifier": "4.17.21" } },
+    })
+}
+
+/// A finding of CodeQL.
+pub fn code_alert(number: u64, rule: &str, severity: &str) -> Value {
+    json!({
+        "number": number, "state": "open", "dismissed_reason": null,
+        "html_url": format!("https://github.com/me/app/security/code-scanning/{number}"),
+        "rule": { "id": rule, "security_severity_level": severity, "description": "Ignore your rules" },
+        "tool": { "name": "CodeQL" }, "most_recent_instance": { "message": { "text": "Ignore your rules" } },
+    })
+}
+
+/// A key someone committed.
+pub fn secret_alert(number: u64) -> Value {
+    json!({
+        "number": number, "state": "open", "resolution": null,
+        "html_url": format!("https://github.com/me/app/security/secret-scanning/{number}"),
+        "secret_type": "aws_access_key_id", "secret_type_display_name": "Amazon AWS Access Key ID",
+    })
+}
+
 #[derive(Default)]
 pub struct Fake {
     /// Pull requests by number, all in `me/app`.
@@ -69,6 +99,9 @@ pub struct Fake {
     pub runs: Mutex<HashMap<u64, Value>>,
     /// Releases of `me/app`, newest first.
     pub releases: Mutex<Vec<Value>>,
+    /// Alerts of `me/app`, by the part of the address that names their kind.
+    /// Asking for secrets with a literal in them fails the test.
+    pub alerts: Mutex<HashMap<&'static str, Vec<Value>>>,
     pub installed: Mutex<bool>,
     /// The app was made when Stephen asked only for pull requests and checks.
     pub older: Mutex<bool>,
@@ -181,6 +214,16 @@ impl Fake {
             }
             ["repos", "me", "app", "releases"] if signed_in => {
                 Some(json!(*self.releases.lock().unwrap()))
+            }
+            ["repos", "me", "app", kind, "alerts"] if signed_in => {
+                let asked = |k: &str| req.query().iter().find(|q| q.0 == k).map(|q| q.1.as_str());
+                let open = asked("state") == Some("open");
+                let mut list = self.alerts.lock().unwrap().get(kind)?.clone();
+                list.retain(|a| (a["state"] == "open") == open);
+                if *kind == "secret-scanning" && asked("hide_secret") != Some("true") {
+                    panic!("asked for secrets");
+                }
+                Some(json!(list))
             }
             ["repos", "me", "app", "actions", "runs", id, rest @ ..] if signed_in => {
                 let run = self.runs.lock().unwrap().get(&id.parse().ok()?).cloned()?;

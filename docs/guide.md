@@ -115,6 +115,20 @@ When you publish a release on GitHub, the milestone it is named after closes: `v
 release is listed under what came out of it. If tasks are still open, the milestone stays open, and the standup on
 Home offers to close it and asks where they go. Drafts and pre-releases don't count.
 
+### Security alerts become tasks
+
+When GitHub finds a security problem in a project's repository, Stephen makes a task for it: one for each package to update, each code scanning
+rule and each leaked secret. It has the label **security** and links to the alerts.
+
+- **Critical and high** ones go to **Ready** with that priority, and so do leaked secrets. The rest wait in **Later**.
+- **When GitHub says it's fixed**, the task closes by itself, with the alert as evidence. For a leaked secret, that is when you close
+  the alert on GitHub as revoked.
+- **If you dismiss the alerts on GitHub**, the task is dropped with the reason you gave there. If you drop the task in Stephen, it doesn't come back for
+  the same alerts, but they stay open on GitHub.
+
+Turn on Dependabot alerts, code scanning and secret scanning in the repository's settings on GitHub. Stephen shows what they find.
+With many alerts, the worst 20 come first and the others follow on later days. Findings that aren't about security make no tasks.
+
 ### If something is missing
 
 **If Settings says the app may not read something**, it was made before Stephen asked for that. Choose **Reconnect**: GitHub makes

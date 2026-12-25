@@ -197,6 +197,8 @@ async fn attack() -> Option<Attack> {
         "INSERT INTO github_links (issue_id, ref) SELECT id, :m FROM issues WHERE key = 'ZSEC-1'",
         "INSERT INTO builds (issue_id, repo, workflow, kind, target)
          SELECT id, 'zsec/vault', 'ci.yml', 'ref', :m FROM issues WHERE key = 'ZSEC-1'",
+        "INSERT INTO github_alerts (repo, kind, number, what, state, url, issue_id)
+         SELECT 'zsec/vault', 'secret', 1, :m, 'open', 'https://github.com/zsec/vault', id FROM issues WHERE key = 'ZSEC-1'",
     ] {
         tx.exec(sql, &[("m", db::p(m))]).await.unwrap();
     }

@@ -20,6 +20,7 @@ macro_rules! call {
     }};
 }
 
+mod alerts;
 mod builds;
 mod demo;
 mod github;

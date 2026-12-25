@@ -19,6 +19,7 @@ use std::{
 };
 use uuid::Uuid;
 
+mod alerts;
 mod builds;
 mod github;
 mod import;

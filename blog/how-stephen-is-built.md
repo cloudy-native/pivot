@@ -85,11 +85,12 @@ Your Jira token is encrypted with AES-256-GCM before it's stored, and the key is
 
 **GitHub is read-only too.** If you connect it, GitHub makes an app that belongs to you alone and may only read pull
 requests, checks, builds, releases and security alerts. GitHub's permission for releases also covers code, but Stephen has
-no request that reads code. Stephen's client can send twelve kinds of request, all to `api.github.com`: ten read, and two
-are for signing in. If a repository was renamed, it follows GitHub's redirect, but only to the same request on
+no request that reads code. Stephen's client can send fifteen kinds of request, all to `api.github.com`: thirteen read, and
+two are for signing in. If a repository was renamed, it follows GitHub's redirect, but only to the same request on
 `api.github.com`. The app's keys are encrypted like the Jira token. GitHub's own messages to Stephen count only if they
 are signed with your app's secret, and they carry nothing into the database: they only say that it's time to look. Pull
-request titles are never shown to your agents, because a stranger could write one.
+request titles are never shown to your agents, because a stranger could write one. Neither is the text of a security alert.
+When GitHub finds a leaked key, Stephen asks for the alert without the key.
 
 **So are the imports of GitHub and Linear issues.** They copy issues once, with a token that is used for that import and
 never stored. The code can send four requests, and [a test](../services/trackers/tests/read_only.rs) fails if one of them
