@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 376" role="img" aria-label="1. Agent: Finishes the last 1.4 task. 2. You: Publish v1.4.0. 3. GitHub: The release is out. 4. Stephen: Closes the milestone 1.4" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1b1d21">
+  <defs><marker id="to" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z" fill="#1b1d21"/></marker></defs>
+  <rect width="520" height="376" fill="#fff"/>
+  <rect x="0" width="130" height="342" fill="#ffffff"/>
+  <rect x="0" width="130" height="30" fill="#1b1d21"/>
+  <text x="65" y="21" fill="#fff" font-weight="700" text-anchor="middle">You</text>
+  <rect x="130" width="130" height="342" fill="#f4f5f7"/>
+  <rect x="130" width="130" height="30" fill="#5e6673"/>
+  <text x="195" y="21" fill="#fff" font-weight="700" text-anchor="middle">Agent</text>
+  <rect x="260" width="130" height="342" fill="#e3e7ee"/>
+  <rect x="260" width="130" height="30" fill="#3a4150"/>
+  <text x="325" y="21" fill="#fff" font-weight="700" text-anchor="middle">GitHub</text>
+  <rect x="390" width="130" height="342" fill="#dfe5fb"/>
+  <rect x="390" width="130" height="30" fill="#3b5bdb"/>
+  <text x="455" y="21" fill="#fff" font-weight="700" text-anchor="middle">Stephen</text>
+  <path d="M195 106V144q0 10 -10 10H126" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M65 180V218q0 10 10 10H264" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M325 254V292q0 10 10 10H394" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <rect x="137" y="54" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="145" y="72" font-weight="700" font-size="12" fill="#5e6673">1</text>
+  <text x="161" y="76.5" font-size="13.5">Finishes the</text>
+  <text x="161" y="93.5" font-size="13.5">last 1.4 task</text>
+  <rect x="7" y="128" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="15" y="146" font-weight="700" font-size="12" fill="#5e6673">2</text>
+  <text x="31" y="150.5" font-size="13.5">Publish</text>
+  <text x="31" y="167.5" font-size="13.5">v1.4.0</text>
+  <rect x="267" y="202" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="275" y="220" font-weight="700" font-size="12" fill="#5e6673">3</text>
+  <circle cx="279" cy="238" r="6" fill="#2b8a3e"/>
+  <text x="291" y="224.5" font-size="13.5">The release</text>
+  <text x="291" y="241.5" font-size="13.5">is out</text>
+  <rect x="397" y="276" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="405" y="294" font-weight="700" font-size="12" fill="#5e6673">4</text>
+  <circle cx="409" cy="312" r="6" fill="#2b8a3e"/>
+  <text x="421" y="298.5" font-size="13.5">Closes the</text>
+  <text x="421" y="315.5" font-size="13.5">milestone 1.4</text>
+  <circle cx="16" cy="361" r="6" fill="#2b8a3e"/>
+  <text x="30" y="366" font-size="13" fill="#5e6673">done</text>
+</svg>

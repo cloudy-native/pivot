@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { renderDoc, siteLink, slug, svgSize } from "./docs";
+import { readFileSync } from "node:fs";
+import { CASES, draw, file } from "../../scripts/cases";
+import { DOCS, renderDoc, siteLink, slug, svgSize } from "./docs";
+import { MOVED } from "./moved";
 
 describe("docs links", () => {
   test("go to the matching page, or to the repo for anything else", () => {
@@ -24,5 +27,29 @@ describe("docs links", () => {
   });
   test("section ids follow GitHub's rule", () => {
     expect(slug("claude.ai (web, mobile, Claude Desktop)")).toBe("claudeai-web-mobile-claude-desktop");
+  });
+});
+
+describe("docs pages", () => {
+  const ids = (href: string) => [...renderDoc(DOCS.find((d) => d.href === href)!.file).html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+  test("an old section leads to one that exists, and hides none that is still there", () => {
+    for (const [page, sections] of Object.entries(MOVED)) {
+      const here = ids(page);
+      for (const [old, to] of Object.entries(sections)) {
+        expect(here).not.toContain(old);
+        const [href, id] = to.split("#");
+        if (id) expect(ids(href)).toContain(id);
+        else expect(DOCS.map((d) => d.href)).toContain(href);
+      }
+    }
+  });
+  test("each drawing of a use case is up to date, and has a step in the text for each box", () => {
+    const { html } = renderDoc("github-cases.md");
+    for (const [name, steps] of Object.entries(CASES)) {
+      expect(readFileSync(file(name), "utf8"), `run "bun scripts/cases.ts" in website/`).toBe(draw(steps));
+      const after = html.slice(html.indexOf(`case-${name}.svg`));
+      const list = after.slice(after.indexOf("<ol>"), after.indexOf("</ol>"));
+      expect([...list.matchAll(/<li><b class="who (\w+)">/g)].map((m) => m[1])).toEqual(steps.map((s) => s.who));
+    }
   });
 });

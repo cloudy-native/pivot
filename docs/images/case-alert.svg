@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 524" role="img" aria-label="1. GitHub: Finds a weak package. 2. Stephen: Makes a task in Ready. 3. Agent: Updates it, opens a PR. 4. You: Merge it. 5. GitHub: Says it's fixed. 6. Stephen: Closes the task" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1b1d21">
+  <defs><marker id="to" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z" fill="#1b1d21"/></marker></defs>
+  <rect width="520" height="524" fill="#fff"/>
+  <rect x="0" width="130" height="490" fill="#ffffff"/>
+  <rect x="0" width="130" height="30" fill="#1b1d21"/>
+  <text x="65" y="21" fill="#fff" font-weight="700" text-anchor="middle">You</text>
+  <rect x="130" width="130" height="490" fill="#f4f5f7"/>
+  <rect x="130" width="130" height="30" fill="#5e6673"/>
+  <text x="195" y="21" fill="#fff" font-weight="700" text-anchor="middle">Agent</text>
+  <rect x="260" width="130" height="490" fill="#e3e7ee"/>
+  <rect x="260" width="130" height="30" fill="#3a4150"/>
+  <text x="325" y="21" fill="#fff" font-weight="700" text-anchor="middle">GitHub</text>
+  <rect x="390" width="130" height="490" fill="#dfe5fb"/>
+  <rect x="390" width="130" height="30" fill="#3b5bdb"/>
+  <text x="455" y="21" fill="#fff" font-weight="700" text-anchor="middle">Stephen</text>
+  <path d="M325 106V144q0 10 10 10H394" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M455 180V218q0 10 -10 10H256" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M195 254V292q0 10 -10 10H126" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M65 328V366q0 10 10 10H264" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M325 402V440q0 10 10 10H394" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <rect x="267" y="54" width="116" height="52" rx="8" fill="#fff" stroke="#c92a2a" stroke-width="2"/>
+  <text x="275" y="72" font-weight="700" font-size="12" fill="#5e6673">1</text>
+  <path d="M274 85l10 10m0-10l-10 10" stroke="#c92a2a" stroke-width="3" stroke-linecap="round"/>
+  <text x="291" y="76.5" font-size="13.5">Finds a weak</text>
+  <text x="291" y="93.5" font-size="13.5">package</text>
+  <rect x="397" y="128" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="405" y="146" font-weight="700" font-size="12" fill="#5e6673">2</text>
+  <circle cx="409" cy="164" r="5" fill="#fff" stroke="#6b7585" stroke-width="2"/>
+  <text x="421" y="150.5" font-size="13.5">Makes a task</text>
+  <text x="421" y="167.5" font-size="13.5">in Ready</text>
+  <rect x="137" y="202" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="145" y="220" font-weight="700" font-size="12" fill="#5e6673">3</text>
+  <text x="161" y="224.5" font-size="13.5">Updates it,</text>
+  <text x="161" y="241.5" font-size="13.5">opens a PR</text>
+  <rect x="7" y="276" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="15" y="294" font-weight="700" font-size="12" fill="#5e6673">4</text>
+  <text x="31" y="307" font-size="13.5">Merge it</text>
+  <rect x="267" y="350" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="275" y="368" font-weight="700" font-size="12" fill="#5e6673">5</text>
+  <circle cx="279" cy="386" r="6" fill="#2b8a3e"/>
+  <text x="291" y="372.5" font-size="13.5">Says it's</text>
+  <text x="291" y="389.5" font-size="13.5">fixed</text>
+  <rect x="397" y="424" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="405" y="442" font-weight="700" font-size="12" fill="#5e6673">6</text>
+  <circle cx="409" cy="460" r="6" fill="#2b8a3e"/>
+  <text x="421" y="446.5" font-size="13.5">Closes the</text>
+  <text x="421" y="463.5" font-size="13.5">task</text>
+  <path d="M11 504l10 10m0-10l-10 10" stroke="#c92a2a" stroke-width="3" stroke-linecap="round"/>
+  <text x="30" y="514" font-size="13" fill="#5e6673">failed</text>
+  <circle cx="95.6" cy="509" r="5" fill="#fff" stroke="#6b7585" stroke-width="2"/>
+  <text x="109.6" y="514" font-size="13" fill="#5e6673">not started</text>
+  <circle cx="208.2" cy="509" r="6" fill="#2b8a3e"/>
+  <text x="222.2" y="514" font-size="13" fill="#5e6673">done</text>
+</svg>

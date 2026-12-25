@@ -72,18 +72,36 @@ kbd { font: inherit; font-size: .88em; padding: 1px 6px; border: 1px solid color
 
 /* Docs: pages and sections in a left panel that stays put; above the text on narrow screens. */
 .site.docs { max-width: 1060px; display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 44px; align-items: start; }
-.toc { position: sticky; top: 16px; display: grid; gap: 1px; font-size: 14px; border-right: 1px solid var(--line); padding: 4px 12px 4px 0; }
-.toc a { color: var(--muted); text-decoration: none; padding: 4px 10px; border-radius: 6px; }
+.site .toc { position: sticky; top: 16px; font-size: 14px; border: 0; border-right: 1px solid var(--line); padding: 0 12px 4px 0; }
+.toc nav { display: grid; gap: 1px; line-height: 1.4; }
+.toc nav p { margin: 14px 0 2px; padding: 0 10px; font-size: 12px; font-weight: 700; color: var(--fg); }
+.toc nav p:first-child { margin-top: 0; }
+.toc a { color: var(--muted); text-decoration: none; padding: 3px 10px; border-radius: 6px; }
 .toc a:hover { color: var(--fg); }
-.toc .page { font-weight: 600; margin-top: 6px; }
-.toc .page[aria-current] { color: var(--fg); }
+.toc .page[aria-current] { color: var(--fg); font-weight: 600; }
 .toc .sections { display: grid; gap: 1px; padding-left: 10px; }
 .toc .sections a[aria-current] { color: var(--fg); font-weight: 600; background: color-mix(in srgb, var(--accent) 16%, transparent); }
+/* Beside the page the panel is always open. A browser that can't do that keeps the button. */
+@media (min-width: 801px) {
+  @supports selector(::details-content) {
+    .toc > summary { display: none; }
+    .toc::details-content { content-visibility: visible; display: block; }
+  }
+}
 @media (max-width: 800px) {
   .site.docs { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .toc { position: static; border-right: 0; border-bottom: 1px solid var(--line); padding: 0 0 12px; }
-  .toc .sections { display: flex; flex-wrap: wrap; }
+  .site .toc { position: static; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); padding: 0 14px; }
+  .toc > summary { padding: 11px 0; }
+  .toc nav { padding-bottom: 12px; }
+  .toc a { padding: 9px 10px; }
 }
+.next { margin-top: 44px; padding-top: 16px; border-top: 1px solid var(--line); }
+/* Who acts in a use case, in the colours of its lane in the drawing. */
+.who { font-weight: 600; color: #fff; padding: 1px 7px; border-radius: 5px; font-size: .92em; }
+.who.you { background: #1b1d21; }
+.who.agent { background: #5e6673; }
+.who.github { background: #3a4150; }
+.who.stephen { background: #3b5bdb; }
 
 .foot { border-top: 1px solid var(--line); padding: 18px 24px; font-size: 14px; }
 .foot nav { display: flex; flex-wrap: wrap; gap: 6px 18px; }

@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 524" role="img" aria-label="1. GitHub: Sam leaves 2 comments. 2. Stephen: Needs you: 2 unresolved. 3. You: Ask an agent to fix them. 4. Agent: Pushes the fixes. 5. You: Resolve, then ask Sam again. 6. Stephen: Takes it off your list" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1b1d21">
+  <defs><marker id="to" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z" fill="#1b1d21"/></marker></defs>
+  <rect width="520" height="524" fill="#fff"/>
+  <rect x="0" width="130" height="490" fill="#ffffff"/>
+  <rect x="0" width="130" height="30" fill="#1b1d21"/>
+  <text x="65" y="21" fill="#fff" font-weight="700" text-anchor="middle">You</text>
+  <rect x="130" width="130" height="490" fill="#f4f5f7"/>
+  <rect x="130" width="130" height="30" fill="#5e6673"/>
+  <text x="195" y="21" fill="#fff" font-weight="700" text-anchor="middle">Agent</text>
+  <rect x="260" width="130" height="490" fill="#e3e7ee"/>
+  <rect x="260" width="130" height="30" fill="#3a4150"/>
+  <text x="325" y="21" fill="#fff" font-weight="700" text-anchor="middle">GitHub</text>
+  <rect x="390" width="130" height="490" fill="#dfe5fb"/>
+  <rect x="390" width="130" height="30" fill="#3b5bdb"/>
+  <text x="455" y="21" fill="#fff" font-weight="700" text-anchor="middle">Stephen</text>
+  <path d="M325 106V144q0 10 10 10H394" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M489 180V424" stroke="#b34700" stroke-width="3" stroke-dasharray="7 5"/>
+  <path d="M455 180V218q0 10 -10 10H126" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M65 254V292q0 10 10 10H134" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M195 328V366q0 10 -10 10H126" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M65 402V440q0 10 10 10H394" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <rect x="267" y="54" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="275" y="72" font-weight="700" font-size="12" fill="#5e6673">1</text>
+  <text x="291" y="76.5" font-size="13.5">Sam leaves</text>
+  <text x="291" y="93.5" font-size="13.5">2 comments</text>
+  <rect x="397" y="128" width="116" height="52" rx="8" fill="#fff" stroke="#b34700" stroke-width="2"/>
+  <text x="405" y="146" font-weight="700" font-size="12" fill="#5e6673">2</text>
+  <circle cx="409" cy="164" r="6" fill="#b34700"/>
+  <text x="421" y="150.5" font-size="13.5">Needs you:</text>
+  <text x="421" y="167.5" font-size="13.5">2 unresolved</text>
+  <rect x="7" y="202" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="15" y="220" font-weight="700" font-size="12" fill="#5e6673">3</text>
+  <text x="31" y="224.5" font-size="13.5">Ask an agent</text>
+  <text x="31" y="241.5" font-size="13.5">to fix them</text>
+  <rect x="137" y="276" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="145" y="294" font-weight="700" font-size="12" fill="#5e6673">4</text>
+  <text x="161" y="298.5" font-size="13.5">Pushes</text>
+  <text x="161" y="315.5" font-size="13.5">the fixes</text>
+  <rect x="7" y="350" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="15" y="368" font-weight="700" font-size="12" fill="#5e6673">5</text>
+  <text x="31" y="372.5" font-size="13.5">Resolve, then</text>
+  <text x="31" y="389.5" font-size="13.5">ask Sam again</text>
+  <rect x="397" y="424" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="405" y="442" font-weight="700" font-size="12" fill="#5e6673">6</text>
+  <circle cx="409" cy="460" r="6" fill="#2b8a3e"/>
+  <text x="421" y="446.5" font-size="13.5">Takes it off</text>
+  <text x="421" y="463.5" font-size="13.5">your list</text>
+  <circle cx="16" cy="509" r="6" fill="#b34700"/>
+  <text x="30" y="514" font-size="13" fill="#5e6673">waits for you</text>
+  <circle cx="141.8" cy="509" r="6" fill="#2b8a3e"/>
+  <text x="155.8" y="514" font-size="13" fill="#5e6673">done</text>
+</svg>

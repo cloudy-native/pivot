@@ -102,7 +102,7 @@ Keep your `infra/.env`: the update has to use the same settings. Database change
 ## Connect GitHub
 
 Optional, and there is nothing to set up in AWS. Choose **Connect GitHub** in **Settings** to see
-[pull requests on your tasks](guide.md#connect-github). If you change `STEPHEN_DOMAIN` later, disconnect and connect again:
+[pull requests on your tasks](github.md#what-you-see). If you change `STEPHEN_DOMAIN` later, disconnect and connect again:
 GitHub sends its news to the old address.
 
 ## What it costs

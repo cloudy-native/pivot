@@ -26,7 +26,7 @@ claude mcp add --transport http stephen https://<your Stephen>/mcp --header "Aut
 
 claude.ai and other clients that sign in through a browser use OAuth instead: add `https://<your Stephen>/mcp` as a custom connector, sign in, and allow it ([steps](docs/agents.md#claudeai-web-mobile-claude-desktop)). Stephen is its own authorization server (`services/api/src/oauth.rs`), because Cognito has no dynamic client registration; people still sign in with Cognito, on the app's `/oauth/authorize` page. Access tokens last an hour, refresh tokens rotate, and only hashes are stored.
 
-The tools, resources and prompts are listed in [Connect your agents](docs/agents.md#what-the-server-offers). Tasks from paused, abandoned and retired projects stay out of Needs you, Verify and Today. Read-only tokens see only the read tools.
+The tools, resources and prompts are listed in [Tools and command line](docs/agent-tools.md). Tasks from paused, abandoned and retired projects stay out of Needs you, Verify and Today. Read-only tokens see only the read tools.
 
 ## Deploy to AWS
 
@@ -187,7 +187,7 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 | `services/trackers` | Read-only GitHub and Linear issue client for the one-time import: four fixed requests, mapping to tasks |
 | `services/importer` | Jira import jobs (shared with the API) and the importer Lambda (SQS, resumable steps) |
 | `services/live` | Live updates (shared with the API and the importer) and the Lambda that lets a browser onto the WebSocket |
-| `cli` | `stephen`, a one-file command line for CI and agents without MCP ([how](docs/agents.md#the-command-line)) |
+| `cli` | `stephen`, a one-file command line for CI and agents without MCP ([how](docs/agent-tools.md#the-command-line)) |
 | `infra` | AWS CDK (TypeScript): one stack, `Stephen` (`Pivot` if it was made [under the first name](docs/design.md#names)) |
 | `website` | The public website, [stephen.cloud](https://stephen.cloud): home page, docs, skills, blog, release notes. Static Astro, no sign-in, its own stack (`PivotWebsite`) |
 | `docs` | The docs, written once as Markdown and published by `website`, plus the technical design, [`design.md`](docs/design.md) |

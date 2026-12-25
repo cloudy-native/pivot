@@ -13,7 +13,12 @@ function mark() {
   for (const a of links) a === active ? a.setAttribute("aria-current", "location") : a.removeAttribute("aria-current");
 }
 
+/** A panel taller than the window sticks by its end, so the last pages can be reached. */
+const panel = document.querySelector<HTMLElement>(".toc")!;
+const stick = () => (panel.style.top = `${Math.min(16, innerHeight - panel.offsetHeight - 16)}px`);
+
 for (const a of links) a.addEventListener("click", () => ((clicked = a), mark()));
 addEventListener("scroll", mark, { passive: true });
-addEventListener("resize", mark);
+addEventListener("resize", () => (stick(), mark()));
+stick();
 mark();

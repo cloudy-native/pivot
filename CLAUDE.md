@@ -10,9 +10,11 @@ behaves updates the docs that describe it, in the same pull request:
 | Architecture, storage | `docs/design.md` |
 | How a feature works inside: data flow, auth, live updates | its page in `docs/design/` |
 | Stack contents, settings, deploy, ops commands, tenancy, Jira mapping | `README.md`, and `docs/install.md` if people installing see it |
-| MCP tools, resources, prompts, tokens | `docs/agents.md`, and any skill in `skills/` that uses them |
+| MCP tools, resources, prompts, the command line | `docs/agent-tools.md`, and any skill in `skills/` that uses them |
+| Tokens, sign-in or setup of agents | `docs/agents.md` |
 | A skill | its example in `docs/skills.md` |
-| What people see or do in the app | `docs/guide.md`; its pictures come later, see below |
+| What people see or do in the app | its page in `docs/` (listed in `website/src/lib/docs.ts`); pictures come later, see below |
+| What happens between GitHub, tasks and people | `docs/github-cases.md`, and its drawings in `website/scripts/cases.ts` |
 | A noun people meet, or what it means | `docs/words.md` |
 | Something the comparison page marks for Stephen | `website/src/lib/compare.ts` |
 | Versions, release notes, the release workflow | `docs/design/releases.md` |
@@ -32,7 +34,7 @@ the shared one above it.
 
 - A migration is one file in `services/db/migrations`; nothing lists it.
 - An MCP tool is its description and its code in the feature's file, a line in `tools!` (`mcp.rs`), and a row in
-  `docs/agents.md`.
+  `docs/agent-tools.md`.
 - A test that needs a service starts from `base(url)` and names only that service.
 
 ## Release notes come from pull requests
