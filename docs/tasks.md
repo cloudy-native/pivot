@@ -1,6 +1,6 @@
 # Projects and tasks
 
-How to find your way through the tasks of a project, see what one is waiting for, and close it with evidence.
+How to find your way through the tasks of a project, see what one is waiting for, and finish it with evidence.
 
 ## See the tasks of a project
 
@@ -11,7 +11,7 @@ done, in progress, waiting for you and still to do, and which one comes next. Pr
 all of them. A date that has passed turns red. Each task shows its own milestone and date.
 
 Tasks are grouped by **track**, an optional line of work, or choose **By milestone**. Drag a row to reorder it or move it to another group. *Later*
-sits at the bottom; tick **Show later and closed** for the rest.
+sits at the bottom; tick **Show later, done and dropped** for the rest.
 
 Narrow the list with the menus on top: status, priority, milestone and label. Milestones and labels appear once a task has
 one; type labels in a task's panel, separated by commas. The board has the same filter, without status, since that's its
@@ -64,8 +64,8 @@ between screens and the tasks you opened. An old Jira key in the address still f
 A task that waits for something shows it as a small drawing, in the list and on the board, with a dot and a line for each thing:
 
 - **Lines into an arrow** are the tasks and [builds](github-cases.md#a-task-waits-for-a-build) it waits for. The arrow fills when it can start.
-- **Lines that split and meet at a ring** are its own [Done-when checks](#close-work-with-evidence). The ring fills when it can
-  close.
+- **Lines that split and meet at a ring** are its own [Done-when checks](#finish-work-with-evidence). The ring fills when it is
+  ready for Done.
 - **A dashed line** isn't in yet, and a **solid green** one is. A **blue dot with a ring** is under way. An **orange** one needs
   you, and a **red cross** failed.
 
@@ -76,18 +76,18 @@ for what in a task's panel, under **Links** or **Wait for a build**.
 
 <img src="images/waits.webp" width="460" alt="TIDE-6 open: before it can start, two tasks, a failed build and a passed one, each with a line to the arrow">
 
-## Close work with evidence
+## Finish work with evidence
 
-<img src="images/evidence.webp" alt="Dialog: close TIDE-1 without evidence for 2 checks?">
+<img src="images/evidence.webp" alt="Dialog: mark TIDE-1 Done without evidence for 2 checks?">
 
-A task with Done-when checks closes cleanly once each has evidence: a link, a test run, a note. Stephen
-then offers to close it, on Home and in the task's panel. Without evidence, Stephen asks
-first. *Don't ask again* applies to that project; turn it back on in its **Project** tab.
+**→ Done** finishes a task in one click, from Home, from the open task, or from its card on the board (point at the card to see the button). A task without
+Done-when checks has the button all along. One with checks gets it once each has evidence: a link, a test run, a note.
+Setting the status to Done without evidence works too, but Stephen asks first. *Don't ask again* applies to that project; turn it back on in its **Project** tab.
 
-Evidence for the last check, then **Close**:
+Evidence for the last check, then **→ Done**:
 
 <a class="clip" href="images/clip-evidence.mp4">
-<img src="images/clip-evidence.webp" alt="Clip: evidence typed for the last check, then the task closed with one click">
+<img src="images/clip-evidence.webp" alt="Clip: evidence typed for the last check, then the task moved to Done with one click">
 </a>
 
 Dropping a task asks why, or which task replaces it. Deleting is for mistakes: undo (⌘Z) brings the task back whole,

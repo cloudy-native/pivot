@@ -11,7 +11,7 @@ Seven things that happen between you, your agents, GitHub and Stephen, and who d
 | [A task waits for a build](#a-task-waits-for-a-build) | Holds the task back until the build passes |
 | [The build fails](#the-build-fails) | Moves the task to Needs you, with the job that failed |
 | [A release closes a milestone](#a-release-closes-a-milestone) | Closes the milestone it is named after |
-| [A security alert becomes a task](#a-security-alert-becomes-a-task) | Makes the task, and closes it once it's fixed |
+| [A security alert becomes a task](#a-security-alert-becomes-a-task) | Makes the task, and moves it to Done once it's fixed |
 
 Read each drawing from the top. A box sits in the column of whoever acts, and the arrow leads to who is next. A dashed line runs for as
 long as Stephen waits: orange for you, grey for GitHub. TIDE-12, Sam and version 1.4 are examples.
@@ -31,7 +31,7 @@ An agent has finished some work and opened a pull request for it.
 4. <b class="who you">You</b> merge it on GitHub.
 5. <b class="who stephen">Stephen</b> moves the task from Doing to Verify.
 6. <b class="who agent">Agent</b> gives evidence for each Done-when check, such as the test run.
-7. <b class="who you">You</b> read it and choose **Close**. An agent can close the task too, once every check has evidence.
+7. <b class="who you">You</b> read it and press **→ Done**. An agent can do that too, once every check has evidence.
 8. <b class="who stephen">Stephen</b> marks the task Done.
 
 - With several pull requests on a task, it moves when the last open one merges.
@@ -133,14 +133,14 @@ Everything planned for 1.4 is done, and you ship it.
 
 GitHub finds a package with a known weakness in your repository.
 
-<img src="images/case-alert.svg" width="520" alt="You, Agent, GitHub and Stephen, from a security alert to a closed task">
+<img src="images/case-alert.svg" width="520" alt="You, Agent, GitHub and Stephen, from a security alert to a task that is Done">
 
 1. <b class="who github">GitHub</b> raises an alert about the package.
 2. <b class="who stephen">Stephen</b> makes a task for it, with the label **security** and a link to the alert.
 3. <b class="who agent">Agent</b> picks it up, updates the package and opens a pull request.
 4. <b class="who you">You</b> merge it.
 5. <b class="who github">GitHub</b> sees that the package is safe and marks the alert as fixed.
-6. <b class="who stephen">Stephen</b> closes the task, with the alert as evidence.
+6. <b class="who stephen">Stephen</b> moves the task to Done, with the alert as evidence.
 
 Turn on Dependabot alerts, code scanning and secret scanning in the repository's settings on GitHub. Stephen shows what they find.
 
@@ -149,5 +149,5 @@ Turn on Dependabot alerts, code scanning and secret scanning in the repository's
 - A leaked secret is fixed when you close its alert on GitHub as revoked.
 - If you dismiss the alerts on GitHub, the task is dropped with the reason you gave there. If you drop the task in Stephen, it doesn't
   come back for the same alerts, but they stay open on GitHub.
-- If you added checks of your own that have no evidence yet, the task goes to Verify instead of closing.
+- If you added checks of your own that have no evidence yet, the task goes to Verify instead of Done.
 - With many alerts, the worst 20 come first and the others follow on later days. Findings that aren't about security make no tasks.

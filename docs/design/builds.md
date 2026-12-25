@@ -51,7 +51,7 @@ read (`unseen`: no such file, a repository the app wasn't given, no permission, 
 ## What it does to the task
 
 - **A failure moves a task in Ready or Doing to Needs you**, with the workflow, the job that failed and the run's address. Later,
-  Verify and closed tasks stay where they are. A task in Needs you for something else keeps its step, and gets this one when it
+  Verify, Done and Dropped tasks stay where they are. A task in Needs you for something else keeps its step, and gets this one when it
   is back in Ready or Doing.
 - **Once for each attempt.** `told` holds the run and the attempt. A task you send back to Ready stays there until the
   workflow fails again.

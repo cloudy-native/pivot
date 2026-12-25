@@ -121,7 +121,7 @@ pub(crate) async fn alerted(tx: &mut dyn Tx, found: &[Value]) -> Result<u64> {
                     ("check", p(CHECK)),
                     (
                         "about",
-                        p("GitHub raised the alerts linked here. This task closes by itself when they are fixed on the \
+                        p("GitHub raised the alerts linked here. This task moves to Done by itself when they are fixed on the \
                            default branch, or a leaked secret is marked as revoked. Dismiss them on GitHub, and it is dropped."),
                     ),
                 ],

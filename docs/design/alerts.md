@@ -5,7 +5,7 @@ keys that were committed. They stand on the [GitHub connection](github.md) and k
 that never touch Aurora.
 
 The code is in `alerts.rs` of each layer: `services/github` reads them, `services/api` puts them into words, `services/db/src/pivot`
-makes and closes the tasks (`alerted`), and the table is in `0028_alerts.sql`.
+makes and finishes the tasks (`alerted`), and the table is in `0028_alerts.sql`.
 
 ```mermaid
 stateDiagram-v2
@@ -29,7 +29,7 @@ A task in Doing, Needs you or Verify ends the same way.
 - **The project** is the one with the repository among its places. If several have it, it is the one used last.
 - **Done needs evidence.** The task has one Done-when check, and the address of a fixed alert is the evidence for it. If you added
   checks that have none yet, the task goes to Verify instead.
-- **Your word stands.** An alert makes a task once. If you drop or delete the task, or close it, the alert doesn't bring it back,
+- **Your word stands.** An alert makes a task once. If you drop or delete the task, or mark it Done, the alert doesn't bring it back,
   unless it was over on GitHub and is opened there again. A new alert about the same package does make a new task.
 - **At most 20 new tasks from one read**, the worst first. The rest come with later reads.
 

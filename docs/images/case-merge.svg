@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 672" role="img" aria-label="1. Agent: Opens a PR for TIDE-12. 2. Stephen: Links it to the task. 3. GitHub: Runs the checks. 4. You: Merge it. 5. Stephen: Moves task to Verify. 6. Agent: Gives the evidence. 7. You: Read it, then close. 8. Stephen: Task is Done" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1b1d21">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 672" role="img" aria-label="1. Agent: Opens a PR for TIDE-12. 2. Stephen: Links it to the task. 3. GitHub: Runs the checks. 4. You: Merge it. 5. Stephen: Moves task to Verify. 6. Agent: Gives the evidence. 7. You: Read it, press Done. 8. Stephen: Task is Done" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1b1d21">
   <defs><marker id="to" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z" fill="#1b1d21"/></marker></defs>
   <rect width="520" height="672" fill="#fff"/>
   <rect x="0" width="130" height="638" fill="#ffffff"/>
@@ -49,7 +49,7 @@
   <rect x="7" y="498" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
   <text x="15" y="516" font-weight="700" font-size="12" fill="#5e6673">7</text>
   <text x="31" y="520.5" font-size="13.5">Read it,</text>
-  <text x="31" y="537.5" font-size="13.5">then close</text>
+  <text x="31" y="537.5" font-size="13.5">press Done</text>
   <rect x="397" y="572" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
   <text x="405" y="590" font-weight="700" font-size="12" fill="#5e6673">8</text>
   <circle cx="409" cy="608" r="6" fill="#2b8a3e"/>

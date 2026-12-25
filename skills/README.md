@@ -20,7 +20,7 @@ A conversation and a picture for each skill: [docs/skills.md](../docs/skills.md)
 | [stephen-milestone](stephen-milestone/SKILL.md) | Plan a version, launch or deadline, check whether its date holds, or close it |
 | [stephen-whats-changed](stephen-whats-changed/SKILL.md) | Hear what changed since a day or time, and who did it |
 | [stephen-needs-you](stephen-needs-you/SKILL.md) | Walk the human through steps waiting on them, one place at a time |
-| [stephen-verify-task](stephen-verify-task/SKILL.md) | Close a task against its Done-when checks with real evidence |
+| [stephen-verify-task](stephen-verify-task/SKILL.md) | Move a task to Done against its checks, with real evidence |
 | [stephen-shelve-project](stephen-shelve-project/SKILL.md) | Pause, abandon, retire or ship a project with a reason and a trail |
 | [stephen-revive-project](stephen-revive-project/SKILL.md) | Catch up on a shelved project and bring it back |
 | [stephen-new-project](stephen-new-project/SKILL.md) | Interview the human and set up a project's brief, rules, places and first tasks |

@@ -134,7 +134,7 @@ because nobody can show it.
 
 ### Evidence
 
-The proof for one check: a link, a test run, a screenshot, a sentence. A task whose checks all have evidence can be closed.
+The proof for one check: a link, a test run, a screenshot, a sentence. A task whose checks all have evidence is ready for Done.
 
 ### Work log and note
 

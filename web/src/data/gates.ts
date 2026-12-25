@@ -21,7 +21,7 @@ export const checked = (i: Pick<Issue, "doneWhen">): Awaited[] => i.doneWhen.map
 /**
  * The gate a task is at. It can't start while a task it waits for is
  * open or a build hasn't passed; after
- * that its own checks keep it from closing. Null when it waits for nothing.
+ * that its own checks keep it from Done. Null when it waits for nothing.
  */
 export function nextGate(
   i: Pick<Issue, "id" | "status" | "doneWhen">,
@@ -42,7 +42,7 @@ const left = (g: Gate) => URGENT.flatMap((s) => g.items.filter((x) => x.state ==
 /** Names only what is in the way. */
 export function gateWords(g: Gate): { text: string; tone?: "you" | "failed" } {
   const l = left(g);
-  if (!l.length) return { text: g.to === "start" ? "Can start" : "Can close" };
+  if (!l.length) return { text: g.to === "start" ? "Can start" : "Ready for Done" };
   if (g.to === "close") return { text: `${l.length} left` };
   const more = l.length > 1 ? ` +${l.length - 1}` : "";
   const { state } = l[0];

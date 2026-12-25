@@ -22,7 +22,7 @@ export function applyIssue(cur: Issue | null, patch: IssuePatch): { next: Partia
   return { next };
 }
 
-/** Done-when checks without evidence. Closing with these is allowed, with a warning. */
+/** Done-when checks without evidence. A task can be Done with these, after a warning. */
 export const unmetChecks = (i: Pick<Issue, "doneWhen">) => i.doneWhen.filter((c) => !c.evidence?.trim());
 
 /** The tasks each one waits for, from the pairs the server sends. */
@@ -46,8 +46,8 @@ export const isRun = (s: string) => /^(https?:\/\/)?github\.com\/[^/]+\/[^/]+\/a
 export const reposOf = (places: Record<string, Pick<Place, "projectId" | "repo">>, project: string) =>
   [...new Set(Object.values(places).flatMap((p) => (p.projectId === project && p.repo ? [p.repo] : [])))].sort();
 
-/** Open, with evidence for every check: nothing is left but to close it. */
-export const readyToClose = (i: Pick<Issue, "doneWhen" | "status">) => isOpen(i.status) && i.doneWhen.length > 0 && !unmetChecks(i).length;
+/** Open, and no check lacks evidence, also when it has none: one click makes it Done. */
+export const readyForDone = (i: Pick<Issue, "doneWhen" | "status">) => isOpen(i.status) && !unmetChecks(i).length;
 
 /** Check a stage change as the server's check_stage trigger does. */
 export function applyStage(cur: Project, patch: ProjectPatch): { next: Project } | { error: string } {

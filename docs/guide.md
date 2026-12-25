@@ -38,8 +38,8 @@ Home Screen, you can also pull down at the top of a page or an open task. Both l
   one is. Press one to see its tasks. A project's card shows its next milestone too.
 - **Needs you** groups the steps only you can do by where they happen: a device, an account, or *Decide*. Click a
   choice or **Done my part**, or write a **Reply**. The task goes back to Ready and the next agent session sees your answer.
-  Tasks waiting for you to check the evidence sit under **Verify**. Once every check has evidence, **Close** marks the
-  task Done from there.
+  Tasks waiting for you to check the evidence sit under **Verify**. **→ Done** finishes
+  one from there, once every check has evidence or if it has no checks. Today and Stuck in Doing have the button too.
 - **Pull requests to review or merge** shows up there too once [GitHub is connected](github.md).
 - **Stuck in Doing** lists tasks nobody has touched for 3 days.
 - **Since yesterday** lists each agent session since yesterday morning: its summary, how long it ran, the tasks it touched
@@ -73,7 +73,7 @@ the Jira import. When something is full, Stephen says what and how to make room.
 
 | To | Read |
 | --- | --- |
-| Find, open and close tasks | [Projects and tasks](tasks.md) |
+| Find, open and finish tasks | [Projects and tasks](tasks.md) |
 | Head for a version or a day | [Milestones](milestones.md) |
 | Park an idea, or pause a project | [Ideas, stages and the Shelf](stages.md) |
 | See what your agents did, and what it cost | [History and cost](history.md) |

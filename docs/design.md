@@ -111,7 +111,7 @@ Each has a page of its own, in [`design/`](design):
 | [Live updates and notifications](design/live-updates.md) | How open tabs and devices hear about a change |
 | [GitHub](design/github.md) | Pull request status, read-only |
 | [Builds](design/builds.md) | A task that waits for a GitHub Actions workflow: states, and who tells whom |
-| [Security alerts](design/alerts.md) | Alerts on GitHub that become tasks: which, when they close, what is never read |
+| [Security alerts](design/alerts.md) | Alerts on GitHub that become tasks: which, when they are done, what is never read |
 | [History and export](design/history.md) | The audit trail, sessions, export |
 | [Imports](design/imports.md) | Jira, GitHub issues, Linear |
 | [Versions and releases](design/releases.md) | Versions and release notes |

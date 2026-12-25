@@ -193,7 +193,7 @@ export function StageDialog(props: { projectId: string; stage: Stage }) {
   );
 }
 
-/** Closing a task whose Done-when checks lack evidence: close anyway, mute, or go add evidence. */
+/** Done, but its checks lack evidence: go ahead anyway, mute, or go add evidence. */
 export function DoneWarning(props: { issueId: string; patch: IssuePatch; undo?: string | false }) {
   const issue = () => db.issues[props.issueId];
   const unmet = () => {
@@ -209,10 +209,10 @@ export function DoneWarning(props: { issueId: string; patch: IssuePatch; undo?: 
     updateIssue(i.id, props.patch, { undo: props.undo, confirmed: true });
   };
   return (
-    <Modal onClose={close} label="Close with unmet checks" class="create">
+    <Modal onClose={close} label="Done with unmet checks" class="create">
       <form onSubmit={(e) => (e.preventDefault(), done(false))}>
         <h2>
-          Close {issue()?.key} without evidence for {unmet().length} check{unmet().length === 1 ? "" : "s"}?
+          Mark {issue()?.key} Done without evidence for {unmet().length} check{unmet().length === 1 ? "" : "s"}?
         </h2>
         <ul class="unmet">
           <For each={unmet()}>{(c) => <li>○ {c.text}</li>}</For>
@@ -223,9 +223,9 @@ export function DoneWarning(props: { issueId: string; patch: IssuePatch; undo?: 
           </button>
           <span class="spacer" />
           <button type="button" class="ghost" title={`Stop asking for ${db.projects[issue()?.projectId ?? ""]?.name}; turn it back on in the Project tab`} onClick={() => done(true)}>
-            Close, and don't ask again for this project
+            Done, and don't ask again for this project
           </button>
-          <button type="submit">Close anyway</button>
+          <button type="submit">Done anyway</button>
         </div>
       </form>
     </Modal>

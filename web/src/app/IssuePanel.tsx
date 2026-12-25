@@ -1,12 +1,13 @@
 import { createEffect, createSignal, flush, For, Show } from "solid-js";
 import type { DoneCheck, Issue, IssuePatch } from "../data/types";
 import { awaited, awaitedBuilds, checked } from "../data/gates";
-import { byDue, prName, readyToClose, unmetChecks, webUrl } from "../data/rules";
+import { byDue, prName, readyForDone, unmetChecks, webUrl } from "../data/rules";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
 import { BuildLine, Builds } from "./Builds";
 import { TaskHistory } from "./Changes";
 import { GateJoin } from "./Gates";
 import { Markdown } from "./Markdown";
+import { DoneButton } from "./DoneButton";
 import { MilestoneNote, shortDate } from "./Milestones";
 import { Step } from "./Step";
 import { Avatar, CopyButton, Icon, MenuItems, PrNotes, PrPill, relTime, StatusPill, TypeIcon } from "./bits";
@@ -14,7 +15,6 @@ import {
   addComment,
   addRef,
   closePanel,
-  closeTask,
   db,
   deleteIssue,
   inToday,
@@ -168,6 +168,10 @@ export function IssuePanel(props: { id: string }) {
                 onChange={(e) => set({ needsWhere: e.currentTarget.value.trim() || null }, `${i().key} place changed`)}
               />
             </Show>
+            {/* With checks, it is offered below them once each has evidence. */}
+            <Show when={!i().doneWhen.length}>
+              <DoneButton issue={i()} />
+            </Show>
           </div>
           <Show when={i().status === "needs_you"}>
             <textarea
@@ -196,7 +200,7 @@ export function IssuePanel(props: { id: string }) {
               <span>Resolution</span>
               <textarea
                 rows={2}
-                placeholder={i().status === "dropped" ? "Why it was dropped" : "Why it closes without evidence (optional)"}
+                placeholder={i().status === "dropped" ? "Why it was dropped" : "Why it is Done without evidence (optional)"}
                 value={i().resolution}
                 onBlur={(e) => e.currentTarget.value !== i().resolution && set({ resolution: e.currentTarget.value }, `${i().key} resolution`)}
               />
@@ -438,7 +442,7 @@ function BeforeStart(props: { issue: Issue }) {
   );
 }
 
-/** Done-when checks: the task can close when each has evidence. */
+/** Done-when checks: the task is ready for Done when each has evidence. */
 function DoneWhen(props: { issue: Issue; set: (p: IssuePatch, label?: string) => unknown }) {
   const [text, setText] = createSignal("");
   let list!: HTMLUListElement;
@@ -498,10 +502,10 @@ function DoneWhen(props: { issue: Issue; set: (p: IssuePatch, label?: string) =>
           <GateJoin to="close" states={checked(props.issue).map((c) => c.state)} open={!unmetChecks(props.issue).length} list={() => list} />
         </Show>
       </div>
-      <Show when={readyToClose(props.issue)}>
+      <Show when={checks().length && readyForDone(props.issue)}>
         <p class="offer">
           <span>Every check has evidence.</span>
-          <button onClick={() => closeTask(props.issue)}>Close {props.issue.key}</button>
+          <DoneButton issue={props.issue} main />
         </p>
       </Show>
       <input

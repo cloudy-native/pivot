@@ -25,8 +25,8 @@ app, for a message to you or a pull request description.
 | `link` ✎ / `unlink` ✎ | Attach or remove a PR, commit, branch, doc, deploy or URL. |
 | `needs_you` ✎ | Hand a step to the human, with `where` it happens (a device, an account, or "Decide"). For a decision, 2 to 4 `choices` become buttons on Home. You get a [notification](devices.md#get-a-notification-when-an-agent-needs-you) if you turned them on. |
 | `answer` ✎ | Record what you told the agent about a step: done, or what you decided. The task goes back to Ready with your answer. |
-| `verify` ✎ | Record evidence for Done-when checks; moves the task to Verify, or closes it with `close: true` once every check has evidence. |
-| `done` ✎ / `drop` ✎ | Close a task (warns if checks lack evidence), or let it go with a reason or the task that supersedes it. |
+| `verify` ✎ | Record evidence for Done-when checks; moves the task to Verify, or on to Done with `close: true` once every check has evidence. |
+| `done` ✎ / `drop` ✎ | Move a task to Done (warns if checks lack evidence), or let it go with a reason or the task that supersedes it. |
 | `update` ✎ / `block` ✎ | Edit a task (title, priority, track, milestone, checks, status, rank); record that one task blocks another. |
 | `wait_for_build` ✎ | Make a task wait for a GitHub Actions workflow: its file (`workflow`) and the branch, tag or full commit hash (`ref`), or the address of one run. It is blocked until a run passes, whose files become its artifacts. If the run fails, a task in Ready or Doing goes to Needs you with the job that failed, and comes back when it runs again. `remove: true` stops waiting. Needs [GitHub connected](github.md). |
 | `plan_day` ✎ | Read today's Must and Stretch with carry-over counts, or replace them. |
@@ -88,8 +88,8 @@ export STEPHEN_SESSION=$(stephen session)   # optional: ties the work together a
 | `stephen get TIDE-12` | The task with its checks, links and work log |
 | `stephen start TIDE-12 [--take-over]` | Move it to Doing. With a session, claim it |
 | `stephen log TIDE-12 "Fixed the export" [--found TEXT] [--next TEXT]` | Add a work-log entry |
-| `stephen done TIDE-12 --evidence "1=tests pass, run 4312"` | Close it with evidence for each Done-when check, by number. If some still lack it, the task goes to Verify and the command fails |
-| `stephen done TIDE-12 [--because TEXT]` | Close it without evidence, saying why |
+| `stephen done TIDE-12 --evidence "1=tests pass, run 4312"` | Move it to Done with evidence for each Done-when check, by number. If some still lack it, the task goes to Verify and the command fails |
+| `stephen done TIDE-12 [--because TEXT]` | Move it to Done without evidence, saying why |
 
 Add `--json` for the server's reply as JSON. Errors go to standard error and say what to fix. The exit status is 0 when it
 worked, 1 when Stephen refused or couldn't be reached, and 2 for wrong usage or settings. In CI, keep the token in the CI's

@@ -32,7 +32,7 @@ Two drawings show how work stands, and they share one language: the river in His
 
 | Drawn as | Means | River | Gate |
 | --- | --- | --- | --- |
-| Solid | it happened | a project's lane | what is in: a closed task, a check with evidence |
+| Solid | it happened | a project's lane | what is in: a finished task, a check with evidence |
 | Dashed | it is waited for | the project waits for you | what isn't in yet |
 | A ring around a full middle | under way | a session that is running | a task in Doing or Verify |
 | Hollow | no result | a session that never wrapped up | not started, no evidence |
@@ -52,8 +52,9 @@ blue is under way and green is in. Each drawing has its key underneath, drawn wi
 ## Rows that line up
 
 A list of tasks on Home (`.tlist`) and the links and artifacts of a task (`.lined`) are each one grid, and every row is a subgrid of it
-(`web/src/app/pivot.css`). So a column is as wide as its widest cell in the whole list, and a row without a **Close** button keeps
-the room for it. The title takes what is left. Text that doesn't fit ends in "…" and is whole in its tooltip. In a narrow list, on a phone or
+(`web/src/app/pivot.css`). So a column is as wide as its widest cell in the whole list, and a row without a **→ Done** button keeps
+the room for it. **→ Done** (`DoneButton.tsx`) shows on an open task when no check lacks evidence, so also when it has no checks.
+On a board card it shows while the mouse or the focus is on the card, and always on a touch screen. Steps under Needs you keep their own answers instead. The title takes what is left. Text that doesn't fit ends in "…" and is whole in its tooltip. In a narrow list, on a phone or
 beside another, the title gets a line of its own, up to two lines long.
 
 ## Keyboard and focus
