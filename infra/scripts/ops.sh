@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run a DB op via the stack's ops Lambda. STEPHEN_STACK picks the stack (default: the one you have).
+# Run a DB op via the stack's ops Lambda. STEPHEN_STACK picks the stack (default Stephen).
 #   bun run ops migrate
 #   bun run ops export                  # JSON of all data to the backup bucket now
 #   bun run ops restore exports/2026/12/21/pivot-20261221T190000Z.json
@@ -15,7 +15,8 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 action=${1:?action (migrate|invite|release|export|restore)}
 arg=${2:-}
-source "$(dirname "${BASH_SOURCE[0]}")/stack.sh"
+region=${STEPHEN_REGION:-us-east-1}
+stack=${STEPHEN_STACK:-Stephen}
 name=$(tr '[:upper:]' '[:lower:]' <<<"$stack")
 fn="$name-ops"
 case "$action" in

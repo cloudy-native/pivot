@@ -46,9 +46,9 @@ stephen.cloud.
 The product was called Pivot until December 2026. These keep that name, because people don't meet them and changing them
 would break something:
 
-- **Stacks made before then**, `Pivot` and `PivotWebsite`, and what they hold. A stack with another name is a new, empty one, so
-  `infra/scripts/stack.sh` looks for `Pivot` before it falls back to `Stephen`, the name of a new install. It stops if the
-  look-up fails or both exist, rather than guess. The names and descriptions of what a stack holds follow the stack's own name.
+- **Stacks made before then**, `Pivot` and `PivotWebsite`, and what they hold. A stack with another name is a new, empty one, so the
+  owner of a `Pivot` stack sets `STEPHEN_STACK=Pivot` in `infra/.env`. Without a setting the name is `Stephen`, and `app.sh` won't
+  deploy that beside a `Pivot`. The names and descriptions of what a stack holds follow the stack's own name.
 - **The variables CDK gives the Lambdas** (`PIVOT_URL`, `PIVOT_PLAN`, `PIVOT_NAME`), and the event sources `pivot.*`.
 - **The database**: its name, also in a new stack, the role `pivot_app`, and functions such as `pivot_convert`. Migrations are never edited.
 - **What browsers and files already hold**: `localStorage` keys, the demo's database, the `pivot-export` format, and the OAuth scopes

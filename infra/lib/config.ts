@@ -74,8 +74,8 @@ export interface AppConfig {
 }
 
 /**
- * The stack to deploy: STEPHEN_STACK, or "Stephen". Another name is a separate copy with its own data. scripts/stack.sh
- * sets it to the stack the account has, which is Pivot if it was made before the product was called Stephen.
+ * The stack to deploy: STEPHEN_STACK, or "Stephen". Another name is a separate copy with its own data. A stack made
+ * before the product was called Stephen is named Pivot, and its owner sets that in infra/.env.
  */
 export function stackName(env: Env = process.env): string {
   const name = setting(env, "STACK") || "Stephen";

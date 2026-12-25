@@ -59,7 +59,7 @@ cp .env.example .env
 | `STEPHEN_DB_SIZE` | Optional: [the size of the database](#choose-the-database-size), `nano`, `small` or `large` (the default) |
 | `STEPHEN_PLAN` | Optional: `own` (the default) for your own stack, or `free` for a hosted trial that strangers sign up to: quotas per workspace, a limit on agent calls, no Jira import or GitHub ([limits](docs/design/accounts.md#limits)) |
 | `STEPHEN_SIGNUPS` | Optional: `closed` (the default) refuses new accounts except [the ones you invite](#4-create-your-account); `open` lets anyone who can open the address make one. Existing accounts sign in either way |
-| `STEPHEN_STACK` | Optional: the stack's name. Without it, commands work on the stack you have, and the first deploy makes `Stephen`. Another name, such as `Stephen-test`, is [a separate copy](#try-a-change-on-a-copy) |
+| `STEPHEN_STACK` | Optional: the stack's name, default `Stephen`. Another name, such as `Stephen-test`, is [a separate copy](#try-a-change-on-a-copy) |
 
 These started with `PIVOT_` before the product was called Stephen. The old names still work, with a reminder on each command; the new name wins if both are set, and a variable in the environment wins over the file under either name.
 
@@ -118,9 +118,9 @@ git pull
 cd infra && bun install && bun run deploy
 ```
 
-`bun run diff` compares the last build with what is deployed. Database migrations run as part of the deploy, before the new code goes live. Don't call `cdk deploy` directly: it ships whatever was built last, and doesn't look up which stack you have. The deploy script also looks up the name and admin user of the live database and builds with those, because CloudFormation would replace a database whose name changed.
+`bun run diff` compares the last build with what is deployed. Database migrations run as part of the deploy, before the new code goes live. Don't call `cdk deploy` directly: it ships whatever was built last. The deploy script also looks up the name and admin user of the live database and builds with those, because CloudFormation would replace a database whose name changed.
 
-Installed before the product was called Stephen? Your stack is named `Pivot`. The commands find it and keep updating it in place, so there is nothing to set. A stack can't be renamed.
+Installed before the product was called Stephen? Your stack is named `Pivot`, and a stack can't be renamed: set `STEPHEN_STACK=Pivot` in `infra/.env` to keep updating it. Without that, `bun run deploy` stops rather than start an empty one beside it.
 
 Installed when there were two stages, `Pivot-dev` and `Pivot-prod`? Set `STEPHEN_STACK=Pivot-prod` (or `Pivot-dev`) in `infra/.env` to keep updating that stack in place, and rename `PIVOT_DOMAIN_PROD` or `PIVOT_DOMAIN_DEV` to `STEPHEN_DOMAIN`. To move to a new stack instead, set `STEPHEN_STACK=Stephen`, deploy, and restore the old stack's [export](#commands) into it before you invite yourself.
 
