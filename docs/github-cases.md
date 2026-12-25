@@ -86,9 +86,9 @@ An agent opened a pull request in your name and asked Sam to review it.
 5. <b class="who stephen">Stephen</b> frees the task and lists the files the build made under its artifacts.
 6. <b class="who agent">Agent</b> asks what is next, gets the task and starts it.
 
-To set it up yourself, open the task. Under **Wait for a build**, enter the workflow's file and the branch, tag or commit it runs on,
-such as `release.yml` and `v1.4.0`. Or paste the address of one run. If the project has several repositories on GitHub, choose the one
-that has the workflow.
+To set it up yourself, open the task, press the **+** beside **Links** and choose **Wait for a build**. Enter the workflow's file and
+the branch, tag or commit it runs on, such as `release.yml` and `v1.4.0`. Or paste the address of one run.
+If the project has several repositories on GitHub, choose the one that has the workflow.
 
 - On a branch or tag, only a run that ends after you started waiting counts. Runs from forks never do.
 - Once it has passed, a later run that fails doesn't hold the task back again.

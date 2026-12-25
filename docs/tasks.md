@@ -50,6 +50,7 @@ The milestone shows its date and progress, and **Show its tasks** lists the rest
 
 The panel holds the status (and the step and *where*, when it needs you), **Done when** checks with their evidence, links to PRs and
 commits, what blocks what, the artifacts it made, and the activity: your notes and each agent's *did / found / next* log.
+Press the **+** beside **Links** to add a PR, commit or doc, or to say what the task waits for.
 Press an artifact with a web address to open it, or copy its path. `j` and `k` move to the next task with the panel open.
 
 Descriptions, notes, work logs and steps show their Markdown: bold, lists, code, tables and links. Press a description to edit
@@ -70,7 +71,7 @@ A task that waits for something shows it as a small drawing, in the list and on 
   you, and a **red cross** failed.
 
 The words beside it name only what is in the way, such as TIDE-3. Open the task to see all of it, line by line. Set what waits
-for what in a task's panel, under **Links** or **Wait for a build**.
+for what in a task's panel, with the **+** beside **Links**: **Blocked by a task**, **Blocks a task** or **Wait for a build**.
 
 <img src="images/blocked.webp" alt="A task list: lines from what TIDE-6 waits for join at an arrow, one with a red cross, and TIDE-4 waits for ci.yml">
 

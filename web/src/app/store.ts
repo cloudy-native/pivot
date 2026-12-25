@@ -892,8 +892,10 @@ export function addComment(issueId: string, body: string) {
   );
 }
 
-export async function addRef(issueId: string, url: string, title = "") {
-  if (await call(repo.addRef(issueId, { url, title }), "add the link")) await loadDetail(issueId);
+export async function addRef(issueId: string, url: string, title = ""): Promise<boolean> {
+  if (!(await call(repo.addRef(issueId, { url, title }), "add the link"))) return false;
+  await loadDetail(issueId);
+  return true;
 }
 
 /** Remove a link; undo adds it back. */
@@ -916,13 +918,14 @@ export async function removeRef(issueId: string, ref: Ref) {
   pushUndo(`Removed a link from ${i.key}`, { projectId: i.projectId, issueId }, () => void (back = add()), true, () => void back?.then(remove));
 }
 
-export async function setBlock(from: string, to: string, on: boolean) {
-  if ((await call(repo.setBlock(from, to, on).then(() => true), "change the block")) === undefined) return;
+export async function setBlock(from: string, to: string, on: boolean): Promise<boolean> {
+  if ((await call(repo.setBlock(from, to, on).then(() => true), "change the block")) === undefined) return false;
   setDb((d) => {
     const others = (d.blockers[to] ?? []).filter((id) => id !== from);
     d.blockers[to] = on ? [...others, from] : others;
   });
   await Promise.all([loadDetail(from), loadDetail(to)]);
+  return true;
 }
 
 /** Make a task wait for a build. If it has failed already, the task may have moved. */

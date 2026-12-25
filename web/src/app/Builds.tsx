@@ -1,7 +1,7 @@
 import { createSignal, For, Show } from "solid-js";
 import { isRun, reposOf } from "../data/rules";
 import type { Build, Issue } from "../data/types";
-import { addBuild, db, removeBuild, repo } from "./store";
+import { addBuild, db, removeBuild, toast } from "./store";
 
 const STATE: Record<Build["state"], string> = {
   waiting: "no run yet",
@@ -31,8 +31,8 @@ export function BuildLine(props: { issueId: string; build: Build }) {
   );
 }
 
-/** Make a task wait for a GitHub Actions workflow. */
-export function Builds(props: { issue: Issue }) {
+/** Make a task wait for a GitHub Actions workflow: the fields, opened from the + beside Links. */
+export function BuildForm(props: { issue: Issue; onAdded: () => void }) {
   const [workflow, setWorkflow] = createSignal("");
   const [on, setOn] = createSignal("");
   const [from, setFrom] = createSignal("");
@@ -43,12 +43,14 @@ export function Builds(props: { issue: Issue }) {
   const ready = () => !busy() && !!workflow().trim() && (isRun(workflow()) || !!on().trim()) && (!pick() || !!from());
   const add = async () => {
     if (!ready()) return;
+    const own = props.issue.key;
     setBusy(true);
     const added = await addBuild(props.issue.id, { workflow: workflow().trim(), ref: on().trim(), ...(pick() && { repository: from() }) });
     setBusy(false);
     if (!added) return;
-    setWorkflow("");
-    setOn("");
+    // It is listed at the top of the task, maybe out of sight.
+    toast(`${own} waits for the build`);
+    props.onAdded();
   };
   const enter = (e: KeyboardEvent) => {
     if (e.key !== "Enter") return;
@@ -56,38 +58,33 @@ export function Builds(props: { issue: Issue }) {
     void add();
   };
   return (
-    <Show when={repo.github}>
-      <section class="links builds">
-        <h3>Wait for a build</h3>
-        <div class="inlineform">
-          <input
-            placeholder="release.yml"
-            title="A workflow file, or the address of one run on GitHub"
-            aria-label="Workflow file, or the address of a run"
-            value={workflow()}
-            onInput={(e) => setWorkflow(e.currentTarget.value)}
-            onKeyDown={enter}
-          />
-          <Show when={!isRun(workflow())}>
-            <input
-              placeholder="Branch, tag or commit"
-              aria-label="Branch, tag or commit it runs on"
-              value={on()}
-              onInput={(e) => setOn(e.currentTarget.value)}
-              onKeyDown={enter}
-            />
-          </Show>
-          <Show when={pick()}>
-            <select aria-label="Repository" value={from()} onChange={(e) => setFrom(e.currentTarget.value)}>
-              <option value="">Which repository?</option>
-              <For each={repos()}>{(r) => <option value={r}>{r}</option>}</For>
-            </select>
-          </Show>
-          <button class="ghost small" disabled={!ready()} onClick={() => void add()}>
-            {busy() ? "Asking GitHub…" : "Wait for it"}
-          </button>
-        </div>
-      </section>
-    </Show>
+    <>
+      <input
+        placeholder="release.yml"
+        title="A workflow file, or the address of one run on GitHub"
+        aria-label="Workflow file, or the address of a run"
+        value={workflow()}
+        onInput={(e) => setWorkflow(e.currentTarget.value)}
+        onKeyDown={enter}
+      />
+      <Show when={!isRun(workflow())}>
+        <input
+          placeholder="Branch, tag or commit"
+          aria-label="Branch, tag or commit it runs on"
+          value={on()}
+          onInput={(e) => setOn(e.currentTarget.value)}
+          onKeyDown={enter}
+        />
+      </Show>
+      <Show when={pick()}>
+        <select aria-label="Repository" value={from()} onChange={(e) => setFrom(e.currentTarget.value)}>
+          <option value="">Which repository?</option>
+          <For each={repos()}>{(r) => <option value={r}>{r}</option>}</For>
+        </select>
+      </Show>
+      <button class="ghost small" disabled={!ready()} onClick={() => void add()}>
+        {busy() ? "Asking GitHub…" : "Wait for it"}
+      </button>
+    </>
   );
 }

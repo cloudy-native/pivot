@@ -100,6 +100,8 @@ export function MenuItems(props: { onClose: () => void; children: JSX.Element })
       ref={el}
       class="popover"
       role="menu"
+      // Safari doesn't focus a pressed button: the focus stays in here instead, or the menu would close before the click.
+      tabindex="-1"
       onKeyDown={(e) => {
         arrowKeys(e, "[role=menuitem]");
         if (e.key !== "Escape") return;

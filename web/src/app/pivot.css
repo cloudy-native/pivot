@@ -204,7 +204,13 @@ ul.sessions p { font-size: 13px; }
   .donewhen li .evidence { grid-area: 2 / 1 / auto / -1; width: 100%; }
   .donewhen li > .link { grid-area: 1 / 2; }
 }
-.links .keyin { width: 90px; flex: none !important; min-width: 0 !important; }
+.linkhead { display: flex; align-items: center; gap: 4px; }
+.linkhead h3 { margin: 0; }
+.panel .linkhead .popover { left: 0; right: auto; }
+.linkhead .iconbtn { display: flex; align-items: center; }
+.addlink { margin-top: 6px; }
+.addlink > .muted { flex-basis: 100%; }
+.links .keyin { max-width: 140px; }
 .comments li.log { background: var(--hover); border-radius: 6px; padding: 6px; }
 
 /* Settings: agents */

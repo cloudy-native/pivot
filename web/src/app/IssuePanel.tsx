@@ -1,9 +1,10 @@
-import { createEffect, createSignal, flush, For, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { createEffect, createSignal, flush, For, Match, onSettled, Show, Switch } from "solid-js";
 import type { DoneCheck, Issue, IssuePatch } from "../data/types";
 import { awaited, awaitedBuilds, checked } from "../data/gates";
 import { byDue, prName, readyToClose, unmetChecks, webUrl } from "../data/rules";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
-import { BuildLine, Builds } from "./Builds";
+import { BuildForm, BuildLine } from "./Builds";
 import { TaskHistory } from "./Changes";
 import { GateJoin } from "./Gates";
 import { Markdown } from "./Markdown";
@@ -26,6 +27,7 @@ import {
   projects,
   projectTracks,
   removeRef,
+  repo,
   setBlock,
   setPanelFocus,
   toast,
@@ -273,7 +275,6 @@ export function IssuePanel(props: { id: string }) {
           </Show>
 
           <Links issue={i()} />
-          <Builds issue={i()} />
 
           <Show when={extra()?.artifacts.length}>
             <h3>Artifacts</h3>
@@ -402,7 +403,7 @@ const undoTyping = (e: { currentTarget: HTMLInputElement | HTMLTextAreaElement }
   e.currentTarget.blur();
 };
 
-/** The tasks and builds this one waits for. They are added further down, under Links and Wait for a build. */
+/** The tasks and builds this one waits for. They are added further down, with the + beside Links. */
 function BeforeStart(props: { issue: Issue }) {
   let list!: HTMLUListElement;
   const tasks = () => db.details[props.issue.id]?.blockedBy ?? [];
@@ -520,21 +521,55 @@ function DoneWhen(props: { issue: Issue; set: (p: IssuePatch, label?: string) =>
   );
 }
 
-/** PRs, commits, docs; and which tasks block or are blocked by this one. */
+type Adding = "link" | "blockedBy" | "blocks" | "build";
+const ADD: Record<Adding, string> = { link: "Link", blockedBy: "Blocked by a task", blocks: "Blocks a task", build: "Wait for a build" };
+
+/** PRs, commits, docs, and the tasks this one blocks. The + opens the fields for one thing to add, blockers and builds too. */
 function Links(props: { issue: Issue }) {
   const extra = () => db.details[props.issue.id];
-  const [url, setUrl] = createSignal("");
-  const [block, setBlockKey] = createSignal("");
-  const addBlock = (dir: "blocks" | "blockedBy") => {
-    const key = block().trim().toUpperCase();
-    const other = Object.values(db.issues).find((x) => x.key === key);
-    if (!other) return toast(`No task ${key}`, undefined, true);
-    void (dir === "blocks" ? setBlock(props.issue.id, other.id, true) : setBlock(other.id, props.issue.id, true));
-    setBlockKey("");
+  const [menu, setMenu] = createSignal(false);
+  const [form, setForm] = createSignal<{ kind: Adding } | null>(null);
+  // Moving on to another task closes it.
+  createEffect(
+    () => props.issue.id,
+    () => void setForm(null),
+  );
+  const kinds = () => (Object.keys(ADD) as Adding[]).filter((k) => k !== "build" || repo.github);
+  let section!: HTMLElement;
+  let plus!: HTMLButtonElement;
+  const pick = (kind: Adding) => {
+    setMenu(false);
+    setForm({ kind });
+  };
+  /** Back to the +, unless you have gone on to something else meanwhile. */
+  const close = () => {
+    const at = document.activeElement;
+    const here = !at || at === document.body || section.contains(at);
+    setForm(null);
+    flush();
+    if (here) plus.focus({ preventScroll: true });
   };
   return (
-    <section class="links">
-      <h3>Links</h3>
+    <section ref={section} class="links">
+      <div class="linkhead">
+        <h3>Links</h3>
+        <span class="menu" onFocusOut={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setMenu(false)}>
+          <button ref={plus} class="ghost iconbtn" title="Add a link, a block or a build" aria-label="Add to Links" aria-haspopup="menu" aria-expanded={menu() ? "true" : "false"} onClick={() => setMenu(!menu())}>
+            <Icon name="plus" size={18} />
+          </button>
+          <Show when={menu()}>
+            <MenuItems onClose={() => setMenu(false)}>
+              <For each={kinds()}>
+                {(k) => (
+                  <button class="ghost menuitem" role="menuitem" onClick={() => pick(k)}>
+                    {ADD[k]}
+                  </button>
+                )}
+              </For>
+            </MenuItems>
+          </Show>
+        </span>
+      </div>
       <ul class="plain lined">
         <For each={extra()?.refs ?? []}>
           {(r) => (
@@ -570,28 +605,112 @@ function Links(props: { issue: Issue }) {
           )}
         </For>
       </ul>
-      <div class="inlineform">
-        <input
-          placeholder="Paste a PR, commit or doc URL ⏎"
-          value={url()}
-          onInput={(e) => setUrl(e.currentTarget.value)}
-          onKeyDown={(e) => {
-            if (e.key !== "Enter" || !url().trim()) return;
-            e.preventDefault();
-            const link = webUrl(url());
-            if (!link) return toast(`"${url().trim()}" isn't a web address`, undefined, true);
-            void addRef(props.issue.id, link);
-            setUrl("");
-          }}
-        />
-        <input class="keyin" placeholder="KEY-12" aria-label="Task key" value={block()} onInput={(e) => setBlockKey(e.currentTarget.value)} />
-        <button class="ghost small" disabled={!block().trim()} onClick={() => addBlock("blockedBy")}>
-          Blocked by
-        </button>
-        <button class="ghost small" disabled={!block().trim()} onClick={() => addBlock("blocks")}>
-          Blocks
-        </button>
-      </div>
+      <Show when={form()} keyed>
+        {(f) => {
+          // Not one opened while this one was saving.
+          const added = () => void (form() === f && close());
+          return (
+            <AddForm label={ADD[f.kind]} onClose={close}>
+              <Switch fallback={<BlockFields issue={props.issue} dir={f.kind as "blocks" | "blockedBy"} onAdded={added} />}>
+                <Match when={f.kind === "link"}>
+                  <LinkFields issue={props.issue} onAdded={added} />
+                </Match>
+                <Match when={f.kind === "build"}>
+                  <BuildForm issue={props.issue} onAdded={added} />
+                </Match>
+              </Switch>
+            </AddForm>
+          );
+        }}
+      </Show>
     </section>
+  );
+}
+
+/** One thing being added: its name, its fields and a way out. The first field gets the focus, Escape closes. */
+function AddForm(props: { label: string; onClose: () => void; children: JSX.Element }) {
+  let el!: HTMLDivElement;
+  onSettled(() => el.querySelector<HTMLElement>("input")?.focus());
+  return (
+    <div
+      ref={el}
+      class="inlineform addlink"
+      role="group"
+      aria-label={props.label}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        props.onClose();
+      }}
+    >
+      <span class="muted small">{props.label}</span>
+      {props.children}
+      <button class="ghost small" onClick={() => props.onClose()}>
+        Cancel
+      </button>
+    </div>
+  );
+}
+
+function LinkFields(props: { issue: Issue; onAdded: () => void }) {
+  const [url, setUrl] = createSignal("");
+  let busy = false;
+  const add = async () => {
+    if (busy || !url().trim()) return;
+    const link = webUrl(url());
+    if (!link) return toast(`"${url().trim()}" isn't a web address`, undefined, true);
+    busy = true;
+    const added = await addRef(props.issue.id, link);
+    busy = false;
+    if (added) props.onAdded();
+  };
+  return (
+    <>
+      <input
+        placeholder="Paste a PR, commit or doc URL"
+        aria-label="Address of a PR, commit or doc"
+        value={url()}
+        onInput={(e) => setUrl(e.currentTarget.value)}
+        onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), void add())}
+      />
+      <button class="ghost small" disabled={!url().trim()} onClick={() => void add()}>
+        Add
+      </button>
+    </>
+  );
+}
+
+function BlockFields(props: { issue: Issue; dir: "blocks" | "blockedBy"; onAdded: () => void }) {
+  const [block, setBlockKey] = createSignal("");
+  let busy = false;
+  const add = async () => {
+    const key = block().trim().toUpperCase();
+    if (busy || !key) return;
+    const { id, key: own } = props.issue;
+    const other = Object.values(db.issues).find((x) => x.key === key);
+    if (!other) return toast(`No task ${key}`, undefined, true);
+    busy = true;
+    const added = await (props.dir === "blocks" ? setBlock(id, other.id, true) : setBlock(other.id, id, true));
+    busy = false;
+    if (!added) return;
+    // It is listed at the top of the task, maybe out of sight.
+    if (props.dir === "blockedBy") toast(`${own} waits for ${other.key}`);
+    props.onAdded();
+  };
+  return (
+    <>
+      <input
+        class="keyin"
+        placeholder="KEY-12"
+        aria-label="Task key"
+        value={block()}
+        onInput={(e) => setBlockKey(e.currentTarget.value)}
+        onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), void add())}
+      />
+      <button class="ghost small" disabled={!block().trim()} onClick={() => void add()}>
+        Add
+      </button>
+    </>
   );
 }
