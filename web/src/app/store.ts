@@ -934,6 +934,9 @@ export async function addBuild(issueId: string, build: NewBuild): Promise<boolea
   return true;
 }
 
+/** Whether builds can be waited for: without a GitHub connection the server refuses them. */
+export const seesBuilds = async () => !!(await repo.github?.status().catch(() => null))?.connection;
+
 export async function removeBuild(issueId: string, buildId: string) {
   if (await call(repo.removeBuild(issueId, buildId).then(() => true), "remove the build")) await refresh();
 }
