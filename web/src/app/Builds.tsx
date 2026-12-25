@@ -1,7 +1,7 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import { isRun } from "../data/rules";
 import type { Build, Issue } from "../data/types";
-import { addBuild, db, removeBuild, repo } from "./store";
+import { addBuild, removeBuild, repo } from "./store";
 
 const STATE: Record<Build["state"], string> = {
   waiting: "no run yet",
@@ -12,9 +12,27 @@ const STATE: Record<Build["state"], string> = {
 };
 const UNSEEN = "Stephen can't see this on GitHub. Check the name, and in Settings that GitHub is connected and has the repository.";
 
-/** The GitHub Actions workflows a task waits for, and a line to add one. */
+/** One build a task waits for, in the list of what must be in before it can start. */
+export function BuildLine(props: { issueId: string; build: Build }) {
+  const b = () => props.build;
+  return (
+    <li>
+      <a href={b().url} target="_blank" rel="noopener noreferrer" class="ellipsis" title={b().repository}>
+        {b().name}
+      </a>
+      <span class={`checks small ck-${b().state}`} title={b().state === "unseen" ? UNSEEN : undefined}>
+        {STATE[b().state]}
+        {b().state === "failed" && b().job ? ` at ${b().job}` : ""}
+      </span>
+      <button class="link muted" aria-label={`Stop waiting for ${b().name}`} title="Stop waiting" onClick={() => removeBuild(props.issueId, b().id)}>
+        ×
+      </button>
+    </li>
+  );
+}
+
+/** Make a task wait for a GitHub Actions workflow. */
 export function Builds(props: { issue: Issue }) {
-  const builds = () => db.details[props.issue.id]?.builds ?? [];
   const [workflow, setWorkflow] = createSignal("");
   const [on, setOn] = createSignal("");
   const [busy, setBusy] = createSignal(false);
@@ -36,25 +54,7 @@ export function Builds(props: { issue: Issue }) {
   return (
     <Show when={repo.github}>
       <section class="links builds">
-        <h3>Waits for builds</h3>
-        <ul class="plain">
-          <For each={builds()} keyed={(b) => b.id}>
-            {(b) => (
-              <li>
-                <a href={b().url} target="_blank" rel="noopener noreferrer" class="ellipsis" title={b().repository}>
-                  {b().name}
-                </a>
-                <span class={`checks small ck-${b().state}`} title={b().state === "unseen" ? UNSEEN : undefined}>
-                  {STATE[b().state]}
-                  {b().state === "failed" && b().job ? ` at ${b().job}` : ""}
-                </span>
-                <button class="link muted" aria-label={`Stop waiting for ${b().name}`} title="Stop waiting" onClick={() => removeBuild(props.issue.id, b().id)}>
-                  ×
-                </button>
-              </li>
-            )}
-          </For>
-        </ul>
+        <h3>Wait for a build</h3>
         <div class="inlineform">
           <input
             placeholder="release.yml"

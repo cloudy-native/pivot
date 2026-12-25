@@ -42,10 +42,6 @@ export function buildsByTask(builds: Build[] = []): Record<string, Build[]> {
 /** The address of one run on GitHub, which needs no branch. */
 export const isRun = (s: string) => /^(https?:\/\/)?github\.com\/[^/]+\/[^/]+\/actions\/runs\/\d+/.test(s.trim());
 
-/** What an open task still waits for. Closed blockers don't count, nor does one that was deleted. */
-export const openBlockers = (i: Pick<Issue, "id" | "status">, blockers: Record<string, string[]>, issues: Record<string, Issue>): Issue[] =>
-  isOpen(i.status) ? (blockers[i.id] ?? []).map((id) => issues[id]).filter((b) => b && isOpen(b.status)) : [];
-
 /** Open, with evidence for every check: nothing is left but to close it. */
 export const readyToClose = (i: Pick<Issue, "doneWhen" | "status">) => isOpen(i.status) && i.doneWhen.length > 0 && !unmetChecks(i).length;
 

@@ -25,6 +25,30 @@ What each step takes on the smallest database is in [How fast Stephen is](../spe
 If Aurora is asleep, the API answers 503 and the app shows "Waking Stephen" and tries again. `/mcp` and `/oauth/token`
 wait up to about 20 seconds instead, because agents don't retry well.
 
+## Shapes and colours
+
+Two drawings show how work stands, and they share one language: the river in History (`River.tsx`) and the gate on a task
+(`Gates.tsx`). Use it for any new one.
+
+| Drawn as | Means | River | Gate |
+| --- | --- | --- | --- |
+| Solid | it happened | a project's lane | what is in: a closed task, a check with evidence |
+| Dashed | it is waited for | the project waits for you | what isn't in yet |
+| A ring around a full middle | under way | a session that is running | a task in Doing or Verify |
+| Hollow | no result | a session that never wrapped up | not started, no evidence |
+| Red cross | it failed | | a build that failed |
+| Orange (`--wait`) | it waits for you | the lane | a task in Needs you |
+
+Colour never says it alone, except orange, which also has words beside it. In the river the other colours are the projects'; in a gate,
+blue is under way and green is in. Each drawing has its key underneath, drawn with the same shapes.
+
+- **Which gate shows** is worked out in the browser (`web/src/data/gates.ts`), from the blocks and checks in the snapshot. While a task it waits
+  for is open or a build hasn't passed, it is the start gate. After that it is the task's own checks. A dropped task counts as in, since it holds nothing up. The snapshot
+  keeps the passed builds of open tasks for this.
+- **Tasks flow in from elsewhere**, so their lines only join. A task's own checks fork from it and join again.
+- **A row has room for four lines.** Past that, what is in shares one, and what failed or waits for you comes first. The open task draws them all.
+- The drawing is hidden from screen readers, which get the whole gate in words, the same as the tooltip.
+
 ## Keyboard and focus
 
 Fields save on leaving them, and a save replaces the stored rows. So a list whose rows hold fields or buttons is keyed by id, or by place

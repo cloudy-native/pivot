@@ -232,7 +232,8 @@ pub async fn snapshot(db: &Db, ctx: Ctx) -> Result<Value> {
                    'issues', COALESCE((SELECT jsonb_agg(issue_json(i) ORDER BY i.rank) FROM issues i), '[]'),
                    'blocks', COALESCE((SELECT jsonb_agg(jsonb_build_object('from', l.from_id, 'to', l.to_id) ORDER BY l.from_id, l.to_id)
                      FROM issue_links l WHERE l.kind = 'blocks'), '[]'),
-                   'builds', COALESCE((SELECT jsonb_agg(build_json(b) ORDER BY b.created_at) FROM builds b WHERE b.state <> 'passed'), '[]'),
+                   'builds', COALESCE((SELECT jsonb_agg(build_json(b) ORDER BY b.created_at) FROM builds b JOIN issues i ON i.id = b.issue_id
+                     WHERE b.state <> 'passed' OR i.status NOT IN ('done', 'dropped')), '[]'),
                    'reviews', COALESCE((SELECT jsonb_agg(review_json(g) ORDER BY g.ref) FROM github_prs g WHERE g.waits), '[]')
                  ) AS text)",
                 &[("me", p(ctx.me))],

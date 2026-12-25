@@ -296,10 +296,30 @@ function Flow() {
               {busy() ? "Loading…" : "Show older"}
             </button>
           </Show>
-          <p class="muted small rvkey">Each capsule is one agent session, longer when it ran longer; a hollow one never wrapped up. A round one is you. A dashed orange line means the project waits for you.</p>
+          <Key />
         </Show>
       </div>
     </div>
+  );
+}
+
+/** What the shapes mean, drawn as they are in the lanes. A task's gate says the same with dots (Gates.tsx). */
+function Key() {
+  return (
+    <p class="muted small rvkey" style={{ "--c": "#868e96" }}>
+      <For each={[["", "an agent session, longer when it ran longer"], ["running", "still running"], ["stopped", "never wrapped up"], ["human", "you"]]}>
+        {([state, text]) => (
+          <span>
+            <i class={["rvcap", state]} aria-hidden="true" />
+            {text}
+          </span>
+        )}
+      </For>
+      <span>
+        <i class="rvyou" aria-hidden="true" />
+        waits for you
+      </span>
+    </p>
   );
 }
 

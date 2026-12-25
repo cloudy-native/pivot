@@ -104,9 +104,6 @@ ul.plain .copybtn { position: relative; inset: auto; flex: none; }
 .rows .row { grid-template-columns: 18px 76px minmax(0, 1fr) auto 18px 96px; cursor: pointer; }
 .rows .row.closed .summary { color: var(--muted); text-decoration: line-through; }
 .row .meta { display: inline-flex; gap: 8px; align-items: center; }
-.blockedby { font-size: 12px; font-weight: 600; white-space: nowrap; color: light-dark(#c92a2a, #ffa8a8); }
-.row .blockedby { margin-right: 8px; }
-.bcard .blockedby { display: block; overflow: hidden; text-overflow: ellipsis; }
 .where { font-size: 12px; color: light-dark(#a35200, #ffc27a); }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .filters select { font-size: 13px; padding: 4px 6px; max-width: 170px; }
@@ -173,8 +170,6 @@ ul.sessions p { font-size: 13px; }
 .statusrow .where { flex: 1; }
 .donewhen { container-type: inline-size; display: grid; gap: 6px; }
 .donewhen li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
-.donewhen .tick { width: 16px; color: var(--muted); }
-.donewhen li.met .tick { color: var(--st-done); font-weight: 800; }
 .donewhen .grow { flex: 1; min-width: 0; font-size: 14px; }
 .donewhen .offer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; }
 .donewhen .evidence { width: 45%; min-height: 0; resize: none; font-size: 12px; padding: 4px 6px; overflow-wrap: anywhere; }
@@ -182,9 +177,9 @@ ul.sessions p { font-size: 13px; }
 @supports not (field-sizing: content) { .donewhen .met .evidence { height: calc(3lh + 10px); } }
 /* Too narrow for the check and its evidence side by side: evidence goes under the check. */
 @container (max-width: 480px) {
-  .donewhen li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: start; gap: 4px 8px; }
-  .donewhen li .evidence { grid-area: 2 / 2 / auto / -1; width: 100%; }
-  .donewhen li > .link { grid-area: 1 / 3; }
+  .donewhen li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 4px 8px; }
+  .donewhen li .evidence { grid-area: 2 / 1 / auto / -1; width: 100%; }
+  .donewhen li > .link { grid-area: 1 / 2; }
 }
 .links .keyin { width: 90px; flex: none !important; min-width: 0 !important; }
 .comments li.log { background: var(--hover); border-radius: 6px; padding: 6px; }
@@ -286,7 +281,7 @@ ul.sessions p { font-size: 13px; }
 
 /* The river: History by session. A lane for each project beside one column of text; the page is the only scroll. */
 .river {
-  --step: min(var(--lane), 230px / var(--lanes)); --wait: light-dark(#b34700, #ffb366);
+  --step: min(var(--lane), 230px / var(--lanes));
   overflow-y: auto; flex: 1; min-height: 0; container-type: inline-size;
 }
 .rvin { max-width: 1080px; margin: 0 auto; padding: 20px 24px 48px; }
@@ -312,6 +307,10 @@ ul.sessions p { font-size: 13px; }
 .rvlanes i.above { bottom: auto; height: 22px; }
 .rvlanes i.below { top: 22px; }
 .rvlanes i.waiting { border-left-style: dashed; --ink: var(--wait); }
+.rvkey .rvcap { position: static; transform: none; height: 24px; border: 0; }
+.rvkey .rvcap.running { border: 3px solid var(--bg); margin: 3px; }
+.rvkey .rvcap.human { height: 20px !important; }
+.rvkey .rvyou { height: 24px; border-left: 3px dashed var(--wait); }
 .rvcap {
   position: absolute; top: 12px; width: 19px; transform: translateX(-50%); border-radius: 9px;
   border: 3px solid var(--bg); background: var(--c); background-clip: border-box;
@@ -356,7 +355,7 @@ div.rvtask { position: relative; }
 .rventries { padding: 0 14px 10px; }
 .rvold { margin-top: 16px; }
 .rvend { margin: 14px 0 0; }
-.rvkey { margin: 18px 0 0; max-width: 60em; }
+.rvkey { margin: 18px 0 0; }
 @container (max-width: 640px) {
   .rvin { padding: 14px 12px 36px; --step: min(23px, 92px / var(--lanes)); }
   .rvtop .projicon { width: 20px; height: 20px; font-size: 9px; }

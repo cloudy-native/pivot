@@ -2,12 +2,13 @@ import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from
 import type { Issue, IssuePatch, Milestone, PlaceKind, Project, Status } from "../data/types";
 import { groupLanes, lane, type Lane } from "../data/board";
 import { isFiltering, matches } from "../data/filter";
-import { byDue, openBlockers } from "../data/rules";
+import { byDue } from "../data/rules";
 import { FilterBar, projectFilter, setProjectFilter } from "./Filters";
 import { CameOut, milestoneArtifacts, MilestoneChip, MilestoneHead, MilestoneStrip } from "./Milestones";
 import { placeIn } from "./order";
 import { ARTIFACT_KINDS, FLOW, isOpen, PLACE_KINDS, PLACE_LABEL, STAGE_LABEL, STATUS_LABEL } from "../data/types";
-import { badgeError, BadgeEditor, BlockedMark, Icon, PriorityIcon, ProjBadge, relDay, relTime, StagePill, StatusPill, TypeIcon } from "./bits";
+import { anyGate, GateKey, GateMark } from "./Gates";
+import { badgeError, BadgeEditor, Icon, PriorityIcon, ProjBadge, relDay, relTime, StagePill, StatusPill, TypeIcon } from "./bits";
 import { Changes } from "./Changes";
 import { ExportButtons } from "./Export";
 import {
@@ -287,6 +288,9 @@ function WorkList(props: { project: Project }) {
           </ul>
         </section>
       </Show>
+      <Show when={anyGate([...groups().flatMap((g) => g.items), ...(foldLater() ? later() : [])])}>
+        <GateKey />
+      </Show>
     </div>
   );
 }
@@ -323,17 +327,11 @@ export function TaskRow(props: { issue: Issue; dnd?: RowDnd; items?: () => Issue
       <TypeIcon type={i().type} />
       <span class="key">{i().key}</span>
       <span class="summary">
-        <BlockedMark by={openBlockers(i(), db.blockers, db.issues)} builds={isOpen(i().status) ? db.builds[i().id] : []} />
         {i().summary}
       </span>
       <span class="meta">
         <Show when={i().status === "needs_you" && i().needsWhere}>
           <span class="where">@ {i().needsWhere}</span>
-        </Show>
-        <Show when={i().doneWhen.length}>
-          <span class="muted small" title="Done-when checks with evidence">
-            ✓{i().doneWhen.filter((c) => c.evidence).length}/{i().doneWhen.length}
-          </span>
         </Show>
         <Show when={!props.noMilestone && ms()}>{(m) => <MilestoneChip milestone={m()} />}</Show>
         <For each={i().labels}>{(l) => <span class="tasklabel">{l}</span>}</For>
@@ -342,6 +340,8 @@ export function TaskRow(props: { issue: Issue; dnd?: RowDnd; items?: () => Issue
             <Icon name="star" size={12} />
           </span>
         </Show>
+        {/* Last, so that the drawings line up from row to row. */}
+        <GateMark issue={i()} />
       </span>
       <PriorityIcon priority={i().priority} />
       <StatusPill status={i().status} />
@@ -484,7 +484,7 @@ function Board(props: { project: Project }) {
                     onClick={() => openIssue(i.id)}
                   >
                     <p>{i.summary}</p>
-                    <BlockedMark by={openBlockers(i, db.blockers, db.issues)} builds={isOpen(i.status) ? db.builds[i.id] : []} />
+                    <GateMark issue={i} />
                     <Show when={i.status === "needs_you" && i.needsWhere}>
                       <span class="where small">@ {i.needsWhere}</span>
                     </Show>

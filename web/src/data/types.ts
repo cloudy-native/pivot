@@ -395,7 +395,7 @@ export interface Snapshot {
   issues: Issue[];
   /** Which task (from) must finish before which (to). An older server leaves it out. */
   blocks?: Block[];
-  /** Those that tasks still wait for. Absent offline. */
+  /** Those of open tasks, passed ones too, and any that hasn't passed. Absent offline. */
   builds?: Build[];
   /** Absent offline. */
   reviews?: Review[];

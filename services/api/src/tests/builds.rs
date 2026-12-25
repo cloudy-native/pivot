@@ -82,6 +82,8 @@ async fn a_task_waits_until_the_build_passes() {
     let t = e.get(&one).await;
     assert_eq!(t["builds"][0]["state"], "passed");
     assert_eq!(t["status"], "ready");
+    let (_, snap) = e.c.call("GET", "/api/snapshot", None).await;
+    assert_eq!(snap["builds"][0]["state"], "passed", "the row draws it");
     let made = &t["artifacts"];
     assert_eq!(made.as_array().unwrap().len(), 1, "{made}");
     assert_eq!(made[0]["name"], "app.dmg");
