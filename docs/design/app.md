@@ -36,15 +36,17 @@ Two drawings show how work stands, and they share one language: the river in His
 | Dashed | it is waited for | the project waits for you | what isn't in yet |
 | A ring around a full middle | under way | a session that is running | a task in Doing or Verify |
 | Hollow | no result | a session that never wrapped up | not started, no evidence |
+| Red cross | it failed | | a build that failed |
 | Orange (`--wait`) | it waits for you | the lane | a task in Needs you |
 
 Colour never says it alone, except orange, which also has words beside it. In the river the other colours are the projects'; in a gate,
 blue is under way and green is in. Each drawing has its key underneath, drawn with the same shapes.
 
 - **Which gate shows** is worked out in the browser (`web/src/data/gates.ts`), from the blocks and checks in the snapshot. While a task it waits
-  for is open, it is the start gate. After that it is the task's own checks. A dropped task counts as in, since it holds nothing up.
+  for is open or a build hasn't passed, it is the start gate. After that it is the task's own checks. A dropped task counts as in, since it holds nothing up. The snapshot
+  keeps the passed builds of open tasks for this.
 - **Tasks flow in from elsewhere**, so their lines only join. A task's own checks fork from it and join again.
-- **A row has room for four lines.** Past that, what is in shares one, and what waits for you comes first. The open task draws them all.
+- **A row has room for four lines.** Past that, what is in shares one, and what failed or waits for you comes first. The open task draws them all.
 - The drawing is hidden from screen readers, which get the whole gate in words, the same as the tooltip.
 
 ## Keyboard and focus

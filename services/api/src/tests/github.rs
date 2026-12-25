@@ -4,12 +4,12 @@ use super::*;
 use ::github::fixtures::{Fake, pull, sign};
 use ::live::{Live, connect, fixtures::Sent};
 
-struct Env {
-    c: Client,
-    gh: Arc<Fake>,
+pub(super) struct Env {
+    pub c: Client,
+    pub gh: Arc<Fake>,
     live: Live,
     sent: Arc<Sent>,
-    project: String,
+    pub project: String,
 }
 
 fn with_github(url: &str, gh: Arc<Fake>, live: &Live) -> Router {
@@ -26,7 +26,7 @@ fn with_github(url: &str, gh: Arc<Fake>, live: &Live) -> Router {
 }
 
 /// Signed in, with a project "TANK" that has github.com/me/app. Not connected.
-async fn env() -> Option<Env> {
+pub(super) async fn env() -> Option<Env> {
     let mut c = signed_in_empty().await?;
     let gh = Arc::new(Fake::default());
     let (live, sent) = ::live::fixtures::live();
@@ -47,7 +47,7 @@ async fn env() -> Option<Env> {
 
 impl Env {
     /// Register the app, install it, and read what is there. The webhook's address.
-    async fn connect(&self) -> String {
+    pub async fn connect(&self) -> String {
         let (s, form) = self
             .c
             .call("POST", "/api/github/connect", Some(json!({})))
@@ -76,7 +76,7 @@ impl Env {
         hook.strip_prefix(URL).unwrap().to_owned()
     }
 
-    async fn read(&self) -> bool {
+    pub async fn read(&self) -> bool {
         let (s, v) = self
             .c
             .call(
@@ -89,7 +89,7 @@ impl Env {
         v["changed"] == true
     }
 
-    async fn task(&self, status: &str) -> (String, String) {
+    pub async fn task(&self, status: &str) -> (String, String) {
         let t = json!({ "projectId": self.project, "summary": "x", "status": status });
         let (_, t) = self.c.call("POST", "/api/issues", Some(t)).await;
         (
@@ -98,7 +98,7 @@ impl Env {
         )
     }
 
-    async fn get(&self, task: &str) -> Value {
+    pub async fn get(&self, task: &str) -> Value {
         let path = format!("/api/issues/{task}/detail");
         self.c.call("GET", &path, None).await.1
     }
@@ -114,7 +114,7 @@ impl Env {
         p["merged_at"] = json!(at);
     }
 
-    async fn hook(&self, path: &str, event: &str, body: &Value, secret: &str) -> u16 {
+    pub async fn hook(&self, path: &str, event: &str, body: &Value, secret: &str) -> u16 {
         let body = body.to_string();
         let req = Request::builder()
             .method("POST")

@@ -6,15 +6,17 @@ import { startLive } from "../data/live";
 import { keepOn } from "../data/push";
 import { withLatency, type Repository } from "../data/repo";
 import { retrying } from "../data/retry";
-import { blockersByTask, applyIssue, applyStage, pulse, todayIn, unmetChecks, withBadges } from "../data/rules";
+import { blockersByTask, buildsByTask, applyIssue, applyStage, pulse, todayIn, unmetChecks, withBadges } from "../data/rules";
 import type {
   Artifact,
+  Build,
   Comment,
   DayPlan,
   Issue,
   IssueDetail,
   IssuePatch,
   Milestone,
+  NewBuild,
   NewIssue,
   NewProject,
   Place,
@@ -48,7 +50,7 @@ export const [waking, setWaking] = createSignal(false);
 onWaking(setWaking);
 export const repo: Repository = withLatency(createRepository(), latency);
 
-type Extras = Pick<IssueDetail, "comments" | "refs" | "artifacts" | "blocks" | "blockedBy">;
+type Extras = Pick<IssueDetail, "comments" | "refs" | "artifacts" | "blocks" | "blockedBy" | "builds">;
 
 interface DB {
   ready: boolean;
@@ -62,6 +64,8 @@ interface DB {
   issues: Record<string, Issue>;
   /** Task id -> the tasks that must finish before it. */
   blockers: Record<string, string[]>;
+  /** Task id -> the builds that must pass before it. */
+  builds: Record<string, Build[]>;
   /** Loaded when a task opens. */
   details: Record<string, Extras>;
   sessions: Record<string, Session[]>;
@@ -81,6 +85,7 @@ export const [db, setDb] = createStore<DB>({
   artifacts: {},
   issues: {},
   blockers: {},
+  builds: {},
   details: {},
   sessions: {},
   plan: null,
@@ -103,6 +108,7 @@ export async function load() {
     d.artifacts = byId(s.artifacts);
     d.issues = byId(s.issues);
     d.blockers = blockersByTask(s.blocks);
+    d.builds = buildsByTask(s.builds);
     d.details = {};
     d.sessions = {};
     d.plan = plan;
@@ -269,6 +275,7 @@ async function readAll(from: Repository): Promise<boolean> {
     artifacts: byId(s.artifacts),
     issues: byId(s.issues),
     blockers: blockersByTask(s.blocks),
+    builds: buildsByTask(s.builds),
     details: detail && open ? { ...old.details, [open]: extras(detail) } : old.details,
     sessions: sessions && about ? { ...old.sessions, [about]: sessions } : old.sessions,
     plan,
@@ -293,7 +300,7 @@ async function readAll(from: Repository): Promise<boolean> {
   return true;
 }
 
-const extras = ({ comments, refs, artifacts, blocks, blockedBy }: IssueDetail): Extras => ({ comments, refs, artifacts, blocks, blockedBy });
+const extras = ({ comments, refs, artifacts, blocks, blockedBy, builds }: IssueDetail): Extras => ({ comments, refs, artifacts, blocks, blockedBy, builds });
 
 // ---------- Navigation ----------
 
@@ -916,6 +923,17 @@ export async function setBlock(from: string, to: string, on: boolean) {
     d.blockers[to] = on ? [...others, from] : others;
   });
   await Promise.all([loadDetail(from), loadDetail(to)]);
+}
+
+/** Make a task wait for a build. If it has failed already, the task may have moved. */
+export async function addBuild(issueId: string, build: NewBuild): Promise<boolean> {
+  if (!(await call(repo.addBuild(issueId, build), "add the build"))) return false;
+  await refresh();
+  return true;
+}
+
+export async function removeBuild(issueId: string, buildId: string) {
+  if (await call(repo.removeBuild(issueId, buildId).then(() => true), "remove the build")) await refresh();
 }
 
 // ---------- Projects ----------

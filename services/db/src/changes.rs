@@ -308,6 +308,7 @@ struct Net {
     log: Vec<Value>,
     links: Vec<Value>,
     blocks: Vec<Value>,
+    builds: Vec<Value>,
     by: Vec<Value>,
     last: Value,
 }
@@ -323,7 +324,7 @@ fn summarize(rows: &[Value], limit: usize, in_session: bool) -> Value {
         let kind = c["kind"].as_str().unwrap_or("");
         let text = |k: &str| c[k].as_str().unwrap_or("").to_owned();
         let (true, Some(id)) = (
-            ["task", "note", "log", "link", "block"].contains(&kind),
+            ["task", "note", "log", "link", "block", "build"].contains(&kind),
             c["issueId"].as_str(),
         ) else {
             others += 1;
@@ -391,6 +392,15 @@ fn summarize(rows: &[Value], limit: usize, in_session: bool) -> Value {
                 if gone { "no longer blocks" } else { "blocks" },
                 text("title")
             ))),
+            "build" => t.builds.push(json!(format!(
+                "{} {}",
+                match c["fields"][0]["to"].as_str() {
+                    Some(state) => state,
+                    None if gone => "no longer waits for",
+                    None => "waits for",
+                },
+                text("title")
+            ))),
             _ => t
                 .fields
                 .push((format!("{kind} removed"), c["title"].clone(), Value::Null)),
@@ -417,6 +427,7 @@ fn summarize(rows: &[Value], limit: usize, in_session: bool) -> Value {
             && t.log.is_empty()
             && t.links.is_empty()
             && t.blocks.is_empty()
+            && t.builds.is_empty()
         {
             continue;
         }
@@ -455,6 +466,7 @@ fn summarize(rows: &[Value], limit: usize, in_session: bool) -> Value {
             ("log", t.log[more..].to_vec()),
             ("links", t.links),
             ("blocks", t.blocks),
+            ("builds", t.builds),
         ] {
             if !v.is_empty() {
                 m.insert(k.into(), Value::Array(v));
@@ -562,7 +574,8 @@ const PARTS: &[(&str, &str, &str, &str)] = &[
         "tasks",
         "issues",
         "issue_json(x) || jsonb_build_object('blockedBy', (SELECT COALESCE(jsonb_agg(o.key ORDER BY o.key), '[]')
-           FROM issue_links l JOIN issues o ON o.id = l.from_id WHERE l.to_id = x.id AND l.kind = 'blocks'))",
+           FROM issue_links l JOIN issues o ON o.id = l.from_id WHERE l.to_id = x.id AND l.kind = 'blocks'),
+           'builds', (SELECT COALESCE(jsonb_agg(build_json(b) ORDER BY b.created_at), '[]') FROM builds b WHERE b.issue_id = x.id))",
         "x.project_id = pr",
     ),
     (

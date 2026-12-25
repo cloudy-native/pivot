@@ -99,10 +99,17 @@ Where a task stands:
 
 ### Blocked by
 
-A task that can't start before another one is finished. Stephen draws a line from each one it waits for to an arrow, which
+A task that can't start before another one is finished, or before a build has passed. Stephen draws a line from each one it waits for to an arrow, which
 fills when the task can start, and leaves the task out when an agent asks what is next.
 
-*Not the same as* Needs you. Blocked waits for a task, Needs you waits for a person.
+*Not the same as* Needs you. Blocked waits for a task or a build, Needs you waits for a person.
+
+### Build
+
+A GitHub Actions workflow that a task waits for, such as `release.yml` on `v1.4.0`. It is waiting, running, passed or failed. If it
+fails, the task goes to Needs you.
+
+*Not the same as* an artifact. The build is the run on GitHub, and the files it made become the task's artifacts.
 
 ## What passes between you and your agents
 

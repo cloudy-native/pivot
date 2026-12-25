@@ -1,4 +1,4 @@
-import type { Block, Issue, IssuePatch, Milestone, Project, ProjectPatch, Ref, Snapshot, Token, User } from "./types";
+import type { Block, Build, Issue, IssuePatch, Milestone, Project, ProjectPatch, Ref, Snapshot, Token, User } from "./types";
 import { ACTIVE_STAGES, isOpen, SHELVED_STAGES } from "./types";
 
 /**
@@ -31,6 +31,16 @@ export function blockersByTask(blocks: Block[] = []): Record<string, string[]> {
   for (const { from, to } of blocks) (out[to] ??= []).push(from);
   return out;
 }
+
+/** The builds each task waits for. */
+export function buildsByTask(builds: Build[] = []): Record<string, Build[]> {
+  const out: Record<string, Build[]> = {};
+  for (const b of builds) (out[b.issueId] ??= []).push(b);
+  return out;
+}
+
+/** The address of one run on GitHub, which needs no branch. */
+export const isRun = (s: string) => /^(https?:\/\/)?github\.com\/[^/]+\/[^/]+\/actions\/runs\/\d+/.test(s.trim());
 
 /** Open, with evidence for every check: nothing is left but to close it. */
 export const readyToClose = (i: Pick<Issue, "doneWhen" | "status">) => isOpen(i.status) && i.doneWhen.length > 0 && !unmetChecks(i).length;

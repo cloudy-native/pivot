@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { reachedNote, groupCommands, openMilestones, progress, comingUp, milestoneAdvice, applyIssue, applyStage, liveIssues, needsYouByPlace, prName, projectKey, projectShort, pulse, readyToClose, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
+import { reachedNote, buildsByTask, isRun, groupCommands, openMilestones, progress, comingUp, milestoneAdvice, applyIssue, applyStage, liveIssues, needsYouByPlace, prName, projectKey, projectShort, pulse, readyToClose, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
 import { seed } from "../src/data/seed";
-import type { Issue, Milestone, Project } from "../src/data/types";
+import type { Build, Issue, Milestone, Project } from "../src/data/types";
 
 const s = seed();
 const task = (over: Partial<Issue> = {}): Issue => ({ ...s.issues.find((i) => i.status === "ready")!, ...over });
@@ -146,6 +146,14 @@ test("pull requests go by repository and number", () => {
   expect(prName("https://github.com/me/app/pull/12/files")).toBe("app #12");
   expect(prName("https://github.com/me/app/issues/12")).toBe("");
   expect(prName("https://gitlab.com/me/app/pull/12")).toBe("");
+});
+
+test("builds by the task that waits for them, and addresses that name one run", () => {
+  const b = { id: "b", issueId: "a" } as Build;
+  expect(buildsByTask([b, { ...b, id: "c" }]).a.map((x) => x.id)).toEqual(["b", "c"]);
+  expect(buildsByTask(undefined)).toEqual({});
+  expect(isRun(" https://github.com/me/app/actions/runs/12/job/3")).toBe(true);
+  for (const no of ["release.yml", "https://github.com/me/app/actions/workflows/ci.yml", ""]) expect(isRun(no)).toBe(false);
 });
 
 describe("Command bar order", () => {

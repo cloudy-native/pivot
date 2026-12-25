@@ -38,6 +38,16 @@ pub fn pull(number: u64, title: &str, branch: &str) -> Value {
     })
 }
 
+/// A run in `me/app`, set off by a push.
+pub fn run(id: u64, status: &str, conclusion: Value) -> Value {
+    json!({
+        "id": id, "run_attempt": 1, "event": "push", "status": status, "conclusion": conclusion,
+        "head_sha": "a".repeat(40), "head_branch": "v1.0.0", "path": ".github/workflows/release.yml",
+        "updated_at": "2026-12-23T10:00:00Z", "html_url": format!("https://github.com/me/app/actions/runs/{id}"),
+        "head_repository": { "id": 1 }, "repository": { "id": 1, "full_name": "me/app" },
+    })
+}
+
 #[derive(Default)]
 pub struct Fake {
     /// Pull requests by number, all in `me/app`.
@@ -46,6 +56,9 @@ pub struct Fake {
     pub checks: Mutex<HashMap<String, String>>,
     /// Unresolved threads on each pull request, by its owner.
     pub threads: Mutex<HashMap<u64, usize>>,
+    /// Runs of `release.yml` in `me/app`, by number. A failed one failed in "build-mac",
+    /// and one that passed made "app.dmg".
+    pub runs: Mutex<HashMap<u64, Value>>,
     pub installed: Mutex<bool>,
     /// The app was made when Stephen asked only for pull requests and checks.
     pub older: Mutex<bool>,
@@ -78,6 +91,12 @@ impl Fake {
                 p["html_url"] = json!(format!("https://github.com/{name}/pull/{}", p["number"]));
             }
             p
+        };
+        let here = |mut r: Value| {
+            if let Some(name) = &renamed {
+                r["repository"]["full_name"] = json!(name);
+            }
+            r
         };
         let signed_in = bearer == Some("installation-token");
         match parts.as_slice() {
@@ -130,6 +149,39 @@ impl Fake {
                 .get(&n.parse().ok()?)
                 .cloned()
                 .map(named),
+            [
+                "repos",
+                "me",
+                "app",
+                "actions",
+                "workflows",
+                "release.yml",
+                "runs",
+            ] if signed_in => {
+                let runs = self.runs.lock().unwrap();
+                let asked = |r: &&Value| {
+                    req.query().iter().all(|(k, v)| match *k {
+                        "branch" => r["head_branch"] == json!(v),
+                        "head_sha" => r["head_sha"] == json!(v),
+                        _ => true,
+                    })
+                };
+                let list: Vec<Value> = runs.values().filter(asked).cloned().map(here).collect();
+                Some(json!({ "total_count": list.len(), "workflow_runs": list }))
+            }
+            ["repos", "me", "app", "actions", "runs", id, rest @ ..] if signed_in => {
+                let run = self.runs.lock().unwrap().get(&id.parse().ok()?).cloned()?;
+                match rest {
+                    [] => Some(here(run)),
+                    ["jobs"] => Some(json!({ "jobs": [
+                        { "name": "lint", "conclusion": "success" },
+                        { "name": "build-mac", "conclusion": run["conclusion"] }] })),
+                    ["artifacts"] => Some(json!({ "artifacts": [
+                        { "id": 5, "name": "app.dmg", "expired": false, "expires_at": "2099-03-01T00:00:00Z" },
+                        { "id": 6, "name": "old", "expired": true, "expires_at": "2020-03-01T00:00:00Z" }] })),
+                    _ => None,
+                }
+            }
             ["repos", "me", "app", "commits", sha, "check-runs"] if signed_in => {
                 let checks = self.checks.lock().unwrap();
                 let runs: Vec<Value> = checks

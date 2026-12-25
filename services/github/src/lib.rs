@@ -6,6 +6,7 @@
 //! with its private key, trades it for one that lasts an hour, and reads with
 //! that. No Stephen types here, and nothing of Jira.
 
+pub mod builds;
 #[cfg(feature = "fixtures")]
 pub mod fixtures;
 pub mod guard;

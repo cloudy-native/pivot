@@ -12,10 +12,15 @@
 //! | --- | --- | --- |
 //! | `w#<workspace>` | `g#news` | GitHub said something since the last read |
 //! | `w#<workspace>` | `g#read` | it was read within the minute |
+//! | `w#<workspace>` | `g#builds` | the repositories with builds that tasks wait for |
 //! | `g#<state>` | `s` | who is registering an app; one use, an hour |
 //! | `g#<hook>` | `h` | a webhook's workspace and secret, sealed |
 use super::*;
-use ::github::{Client, Error as Refused, Pull, Reader, genuine, manifest, matters, parse_url};
+use ::github::{
+    Client, Error as Refused, Pull, Reader,
+    builds::{On, Outcome, ran},
+    genuine, manifest, matters, parse_url,
+};
 use ::live::Live;
 use axum::{body::Bytes, http::HeaderMap, routing::post};
 use db::github as store;
@@ -40,6 +45,8 @@ const APP_PATIENCE: Duration = Duration::from_secs(15);
 const MAX_REPOS: usize = 20;
 /// Pull requests asked for one by one, and commits whose checks are read.
 const MAX_SINGLE: usize = 30;
+/// Builds asked about in one read, the longest waiting first.
+const MAX_BUILDS: usize = 30;
 
 pub fn routes() -> Router<App> {
     Router::new()
@@ -115,6 +122,30 @@ impl GitHub {
             .map_err(other)
     }
 
+    /// Note which repositories have builds that tasks wait for. Runs in any
+    /// other mean nothing here, and most repositories have many.
+    async fn await_builds(&self, ws: Uuid, repos: &BTreeSet<String>) -> Result<(), Error> {
+        let list = json!(repos).to_string();
+        self.live
+            .store
+            .put(&format!("w#{ws}"), "g#builds", &list, now() + 90 * DAY)
+            .await
+            .map_err(other)
+    }
+
+    async fn awaits(&self, ws: Uuid, repo: &str) -> Result<bool, Error> {
+        let row = self
+            .live
+            .store
+            .get(&format!("w#{ws}"), "g#builds")
+            .await
+            .map_err(other)?;
+        let list: Vec<String> = row
+            .and_then(|r| serde_json::from_str(&r.value).ok())
+            .unwrap_or_default();
+        Ok(list.iter().any(|r| r == repo))
+    }
+
     /// Whether to read. Of several tabs that heard the same news, one is told yes.
     async fn due(&self, ws: Uuid, when: When) -> Result<bool, Error> {
         let pk = format!("w#{ws}");
@@ -153,6 +184,14 @@ impl GitHub {
         if let Some(hook) = plan["hook"].as_str() {
             self.expect(ws, hook, &keys.hook).await?;
         }
+        // First, or a run that ends during the read would go unheard.
+        let mut awaited: BTreeSet<String> = plan["builds"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|b| b["repo"].as_str().map(str::to_owned))
+            .collect();
+        self.await_builds(ws, &awaited).await?;
         // The limit is on GitHub alone: cutting off a save would leave the database to clean up.
         let found = tokio::time::timeout(limit, look(&self.client, &plan, &keys.pem))
             .await
@@ -167,8 +206,104 @@ impl GitHub {
             },
             Err(e) => return Err(other(e)),
         };
+        let before = awaited.len();
+        for (old, new) in &found.moved {
+            if awaited.contains(old) {
+                awaited.insert(new.to_ascii_lowercase());
+            }
+        }
+        if awaited.len() > before {
+            self.await_builds(ws, &awaited).await?;
+        }
         store::save(db, ws, &found).await
     }
+}
+
+/// How the builds that tasks wait for stand, as `db::pivot::settle` takes them.
+async fn builds(
+    reader: &Reader,
+    plan: &Value,
+    moved: &mut BTreeMap<String, String>,
+) -> ::github::Result<Vec<Value>> {
+    let asked: Vec<&Value> = plan["builds"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .take(MAX_BUILDS)
+        .collect();
+    let said = join_all(asked.iter().map(|b| one_build(reader, b))).await;
+    let mut out = Vec::new();
+    for (b, r) in asked.into_iter().zip(said) {
+        match r {
+            Ok((name, found)) => {
+                let repo = b["repo"].as_str().unwrap_or("");
+                if let Some(now) = name.filter(|n| !n.eq_ignore_ascii_case(repo)) {
+                    moved.insert(repo.to_owned(), now);
+                }
+                out.push(found);
+            }
+            Err(Refused::NotFound | Refused::NotAllowed(_)) => {
+                out.push(json!({ "id": b["id"], "state": "unseen" }));
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(out)
+}
+
+/// One of them, and what its repository is called now, if a run says so.
+async fn one_build(reader: &Reader, b: &Value) -> ::github::Result<(Option<String>, Value)> {
+    let text = |k: &str| b[k].as_str().unwrap_or("");
+    let repo = text("repo");
+    let workflow = text("workflow").to_owned();
+    let on = match text("kind") {
+        "commit" => On::Commit {
+            workflow,
+            sha: text("target").to_owned(),
+        },
+        "ref" => On::Ref {
+            workflow,
+            name: text("target").to_owned(),
+        },
+        _ => On::Run(text("target").parse().map_err(|_| Refused::NotFound)?),
+    };
+    let Some(run) = reader.run_of(repo, &on, text("since")).await? else {
+        return Ok((None, json!({ "id": b["id"], "state": "waiting" })));
+    };
+    let mut found = json!({ "id": b["id"], "run": run.id, "attempt": run.run_attempt });
+    match run.outcome() {
+        Outcome::Running => found["state"] = json!("running"),
+        Outcome::Passed => {
+            found["state"] = json!("passed");
+            let made = reader.artifacts(repo, &run).await?;
+            found["artifacts"] = made
+                .iter()
+                .map(|a| json!({ "id": a.id, "name": a.name, "expiresAt": a.expires_at }))
+                .collect();
+        }
+        Outcome::Failed(how) => {
+            let known = b["state"] == "failed"
+                && b["run"] == json!(run.id)
+                && b["attempt"] == json!(run.run_attempt);
+            let job = match known {
+                true => text("job").to_owned(),
+                false => reader.failed_job(repo, &run).await?.unwrap_or_default(),
+            };
+            let at = match job.as_str() {
+                "" => String::new(),
+                j => format!(" at {j}"),
+            };
+            found["state"] = json!("failed");
+            found["step"] = json!(format!(
+                "{} {how}{at}. Fix it or run it again, and this task goes back by itself: https://github.com/{}/actions/runs/{}",
+                text("name"),
+                run.repo(),
+                run.id,
+            ));
+            found["job"] = json!(job);
+        }
+    }
+    Ok((Some(run.repo().to_owned()), found))
 }
 
 /// Everything there is to know: each repository's latest pull requests, those
@@ -247,6 +382,7 @@ async fn look(client: &Client, plan: &Value, pem: &str) -> ::github::Result<stor
         .take(MAX_SINGLE)
         .map(|(at, (repo, p))| (at, (repo.clone(), p.commit().to_owned())))
         .collect();
+    let builds = builds(&reader, plan, &mut moved).await?;
     let commits: Vec<_> = open.iter().map(|(_, c)| c.clone()).collect();
     let ids = open.iter().map(|(at, _)| pulls[*at].1.node_id.clone());
     let (checks, threads) =
@@ -287,6 +423,7 @@ async fn look(client: &Client, plan: &Value, pem: &str) -> ::github::Result<stor
         lacks: reader.lacks.clone(),
         error: None,
         prs,
+        builds,
         repos: read,
         moved: moved.into_iter().collect(),
     })
@@ -346,6 +483,15 @@ pub async fn catch_up(app: &App, ws: Uuid) {
         Ok(true) => gh.live.changed(ws, None).await,
         Ok(false) => {}
         Err(e) => tracing::warn!(error = %e, "GitHub not read"),
+    }
+}
+
+/// Ask GitHub now, because a build was just added. Never fails, and doesn't
+/// wait long: what isn't known yet comes with the next read.
+pub async fn look_now(app: &App, ws: Uuid) {
+    let Some(gh) = &app.github else { return };
+    if let Err(e) = gh.read(&app.db, ws, PATIENCE, When::Now).await {
+        tracing::warn!(error = %e, "GitHub not read");
     }
 }
 
@@ -564,7 +710,15 @@ async fn webhook(
         return Err(ApiError(Error::NotFound));
     }
     let said: Value = serde_json::from_slice(&body).unwrap_or_default();
-    if matters(header("x-github-event"), &said) {
+    let event = header("x-github-event");
+    let news = match event {
+        "workflow_run" => match ran(&said) {
+            Some(repo) => gh.awaits(known.ws, &repo).await?,
+            None => false,
+        },
+        _ => matters(event, &said),
+    };
+    if news {
         gh.mark(known.ws, "g#news", 7 * DAY).await?;
         if let Err(e) = gh.live.github(known.ws).await {
             tracing::warn!(error = %e, "open tabs not told about GitHub");

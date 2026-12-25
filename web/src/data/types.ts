@@ -297,6 +297,32 @@ export interface IssueLinkRef {
   status: Status;
 }
 
+/** A GitHub Actions workflow a task waits for. */
+export interface Build {
+  id: string;
+  issueId: string;
+  /** "release.yml on v1.4.0" */
+  name: string;
+  /** owner/repo */
+  repository: string;
+  /** Its file; empty for one exact run. */
+  workflow: string;
+  kind: "commit" | "ref" | "run";
+  target: string;
+  /** unseen: Stephen can't read it on GitHub. */
+  state: "waiting" | "running" | "passed" | "failed" | "unseen";
+  /** The job that failed. */
+  job: string;
+  /** The run, or the workflow until there is one. */
+  url: string;
+}
+
+/** `workflow` is a file, or the address of a workflow or a run; `ref` a branch, tag or commit. */
+export interface NewBuild {
+  workflow: string;
+  ref: string;
+}
+
 /** An issue with everything around it (the task panel). */
 export interface IssueDetail extends Issue {
   comments: Comment[];
@@ -304,6 +330,8 @@ export interface IssueDetail extends Issue {
   artifacts: Artifact[];
   blocks: IssueLinkRef[];
   blockedBy: IssueLinkRef[];
+  /** Absent offline. */
+  builds?: Build[];
 }
 
 /** Fields a client may change on an issue. */
@@ -365,6 +393,8 @@ export interface Snapshot {
   issues: Issue[];
   /** Which task (from) must finish before which (to). An older server leaves it out. */
   blocks?: Block[];
+  /** Those of open tasks, passed ones too, and any that hasn't passed. Absent offline. */
+  builds?: Build[];
   /** Absent offline. */
   reviews?: Review[];
   /** How many changes this includes (live updates); absent offline. */
@@ -392,7 +422,7 @@ export interface Change {
   via: "app" | "agent" | "import" | "system" | "github";
   agent: string;
   sessionId: string | null;
-  kind: "project" | "task" | "track" | "milestone" | "place" | "artifact" | "note" | "log" | "link" | "block" | "token" | "import";
+  kind: "project" | "task" | "track" | "milestone" | "place" | "artifact" | "note" | "log" | "link" | "block" | "build" | "token" | "import";
   action: "created" | "changed" | "deleted" | "restored" | "merged" | "revoked" | "imported";
   projectId: string | null;
   fromProjectId: string | null;

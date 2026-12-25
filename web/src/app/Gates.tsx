@@ -7,7 +7,7 @@ import "./gates.css";
 /*
  * What a task waits for, drawn. The shapes and colours are the River's
  * (docs/design/app.md, Shapes and colours): solid is done, dashed is still to come,
- * a ring is running, orange is you.
+ * a ring is running, orange is you, a red cross failed.
  */
 
 /** Starts and ends at the edge of the dot, whose middle is see-through. */
@@ -17,7 +17,12 @@ const Line = (props: { d: string; state: WaitState; width: number }) => (
 
 const Dot = (props: { x: number; y: number; r: number; state: WaitState }) => (
   <g class={`gd g-${props.state}`}>
-    <circle class={{ full: props.state === "in" }} cx={props.x} cy={props.y} r={props.r} stroke-width={props.r * 0.45} />
+    <Show
+      when={props.state !== "failed"}
+      fallback={<path d={`M${props.x - props.r * 0.8} ${props.y - props.r * 0.8}l${props.r * 1.6} ${props.r * 1.6}m0 ${-props.r * 1.6}l${-props.r * 1.6} ${props.r * 1.6}`} stroke-width={props.r * 0.6} />}
+    >
+      <circle class={{ full: props.state === "in" }} cx={props.x} cy={props.y} r={props.r} stroke-width={props.r * 0.45} />
+    </Show>
     <Show when={props.state === "now" || props.state === "you"}>
       <circle class="full core" cx={props.x} cy={props.y} r={props.r * 0.42} />
     </Show>
@@ -44,7 +49,7 @@ const Y = H / 2;
 
 /** The gate a task is at, in a row or on a card. Tasks flow in from elsewhere; a task's own checks fork from it and join again. */
 export function GateMark(props: { issue: Issue }) {
-  const gate = createMemo(() => nextGate(props.issue, db.blockers, db.issues));
+  const gate = createMemo(() => nextGate(props.issue, db));
   return (
     <Show when={gate()}>
       {(g) => {
@@ -58,7 +63,7 @@ export function GateMark(props: { issue: Issue }) {
         };
         return (
           <span class="gate" role="img" aria-label={gateSaid(g())} title={gateSaid(g())}>
-            <span class={{ gatewords: true, you: words().you }}>{words().text}</span>
+            <span class={["gatewords", words().tone]}>{words().text}</span>
             <svg width={fork() ? 46 : 40} height={H} aria-hidden="true">
               <For each={dots()} keyed={false}>
                 {(p) => (
@@ -118,7 +123,7 @@ export function GateJoin(props: { to: "start" | "close"; states: WaitState[]; op
 
 /** What the shapes mean, under a list that has some. */
 export function GateKey() {
-  const KEY: [WaitState, string][] = [["not", "not yet"], ["now", "under way"], ["you", "needs you"], ["in", "in"]];
+  const KEY: [WaitState, string][] = [["not", "not yet"], ["now", "under way"], ["you", "needs you"], ["failed", "failed"], ["in", "in"]];
   return (
     <p class="gatekey muted small">
       <For each={KEY}>
@@ -135,4 +140,4 @@ export function GateKey() {
   );
 }
 /** Whether any of these tasks waits for something. */
-export const anyGate = (items: Issue[]) => items.some((i) => nextGate(i, db.blockers, db.issues));
+export const anyGate = (items: Issue[]) => items.some((i) => nextGate(i, db));

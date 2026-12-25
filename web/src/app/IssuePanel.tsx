@@ -1,8 +1,9 @@
 import { createEffect, createSignal, flush, For, Show } from "solid-js";
 import type { DoneCheck, Issue, IssuePatch } from "../data/types";
-import { awaited, checked } from "../data/gates";
+import { awaited, awaitedBuilds, checked } from "../data/gates";
 import { byDue, prName, readyToClose, unmetChecks, webUrl } from "../data/rules";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
+import { BuildLine, Builds } from "./Builds";
 import { TaskHistory } from "./Changes";
 import { GateJoin } from "./Gates";
 import { Markdown } from "./Markdown";
@@ -272,6 +273,7 @@ export function IssuePanel(props: { id: string }) {
           </Show>
 
           <Links issue={i()} />
+          <Builds issue={i()} />
 
           <Show when={extra()?.artifacts.length}>
             <h3>Artifacts</h3>
@@ -398,13 +400,14 @@ const undoTyping = (e: { currentTarget: HTMLInputElement | HTMLTextAreaElement }
   e.currentTarget.blur();
 };
 
-/** The tasks this one waits for. Add one under Links. */
+/** The tasks and builds this one waits for. They are added further down, under Links and Wait for a build. */
 function BeforeStart(props: { issue: Issue }) {
   let list!: HTMLUListElement;
   const tasks = () => db.details[props.issue.id]?.blockedBy ?? [];
-  const states = () => awaited(tasks()).map((t) => t.state);
+  const builds = () => db.details[props.issue.id]?.builds ?? [];
+  const states = () => [...awaited(tasks()), ...awaitedBuilds(builds())].map((x) => x.state);
   return (
-    <Show when={tasks().length}>
+    <Show when={states().length}>
       <section class="beforestart">
         <h3>Before it can start</h3>
         <div class="gated">
@@ -421,6 +424,9 @@ function BeforeStart(props: { issue: Issue }) {
                   </button>
                 </li>
               )}
+            </For>
+            <For each={builds()} keyed={(b) => b.id}>
+              {(b) => <BuildLine issueId={props.issue.id} build={b()} />}
             </For>
           </ul>
           <GateJoin to="start" states={states()} open={states().every((s) => s === "in")} list={() => list} />

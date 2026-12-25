@@ -21,6 +21,7 @@ use std::time::Duration;
 use uuid::Uuid;
 
 mod artifacts;
+mod builds;
 mod history;
 mod home;
 mod milestones;
@@ -428,6 +429,7 @@ tools! {
     "drop" => tasks::{drop_task_tool, drop_task},
     "update" => tasks::{update_tool, update},
     "block" => tasks::{block_tool, block},
+    "wait_for_build" => builds::{wait_for_build_tool, wait_for_build},
     "plan_day" => home::{plan_day_tool, plan_day},
     "project_stage" => projects::{project_stage_tool, project_stage},
     "project_update" => projects::{project_update_tool, project_update},

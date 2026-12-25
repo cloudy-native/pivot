@@ -5,9 +5,9 @@
   --g-now: light-dark(#2f6feb, #8ab0ff);
   --g-in: light-dark(#2b8a3e, #69db7c);
 }
-.g-not { --g: var(--g-not); } .g-now { --g: var(--g-now); } .g-you { --g: var(--wait); } .g-in { --g: var(--g-in); }
+.g-not { --g: var(--g-not); } .g-now { --g: var(--g-now); } .g-you { --g: var(--wait); } .g-in { --g: var(--g-in); } .g-failed { --g: var(--danger); }
 .gl { fill: none; stroke: var(--g); }
-.gd circle { fill: none; stroke: var(--g); }
+.gd :is(circle, path) { fill: none; stroke: var(--g); stroke-linecap: round; }
 .gd .full { fill: var(--g); }
 .gd .core { stroke: none; }
 .go { fill: none; stroke: var(--fg); stroke-linejoin: round; stroke-linecap: round; }
@@ -17,6 +17,7 @@
 .gate { display: inline-flex; min-width: 0; max-width: 100%; align-items: center; gap: 8px; white-space: nowrap; font-size: 12px; color: var(--muted); }
 .gate svg { flex: none; }
 .gatewords.you { color: var(--wait); font-weight: 600; }
+.gatewords.failed { color: var(--danger); font-weight: 600; }
 .bcard .gate { color: var(--card-muted); }
 .bcard .gate svg { order: -1; }
 .gatewords { overflow: hidden; text-overflow: ellipsis; }
@@ -27,6 +28,8 @@
 .beforestart ul { list-style: none; margin: 0; padding: 0; }
 .beforestart li { display: flex; align-items: center; gap: 8px; min-height: 36px; }
 .beforestart li > .ellipsis { flex: 1; text-align: left; }
+.beforestart a { color: light-dark(var(--accent), #91a7ff); text-decoration: none; }
+.beforestart a:hover { text-decoration: underline; }
 
 /* Under a list, and under the River */
 .gatekey, .rvkey { display: flex; flex-wrap: wrap; gap: 6px 20px; }

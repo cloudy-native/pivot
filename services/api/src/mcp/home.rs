@@ -5,7 +5,7 @@ pub fn whats_next_tool() -> Value {
     tool(
         "whats_next",
         "What's next",
-        "Ready tasks, ranked: today's plan first, then high priority, then those whose milestone is late or due within 7 days, then rank. Each names its open milestone and when that is due. One project or all active ones. Blocked tasks are left out; blocked counts them.",
+        "Ready tasks, ranked: today's plan first, then high priority, then those whose milestone is late or due within 7 days, then rank. Each names its open milestone and when that is due. One project or all active ones. Tasks blocked by another task or a build are left out; blocked counts them.",
         json!({ "project": project_arg(), "limit": { "type": "integer", "minimum": 1, "maximum": 50 } }),
         &[],
         true,
