@@ -11,6 +11,7 @@ render. It is a draft: no voiceover or music yet.
 | `film.css` | Styles for the windows, captions and cursor around the app. |
 | `states/` | Pages of the real app, saved with its own CSS. The film animates these, so it looks like the app. |
 | `capture/` | The film's example projects and the script that saves `states/`. |
+| `web.sh`, `web/` | Makes, and holds, the smaller copy and the poster that the website's home page shows. |
 | `storyboard/` | The storyboard the film was built from. |
 
 ## Change it
@@ -23,6 +24,8 @@ Needs [Bun](https://bun.sh), Python 3, FFmpeg and Chrome. In this folder:
 
 `bun run build` writes the [HyperFrames](https://hyperframes.heygen.com) project to `build/`, which git ignores. The
 libraries, fonts and sound effects come from npm packages rather than this repository, because each has its own license.
+
+After a new render, `bash web.sh` makes the website's copy again; commit `web/` with it.
 
 After the app's look changes, `bun run capture` saves its pages again.
 
