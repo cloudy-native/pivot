@@ -55,7 +55,7 @@ pub fn standup_tool() -> Value {
     tool(
         "standup",
         "Standup",
-        "The daily standup: how the human likes to work, what needs them, today's plan, the Doing tasks with their quiet days and PRs, active projects (checkin has their briefs), their open milestones with progress, and a recommendation for each milestone that is late, due within a week or finished but still open, and each project idle past its own window or due to wake. With GitHub connected, prStatus says how each PR stands (state, checks) and reviews lists open PRs that wait for the human.",
+        "The daily standup: how the human likes to work, what needs them, today's plan, the Doing tasks with their quiet days and PRs, active projects (checkin has their briefs), their open milestones with progress, and a recommendation for each milestone that is late, due within a week or finished but still open, and each project idle past its own window or due to wake. With GitHub connected, prStatus says how each PR stands (state, checks, unresolved review threads) and reviews lists open PRs that wait for the human.",
         json!({ "day": s("YYYY-MM-DD") }),
         &[],
         true,

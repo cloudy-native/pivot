@@ -5,7 +5,7 @@ pub fn checkin_tool() -> Value {
     tool(
         "checkin",
         "Check in",
-        "Start of every session. Finds the project for this repo (by git remote, then path) and returns its brief, rules, places, where the last session stopped (lastSession), how the human likes to work, what needs them, what they answered, the Doing tasks with their next step, quiet days and PRs, and the next ready tasks that nothing blocks. With GitHub connected, prStatus says how each PR stands (state, checks) and reviews lists open PRs that wait for the human.",
+        "Start of every session. Finds the project for this repo (by git remote, then path) and returns its brief, rules, places, where the last session stopped (lastSession), how the human likes to work, what needs them, what they answered, the Doing tasks with their next step, quiet days and PRs, and the next ready tasks that nothing blocks. With GitHub connected, prStatus says how each PR stands (state, checks, unresolved review threads) and reviews lists open PRs that wait for the human.",
         json!({
             "remote": s("git remote URL of the repo you are in"),
             "path": s("absolute path of the working directory"),

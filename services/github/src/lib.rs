@@ -79,6 +79,8 @@ pub struct Login {
 #[derive(Debug, Clone, Deserialize)]
 pub struct Pull {
     pub number: u64,
+    /// What the review threads are asked by.
+    pub node_id: String,
     pub html_url: String,
     pub title: String,
     state: String,
@@ -145,6 +147,17 @@ impl Pull {
             && (self.requested_reviewers.iter().any(me)
                 || self.assignees.iter().any(me)
                 || (self.requested_reviewers.is_empty() && self.user.as_ref().is_some_and(me)))
+    }
+
+    /// Whether it is up to `login` to see to what reviewers said: it was
+    /// opened in their name, and isn't a draft.
+    pub fn answers(&self, login: &str) -> bool {
+        self.state() == "open"
+            && !self.draft
+            && self
+                .user
+                .as_ref()
+                .is_some_and(|u| u.login.eq_ignore_ascii_case(login))
     }
 
     /// Task keys in its title and branch, for projects with these keys. Not in
@@ -225,6 +238,62 @@ struct Run {
 struct Runs {
     total_count: usize,
     check_runs: Vec<Run>,
+}
+
+/// Answers to [`guard::THREADS`]: one for each pull request, in order, null
+/// where it can't be seen.
+#[derive(Deserialize)]
+struct Asked {
+    data: Option<Nodes<Option<Threads>>>,
+}
+#[derive(Deserialize)]
+struct Nodes<T> {
+    nodes: Vec<T>,
+}
+#[derive(Deserialize)]
+struct Threads {
+    #[serde(rename = "reviewThreads")]
+    threads: Option<Nodes<Thread>>,
+}
+#[derive(Deserialize)]
+struct Thread {
+    #[serde(rename = "isResolved")]
+    resolved: bool,
+    comments: Nodes<Comment>,
+}
+#[derive(Deserialize)]
+struct Comment {
+    #[serde(rename = "authorAssociation")]
+    association: String,
+    /// None once the account is deleted.
+    author: Option<Author>,
+}
+#[derive(Deserialize)]
+struct Author {
+    #[serde(rename = "__typename")]
+    kind: String,
+}
+
+/// Someone who belongs to the repository, or a bot. Anyone can comment on a
+/// public pull request, and that shouldn't hand its owner work.
+fn insider(association: &str, kind: &str) -> bool {
+    matches!(association, "OWNER" | "MEMBER" | "COLLABORATOR") || kind == "Bot"
+}
+
+impl Threads {
+    fn open(&self) -> usize {
+        let all = self.threads.iter().flat_map(|t| &t.nodes);
+        all.filter(|t| {
+            let by = |c: &Comment| {
+                insider(
+                    &c.association,
+                    c.author.as_ref().map_or("", |a| a.kind.as_str()),
+                )
+            };
+            !t.resolved && t.comments.nodes.first().is_some_and(by)
+        })
+        .count()
+    }
 }
 
 #[derive(Clone)]
@@ -355,6 +424,24 @@ impl Reader {
         )
         .await
     }
+
+    /// How many review threads on each pull request are unresolved, in order;
+    /// None where that can't be read. Of the first 100 threads.
+    pub async fn threads_of(&self, pulls: Vec<String>) -> Vec<Option<usize>> {
+        let n = pulls.len();
+        if n == 0 {
+            return Vec::new();
+        }
+        let asked: Result<Asked> = self.read(Request::threads(pulls)).await;
+        match asked {
+            Ok(Asked { data: Some(d) }) if d.nodes.len() == n => d
+                .nodes
+                .iter()
+                .map(|t| t.as_ref().map(Threads::open))
+                .collect(),
+            _ => vec![None; n],
+        }
+    }
 }
 
 /// `owner/repo` (lower case) and number of a pull request's address.
@@ -384,7 +471,7 @@ pub fn manifest(home: &str, hook: &str, name: &str) -> Value {
         "setup_url": format!("{home}/github/installed"),
         "hook_attributes": { "url": format!("{home}/hooks/github/{hook}"), "active": true },
         "default_permissions": { "metadata": "read", "pull_requests": "read", "checks": "read" },
-        "default_events": ["pull_request", "check_suite"],
+        "default_events": ["pull_request", "pull_request_review", "pull_request_review_thread", "check_suite"],
     })
 }
 
@@ -452,10 +539,22 @@ fn unhex(s: &str) -> Option<Vec<u8>> {
 /// Whether an event can change what Stephen shows. Strangers' pull requests
 /// (from forks) can't, so they make nobody's Stephen do any work.
 pub fn matters(event: &str, body: &Value) -> bool {
+    let inside = || {
+        let repo = |side: &str| body["pull_request"][side]["repo"]["id"].as_u64();
+        repo("head").is_some() && repo("head") == repo("base")
+    };
     match event {
-        "pull_request" => {
-            let repo = |side: &str| body["pull_request"][side]["repo"]["id"].as_u64();
-            repo("head").is_some() && repo("head") == repo("base")
+        // Threads are resolved by who may write there or opened it.
+        "pull_request" | "pull_request_review_thread" => inside(),
+        // Anyone can review a public one.
+        "pull_request_review" => {
+            let text = |v: &Value| v.as_str().unwrap_or("").to_owned();
+            let review = &body["review"];
+            inside()
+                && insider(
+                    &text(&review["author_association"]),
+                    &text(&review["user"]["type"]),
+                )
         }
         "check_suite" => {
             body["action"] == "completed"
@@ -561,6 +660,38 @@ mod tests {
     }
 
     #[test]
+    fn threads_that_count() {
+        let thread = |resolved: bool, who: &str, author: Value| {
+            json!({ "isResolved": resolved, "comments": { "nodes": [
+                { "authorAssociation": who, "author": author }] } })
+        };
+        let user = json!({ "__typename": "User" });
+        let t: Threads = serde_json::from_value(json!({ "reviewThreads": { "nodes": [
+            thread(false, "OWNER", user.clone()),
+            thread(false, "NONE", json!({ "__typename": "Bot" })),
+            thread(false, "MEMBER", Value::Null),
+            // Resolved, a stranger's, and one whose comments are gone.
+            thread(true, "OWNER", user.clone()),
+            thread(false, "CONTRIBUTOR", user),
+            { "isResolved": false, "comments": { "nodes": [] } },
+        ] } }))
+        .unwrap();
+        assert_eq!(t.open(), 3);
+        // Not a pull request, or not one it may see.
+        let a: Asked =
+            serde_json::from_value(json!({ "data": { "nodes": [null, {}] }, "errors": [{}] }))
+                .unwrap();
+        let open: Vec<_> = a
+            .data
+            .unwrap()
+            .nodes
+            .iter()
+            .map(|t| t.as_ref().map(Threads::open))
+            .collect();
+        assert_eq!(open, [None, Some(0)]);
+    }
+
+    #[test]
     fn checks_together() {
         let runs = |list: &[(&str, Option<&str>)]| {
             let r: Vec<Run> = list
@@ -617,6 +748,15 @@ mod tests {
         assert!(matters("pull_request", &pr(1)));
         assert!(!matters("pull_request", &pr(2)));
         assert!(!matters("pull_request", &json!({})));
+        assert!(matters("pull_request_review_thread", &pr(1)));
+        assert!(!matters("pull_request_review_thread", &pr(2)));
+        let review = |head: u64, who: &str, kind: &str| {
+            let mut b = pr(head);
+            b["review"] = json!({ "author_association": who, "user": { "type": kind } });
+            matters("pull_request_review", &b)
+        };
+        assert!(review(1, "COLLABORATOR", "User") && review(1, "NONE", "Bot"));
+        assert!(!review(1, "NONE", "User") && !review(2, "OWNER", "User"));
         let suite = |action: &str, prs: Value| json!({ "action": action, "check_suite": { "pull_requests": prs } });
         assert!(matters("check_suite", &suite("completed", json!([{}]))));
         assert!(!matters("check_suite", &suite("completed", json!([]))));

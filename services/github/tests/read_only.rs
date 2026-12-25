@@ -28,22 +28,36 @@ fn the_transport_sends_listed_requests_to_github_only() {
         ".delete(",
         ".request(",
         "Method",
-        ".body(",
         ".json(",
         ".form(",
         ".multipart(",
     ] {
         assert!(!src.contains(no), "{no}");
     }
+    assert_eq!(src.matches(".body(").count(), 2);
+    assert!(
+        src.contains("matchreq.body(){Some(b)=>r.body(b),None=>r,}"),
+        "no body but the request's own"
+    );
 }
 
 #[test]
 fn requests_are_made_only_from_the_list() {
     let src = squash("src/guard.rs");
     assert!(
-        src.contains("pubstructRequest{post:bool,path:String,query:Vec<(&'staticstr,String)>,}"),
-        "no body, no public fields"
+        src.contains(
+            "pubstructRequest{post:bool,path:String,query:Vec<(&'staticstr,String)>,\
+             threads_of:Option<Vec<String>>,}"
+        ),
+        "no free text, no public fields"
     );
-    assert_eq!(src.matches("Ok(Self{").count(), 1, "one constructor");
+    assert_eq!(src.matches("Ok(Self{").count(), 1, "one from the list");
+    assert_eq!(
+        src.matches("Self{post:true").count(),
+        1,
+        "one for the question"
+    );
+    assert_eq!(src.matches("\"query\":").count(), 1, "one question");
+    assert!(github::guard::THREADS.starts_with("query("));
     assert_eq!(github::guard::POSTS.len(), 2, "a third needs arguing for");
 }

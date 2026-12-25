@@ -31,14 +31,15 @@ project rule wins where the two differ.
 
 ## 3. Pick the work
 
-First see how the PRs of the Doing tasks stand. `doing[].prStatus` says so when GitHub is connected to Stephen (`state`, `checks`).
+First see how the PRs of the Doing tasks stand. `doing[].prStatus` says so when GitHub is connected to Stephen (`state`, `checks`,
+`threads`: unresolved review threads).
 For a URL in `prs` that it lacks, use your own GitHub access, such as `gh pr view <url> --json state`, or skip it if you have none.
 
 Tell the human in six lines at most:
 
 - **Where work stopped**: the last session's summary, or the `next` of the Doing task it left. Always open with this.
 - What needs them in this project (if anything), with the step.
-- PRs that wait for them (`reviews`), with any failed checks.
+- PRs that wait for them (`reviews`), with any failed checks and unresolved `threads`. Offer to go through those threads.
 - What they answered since, and the task it frees.
 - What is in Doing. Say so if a task's PRs have all merged, and propose moving it to Verify; `verify` it only if they agree.
 - The milestone it is heading for, if there is one: days left and how much is done (`milestones[0]`).

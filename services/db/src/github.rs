@@ -103,8 +103,8 @@ pub async fn plan(db: &Db, ws: Uuid) -> Result<Value> {
     json(finish(tx, r).await?)
 }
 
-/// What a read found. `prs` are `{ref, url, title, state, checks, waits,
-/// mergedAt, keys}`: `checks` is null where they couldn't be read, `keys` are
+/// What a read found. `prs` are `{ref, url, title, state, checks, threads, waits,
+/// mergedAt, keys}`: `checks` and `threads` are null where they couldn't be read, `keys` are
 /// the tasks it names. `repos` are the ones read, as `owner/repo`. `moved` are
 /// repositories with a new name: the old one in lower case, and the new one.
 #[derive(Default)]
@@ -229,17 +229,19 @@ pub async fn save(db: &Db, ws: Uuid, f: &Found) -> Result<bool> {
         if !f.prs.is_empty() {
             n += tx
                 .exec(
-                    "INSERT INTO github_prs AS g (ref, url, title, state, checks, waits, merged_at)
-                     SELECT x.ref, x.url, x.title, x.state,
-                       COALESCE(x.checks, (SELECT o.checks FROM github_prs o WHERE o.ref = x.ref), 'none'), x.waits, x.\"mergedAt\"
+                    "INSERT INTO github_prs AS g (ref, url, title, state, checks, threads, waits, merged_at)
+                     SELECT x.ref, x.url, x.title, x.state, COALESCE(x.checks, o.checks, 'none'),
+                       COALESCE(x.threads, o.threads, 0),
+                       x.waits OR (x.threads IS NULL AND COALESCE(o.waits AND o.threads > 0, false)), x.\"mergedAt\"
                      FROM jsonb_to_recordset(CAST(:prs AS jsonb)) AS x(ref text, url text, title text, state text,
-                       checks text, waits boolean, \"mergedAt\" timestamptz)
+                       checks text, threads integer, waits boolean, \"mergedAt\" timestamptz)
+                       LEFT JOIN github_prs o ON o.ref = x.ref
                      ORDER BY x.ref
                      ON CONFLICT (workspace_id, ref) DO UPDATE SET url = EXCLUDED.url, title = EXCLUDED.title,
-                       state = EXCLUDED.state, checks = EXCLUDED.checks, waits = EXCLUDED.waits,
+                       state = EXCLUDED.state, checks = EXCLUDED.checks, threads = EXCLUDED.threads, waits = EXCLUDED.waits,
                        merged_at = EXCLUDED.merged_at, read_at = now()
-                     WHERE (g.title, g.state, g.checks, g.waits) IS DISTINCT FROM
-                       (EXCLUDED.title, EXCLUDED.state, EXCLUDED.checks, EXCLUDED.waits) OR g.state = 'unseen'",
+                     WHERE (g.title, g.state, g.checks, g.threads, g.waits) IS DISTINCT FROM
+                       (EXCLUDED.title, EXCLUDED.state, EXCLUDED.checks, EXCLUDED.threads, EXCLUDED.waits) OR g.state = 'unseen'",
                     &prs,
                 )
                 .await?;

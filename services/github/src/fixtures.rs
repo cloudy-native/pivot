@@ -30,7 +30,7 @@ pub fn sign(secret: &str, body: &[u8]) -> String {
 /// An open pull request of `me/app`, by someone called "me".
 pub fn pull(number: u64, title: &str, branch: &str) -> Value {
     json!({
-        "number": number, "html_url": format!("https://github.com/me/app/pull/{number}"), "title": title,
+        "number": number, "node_id": format!("PR_{number}"), "html_url": format!("https://github.com/me/app/pull/{number}"), "title": title,
         "state": "open", "draft": false, "merged_at": null, "updated_at": "2026-12-23T10:00:00Z",
         "user": { "login": "me" }, "assignees": [], "requested_reviewers": [],
         "head": { "ref": branch, "sha": format!("sha{number}"), "repo": { "id": 1 } },
@@ -44,6 +44,8 @@ pub struct Fake {
     pub pulls: Mutex<HashMap<u64, Value>>,
     /// Conclusion of the one check on each commit; "" while it runs.
     pub checks: Mutex<HashMap<String, String>>,
+    /// Unresolved threads on each pull request, by its owner.
+    pub threads: Mutex<HashMap<u64, usize>>,
     pub installed: Mutex<bool>,
     /// `me/app` has this name now; `me/app` redirects.
     pub renamed: Mutex<Option<String>>,
@@ -77,6 +79,22 @@ impl Fake {
         };
         let signed_in = bearer == Some("installation-token");
         match parts.as_slice() {
+            ["graphql"] if signed_in => {
+                let asked: Value = serde_json::from_str(&req.body()?).ok()?;
+                let threads = self.threads.lock().unwrap();
+                let nodes: Vec<Value> = asked["variables"]["ids"]
+                    .as_array()?
+                    .iter()
+                    .map(|id| {
+                        let n = id.as_str().and_then(|s| s.strip_prefix("PR_")?.parse().ok());
+                        let open = n.and_then(|n: u64| threads.get(&n)).copied().unwrap_or(0);
+                        let one = json!({ "isResolved": false, "comments": { "nodes": [
+                            { "authorAssociation": "OWNER", "author": { "__typename": "User" } }] } });
+                        json!({ "reviewThreads": { "nodes": vec![one; open] } })
+                    })
+                    .collect();
+                Some(json!({ "data": { "nodes": nodes } }))
+            }
             ["app-manifests", "good-code", "conversions"] => Some(json!({
                 "id": 7, "slug": "pivot-test", "name": "Stephen test", "html_url": "https://github.com/apps/pivot-test",
                 "owner": { "login": "me" }, "pem": pem(), "webhook_secret": "hook-secret",

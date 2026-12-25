@@ -2,7 +2,7 @@ import { flush, For, Show } from "solid-js";
 import { liveIssues, needsYouByPlace, prName, readyToClose, stuckTasks } from "../data/rules";
 import type { Issue, PlanItem, Review } from "../data/types";
 import { STAGE_LABEL } from "../data/types";
-import { ChecksNote, Icon, ProjBadge, relDay, StagePill, StatusPill, TypeIcon } from "./bits";
+import { ChecksNote, Icon, ProjBadge, relDay, StagePill, StatusPill, ThreadsNote, TypeIcon } from "./bits";
 import { DemoNote, DemoOffer } from "./DemoProjects";
 import { focusNav } from "./focus";
 import { GetStarted } from "./GetStarted";
@@ -114,7 +114,7 @@ export function Home() {
             </For>
           </Show>
           <Show when={db.reviews.length}>
-            <h3 class="sub">Pull requests to review or merge</h3>
+            <h3 class="sub">Pull requests that wait for you</h3>
             <ul class="tlist">
               <For each={db.reviews}>{(r) => <ReviewRow review={r} />}</For>
             </ul>
@@ -186,6 +186,7 @@ function ReviewRow(props: { review: Review }) {
         <span class="key">{props.review.tasks[0] ?? prName(props.review.url)}</span>
         <span class="ellipsis">{props.review.title}</span>
         <span class="spacer" />
+        <ThreadsNote count={props.review.threads} />
         <ChecksNote checks={props.review.checks} />
         <span class="muted small ellipsis pname">{props.review.projectId ? db.projects[props.review.projectId]?.name : ""}</span>
       </a>

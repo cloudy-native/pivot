@@ -172,7 +172,7 @@ impl GitHub {
 }
 
 /// Everything there is to know: each repository's latest pull requests, those
-/// to follow besides, and the checks of the open ones that matter here.
+/// to follow besides, and the checks and review threads of the open ones that matter here.
 async fn look(client: &Client, plan: &Value, pem: &str) -> ::github::Result<store::Found> {
     let app = plan["app"].as_u64().unwrap_or(0);
     let Some(reader) = client.sign_in(app, pem).await? else {
@@ -235,6 +235,7 @@ async fn look(client: &Client, plan: &Value, pem: &str) -> ::github::Result<stor
     pulls.retain(|at, (repo, p)| {
         follow.contains(at)
             || p.waits_for(login)
+            || p.answers(login)
             || (p.from_inside() && !p.keys(&repos[repo]).is_empty())
     });
     let (mut prs, more) = single(&reader, &follow, &pulls, &mut moved).await?;
@@ -247,12 +248,13 @@ async fn look(client: &Client, plan: &Value, pem: &str) -> ::github::Result<stor
         .map(|(at, (repo, p))| (at, (repo.clone(), p.commit().to_owned())))
         .collect();
     let commits: Vec<_> = open.iter().map(|(_, c)| c.clone()).collect();
-    let checks: BTreeMap<&String, Option<::github::Checks>> = open
-        .iter()
-        .map(|(at, _)| *at)
-        .zip(reader.checks_of(&commits).await)
-        .collect();
-    prs.extend(pulls.iter().map(|(at, (repo, p))| {
+    let ids = open.iter().map(|(at, _)| pulls[*at].1.node_id.clone());
+    let (checks, threads) =
+        tokio::join!(reader.checks_of(&commits), reader.threads_of(ids.collect()));
+    let which = || open.iter().map(|(at, _)| *at);
+    let checks: BTreeMap<&String, Option<::github::Checks>> = which().zip(checks).collect();
+    let threads: BTreeMap<&String, Option<usize>> = which().zip(threads).collect();
+    prs.extend(pulls.iter().filter_map(|(at, (repo, p))| {
         let keys = match repos.get(repo) {
             // Anyone can open one from a fork and name a task in it.
             Some(ours) if p.from_inside() => p.keys(ours),
@@ -263,11 +265,22 @@ async fn look(client: &Client, plan: &Value, pem: &str) -> ::github::Result<stor
             None if p.state() == "open" => None,
             None => Some("none"),
         };
-        json!({
+        // Null where they weren't read: what was known stays.
+        let threads = match threads.get(at) {
+            Some(t) => *t,
+            None if p.state() == "open" => None,
+            None => Some(0),
+        };
+        let waits = p.waits_for(login) || (p.answers(login) && threads.is_some_and(|n| n > 0));
+        // Kept only to see whether it has threads, and it has none.
+        if !waits && keys.is_empty() && !follow.contains(at) {
+            return None;
+        }
+        Some(json!({
             "ref": at, "url": p.html_url, "title": p.title, "checks": checks, "keys": keys,
             "state": if p.state() == "open" && p.draft { "draft" } else { p.state() },
-            "waits": p.waits_for(login), "mergedAt": p.merged_at,
-        })
+            "waits": waits, "threads": threads, "mergedAt": p.merged_at,
+        }))
     }));
     Ok(store::Found {
         installed: true,
@@ -316,7 +329,7 @@ async fn single(
             }
             Err(Refused::NotFound | Refused::NotAllowed(_)) => unseen.push(json!({
                 "ref": at, "url": format!("https://github.com/{at}"), "title": "", "state": "unseen",
-                "checks": "none", "waits": false, "mergedAt": null, "keys": [],
+                "checks": "none", "threads": 0, "waits": false, "mergedAt": null, "keys": [],
             })),
             Err(e) => return Err(e),
         }
