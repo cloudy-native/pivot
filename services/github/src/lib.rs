@@ -49,6 +49,8 @@ pub struct Reply {
     pub status: u16,
     /// Refused for asking too often.
     pub limited: bool,
+    /// Where a redirect leads, as a path on api.github.com.
+    pub moved: Option<String>,
     pub body: String,
 }
 
@@ -114,6 +116,14 @@ impl Pull {
             (_, "open") => "open",
             _ => "closed",
         }
+    }
+
+    /// Its repository as GitHub calls it now, `Owner/Repo`. Not the name it was
+    /// asked for by, if that has changed since.
+    pub fn repo(&self) -> Option<&str> {
+        let rest = self.html_url.strip_prefix("https://github.com/")?;
+        rest.strip_suffix(&format!("/pull/{}", self.number))
+            .filter(|r| r.split('/').count() == 2)
     }
 
     pub fn commit(&self) -> &str {
@@ -242,13 +252,18 @@ impl Client {
         req: Request,
         bearer: Option<&str>,
     ) -> Result<T> {
-        let r = self.0.send(&req, bearer).await?;
+        let mut r = self.0.send(&req, bearer).await?;
+        // A renamed repository. Once: GitHub leads straight to it.
+        if (300..400).contains(&r.status) {
+            let to = r.moved.as_deref().and_then(|to| req.moved(to));
+            r = self.0.send(&to.ok_or(Error::NotFound)?, bearer).await?;
+        }
         match r.status {
             _ if r.limited => Err(Error::Limited),
             200..=299 => serde_json::from_str(&r.body)
                 .map_err(|e| Error::Http(format!("unexpected answer from {}: {e}", req.path()))),
             401 => Err(Error::Auth),
-            403 | 404 => Err(Error::NotFound),
+            300..=399 | 403 | 404 => Err(Error::NotFound),
             s => Err(Error::Http(format!("HTTP {s} from {}", req.path()))),
         }
     }

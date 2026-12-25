@@ -15,6 +15,10 @@ pub const READS: &[&str] = &[
     "/repos/*/*/pulls/*",
     // Results of the checks on a commit.
     "/repos/*/*/commits/*/check-runs",
+    // The same by the repository's number: where GitHub sends requests for its old name.
+    "/repositories/*/pulls",
+    "/repositories/*/pulls/*",
+    "/repositories/*/commits/*/check-runs",
 ];
 pub const POSTS: &[&str] = &[
     "/app-manifests/*/conversions",
@@ -49,6 +53,17 @@ impl Request {
         })
     }
 
+    /// The same read at the address GitHub redirects to, or None if that asks
+    /// for anything else. `to` is a path on api.github.com.
+    pub(crate) fn moved(&self, to: &str) -> Option<Self> {
+        let path = to.split('?').next()?;
+        if self.post || about(path)? != about(&self.path)? {
+            return None;
+        }
+        let there = Self::read(path).ok()?;
+        Some(self.query.iter().fold(there, |r, (k, v)| r.param(k, v)))
+    }
+
     pub fn param(mut self, k: &'static str, v: impl ToString) -> Self {
         self.query.push((k, v.to_string()));
         self
@@ -64,6 +79,18 @@ impl Request {
 
     pub fn query(&self) -> &[(&'static str, String)] {
         &self.query
+    }
+}
+
+/// What a path asks of a repository: the part after its name or number.
+fn about(path: &str) -> Option<&str> {
+    let (by_name, by_number) = (
+        path.strip_prefix("/repos/"),
+        path.strip_prefix("/repositories/"),
+    );
+    match by_name {
+        Some(rest) => Some(rest.split_once('/')?.1.split_once('/')?.1),
+        None => Some(by_number?.split_once('/')?.1),
     }
 }
 
@@ -120,5 +147,34 @@ mod tests {
         );
         assert!(Request::post("/app/installations/1/access_tokens").is_ok());
         assert!(Request::read("/app/installations/1/access_tokens").is_err());
+    }
+
+    #[test]
+    fn a_redirect_may_only_change_the_repository() {
+        let r = Request::read("/repos/o/old/pulls/12")
+            .unwrap()
+            .param("per_page", 50);
+        for ok in [
+            "/repositories/7/pulls/12",
+            "/repositories/7/pulls/12?per_page=1",
+            "/repos/o/new/pulls/12",
+        ] {
+            let to = r.moved(ok).unwrap();
+            assert_eq!(to.path(), ok.split('?').next().unwrap());
+            assert_eq!(to.query(), r.query());
+        }
+        for no in [
+            "/repositories/7/pulls/13",
+            "/repositories/7/pulls",
+            "/repositories/7",
+            "/repositories/7/contents/pulls/12",
+            "/user",
+            ".evil.example/repositories/7/pulls/12",
+            "",
+        ] {
+            assert_eq!(r.moved(no), None, "{no}");
+        }
+        let post = Request::post("/app/installations/1/access_tokens").unwrap();
+        assert_eq!(post.moved("/app/installations/1/access_tokens"), None);
     }
 }

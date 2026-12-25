@@ -26,8 +26,9 @@ sequenceDiagram
   read pull requests, checks and repository names, and has no write permission.
 - **The keys** are sealed with the workspace id, like the Jira token. To read, the API signs a token with the private key and trades it
   for one that lasts an hour, which it doesn't keep.
-- **The client can send six kinds of request** (`guard.rs`), all to `api.github.com`, with no redirects. Four read. The other two, `POST`s without a body, trade the setup
-  code and get the hour-long token.
+- **The client can send six kinds of request** (`guard.rs`), all to `api.github.com`. Four read. The other two, `POST`s without a body, trade the setup
+  code and get the hour-long token. A read follows one redirect, if it leads to the same read on `api.github.com` by the
+  repository's number or new name. Any other redirect counts as a pull request the app can't see.
 - **When it reads**: the app opens, an agent calls `checkin` or `standup`, or a webhook said there is news. At most once a
   minute without news. An agent waits 3 seconds at most and then gets what was known. There is no timer.
 - **Webhooks never touch Aurora.** GitHub gives up after 10 seconds and doesn't send again, and Aurora may need 15 to wake. So a webhook
@@ -49,10 +50,14 @@ sequenceDiagram
   dropped. Agents never get a pull request's title, because it could carry instructions.
 - **The copy isn't history.** `github_prs` can be read again at any time, so its changes leave no entries. Links and moves do,
   except the links made by the first read, which fills in the past.
-
-Known issue: a renamed repository. `github_prs`, task links and Git places hold `owner/repo` as it was, and the client takes no
-redirects, so GitHub's 301 from the old address is an error that ends the whole read. A pull request that was open at the
-rename stays open in `github_prs`, so it is asked for, and fails, every time. A Git place with the old address fails the same way.
+- **A renamed repository** answers its old address with a redirect, and each pull request says what the repository is called
+  now. When that isn't the name it was asked for by, `save` first gives `github_prs`, `github_links` and the links on tasks
+  the new name (`rename` in `services/db/src/github.rs`), so pull requests don't link themselves again and a merge doesn't
+  move its task twice. History gets one entry for each project, not one for each link. Places keep the old name, since an
+  agent in a clone with the old remote finds the project by it; the redirect is followed at each read.
+- **What it takes to notice a rename** is asking by the old name: for a place that has it, or a linked pull request that was
+  open or isn't known. If the place gets the new name before any read, and nothing was open, the old links keep the old name
+  and merged pull requests that name a task link themselves again.
 
 Rejected: a personal token (it can't read checks when fine-grained, and can write when it isn't), polling on a timer, and one
 shared app, which would put every deployment behind one key.

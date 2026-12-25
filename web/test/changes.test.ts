@@ -34,6 +34,8 @@ test("an entry reads as a sentence", () => {
   expect(line({ kind: "block", action: "deleted" }, true)).toBe("stopped it blocking");
   expect(line({ kind: "track", action: "deleted" })).toBe("deleted the track");
   expect(line({ kind: "import", action: "imported" })).toBe("imported");
+  expect(line({ kind: "link", action: "changed" })).toBe("edited a link on TIDE-1");
+  expect(line({ kind: "link", action: "changed", key: "" })).toBe("edited links");
 });
 
 test("values read as they do elsewhere in the app", () => {

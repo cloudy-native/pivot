@@ -95,13 +95,9 @@ A task's links, with one pull request merged and one still running its checks:
 Stephen only reads: it can't merge, comment or change anything on GitHub. News shows up within seconds while Stephen is open.
 **Disconnect** makes Stephen forget the app's keys. Delete the app itself in GitHub's settings.
 
-### Known issues
-
-- **Renaming a repository on GitHub leaves its open pull requests behind.** Stephen knows a pull request by its address and
-  doesn't follow GitHub's redirect from the old one. Those pull requests stay in **Needs you** after you merge or close them,
-  and news about your other pull requests can stop too. Disconnecting and connecting again doesn't help. Before you rename a
-  repository, merge or close its open pull requests and wait until Stephen shows it. After the rename, change the address
-  under **Places**.
+**If you rename a repository on GitHub**, its pull requests and the links on your tasks follow the next time Stephen reads
+GitHub. History says so. The address under **Places** stays as it was and keeps working. You can add the new one, but open
+Stephen once after the rename before you remove the old one.
 
 ## Work through a project
 

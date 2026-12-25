@@ -45,6 +45,8 @@ pub struct Fake {
     /// Conclusion of the one check on each commit; "" while it runs.
     pub checks: Mutex<HashMap<String, String>>,
     pub installed: Mutex<bool>,
+    /// `me/app` has this name now; `me/app` redirects.
+    pub renamed: Mutex<Option<String>>,
     /// The app was deleted on GitHub.
     pub deleted: Mutex<bool>,
     pub log: Mutex<Vec<String>>,
@@ -57,7 +59,22 @@ impl Fake {
     }
 
     fn answer(&self, req: &Request, bearer: Option<&str>) -> Option<Value> {
-        let parts: Vec<&str> = req.path().trim_start_matches('/').split('/').collect();
+        let renamed = self.renamed.lock().unwrap().clone();
+        // The repository answers to its name and its number.
+        let path = match &renamed {
+            Some(name) => req
+                .path()
+                .replacen(&format!("/repos/{name}/"), "/repositories/1/", 1),
+            None => req.path().to_owned(),
+        };
+        let path = path.replacen("/repositories/1/", "/repos/me/app/", 1);
+        let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
+        let named = |mut p: Value| {
+            if let Some(name) = &renamed {
+                p["html_url"] = json!(format!("https://github.com/{name}/pull/{}", p["number"]));
+            }
+            p
+        };
         let signed_in = bearer == Some("installation-token");
         match parts.as_slice() {
             ["app-manifests", "good-code", "conversions"] => Some(json!({
@@ -72,12 +89,22 @@ impl Fake {
             ["app", "installations", "9", "access_tokens"] => {
                 Some(json!({ "token": "installation-token" }))
             }
-            ["repos", "me", "app", "pulls"] if signed_in => {
-                Some(self.pulls.lock().unwrap().values().cloned().collect())
-            }
-            ["repos", "me", "app", "pulls", n] if signed_in => {
-                self.pulls.lock().unwrap().get(&n.parse().ok()?).cloned()
-            }
+            ["repos", "me", "app", "pulls"] if signed_in => Some(
+                self.pulls
+                    .lock()
+                    .unwrap()
+                    .values()
+                    .cloned()
+                    .map(named)
+                    .collect(),
+            ),
+            ["repos", "me", "app", "pulls", n] if signed_in => self
+                .pulls
+                .lock()
+                .unwrap()
+                .get(&n.parse().ok()?)
+                .cloned()
+                .map(named),
             ["repos", "me", "app", "commits", sha, "check-runs"] if signed_in => {
                 let checks = self.checks.lock().unwrap();
                 let runs: Vec<Value> = checks
@@ -102,10 +129,23 @@ impl Transport for Fake {
         let reply = |status, body: String| Reply {
             status,
             limited: false,
+            moved: None,
             body,
         };
         if *self.deleted.lock().unwrap() {
             return Ok(reply(401, "{}".into()));
+        }
+        if self.renamed.lock().unwrap().is_some()
+            && let Some(rest) = req.path().strip_prefix("/repos/me/app/")
+        {
+            return Ok(Reply {
+                moved: Some(format!("/repositories/1/{rest}")),
+                ..reply(301, "{}".into())
+            });
+        }
+        // Another repository, whose redirect leads nowhere we may go.
+        if req.path().starts_with("/repos/me/lost/") {
+            return Ok(reply(301, "{}".into()));
         }
         Ok(match self.answer(req, bearer) {
             Some(v) => reply(200, v.to_string()),

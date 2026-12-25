@@ -2,7 +2,7 @@
 //! (0018_github.sql). What GitHub says is read elsewhere (services/github);
 //! this decides what it means for tasks.
 
-use crate::{Db, Result, changes, finish, json, p, pivot::SHELVED, repo::Ctx};
+use crate::{Db, Result, Tx, changes, finish, json, p, pivot::SHELVED, repo::Ctx};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -105,13 +105,95 @@ pub async fn plan(db: &Db, ws: Uuid) -> Result<Value> {
 
 /// What a read found. `prs` are `{ref, url, title, state, checks, waits,
 /// mergedAt, keys}`: `checks` is null where they couldn't be read, `keys` are
-/// the tasks it names. `repos` are the ones read, as `owner/repo`.
+/// the tasks it names. `repos` are the ones read, as `owner/repo`. `moved` are
+/// repositories with a new name: the old one in lower case, and the new one.
 #[derive(Default)]
 pub struct Found {
     pub installed: bool,
     pub error: Option<String>,
     pub prs: Vec<Value>,
     pub repos: Vec<String>,
+    pub moved: Vec<(String, String)>,
+}
+
+/// Give what is known of a renamed repository its new name: links on tasks,
+/// and the copy of its pull requests. Before anything new is saved, or its
+/// pull requests would link themselves again and move their tasks again.
+/// Places keep the name they have: it is how an agent in an older clone finds
+/// the project.
+async fn rename(tx: &mut dyn Tx, old: &str, new: &str) -> Result<u64> {
+    let names = [("old", p(old)), ("new", p(new))];
+    let mut n = 0;
+    // `at`: the old address, as far as the repository. The rest stays as it is.
+    let mine = "JOIN (VALUES ('https://github.com/' || :old), ('http://github.com/' || :old)) a(at)
+        ON lower(left(r.url, length(a.at))) = a.at AND substr(r.url, length(a.at) + 1, 1) IN ('', '/', '?', '#')";
+    let to = "'https://github.com/' || :new || substr(r.url, length(a.at) + 1)";
+    // One entry for each project, not one for each link.
+    n += tx
+        .exec(
+            &format!(
+                "WITH hit AS (SELECT r.id, r.issue_id, r.kind, {to} AS url FROM issue_refs r {mine}),
+                   fresh AS (SELECT DISTINCT ON (h.issue_id, h.kind, h.url) h.* FROM hit h
+                     WHERE length(h.url) <= 2000 AND NOT EXISTS (SELECT 1 FROM issue_refs o
+                       WHERE o.issue_id = h.issue_id AND o.kind = h.kind AND o.url = h.url)
+                     ORDER BY h.issue_id, h.kind, h.url, h.id),
+                   done AS (UPDATE issue_refs r SET url = f.url FROM fresh f WHERE r.id = f.id RETURNING r.issue_id)
+                 INSERT INTO changes (via, kind, action, project_id, title, fields)
+                 SELECT 'github', 'link', 'changed', i.project_id,
+                   'Renamed on GitHub, ' || count(*) || CASE count(*) WHEN 1 THEN ' link' ELSE ' links' END,
+                   jsonb_build_array(jsonb_build_object('field', 'url',
+                     'from', 'https://github.com/' || :old, 'to', 'https://github.com/' || :new))
+                 FROM done d JOIN issues i ON i.id = d.issue_id GROUP BY i.project_id"
+            ),
+            &names,
+        )
+        .await?;
+    // The rest are on their task under the new name too.
+    n += tx
+        .exec(
+            &format!(
+                "DELETE FROM issue_refs d USING (SELECT r.id, r.issue_id, r.kind, {to} AS url FROM issue_refs r {mine}) h
+                 WHERE d.id = h.id AND EXISTS (SELECT 1 FROM issue_refs o
+                   WHERE o.issue_id = h.issue_id AND o.kind = h.kind AND o.url = h.url)"
+            ),
+            &names,
+        )
+        .await?;
+    // What a read under the new name already knew stays; that a merge has
+    // moved its tasks counts from either.
+    let same = "g.ref = lower(:new) || substr(o.ref, length(:old) + 1) AND split_part(o.ref, '/pull/', 1) = :old";
+    tx.exec(
+        &format!("UPDATE github_prs g SET applied = true FROM github_prs o WHERE {same} AND o.applied AND NOT g.applied"),
+        &names,
+    )
+    .await?;
+    n += tx
+        .exec(
+            &format!("DELETE FROM github_prs o USING github_prs g WHERE {same}"),
+            &names,
+        )
+        .await?;
+    n += tx
+        .exec(
+            "UPDATE github_prs SET ref = lower(:new) || substr(ref, length(:old) + 1),
+               url = 'https://github.com/' || :new || substr(ref, length(:old) + 1)
+             WHERE split_part(ref, '/pull/', 1) = :old",
+            &names,
+        )
+        .await?;
+    // Links it has made, so that one that was removed isn't made again.
+    tx.exec(
+        "INSERT INTO github_links (issue_id, ref) SELECT issue_id, lower(:new) || substr(ref, length(:old) + 1)
+         FROM github_links WHERE split_part(ref, '/pull/', 1) = :old ON CONFLICT DO NOTHING",
+        &names,
+    )
+    .await?;
+    tx.exec(
+        "DELETE FROM github_links WHERE split_part(ref, '/pull/', 1) = :old",
+        &names[..1],
+    )
+    .await?;
+    Ok(n)
 }
 
 /// Save what GitHub said: link pull requests to the tasks they name, and move
@@ -141,6 +223,9 @@ pub async fn save(db: &Db, ws: Uuid, f: &Found) -> Result<bool> {
         }
         let prs = [("prs", p(json!(f.prs)))];
         let mut n = 0;
+        for (old, new) in &f.moved {
+            n += rename(&mut *tx, old, new).await?;
+        }
         if !f.prs.is_empty() {
             n += tx
                 .exec(
