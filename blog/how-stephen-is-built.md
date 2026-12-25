@@ -138,8 +138,8 @@ Postgres on every pull request.
   Every text field has a length cap, and a request can't be larger than 512 KB. A deployment set up for the public can also
   give each workspace quotas and hold each agent token to 60 calls a minute and 2,000 a day, counted before the database
   sees the call.
-- **No outside firm has audited it.** The [source](https://github.com/cloudy-native/pivot) is there to read. If you find a
-  hole, please [report it](https://github.com/cloudy-native/pivot/issues).
+- **No outside firm has audited it.** The [source](https://github.com/cloudy-native/stephen.cloud) is there to read. If you find a
+  hole, please [report it](https://github.com/cloudy-native/stephen.cloud/issues).
 
 ## Try it
 

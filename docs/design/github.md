@@ -50,5 +50,9 @@ sequenceDiagram
 - **The copy isn't history.** `github_prs` can be read again at any time, so its changes leave no entries. Links and moves do,
   except the links made by the first read, which fills in the past.
 
+Known issue: a renamed repository. `github_prs`, task links and Git places hold `owner/repo` as it was, and the client takes no
+redirects, so GitHub's 301 from the old address is an error that ends the whole read. A pull request that was open at the
+rename stays open in `github_prs`, so it is asked for, and fails, every time. A Git place with the old address fails the same way.
+
 Rejected: a personal token (it can't read checks when fine-grained, and can write when it isn't), polling on a timer, and one
 shared app, which would put every deployment behind one key.

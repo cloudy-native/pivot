@@ -20,8 +20,8 @@ rustup target add aarch64-unknown-linux-gnu
 Get the code:
 
 ```sh
-git clone https://github.com/cloudy-native/pivot.git
-cd pivot/infra && bun install
+git clone https://github.com/cloudy-native/stephen.cloud.git
+cd stephen.cloud/infra && bun install
 ```
 
 Make your settings file, and in it set `PIVOT_REGION` to the AWS region nearest you. It has to offer Aurora Serverless v2

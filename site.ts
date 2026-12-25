@@ -5,4 +5,4 @@
 export const SITE_URL = "https://stephen.cloud";
 /** Where it lived when the product was called Pivot. The hosting stack sends every page there to the same page here. */
 export const OLD_SITE_HOST = "pivot.dinsor.org";
-export const REPO_URL = "https://github.com/cloudy-native/pivot";
+export const REPO_URL = "https://github.com/cloudy-native/stephen.cloud";
