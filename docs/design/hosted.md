@@ -1,8 +1,9 @@
 # The hosted app
 
-Stephen has two kinds of stack, built from the same code: your own, and the hosted app that strangers sign up to. The
-[license](../../LICENSE) lets only the author offer the second to others, so the [README](../../README.md#deploy-to-aws) and the
-[install guide](../install.md) describe the first alone. This page is for whoever runs the hosted one.
+Stephen has two kinds of stack, built from the same code: your own, and the hosted app that strangers sign up to. Running the
+second for people outside your own team or organization, even at no charge, needs the author's written consent
+([license](../../LICENSE)). So the [README](../../README.md#deploy-to-aws) and the [install guide](../install.md) describe the
+first alone, and this page is for whoever runs the hosted one.
 
 It isn't deployed yet.
 

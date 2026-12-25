@@ -4,7 +4,7 @@
  * its styles live in landing.css under .landing.
  */
 import Base from "../layouts/Base.astro";
-import { CTA } from "../config";
+import { CTA, LICENSE_URL } from "../config";
 import { REPO_URL, SITE_URL } from "../../../site";
 import hero from "../hero-spots.json";
 import film from "../../../video/web/stephen-day.mp4?url";
@@ -62,6 +62,7 @@ const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0
     <p>
       <b>Free, and <a href={REPO_URL}>the source is on GitHub</a>, yours to change.</b> I built Stephen for myself and I'm giving it away. There's nothing to buy
       and nobody to pay but AWS: it runs in your own account, for pennies a day.
+      Run it for yourself or your own team. Hosting it for others, free or paid, <a href={LICENSE_URL}>needs my written consent</a>.
     </p>
     <div class="start">
       <a class="btn" href={CTA.href}>{CTA.label}</a>

@@ -79,7 +79,7 @@ Nobody can make an account by themselves, so invite yourself:
 bun run ops invite you@example.com
 ```
 
-Cognito emails you a temporary password (check spam; it comes from `no-reply@verificationemail.com`). Open `WebUrl`, sign in with it within 7 days, and choose your own. Home then walks you through connecting an agent. Invite other people the same way; each gets [a workspace of their own](#workspaces-and-tenancy). Run it again for the same address to send a new password.
+Cognito emails you a temporary password (check spam; it comes from `no-reply@verificationemail.com`). Open `WebUrl`, sign in with it within 7 days, and choose your own. Home then walks you through connecting an agent. Invite the rest of your team the same way; each person gets [a workspace of their own](#workspaces-and-tenancy). Run it again for the same address to send a new password.
 
 ### Use your own domain
 
@@ -307,4 +307,4 @@ Tests use hand-written fixtures in the documented response shapes (`services/jir
 
 ## License
 
-[O'Saasy](LICENSE): MIT, plus one condition. Use it, change it, share it and run it for yourself or your company for free. You may not offer it to others as a hosted or managed service that competes with the original. That condition means it is source-available rather than open source as the OSI defines it.
+[O'Saasy, with an additional term](LICENSE): free, with the source on GitHub. Use it, change it, share it and run it for yourself or your own team or organization. You may not host it as a service for others, free or paid, without the licensor's prior written consent. That includes a service you offer at no charge or at your own cost. That limit means it is source-available rather than open source as the OSI defines it.

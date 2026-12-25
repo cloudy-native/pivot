@@ -3,6 +3,9 @@
 Run your private instance today, in your own AWS account. There is nothing to buy: you deploy it once, invite yourself,
 and sign in at the address it prints. Hosted sign-ups are coming soon.
 
+Stephen is free to run for yourself, or for your own team or organization. Hosting it as a service for others, free or paid,
+needs written consent first: see the [license](../LICENSE).
+
 ## What you need
 
 - An **AWS account**, and the [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)
@@ -58,7 +61,7 @@ do first. Then [connect an agent](agents.md).
 <img src="images/start.webp" alt="Home in a new workspace: an offer of demo projects, and three steps to get started">
 
 **Nobody else can create an account unless you invite them**, with the same command. Each account gets a separate workspace
-that no other account can see, so friends can use your Stephen too; you pay the AWS bill for all of them.
+that no other account can see, so your team can use your Stephen too; you pay the AWS bill for all of them.
 
 ## Use your own domain
 

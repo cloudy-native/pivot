@@ -143,6 +143,7 @@ Postgres on every pull request.
 
 ## Try it
 
-Stephen is free, with the source available under the [O'Saasy license](../LICENSE). You can
+Stephen is free, with the source on GitHub under the [O'Saasy license and one additional term](../LICENSE): run it for
+yourself or your own team or organization, but hosting it for others, free or paid, needs written consent first. You can
 [run your private instance today](../docs/install.md), in your own AWS account, then [connect an agent](../docs/agents.md).
 Hosted sign-ups are coming soon.

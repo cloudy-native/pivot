@@ -43,4 +43,5 @@ new change.
 
 - Write for people who use Stephen: one plain sentence per bullet, what they can do now, no task keys or file names.
 - Start a bug fix with "Fix". Write "None" for anything they wouldn't notice (refactors, tests, internal docs).
-- Stephen is free, with the source (O'Saasy license). Don't call it open source.
+- Stephen is free, with the source on GitHub (O'Saasy license, plus a term: no hosting for others, free or paid, without
+  written consent). Don't call it open source.
