@@ -37,8 +37,7 @@ Prepare the account for the AWS CDK, once per account and region:
 bun run bootstrap
 ```
 
-Then deploy. This checks your tools, builds everything and creates the `Pivot` stack
-(Stephen's first name, which the stack keeps):
+Then deploy. This checks your tools, builds everything and creates it in your account:
 
 ```sh
 bun run deploy
@@ -97,12 +96,6 @@ cd infra && bun install && bun run deploy
 ```
 
 Keep your `infra/.env`: the update has to use the same settings. Database changes are applied for you.
-
-The settings used to start with `PIVOT_`, such as `PIVOT_REGION`. Those names still work, so you can rename them whenever you
-like. If a setting is there under both names, the `STEPHEN_` one counts.
-
-If you installed Stephen when it had `dev` and `prod` stages, add `STEPHEN_STACK=Pivot-prod` (or `Pivot-dev`) to `infra/.env` to
-keep updating that one, and rename `PIVOT_DOMAIN_PROD` to `STEPHEN_DOMAIN`.
 
 ## Connect GitHub
 
