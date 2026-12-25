@@ -62,6 +62,13 @@ Fields save on leaving them, and a save replaces the stored rows. So a list whos
 when its rows have none (Done-when checks); keyed by object, it would be drawn again while the focus is on its way to the next field, and
 the focus would be lost. `web/src/app/focus.ts` holds the rest: Tab inside dialogs, arrow keys in menus and choices, and returning to a task's row.
 
+## Adding to a task's links
+
+**Links** shows only what is there. The **+** beside it opens a menu (`MenuItems`), and each choice opens only its own fields under the list:
+a link, a task that blocks this one, a task this one blocks, or a build (only with GitHub connected). The first field gets the focus.
+Saving, **Cancel** and Escape close the fields and return the focus to the **+**; a save that fails keeps them open with what was typed.
+Opening another task closes them. What the task waits for is listed at the top, under **Before it can start**, so adding it also says so in a toast.
+
 ## Markdown
 
 Descriptions, notes, log entries and steps are stored as they were written and rendered in the browser
