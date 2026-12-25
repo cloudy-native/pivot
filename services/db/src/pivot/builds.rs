@@ -27,8 +27,8 @@ pub async fn add_build(db: &Db, ctx: Ctx, issue: Uuid, new: &NewBuild) -> Result
                 "SELECT CAST(jsonb_build_object(
                    'github', EXISTS (SELECT 1 FROM github_connections),
                    'builds', (SELECT count(*) FROM builds b WHERE b.issue_id = i.id),
-                   'places', (SELECT COALESCE(jsonb_agg(x.location), '[]') FROM places x
-                     WHERE x.project_id = i.project_id AND x.kind = 'git')) AS text)
+                   'repos', (SELECT COALESCE(jsonb_agg(DISTINCT place_repo(x)) FILTER (WHERE place_repo(x) IS NOT NULL), '[]')
+                     FROM places x WHERE x.project_id = i.project_id)) AS text)
                  FROM issues i WHERE i.id = CAST(:id AS uuid)",
                 &[("id", p(issue))],
             )
@@ -44,7 +44,7 @@ pub async fn add_build(db: &Db, ctx: Ctx, issue: Uuid, new: &NewBuild) -> Result
         }
         let repo = match &new.repo {
             Some(r) => r.to_ascii_lowercase(),
-            None => only_repo(&about["places"])?,
+            None => only_repo(&about["repos"])?,
         };
         let params = [
             ("issue", p(issue)),
@@ -75,21 +75,15 @@ pub async fn add_build(db: &Db, ctx: Ctx, issue: Uuid, new: &NewBuild) -> Result
     })
 }
 
-fn only_repo(places: &Value) -> Result<String> {
-    let mut repos: Vec<String> = places
+fn only_repo(repos: &Value) -> Result<String> {
+    let repos: Vec<&str> = repos
         .as_array()
         .into_iter()
         .flatten()
-        .filter_map(|l| {
-            let at = normalize_remote(l.as_str()?);
-            let name = at.strip_prefix("github.com/")?;
-            (name.split('/').count() == 2).then(|| name.to_owned())
-        })
+        .filter_map(Value::as_str)
         .collect();
-    repos.sort();
-    repos.dedup();
     match repos.as_slice() {
-        [one] => Ok(one.clone()),
+        [one] => Ok((*one).to_owned()),
         [] => Err(bad(
             "say which repository, as owner/repo: the project has none on GitHub among its places",
         )),

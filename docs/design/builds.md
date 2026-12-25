@@ -10,7 +10,9 @@ The code is in `builds.rs` of each layer: `services/github` finds the run that d
 ## What a build is
 
 A repository, a workflow's file, and what it runs on: **a commit**, **a branch or tag**, or **one exact run** by its address, which needs
-no file. A task can wait for up to 20. Without a repository, it is the one GitHub repository among the project's places.
+no file. A task can wait for up to 20. Without a repository, it is the one GitHub repository among the project's
+places. If there are several, the panel asks which. A repository that is there under its old name too counts once (`place_repo` in
+`0029_place_repo.sql`): each read keeps the new names it was redirected to in `github_connections.renamed`.
 
 ```mermaid
 stateDiagram-v2

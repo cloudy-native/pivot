@@ -99,7 +99,7 @@ Stephen only reads: it can't merge, comment or change anything on GitHub. News s
 
 A task can wait for a GitHub Actions workflow. In its panel, under **Wait for a build**, enter the workflow's file and the branch, tag or
 commit it runs on, such as `release.yml` and `v1.4.0`. Or paste the address of one run. Agents can do it too: "This task has to
-wait for the release build of v1.4.0."
+wait for the release build of v1.4.0." If the project has several repositories on GitHub, choose the one that has the workflow.
 
 - **Until it passes**, the task shows a dashed line from release.yml to its start arrow, and agents don't get it as the next task.
 - **If it fails**, a task in Ready or Doing moves to **Needs you**, with the job that failed. Run it again on GitHub, and

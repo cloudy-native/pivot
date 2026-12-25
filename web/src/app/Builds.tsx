@@ -1,7 +1,7 @@
-import { createSignal, Show } from "solid-js";
-import { isRun } from "../data/rules";
+import { createSignal, For, Show } from "solid-js";
+import { isRun, reposOf } from "../data/rules";
 import type { Build, Issue } from "../data/types";
-import { addBuild, removeBuild, repo } from "./store";
+import { addBuild, db, removeBuild, repo } from "./store";
 
 const STATE: Record<Build["state"], string> = {
   waiting: "no run yet",
@@ -35,12 +35,16 @@ export function BuildLine(props: { issueId: string; build: Build }) {
 export function Builds(props: { issue: Issue }) {
   const [workflow, setWorkflow] = createSignal("");
   const [on, setOn] = createSignal("");
+  const [from, setFrom] = createSignal("");
   const [busy, setBusy] = createSignal(false);
-  const ready = () => !busy() && !!workflow().trim() && (isRun(workflow()) || !!on().trim());
+  const repos = () => reposOf(db.places, props.issue.projectId);
+  /** An address on GitHub says which repository. */
+  const pick = () => repos().length > 1 && !workflow().includes("/");
+  const ready = () => !busy() && !!workflow().trim() && (isRun(workflow()) || !!on().trim()) && (!pick() || !!from());
   const add = async () => {
     if (!ready()) return;
     setBusy(true);
-    const added = await addBuild(props.issue.id, { workflow: workflow().trim(), ref: on().trim() });
+    const added = await addBuild(props.issue.id, { workflow: workflow().trim(), ref: on().trim(), ...(pick() && { repository: from() }) });
     setBusy(false);
     if (!added) return;
     setWorkflow("");
@@ -72,6 +76,12 @@ export function Builds(props: { issue: Issue }) {
               onInput={(e) => setOn(e.currentTarget.value)}
               onKeyDown={enter}
             />
+          </Show>
+          <Show when={pick()}>
+            <select aria-label="Repository" value={from()} onChange={(e) => setFrom(e.currentTarget.value)}>
+              <option value="">Which repository?</option>
+              <For each={repos()}>{(r) => <option value={r}>{r}</option>}</For>
+            </select>
           </Show>
           <button class="ghost small" disabled={!ready()} onClick={() => void add()}>
             {busy() ? "Asking GitHub…" : "Wait for it"}

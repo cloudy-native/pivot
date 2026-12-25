@@ -1,4 +1,4 @@
-import type { Block, Build, Issue, IssuePatch, Milestone, Project, ProjectPatch, Ref, Snapshot, Token, User } from "./types";
+import type { Block, Build, Issue, Place, IssuePatch, Milestone, Project, ProjectPatch, Ref, Snapshot, Token, User } from "./types";
 import { ACTIVE_STAGES, isOpen, SHELVED_STAGES } from "./types";
 
 /**
@@ -41,6 +41,10 @@ export function buildsByTask(builds: Build[] = []): Record<string, Build[]> {
 
 /** The address of one run on GitHub, which needs no branch. */
 export const isRun = (s: string) => /^(https?:\/\/)?github\.com\/[^/]+\/[^/]+\/actions\/runs\/\d+/.test(s.trim());
+
+/** The GitHub repositories of a project. One it lists by its old name too counts once. */
+export const reposOf = (places: Record<string, Pick<Place, "projectId" | "repo">>, project: string) =>
+  [...new Set(Object.values(places).flatMap((p) => (p.projectId === project && p.repo ? [p.repo] : [])))].sort();
 
 /** Open, with evidence for every check: nothing is left but to close it. */
 export const readyToClose = (i: Pick<Issue, "doneWhen" | "status">) => isOpen(i.status) && i.doneWhen.length > 0 && !unmetChecks(i).length;

@@ -312,3 +312,36 @@ async fn agents_wait_for_builds_too() {
         "{c}"
     );
 }
+
+#[tokio::test]
+async fn a_repository_under_two_names_is_one() {
+    let Some(e) = env().await else { return };
+    let place = async |location: &str| {
+        let p = json!({ "projectId": e.project, "kind": "git", "location": location });
+        let (s, p) = e.c.call("POST", "/api/places", Some(p)).await;
+        assert_eq!(s, 201, "{p}");
+        p
+    };
+    assert_eq!(place("git@github.com:Me/New.git").await["repo"], "me/new");
+    assert_eq!(place("https://github.com/me/new/").await["repo"], "me/new");
+    assert_eq!(place("https://gitlab.com/me/x").await.get("repo"), None);
+    e.connect().await;
+    let (one, _) = e.task("ready").await;
+    let (s, r) = wait(&e, &one, on("v1.0.0")).await;
+    assert_eq!(s, 400);
+    let said = r["message"].as_str().unwrap();
+    assert!(said.contains("me/app or me/new"), "{said}");
+
+    e.gh.pulls
+        .lock()
+        .unwrap()
+        .insert(1, ::github::fixtures::pull(1, "x", "x"));
+    *e.gh.renamed.lock().unwrap() = Some("Me/New".into());
+    e.read().await;
+    let (s, b) = wait(&e, &one, on("v1.0.0")).await;
+    assert_eq!(
+        (s.as_u16(), &b["repository"]),
+        (201, &json!("me/new")),
+        "{b}"
+    );
+}
