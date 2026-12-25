@@ -80,9 +80,9 @@ New accounts are closed unless you open them, so invite yourself:
 bun run ops invite you@example.com
 ```
 
-Cognito emails you a temporary password (check spam; it comes from `no-reply@verificationemail.com`). Open `WebUrl`, sign in with it within 7 days, and choose your own. Home then walks you through connecting an agent. Invite other people the same way; each gets [a workspace of their own](#workspaces-and-tenancy). Run it again for the same address to send a new password.
+Cognito emails you a temporary password (check spam; it comes from `no-reply@verificationemail.com`). Open `WebUrl`, sign in with it within 7 days, and choose your own. Home then walks you through connecting an agent. Invite the rest of your team the same way; each person gets [a workspace of their own](#workspaces-and-tenancy). Run it again for the same address to send a new password.
 
-**To let anyone sign up**, as on a public hosted app, set `STEPHEN_SIGNUPS=open` in `infra/.env` and run `bun run deploy`. **Create account** then asks for an email address and a password, and emails a code. For strangers, set `STEPHEN_PLAN=free` too. To close sign-ups again, take the setting out and deploy. Accounts that exist keep working, and so does a sign-up that was waiting for its code: delete accounts that are still *Unconfirmed* in the Cognito console if you don't want them.
+**To let anyone sign up**, as on a public hosted app, set `STEPHEN_SIGNUPS=open` in `infra/.env` and run `bun run deploy`. **Create account** then asks for an email address and a password, and emails a code. For strangers, set `STEPHEN_PLAN=free` too. Running it as a service for people outside your own team or organization, even at no charge, needs the licensor's written consent first ([license](#license)). To close sign-ups again, take the setting out and deploy. Accounts that exist keep working, and so does a sign-up that was waiting for its code: delete accounts that are still *Unconfirmed* in the Cognito console if you don't want them.
 
 ### Use your own domain
 
@@ -310,4 +310,4 @@ Tests use hand-written fixtures in the documented response shapes (`services/jir
 
 ## License
 
-[O'Saasy](LICENSE): MIT, plus one condition. Use it, change it, share it and run it for yourself or your company for free. You may not offer it to others as a hosted or managed service that competes with the original. That condition means it is source-available rather than open source as the OSI defines it.
+[O'Saasy, with an additional term](LICENSE): free, with the source on GitHub. Use it, change it, share it and run it for yourself or your own team or organization. You may not host it as a service for others, free or paid, without the licensor's prior written consent. That includes a service you offer at no charge or at your own cost. That limit means it is source-available rather than open source as the OSI defines it.
