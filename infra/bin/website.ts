@@ -19,6 +19,9 @@ new SiteStack(new App(), "PivotWebsite", {
   siteDir,
   domainName: new URL(SITE_URL).hostname,
   oldDomainName: OLD_SITE_HOST,
+  // github.com/cloudy-native/stephen.cloud, environment "website", as GitHub names it to AWS. The numbers never change
+  // or get reused, unlike the names. After renaming the repository, change the name here and deploy.
+  deploySubject: "repo:cloudy-native@352946/stephen.cloud@1487891120:environment:website",
   terminationProtection: true,
   description: "Stephen public website: static files on S3 + CloudFront",
 });

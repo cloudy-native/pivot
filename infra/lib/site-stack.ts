@@ -1,5 +1,6 @@
-import { CfnOutput, CfnParameter, Stack, StackProps, Tags } from "aws-cdk-lib";
+import { CfnOutput, CfnParameter, Duration, Stack, StackProps, Tags } from "aws-cdk-lib";
 import { Certificate, CertificateValidation } from "aws-cdk-lib/aws-certificatemanager";
+import { PolicyStatement, Role, WebIdentityPrincipal } from "aws-cdk-lib/aws-iam";
 import { AaaaRecord, ARecord, HostedZone, RecordTarget } from "aws-cdk-lib/aws-route53";
 import { CloudFrontTarget } from "aws-cdk-lib/aws-route53-targets";
 import { Construct } from "constructs";
@@ -12,6 +13,8 @@ export interface SiteStackProps extends StackProps {
   domainName: string;
   /** Its earlier address: every page there redirects to the same page at `domainName`. In a zone of its own. */
   oldDomainName: string;
+  /** The GitHub Actions job that may replace the site's files: the `sub` of its token. */
+  deploySubject: string;
 }
 
 /**
@@ -22,7 +25,7 @@ export interface SiteStackProps extends StackProps {
 export class SiteStack extends Stack {
   constructor(scope: Construct, id: string, props: SiteStackProps) {
     super(scope, id, props);
-    const { domainName, oldDomainName, siteDir } = props;
+    const { domainName, oldDomainName, siteDir, deploySubject } = props;
 
     // Parameters, not lookups, so synth needs no AWS credentials (CI). scripts/website.sh finds them.
     // Records use full names (trailing dot), so the zone's own name is never used.
@@ -51,7 +54,31 @@ export class SiteStack extends Stack {
     new ARecord(this, "SiteA", { zone, recordName: `${domainName}.`, target });
     new AaaaRecord(this, "SiteAaaa", { zone, recordName: `${domainName}.`, target });
 
+    // For .github/workflows/website.yml: GitHub vouches for the job, so no AWS key is stored there. The role can replace
+    // the files and nothing else, neither this stack nor the app's. scripts/website.sh makes the provider.
+    const provider = `arn:${this.partition}:iam::${this.account}:oidc-provider/token.actions.githubusercontent.com`;
+    const role = new Role(this, "DeployRole", {
+      description: "GitHub Actions: put the website's files in place",
+      maxSessionDuration: Duration.hours(1),
+      assumedBy: new WebIdentityPrincipal(provider, {
+        StringEquals: {
+          "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+          "token.actions.githubusercontent.com:sub": deploySubject,
+        },
+      }),
+    });
+    const allow = (actions: string[], resource: string) =>
+      role.addToPolicy(new PolicyStatement({ actions, resources: [resource] }));
+    allow(["s3:ListBucket"], site.bucket.bucketArn);
+    allow(["s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"], site.bucket.arnForObjects("*"));
+    allow(["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"], site.distribution.distributionArn);
+    allow(["cloudformation:DescribeStacks"], this.stackId);
+
     new CfnOutput(this, "Url", { value: `https://${domainName}` });
+    // Read by scripts/website-upload.sh and scripts/website-ci.sh.
+    new CfnOutput(this, "Bucket", { value: site.bucket.bucketName });
+    new CfnOutput(this, "Distribution", { value: site.distribution.distributionId });
+    new CfnOutput(this, "DeployRoleArn", { key: "DeployRole", value: role.roleArn });
     Tags.of(this).add("app", "pivot");
     Tags.of(this).add("component", "website");
   }

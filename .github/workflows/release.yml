@@ -14,6 +14,8 @@ concurrency: release
 permissions:
   contents: write
   pull-requests: read
+  # To start website.yml. A release made with this token starts nothing by itself.
+  actions: write
 jobs:
   release:
     runs-on: ubuntu-24.04-arm
@@ -40,3 +42,4 @@ jobs:
           git ls-remote --exit-code --tags origin "refs/tags/$tag" && exit 0
           bun scripts/release.ts notes > "$RUNNER_TEMP/notes.md"
           gh release create "$tag" --target "$(git log -1 --format=%H -- VERSION)" --title "Stephen $(cat VERSION)" --notes-file "$RUNNER_TEMP/notes.md"
+          gh workflow run website.yml --ref "$tag"
