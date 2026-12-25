@@ -1,7 +1,7 @@
 ---
 // Every page renders through this layout.
 import "../styles/site.css";
-import { NAV, PRODUCT, TAGLINE } from "../config";
+import { CTA, NAV, PRODUCT, TAGLINE } from "../config";
 import { LOGO_MARKUP, LOGO_VIEWBOX } from "../../../logo";
 import { REPO_URL } from "../../../site";
 
@@ -57,7 +57,7 @@ const current = [...NAV].filter((n) => path.startsWith(n.href)).sort((a, b) => b
   <nav aria-label="Site">
     {NAV.map((n) => <a href={n.href} aria-current={n === current ? (path === n.href ? "page" : "true") : undefined}>{n.label}</a>)}
   </nav>
-  <a class="btn" href={REPO_URL}>Get the code</a>
+  <a class="btn" href={CTA.href}>{CTA.label}</a>
 </header>
 <main id="content" class:list={["site", layout]}>
   <slot />

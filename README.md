@@ -4,7 +4,7 @@ Where you and your AI agents manage projects together, with MCP front and center
 
 ![Home: standup, Today, Needs you and projects](docs/images/home.webp)
 
-Runs in your own AWS account: see [Deploy to AWS](#deploy-to-aws). Serverless; idle cost is ~$0: everything bills per request.
+**[Run your private instance today](#deploy-to-aws)**, in your own AWS account. Hosted sign-ups are coming soon. Serverless; idle cost is ~$0: everything bills per request.
 
 ## The model
 

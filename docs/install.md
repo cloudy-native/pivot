@@ -1,7 +1,7 @@
 # Install Stephen
 
-Stephen runs in your own AWS account. There is no hosted version and nothing to buy: you deploy it once, invite
-yourself, and sign in at the address it prints.
+Run your private instance today, in your own AWS account. There is nothing to buy: you deploy it once, invite yourself,
+and sign in at the address it prints. Hosted sign-ups are coming soon.
 
 ## What you need
 

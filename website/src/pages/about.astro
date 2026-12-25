@@ -1,6 +1,7 @@
 ---
 // The product is "it" and never says "I". Only "Who makes it" does: there the maker is speaking.
 import Base from "../layouts/Base.astro";
+import { CTA } from "../config";
 import { REPO_URL } from "../../../site";
 ---
 <Base title="About" description="Why Stephen is built for one person working with agents, and the person it is named after.">
@@ -34,7 +35,7 @@ import { REPO_URL } from "../../../site";
   </p>
   <p>
     I give it away for free, and <a href={REPO_URL}>the source is on GitHub</a>. You run it in your own AWS account, so your
-    projects stay with you.
+    projects stay with you. <a href={CTA.href}>{CTA.label}</a>. Hosted sign-ups are coming soon.
   </p>
   <p>My other projects, and more about me, are at <a href="https://dinsor.org">dinsor.org</a>.</p>
 </Base>

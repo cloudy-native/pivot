@@ -2,6 +2,9 @@
 export const PRODUCT = "Stephen";
 export const TAGLINE = "Work with your agents, not around them. Stephen lets you and your AI agents manage projects together. Free, with the source, and in your own AWS account.";
 
+/** What the site asks visitors to do. Hosted sign-ups aren't open yet, so the second line isn't a link. */
+export const CTA = { href: "/docs/install/", label: "Run your private instance today", hosted: "Hosted sign-ups coming soon" };
+
 /** Paths end in "/" (trailingSlash: "always"). */
 export const NAV = [
   { href: "/docs/", label: "Docs" },

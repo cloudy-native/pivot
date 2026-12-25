@@ -1,6 +1,7 @@
 ---
 /** Stephen beside the alternatives. The facts, their date and their sources are in lib/compare.ts. */
 import Base from "../layouts/Base.astro";
+import { CTA } from "../config";
 import { longDate } from "../lib/blog";
 import { CHECKED, GROUPS, KINDS, PRICES, PRODUCTS, SOURCES, type Mark } from "../lib/compare";
 import "../styles/compare.css";
@@ -58,7 +59,7 @@ const marks = (s: string) => [...s] as Mark[];
   <ul>
     <li><b>You work in a team.</b> Stephen has no shared projects, roles or sprints. Use Linear, Jira or GitHub Issues.</li>
     <li><b>All your work is in one repo.</b> GitHub Issues is already there. Beads and Backlog.md work offline and need no server.</li>
-    <li><b>You want to start this minute.</b> Today, Stephen has to be deployed to your own AWS account first. A version you just sign up for is coming soon. Done, Weft and Hamloy only need a sign-up.</li>
+    <li><b>You want to start this minute.</b> Stephen has to be deployed first: you can <a href={CTA.href}>run your private instance today</a>, in your own AWS account. Hosted sign-ups are coming soon. Done, Weft and Hamloy only need a sign-up.</li>
     <li><b>You want the tracker to run your agents.</b> Stephen doesn't. Your agents run where they already do, and report to it.</li>
   </ul>
 

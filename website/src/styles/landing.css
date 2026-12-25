@@ -59,7 +59,8 @@
 /* What it costs, before anything else: nothing. */
 .free { display: flex; align-items: center; justify-content: space-between; gap: 24px 48px; margin-top: 40px; padding: 22px 0; border-block: 2px solid var(--fg); }
 .site.landing .free p { font-size: 19px; max-width: 58ch; }
-.free .row { display: flex; flex-wrap: wrap; gap: 10px; flex: none; }
+.free .start { display: grid; gap: 8px; justify-items: center; flex: none; }
+.free .start span { color: var(--muted); font-size: 15px; }
 
 /* Three look-alike folders, each opening into its own mood. */
 .site.landing .serious { margin: 88px 0 0; }
