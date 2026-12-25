@@ -16,5 +16,13 @@ read -r domain old < <(bun -e 'import { OLD_SITE_HOST, SITE_URL } from "../site"
 zone=$(scripts/zone.sh "$domain")
 old_zone=$(scripts/zone.sh "$old")
 
+# How GitHub signs in to AWS for website-ci.sh. One for the whole account, so other projects may use it too and it
+# isn't part of the stack.
+if [ "$action" = deploy ]; then
+  providers=$(aws iam list-open-id-connect-providers --query "OpenIDConnectProviderList[].Arn" --output text)
+  [[ $providers == *oidc-provider/token.actions.githubusercontent.com* ]] ||
+    aws iam create-open-id-connect-provider --url https://token.actions.githubusercontent.com --client-id-list sts.amazonaws.com >/dev/null
+fi
+
 bun run build:website
 exec bunx cdk "$action" --app "bun bin/website.ts" PivotWebsite --parameters "SiteHostedZoneId=$zone" --parameters "HostedZoneId=$old_zone" "$@"

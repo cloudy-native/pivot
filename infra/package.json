@@ -9,6 +9,7 @@
     "build:website": "cd ../website && bun install --frozen-lockfile && bun run build",
     "diff:website": "scripts/website.sh diff",
     "deploy:website": "scripts/website.sh deploy",
+    "website:ci": "scripts/website-ci.sh",
     "synth:website": "cdk synth --strict --app \"bun bin/website.ts\"",
     "typecheck": "tsc --noEmit",
     "test": "bun test",

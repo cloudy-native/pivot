@@ -1,0 +1,50 @@
+# Put the website's files on stephen.cloud: after each release (release.yml starts this one), or by hand from main or a
+# release tag. Files only. The hosting stack and the app are deployed from their owner's computer (infra/).
+# Does nothing until infra/scripts/website-ci.sh has set WEBSITE_DEPLOY_ROLE. How it works: docs/design/releases.md.
+name: website
+on:
+  workflow_dispatch:
+concurrency: website
+permissions:
+  contents: read
+jobs:
+  # Runs the packages' code, so it can't sign in to AWS.
+  build:
+    if: vars.WEBSITE_DEPLOY_ROLE != '' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile && bun run test && bun run build && bun run check
+        working-directory: website
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: website
+          path: website/dist
+          # .well-known: the agent skills.
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+  deploy:
+    needs: build
+    # Not the arm runner: this image comes with the AWS CLI.
+    runs-on: ubuntu-24.04
+    environment:
+      name: website
+      url: https://stephen.cloud
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: website
+          path: website/dist
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.WEBSITE_DEPLOY_ROLE }}
+          aws-region: us-east-1
+      - run: infra/scripts/website-upload.sh website/dist

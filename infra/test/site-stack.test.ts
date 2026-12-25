@@ -1,6 +1,6 @@
 import { App } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
@@ -24,6 +24,7 @@ describe("SiteStack", () => {
       siteDir: fakeSite(),
       domainName: "example.org",
       oldDomainName: "old.example.com",
+      deploySubject: "repo:me@1/site@2:environment:website",
     }),
   );
 
@@ -85,6 +86,43 @@ describe("SiteStack", () => {
       DistributionPaths: ["/*"],
       SystemMetadata: { "cache-control": "public, max-age=0, s-maxage=31536000, must-revalidate" },
     });
+  });
+
+  it("lets one GitHub job replace the files, and nothing else", () => {
+    const [role] = Object.values(site.findResources("AWS::IAM::Role", { Properties: { Description: Match.stringLikeRegexp("GitHub") } }));
+    const [trust, ...more] = role.Properties.AssumeRolePolicyDocument.Statement;
+    assert.equal(more.length, 0);
+    assert.equal(trust.Action, "sts:AssumeRoleWithWebIdentity");
+    assert.deepEqual(trust.Condition, {
+      StringEquals: {
+        "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+        "token.actions.githubusercontent.com:sub": "repo:me@1/site@2:environment:website",
+      },
+    });
+    const [policy, ...others] = Object.values(site.findResources("AWS::IAM::Policy")).filter((p) =>
+      p.Properties.PolicyName.startsWith("DeployRole"),
+    );
+    assert.equal(others.length, 0);
+    const statements = policy.Properties.PolicyDocument.Statement as { Action: string | string[]; Resource: unknown }[];
+    assert.deepEqual(statements.flatMap((s) => s.Action).sort(), [
+      "cloudformation:DescribeStacks",
+      "cloudfront:CreateInvalidation",
+      "cloudfront:GetInvalidation",
+      "s3:AbortMultipartUpload",
+      "s3:DeleteObject",
+      "s3:ListBucket",
+      "s3:PutObject",
+    ]);
+    for (const s of statements) assert.notEqual(s.Resource, "*");
+    assert.equal(role.Properties.ManagedPolicyArns, undefined);
+  });
+
+  it("uploads as the workflow's script does", () => {
+    const script = readFileSync(path.join(__dirname, "..", "scripts", "website-upload.sh"), "utf8");
+    for (const d of Object.values(site.findResources("Custom::CDKBucketDeployment"))) {
+      assert.ok(script.includes(`"${d.Properties.SystemMetadata["cache-control"]}"`));
+    }
+    for (const key of ["Bucket", "Distribution", "DeployRole"]) site.hasOutput(key, {});
   });
 
   it("answers missing pages with 404.html, compresses, and sends a strict CSP", () => {
