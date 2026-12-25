@@ -118,7 +118,8 @@ task is done or dropped. Set what blocks what in a task's panel, under **Links**
 <img src="images/blocked.webp" alt="A task list where TIDE-6 is marked Blocked by TIDE-3">
 
 **Board** shows the same tasks by status, with lanes by track or milestone if you like. Drag a card to change its status, or
-between lanes to change its track or milestone. Later and dropped tasks don't appear here.
+between lanes to change its track or milestone. Later and dropped tasks don't appear here. With a filter on, only lanes with a
+matching task show. On a phone, lanes also leave out the statuses that have no task.
 
 <a class="clip" href="images/clip-board.mp4">
 <img src="images/clip-board.webp" alt="Clip: a card dragged from Ready to Doing">
