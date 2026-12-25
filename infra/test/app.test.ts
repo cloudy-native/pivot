@@ -5,8 +5,25 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 
-/** Run `app.sh deploy` with a stub `aws` and `bun`; returns the last cdk command and the database names it was given. */
-function deploy(stack: string, cluster = "echo first first_admin", setting: Record<string, string> = { STEPHEN_STACK: "Pivot" }): string {
+/** What a live stack answers, besides its status and database. */
+interface Live {
+  url?: string;
+  plan?: string;
+  account?: string;
+  /** What `git describe` and `git status` print; no tag: not a release. */
+  tag?: string;
+  changes?: string;
+  /** Typed at the question, if there is one. */
+  typed?: string;
+}
+
+/** Run `app.sh deploy` with a stub `aws`, `git` and `bun`; returns the last cdk command and the database names it was given. */
+function deploy(
+  stack: string,
+  cluster = "echo first first_admin",
+  setting: Record<string, string> = { STEPHEN_STACK: "Pivot" },
+  live: Live = {},
+): string {
   const dir = mkdtempSync(path.join(tmpdir(), "app-"));
   cpSync(path.join(__dirname, "..", "scripts"), path.join(dir, "scripts"), { recursive: true });
   mkdirSync(path.join(dir, "bin"));
@@ -14,11 +31,12 @@ function deploy(stack: string, cluster = "echo first first_admin", setting: Reco
     writeFileSync(path.join(dir, "bin", name), `#!/usr/bin/env bash\n${body}\n`);
     chmodSync(path.join(dir, "bin", name), 0o755);
   };
-  stub("aws", `case "$*" in *describe-db-clusters*) ${cluster} ;; *HostedZoneId*) echo None ;; *) ${stack} ;; esac`);
+  stub("aws", `case "$*" in *describe-db-clusters*) ${cluster} ;; *WebUrl*) echo ${live.url ?? "https://d1.cloudfront.net"} ;; *PIVOT_PLAN*) echo ${live.plan ?? "own"} ;; *get-caller-identity*) echo ${live.account ?? "111122223333"} ;; *list-hosted-zones*) echo /hostedzone/Z1 ;; *CertificateArn*) echo arn:cert ;; *) ${stack} ;; esac`);
   stub("bun", "exit 0");
+  stub("git", `case "$1" in status) printf %s "${live.changes ?? ""}" ;; *) ${live.tag ? `echo ${live.tag}` : "exit 128"} ;; esac`);
   stub("bunx", `echo "$* \${PIVOT_DB_NAME-new} \${PIVOT_DB_ADMIN-new}" >"${dir}/ran"`);
   const env = { PATH: `${dir}/bin:${process.env.PATH}`, PIVOT_DB_NAME: "stray", ...setting };
-  execFileSync("bash", ["scripts/app.sh", "deploy"], { cwd: dir, env, stdio: "pipe" });
+  execFileSync("bash", ["scripts/app.sh", "deploy"], { cwd: dir, env, stdio: "pipe", input: live.typed ?? "" });
   return readFileSync(path.join(dir, "ran"), "utf8").trim();
 }
 
@@ -55,5 +73,50 @@ describe("app.sh", () => {
     assert.throws(() => deploy("printf 'UPDATE_COMPLETE\\tNone\\n'"), /names no database/);
     assert.throws(() => deploy("printf 'UPDATE_COMPLETE\\tarn:cluster\\n'", "exit 255"));
     assert.throws(() => deploy("printf 'UPDATE_COMPLETE\\tarn:cluster\\n'", "echo None None"), /Couldn't read/);
+  });
+
+  const up = "printf 'UPDATE_COMPLETE\\tarn:cluster\\n'";
+  const none = "echo 'does not exist' >&2; exit 254";
+  /** Deploy over a live stack, or make a new one. */
+  const over = (setting: Record<string, string>, live: Live = {}, stack = up) =>
+    deploy(stack, undefined, { STEPHEN_STACK: "Pivot", ...setting }, live);
+
+  it("stops in another AWS account than STEPHEN_ACCOUNT", () => {
+    assert.match(over({ STEPHEN_ACCOUNT: "111122223333" }), /^cdk deploy Pivot /);
+    assert.throws(() => over({ STEPHEN_ACCOUNT: "444455556666", AWS_PROFILE: "stray" }), /account 111122223333, but STEPHEN_ACCOUNT is 444455556666.*now stray/);
+  });
+
+  it("asks before it changes the live address", () => {
+    const url = "https://stephen.example.com";
+    const other = { STEPHEN_DOMAIN: "app.example.com" };
+    assert.match(over({ STEPHEN_DOMAIN: "Stephen.example.com" }, { url }), /^cdk deploy Pivot /);
+    assert.throws(() => over({}, { url }), /STEPHEN_DOMAIN is not set/);
+    assert.throws(() => over(other, { url }), /from stephen\.example\.com to app\.example\.com[^]*Nothing was deployed/);
+    assert.throws(() => over(other, { url, typed: "yes\n" }), /Nothing was deployed/);
+    assert.match(over(other, { url, typed: "Pivot\n" }), /^cdk deploy Pivot /);
+    // Already explicit, or nothing to lose.
+    assert.match(over({ STEPHEN_DOMAIN: "none" }, { url }), /^cdk deploy Pivot /);
+    assert.match(over(other), /^cdk deploy Pivot /);
+  });
+
+  it("asks before it changes the live plan", () => {
+    const free = { STEPHEN_PLAN: "free" };
+    assert.throws(() => over(free, { tag: "v1.5.0" }), /from own to free[^]*older than 35 days[^]*Nothing was deployed/);
+    assert.match(over(free, { tag: "v1.5.0", typed: "Pivot\n" }), /^cdk deploy Pivot /);
+    assert.match(over(free, { tag: "v1.5.0", plan: "free" }), /^cdk deploy Pivot /);
+    assert.throws(() => over({}, { plan: "free" }), /from free to own/);
+    assert.match(over({}, { plan: "None" }), /^cdk deploy Pivot /);
+  });
+
+  it("opens sign-ups only on the free plan", () => {
+    assert.throws(() => over({ STEPHEN_SIGNUPS: "open" }), /needs STEPHEN_PLAN=free/);
+    assert.match(over({ STEPHEN_SIGNUPS: "Open", STEPHEN_PLAN: "Free" }, { tag: "v1.5.0" }, none), /^cdk deploy Pivot /);
+  });
+
+  it("puts only a clean release on the free plan, but any code on a test stack", () => {
+    const free = { STEPHEN_PLAN: "free" };
+    assert.throws(() => over(free, {}, none), /deploys only a release/);
+    assert.throws(() => over(free, { tag: "v1.5.0", changes: " M web/src/App.tsx" }, none), /deploys only a release/);
+    assert.match(over({ ...free, STEPHEN_STACK: "Stephen-test" }, {}, none), /^cdk deploy Stephen-test /);
   });
 });

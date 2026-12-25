@@ -57,11 +57,10 @@ cp .env.example .env
 | `STEPHEN_REGION` | Region for the app, default `us-east-1`. Pick the one nearest you that has Aurora Serverless v2 and Cognito. A region that is off by default has to be enabled in the account first. |
 | `STEPHEN_DOMAIN` | Optional: [the app's own address](#use-your-own-domain). Without it, the app answers on its CloudFront address |
 | `STEPHEN_DB_SIZE` | Optional: [the size of the database](#choose-the-database-size), `nano`, `small` or `large` (the default) |
-| `STEPHEN_PLAN` | Optional: `own` (the default) for your own stack, or `free` for a hosted trial that strangers sign up to: quotas per workspace, a limit on agent calls, no Jira import or GitHub ([limits](docs/design/accounts.md#limits)) |
-| `STEPHEN_SIGNUPS` | Optional: `closed` (the default) refuses new accounts except [the ones you invite](#4-create-your-account); `open` lets anyone who can open the address make one. Existing accounts sign in either way |
+| `STEPHEN_ACCOUNT` | Optional: your AWS account number. Every command that uses AWS then stops if you are signed in to another account |
 | `STEPHEN_STACK` | Optional: the stack's name, default `Stephen`. Another name, such as `Stephen-test`, is [a separate copy](#try-a-change-on-a-copy) |
 
-These started with `PIVOT_` before the product was called Stephen. The old names still work, with a reminder on each command; the new name wins if both are set, and a variable in the environment wins over the file under either name.
+All but `STEPHEN_ACCOUNT` started with `PIVOT_` before the product was called Stephen. The old names still work, with a reminder on each command; the new name wins if both are set, and a variable in the environment wins over the file under either name.
 
 ### 3. Deploy
 
@@ -74,15 +73,13 @@ CDK lists the IAM changes and asks before it creates anything. At the end it pri
 
 ### 4. Create your account
 
-New accounts are closed unless you open them, so invite yourself:
+Nobody can make an account by themselves, so invite yourself:
 
 ```bash
 bun run ops invite you@example.com
 ```
 
 Cognito emails you a temporary password (check spam; it comes from `no-reply@verificationemail.com`). Open `WebUrl`, sign in with it within 7 days, and choose your own. Home then walks you through connecting an agent. Invite other people the same way; each gets [a workspace of their own](#workspaces-and-tenancy). Run it again for the same address to send a new password.
-
-**To let anyone sign up**, as on a public hosted app, set `STEPHEN_SIGNUPS=open` in `infra/.env` and run `bun run deploy`. **Create account** then asks for an email address and a password, and emails a code. For strangers, set `STEPHEN_PLAN=free` too. To close sign-ups again, take the setting out and deploy. Accounts that exist keep working, and so does a sign-up that was waiting for its code: delete accounts that are still *Unconfirmed* in the Cognito console if you don't want them.
 
 ### Use your own domain
 
@@ -91,7 +88,7 @@ Any domain or subdomain works, such as `stephen.example.com`, if its DNS is a pu
 - You can add it on day one or later. If you add, change or remove it later, **passkeys stop working**, because they are tied to the address. Sign in with your password and add a new one in Security.
 - The CloudFront address keeps answering, so agents already connected to it carry on.
 - The name must not already have an A or AAAA record in the zone.
-- To go back, set it to `none` and deploy. If you just leave it out, the script stops rather than take your address away.
+- To go back, set it to `none` and deploy. If you just leave it out, the script stops rather than take your address away, and if you change it, the script asks first.
 
 ### Choose the database size
 
@@ -163,7 +160,7 @@ On purpose, this leaves a final database snapshot, the backup bucket, the user p
 
 ## Workspaces and tenancy
 
-Stephen is multitenant. Every account gets a workspace of its own on its first call, and there is no way to join someone else's. An account comes from an invitation or, with [`STEPHEN_SIGNUPS=open`](#4-create-your-account), from signing up with an email address that its owner can verify. What keeps workspaces apart:
+Stephen is multitenant. Every account gets a workspace of its own on its first call, and there is no way to join someone else's. An account comes from an invitation or, on [the hosted app](docs/design/hosted.md), from signing up with an email address that its owner can verify. What keeps workspaces apart:
 
 - **The workspace comes from who is calling**, never from the request: the Cognito `sub` in the ID token for the app, the token's own row for MCP (`pvt_…`, or `pvto_…` from OAuth sign-in, stored as a SHA-256). An OAuth connection is written into the workspace of whoever pressed Allow; nothing the client sends names one.
 - **Postgres enforces it.** Every tenant table has row-level security on its workspace. Requests and import jobs run as the role `pivot_app`, with the workspace set for one transaction; with none set, they see nothing.
@@ -174,7 +171,7 @@ Stephen is multitenant. Every account gets a workspace of its own on its first c
 
 `services/db/tests/tenancy.rs` checks the live schema and every table, so a new table without a policy fails the build. `services/api/src/tests/tenancy.rs` has one workspace attack another through every REST route that takes an id and every MCP tool.
 
-Shared, not separate: the API's rate limit, the two import slots, the database's capacity, and the AWS bill. Every text field has a length cap and requests stop at 512 KB. A stack with `STEPHEN_PLAN=free` adds quotas per workspace and a limit on each agent token's calls ([limits](docs/design/accounts.md#limits)). Cognito's own mail sender allows about 50 emails a day for the whole deployment. Backups hold every workspace, and whoever runs the AWS account can read them all. What forbids selling hosted Stephen is the [license](#license).
+Shared, not separate: the API's rate limit, the two import slots, the database's capacity, and the AWS bill. Every text field has a length cap and requests stop at 512 KB. [The hosted app](docs/design/hosted.md) adds quotas per workspace and a limit on each agent token's calls ([limits](docs/design/accounts.md#limits)). Cognito's own mail sender allows about 50 emails a day for the whole deployment. Backups hold every workspace, and whoever runs the AWS account can read them all. What forbids selling hosted Stephen is the [license](#license).
 
 ## Layout
 
@@ -206,7 +203,7 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 - Aurora Serverless v2 PostgreSQL 17 (pgvector), 0 ACU minimum, up to 4 ACUs with auto-pause after 30 min (less with [a smaller size](#choose-the-database-size)), Data API only: Lambdas stay out of the VPC (isolated subnets, no NAT). First request after a pause gets a 503 for ~15 s; the SPA shows "Waking Stephen" and retries, and `/mcp` and token requests wait it out
 - Row-level security: request traffic runs as role `pivot_app` with `app.ws` set per transaction. An account's first API call creates its workspace, empty until the person adds a project or asks for the demo ones
 - EventBridge bus `pivot`; rule `source: pivot.*` to an SQS work queue + DLQ, drained by the worker. In place for later: nothing publishes to it yet
-- Cognito user pool (Essentials plan, free to 10k MAU): accounts by invitation, or by email sign-up with `STEPHEN_SIGNUPS=open`; password or passkey sign-in, optional TOTP MFA. Passkey relying party is the app's own domain, or the CloudFront one without it. The SPA reads pool ids from `/config.json`, written by CDK
+- Cognito user pool (Essentials plan, free to 10k MAU): accounts by invitation, or by email sign-up on [the hosted app](docs/design/hosted.md); password or passkey sign-in, optional TOTP MFA. Passkey relying party is the app's own domain, or the CloudFront one without it. The SPA reads pool ids from `/config.json`, written by CDK
 - Live updates: a WebSocket API. After each write (app, MCP or import) the server sends that workspace's open tabs a version number, no data, and they fetch the change through `/api`. A tab connects with a one-time, 60-second ticket from `POST /api/live`. Tickets, connections and versions are in one on-demand DynamoDB table, so an open tab doesn't keep Aurora awake. A tab hidden for a minute disconnects and catches up when it is back. In the app a new task lands with a splash and a moved one whooshes to its new place (`web/src/app/motion.ts`), after the page scrolls there if it was out of sight (a plain highlight when the device asks for reduced motion)
 - GitHub: nothing of its own. The API reads it when someone is there, and webhooks go through the live-updates table, so they don't wake Aurora
 - Jira importer: its own SQS queue (+ DLQ) feeding the importer Lambda (5 min, 2 at a time); a Secrets Manager secret holds the key that seals Jira API tokens and GitHub app keys

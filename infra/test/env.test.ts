@@ -59,6 +59,13 @@ describe("infra/.env", () => {
     assert.equal(load("STEPHEN_DOMAIN=a.example.com\n", { PIVOT_DOMAIN: "none" })[1], "none");
   });
 
+  it("lets every script insist on one AWS account", () => {
+    assert.deepEqual(load("STEPHEN_ACCOUNT=111122223333\n"), ["unset", "unset"]);
+    for (const f of ["app.sh", "bootstrap.sh", "ops.sh", "website.sh"]) {
+      assert.match(readFileSync(path.join(scripts, f), "utf8"), /^check_account$/m, f);
+    }
+  });
+
   it("is loaded by every script that reads settings", () => {
     for (const f of ["app.sh", "bootstrap.sh", "ops.sh", "website.sh"]) {
       assert.match(readFileSync(path.join(scripts, f), "utf8"), /^source .*env\.sh"$/m, f);

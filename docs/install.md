@@ -58,8 +58,7 @@ do first. Then [connect an agent](agents.md).
 <img src="images/start.webp" alt="Home in a new workspace: an offer of demo projects, and three steps to get started">
 
 **Nobody else can create an account unless you invite them**, with the same command. Each account gets a separate workspace
-that no other account can see, so friends can use your Stephen too; you pay the AWS bill for all of them. To let anyone who
-opens the address sign up, set `STEPHEN_SIGNUPS=open` in `infra/.env` and deploy again.
+that no other account can see, so friends can use your Stephen too; you pay the AWS bill for all of them.
 
 ## Use your own domain
 

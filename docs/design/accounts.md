@@ -27,7 +27,8 @@ revoked in the same place. Only SHA-256 hashes of tokens are stored.
 
 ## Who can make an account
 
-`STEPHEN_SIGNUPS` decides. The default, whatever the plan, is `closed`; a public hosted stack sets `open`.
+`STEPHEN_SIGNUPS` decides. The default, whatever the plan, is `closed`. Only [the hosted app](hosted.md) sets `open`, which
+`app.sh` refuses without `STEPHEN_PLAN=free`.
 
 The browser signs up with Cognito directly, not through the API, so the switch is in Cognito: closed, the user pool has
 `AllowAdminCreateUserOnly` and refuses `SignUp` from any client. That is the only way in from outside. Passkeys are added

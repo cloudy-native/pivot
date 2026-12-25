@@ -3,6 +3,7 @@
 # us-east-1 too: certificates for CloudFront live there.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
+check_account
 account=$(aws sts get-caller-identity --query Account --output text)
 region=${STEPHEN_REGION:-us-east-1}
 targets=("aws://$account/$region")
