@@ -64,8 +64,18 @@ export function webpSize(b: Buffer): [number, number] {
   throw new Error(`unexpected WebP format: ${kind}`);
 }
 
-/** Pixel size of a picture in docs/images. */
-export const imageSize = (file: string) => webpSize(readFileSync(join(IMAGES_DIR, file)));
+/** Size of a diagram, from its viewBox. */
+export function svgSize(svg: string): [number, number] {
+  const box = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg);
+  if (!box) throw new Error("SVG without a viewBox that starts at 0 0");
+  return [Number(box[1]), Number(box[2])];
+}
+
+/** Size of a picture in docs/images. */
+export function imageSize(file: string): [number, number] {
+  const bytes = readFileSync(join(IMAGES_DIR, file));
+  return file.endsWith(".svg") ? svgSize(bytes.toString("utf8")) : webpSize(bytes);
+}
 
 function image(tag: string): string {
   const src = /src="images\/([^"]+)"/.exec(tag)?.[1];
@@ -95,10 +105,12 @@ export function renderDoc(file: string, dir = "docs"): Rendered {
       },
     },
   });
+  // A post in blog/ names its pictures from there, so they also show on GitHub.
   const html = (md.parse(readFileSync(join(ROOT, dir, file), "utf8")) as string)
+    .replace(/(src|href)="\.\.\/docs\/images\//g, '$1="images/')
     .replace(/<img [^>]*>/g, image)
     .replace(/(src|srcset|href)="images\//g, '$1="/docs/images/');
   return { title, html, sections };
 }
 
-export const imageFiles = () => readdirSync(IMAGES_DIR).filter((f) => /\.(webp|mp4)$/.test(f));
+export const imageFiles = () => readdirSync(IMAGES_DIR).filter((f) => /\.(webp|svg|mp4)$/.test(f));

@@ -5,7 +5,7 @@ The public website at [stephen.cloud](https://stephen.cloud): home page, docs, a
 Content is written once, elsewhere in the repo:
 
 - **Docs**: the Markdown in [docs](../docs), listed in [src/lib/docs.ts](src/lib/docs.ts). Links between the files become links between the pages.
-- **Blog**: the Markdown in [blog](../blog), listed with its date in [src/lib/blog.ts](src/lib/blog.ts).
+- **Blog**: the Markdown in [blog](../blog), listed with its date in [src/lib/blog.ts](src/lib/blog.ts). Its pictures are in `docs/images`, written as `../docs/images/NAME`; diagrams are SVG, `blog-*.svg`, about 480 wide so that their text can be read on a phone. When a post moves, add its old address to `redirects` in [astro.config.mjs](astro.config.mjs).
 - **Release notes**: [CHANGELOG.md](../CHANGELOG.md), shown on `/releases/`. A new release shows after the next website deploy.
 - **Comparison**: `/compare/` is the exception, written here. Its marks, prices, sources and the date they were read are in [src/lib/compare.ts](src/lib/compare.ts). When Stephen gains or loses something in the grid, change its column; read the other products' pages again before you move the date.
 - **Skills**: every folder in [skills](../skills), listed on `/skills/` and served at `/.well-known/agent-skills/` for `npx skills add`.

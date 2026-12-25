@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { siteLink, slug } from "./docs";
+import { renderDoc, siteLink, slug, svgSize } from "./docs";
 
 describe("docs links", () => {
   test("go to the matching page, or to the repo for anything else", () => {
@@ -15,6 +15,12 @@ describe("docs links", () => {
   });
   test("fail the build when the file is gone", () => {
     expect(() => siteLink("nope.md")).toThrow("missing file");
+  });
+  test("pictures get an address and a size, from the blog folder and for diagrams too", () => {
+    const { html } = renderDoc("how-stephen-is-built.md", "blog");
+    expect(html).toMatch(/<img width="600" height="\d+" loading="lazy" src="\/docs\/images\/blog-parts\.svg"/);
+    expect(html).not.toContain("../docs/images");
+    expect(svgSize('<svg viewBox="0 0 480 500">')).toEqual([480, 500]);
   });
   test("section ids follow GitHub's rule", () => {
     expect(slug("claude.ai (web, mobile, Claude Desktop)")).toBe("claudeai-web-mobile-claude-desktop");

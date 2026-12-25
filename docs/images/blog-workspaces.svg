@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 540" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="16" fill="#1b1d21">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#5e6673"/></marker></defs>
+  <rect width="480" height="540" fill="#fff"/>
+  <g fill="none" stroke="#5e6673" stroke-width="2">
+    <path d="M240 82V108" marker-end="url(#a)"/>
+    <path d="M240 194V220" marker-end="url(#a)"/>
+    <path d="M240 446V472" marker-end="url(#a)"/>
+  </g>
+
+  <rect x="20" y="18" width="440" height="62" rx="10" fill="#fff" stroke="#3b5bdb" stroke-width="2"/>
+  <text x="38" y="44" font-weight="700">Ana’s agent asks for tasks</text>
+  <text x="38" y="66" fill="#5e6673">Its token says which workspace: Ana’s</text>
+
+  <rect x="20" y="110" width="440" height="82" rx="10" fill="#f4f5f7" stroke="#c9ced8" stroke-width="1.5"/>
+  <text x="38" y="140" font-weight="700">A query that forgot to filter</text>
+  <text x="38" y="170" font-family="ui-monospace, Menlo, Consolas, monospace">SELECT summary FROM issues</text>
+
+  <rect x="20" y="222" width="440" height="222" rx="10" fill="#fff" stroke="#c9ced8" stroke-width="1.5"/>
+  <text x="38" y="252" font-weight="700">Postgres checks every row</text>
+  <g>
+    <rect x="38" y="268" width="404" height="36" rx="6" fill="#e3f4e8"/>
+    <rect x="38" y="310" width="404" height="36" rx="6" fill="#f0f1f4"/>
+    <rect x="38" y="352" width="404" height="36" rx="6" fill="#e3f4e8"/>
+    <rect x="38" y="394" width="404" height="36" rx="6" fill="#f0f1f4"/>
+    <text x="50" y="292">Ana</text><text x="110" y="292">Order the print</text>
+    <text x="50" y="376">Ana</text><text x="110" y="376">Fix the sign-in link</text>
+    <g fill="#5e6673"><text x="50" y="334">Ben</text><text x="110" y="334">Plan the launch</text><text x="50" y="418">Ben</text><text x="110" y="418">Call the bank</text></g>
+    <g text-anchor="end" font-weight="700"><g fill="#1a6b34"><text x="430" y="292">returned</text><text x="430" y="376">returned</text></g><g fill="#5e6673"><text x="430" y="334">hidden</text><text x="430" y="418">hidden</text></g></g>
+  </g>
+
+  <rect x="20" y="474" width="440" height="50" rx="10" fill="#1a6b34"/>
+  <text x="240" y="505" fill="#fff" font-weight="700" text-anchor="middle">Ana’s agent gets Ana’s two tasks</text>
+</svg>
