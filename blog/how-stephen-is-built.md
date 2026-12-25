@@ -145,4 +145,5 @@ Postgres on every pull request.
 ## Try it
 
 Stephen is free, with the source available under the [O'Saasy license](../LICENSE). You can
-[install it](../docs/install.md) in your own AWS account, then [connect an agent](../docs/agents.md).
+[run your private instance today](../docs/install.md), in your own AWS account, then [connect an agent](../docs/agents.md).
+Hosted sign-ups are coming soon.

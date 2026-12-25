@@ -35,6 +35,9 @@ us-east-1, and the public website is a separate stack, `PivotWebsite`. The websi
 The home page's explainer video is a file of the website's own, not an embed from a video service, so the page's content
 security policy stays at "this site only" and nobody else sees who watches. It loads when someone presses play.
 
+Hosted sign-ups aren't open, so the website and the film's end card send people to the install guide to run a private
+instance, and say that hosted sign-ups are coming soon. The button's words and address are `CTA` in `website/src/config.ts`.
+
 The website also answers at its old address, pivot.dinsor.org, where a CloudFront function sends every page to the same one at
 stephen.cloud.
 
