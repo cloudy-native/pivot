@@ -9,7 +9,7 @@ import { GateJoin } from "./Gates";
 import { Markdown } from "./Markdown";
 import { MilestoneNote, shortDate } from "./Milestones";
 import { Step } from "./Step";
-import { Avatar, CopyButton, Icon, MenuItems, PrPill, relTime, StatusPill, TypeIcon } from "./bits";
+import { Avatar, CopyButton, Icon, MenuItems, PrNotes, PrPill, relTime, StatusPill, TypeIcon } from "./bits";
 import {
   addComment,
   addRef,
@@ -277,7 +277,7 @@ export function IssuePanel(props: { id: string }) {
 
           <Show when={extra()?.artifacts.length}>
             <h3>Artifacts</h3>
-            <ul class="plain">
+            <ul class="plain lined">
               <For each={extra()!.artifacts}>
                 {(a) => (
                   <li>
@@ -287,15 +287,17 @@ export function IssuePanel(props: { id: string }) {
                       when={/^https?:\/\//i.test(a.location)}
                       fallback={
                         <>
-                          <span class="ellipsis">{a.name}</span>
-                          <code class="ellipsis" title={a.location}>
+                          <span class="ellipsis" title={a.name}>
+                            {a.name}
+                          </span>
+                          <code class="under ellipsis" title={a.location}>
                             {a.location}
                           </code>
                           <CopyButton text={a.location} label={`Copy where ${a.name} is`} />
                         </>
                       }
                     >
-                      <a href={a.location} target="_blank" rel="noopener noreferrer" class="ellipsis" title={a.location}>
+                      <a href={a.location} target="_blank" rel="noopener noreferrer" class="ellipsis" title={`${a.name}\n${a.location}`}>
                         {a.name}
                       </a>
                     </Show>
@@ -415,7 +417,7 @@ function BeforeStart(props: { issue: Issue }) {
             <For each={tasks()} keyed={(b) => b.id}>
               {(b) => (
                 <li>
-                  <button class="link ellipsis" onClick={() => openIssue(b().id)}>
+                  <button class="link ellipsis" title={`${b().key} ${b().summary}`} onClick={() => openIssue(b().id)}>
                     {b().key} {b().summary}
                   </button>
                   <StatusPill status={b().status} />
@@ -533,15 +535,20 @@ function Links(props: { issue: Issue }) {
   return (
     <section class="links">
       <h3>Links</h3>
-      <ul class="plain">
+      <ul class="plain lined">
         <For each={extra()?.refs ?? []}>
           {(r) => (
             <li>
               <span class="kind">{r.kind}</span>
-              <a href={r.url} target="_blank" rel="noopener noreferrer" class="ellipsis">
+              <a href={r.url} target="_blank" rel="noopener noreferrer" class="ellipsis" title={r.title ? `${r.title}\n${r.url}` : r.url}>
                 {r.title || prName(r.url) || r.url}
               </a>
-              <Show when={r.pr}>{(pr) => <PrPill pr={pr()} />}</Show>
+              <Show when={r.pr}>{(pr) => (
+                <>
+                  <PrPill pr={pr()} />
+                  <PrNotes pr={pr()} />
+                </>
+              )}</Show>
               <button class="link muted" aria-label={`Remove link ${r.title || r.url}`} title="Remove link" onClick={() => removeRef(props.issue.id, { ...r })}>
                 ×
               </button>
@@ -552,11 +559,11 @@ function Links(props: { issue: Issue }) {
           {(b) => (
             <li>
               <span class="kind">blocks</span>
-              <button class="link ellipsis" onClick={() => openIssue(b.id)}>
+              <button class="link ellipsis" title={`${b.key} ${b.summary}`} onClick={() => openIssue(b.id)}>
                 {b.key} {b.summary}
               </button>
               <StatusPill status={b.status} />
-              <button class="link muted" aria-label="Remove" onClick={() => setBlock(props.issue.id, b.id, false)}>
+              <button class="link muted" aria-label={`Stop blocking ${b.key}`} title="Remove" onClick={() => setBlock(props.issue.id, b.id, false)}>
                 ×
               </button>
             </li>

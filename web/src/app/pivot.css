@@ -42,10 +42,28 @@
 .start .copyblock { margin-top: 6px; }
 .start .copyblock pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.tlist li { display: flex; align-items: center; gap: 4px; border-radius: 6px; }
-.tlist li.done .ellipsis { text-decoration: line-through; color: var(--muted); }
-.trow { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; background: none; color: var(--fg); font-weight: 400; text-align: left; }
+/* One set of columns for the whole list, so that every row lines up: icon, key, title, note, project or status, two
+   buttons. A column nobody uses takes no room, which is why the space is a margin on the cells and not a gap. */
+.tlist { display: grid; grid-template-columns: auto minmax(64px, auto) minmax(0, 1fr) repeat(4, auto); }
+.tlist li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; border-radius: 6px; }
+/* Must and Stretch are two lists: room for the longest status keeps them in line. */
+.tlist.plan { grid-template-columns: auto minmax(64px, auto) minmax(0, 1fr) auto minmax(92px, auto) auto auto; }
+.tlist li > button:not(.trow) { grid-column: 6; margin-left: 4px; }
+.tlist li > button:not(.trow) + button { grid-column: 7; }
+.tlist li.done .summary { text-decoration: line-through; color: var(--muted); }
+.trow { grid-column: 1 / 6; min-width: 0; display: grid; grid-template-columns: subgrid; align-items: center; padding: 6px 8px; border-radius: 6px; background: none; color: var(--fg); font-weight: 400; text-align: left; }
 a.trow { text-decoration: none; }
+.trow > * { grid-row: 1; }
+.trow .type { grid-column: 1; margin-right: 8px; }
+.trow .key { grid-column: 2; margin-right: 8px; max-width: 132px; }
+.trow .summary { grid-column: 3; }
+.trow .note { grid-column: 4; margin-left: 8px; display: flex; gap: 8px; white-space: nowrap; }
+/* A pull request can have a lot to say: under its title. */
+a.trow .note { grid-area: 2 / 3 / auto / -1; margin-left: 0; }
+.trow .note:not(:has(*), .carried, .muted) { display: none; }
+.trow :is(.pname, .lozenge) { grid-column: 5; margin-left: 8px; }
+.trow .pname { width: 96px; } /* The same in every list, so that lists under each other line up too. */
+.trow :is(.key, .summary, .pname) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trow:hover { background: var(--hover); }
 .tlist li.cur, .shelf li.cur { box-shadow: inset 3px 0 0 var(--accent); background: var(--sel); }
 .pcard.cur { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -58,24 +76,19 @@ a.trow { text-decoration: none; }
 .recent li p { margin: 0; overflow-wrap: anywhere; }
 .recent .touched { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
 .recent .touched button { padding: 2px 8px; }
-.tlist li:has(> .step) { flex-wrap: wrap; }
-.step { flex-basis: 100%; min-width: 0; padding: 0 8px 8px 32px; }
+.step { grid-column: 1 / -1; min-width: 0; padding: 0 8px 8px 32px; }
 .step > .md { margin: 0 0 6px; }
 .answers { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .answers button.ghost { padding: 4px 10px; max-width: 100%; white-space: normal; text-align: left; }
 .answers input { flex: 1; min-width: 160px; }
-/* The panel is a column: the basis that gives a step its own line in a list would be a height here. */
-.panel .step { flex-basis: auto; padding: 0; margin: 6px 0; }
+.panel .step { padding: 0; margin: 6px 0; }
 .panel .stepedit { width: 100%; margin-top: 6px; }
-.trow .quiet { flex: none; }
-.trow .pname { max-width: 120px; flex: 0 1 auto; min-width: 40px; }
 ul.plain code { font-size: 12px; }
 ul.plain .copybtn { position: relative; inset: auto; flex: none; }
 .projicon { overflow: hidden; }
-.trow .key, .row .key { white-space: nowrap; flex: none; }
-.trow > .ellipsis { min-width: 0; flex: 0 1 auto; }
+.row .key { white-space: nowrap; }
 .carried { font-size: 11px; font-weight: 700; color: #e8890c; }
-.iconbtn.small { padding: 2px 7px; border: 0; color: var(--muted); }
+.iconbtn.small { min-width: 28px; padding: 2px 7px; border: 0; color: var(--muted); }
 
 .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
 .pcard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; text-align: left; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 8px; background: var(--raised); color: var(--fg); font-weight: 400; }
@@ -158,6 +171,16 @@ ul.plain .copybtn { position: relative; inset: auto; flex: none; }
 ul.plain li { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); min-width: 0; flex-wrap: wrap; }
 ul.plain li:last-child { border-bottom: 0; }
 ul.plain .kind { font-size: 11px; text-transform: uppercase; color: var(--muted); min-width: 70px; }
+/* Links and artifacts of a task, in columns: kind, title, state, button. What else is known goes under the title. */
+ul.lined { display: grid; grid-template-columns: minmax(70px, auto) minmax(0, 1fr) auto auto; column-gap: 8px; }
+ul.lined li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+ul.lined li > * { grid-row: 1; }
+ul.lined .kind { grid-column: 1; }
+ul.lined .ellipsis { grid-column: 2; justify-self: start; max-width: 100%; text-align: left; }
+ul.lined .lozenge { grid-column: 3; }
+ul.lined li > button:last-child, ul.lined .copybtn { grid-column: 4; }
+ul.lined .under { grid-area: 2 / 2 / auto / -1; }
+ul.lined span.under { display: flex; flex-wrap: wrap; gap: 0 8px; }
 ul.sessions li { display: grid; gap: 2px; }
 ul.sessions p { font-size: 13px; }
 .inlineform { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
@@ -370,6 +393,19 @@ div.rvtask { position: relative; }
   .rvbody .entries .avatar, .rvbody .entries .agenticon { display: none; }
 }
 
+/* A narrow list of tasks, on a phone or beside another: the title gets a line of its own so it can be read. */
+.homegrid .box { container-type: inline-size; }
+@container (max-width: 420px) {
+  .trow { row-gap: 2px; }
+  .trow .summary { grid-area: 2 / 1 / auto / -1; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  a.trow .note { grid-area: 3 / 1 / auto / -1; }
+}
+/* No room for a status beside two buttons: under the title. */
+@container (max-width: 280px) {
+  .tlist.plan { grid-template-columns: auto minmax(64px, auto) minmax(0, 1fr) repeat(4, auto); }
+  .trow .lozenge { grid-area: 3 / 1 / auto / -1; margin-left: 0; }
+}
+
 /* Phone. One scroll area, nothing wider than the screen: the rail narrows, the top bar keeps icons, the task panel
    covers the screen, and a task row puts its title on a line of its own so it can be read. */
 @media (max-width: 600px) {
@@ -398,11 +434,15 @@ div.rvtask { position: relative; }
   .rows .row .lozenge { grid-area: status; display: inline-block; }
   .rows .row .summary { grid-area: sum; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .rows .row .meta, .rows .row .pri { display: none; }
-  .tlist li { flex-wrap: wrap; }
-  .trow { flex-wrap: wrap; row-gap: 2px; }
-  .trow > .ellipsis { flex: 1 1 100%; order: 9; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-  .trow .pname { max-width: 45%; }
-  .tlist li:has(> .iconbtn) .trow > .ellipsis { -webkit-line-clamp: 3; }
+  /* The kind goes above the title, which may take two lines. */
+  ul.lined { grid-template-columns: minmax(0, 1fr) auto auto; }
+  ul.lined .kind { grid-area: 1 / 1; }
+  ul.lined .ellipsis { grid-area: 2 / 1; }
+  ul.lined .lozenge { grid-area: 1 / 2 / span 2; }
+  ul.lined li > button:last-child, ul.lined .copybtn { grid-area: 1 / 3 / span 2; }
+  ul.lined .under { grid-area: 3 / 1 / auto / -1; }
+  .beforestart li { padding-block: 4px; }
+  :is(ul.lined, .beforestart) li > .ellipsis:not(code) { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .pgrid { grid-template-columns: minmax(0, 1fr); }
   .box { padding-inline: 12px; }
 
@@ -445,7 +485,7 @@ div.rvtask { position: relative; }
   .answers > .link, .filters > .link, .crumb, .panel summary,
   .ws :is(select, input:not([type=checkbox], [type=radio], [type=color])), .panel textarea, .ws .check { min-height: 44px; }
   .ws .iconbtn, .top button.find, .top button.create { min-width: 44px; justify-content: center; }
-  .ws :is(.donewhen li, ul.plain li, .toast) > .link.muted { min-width: 44px; min-height: 44px; margin-block: -8px; }
+  .ws :is(.donewhen li, .beforestart li, ul.plain li, .toast) > .link.muted { min-width: 44px; min-height: 44px; margin-block: -8px; }
   .rvkeylink::before { content: ""; position: absolute; inset: -12px -10px; }
   .donewhen .evidence { min-height: 44px; padding: 9px 8px; }
   .donewhen li > .tick, .donewhen li > .grow { padding-top: 2px; }

@@ -49,6 +49,13 @@ blue is under way and green is in. Each drawing has its key underneath, drawn wi
 - **A row has room for four lines.** Past that, what is in shares one, and what failed or waits for you comes first. The open task draws them all.
 - The drawing is hidden from screen readers, which get the whole gate in words, the same as the tooltip.
 
+## Rows that line up
+
+A list of tasks on Home (`.tlist`) and the links and artifacts of a task (`.lined`) are each one grid, and every row is a subgrid of it
+(`web/src/app/pivot.css`). So a column is as wide as its widest cell in the whole list, and a row without a **Close** button keeps
+the room for it. The title takes what is left. Text that doesn't fit ends in "…" and is whole in its tooltip. In a narrow list, on a phone or
+beside another, the title gets a line of its own, up to two lines long.
+
 ## Keyboard and focus
 
 Fields save on leaving them, and a save replaces the stored rows. So a list whose rows hold fields or buttons is keyed by id, or by place

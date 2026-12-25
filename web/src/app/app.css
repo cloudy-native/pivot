@@ -173,7 +173,7 @@ a.navlink:hover { background: var(--hover); }
 
 /* Atoms */
 .avatar { display: inline-grid; place-items: center; border-radius: 50%; color: #fff; font-weight: 700; flex: none; }
-.type { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 3px; font-size: 10px; color: #fff; }
+.type { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 3px; font-size: 10px; color: #fff; }
 .type-story { background: #36b37e; }
 .type-task { background: #4c9aff; }
 .type-bug { background: #e5493a; }

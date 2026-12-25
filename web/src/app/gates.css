@@ -25,9 +25,10 @@
 /* Beside a list in the open task */
 .gated { display: grid; grid-template-columns: minmax(0, 1fr) 64px; column-gap: 8px; }
 .gatejoin { display: block; }
-.beforestart ul { list-style: none; margin: 0; padding: 0; }
-.beforestart li { display: flex; align-items: center; gap: 8px; min-height: 36px; }
-.beforestart li > .ellipsis { flex: 1; text-align: left; }
+.beforestart ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 8px; align-content: start; }
+.beforestart li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 36px; }
+.beforestart li > .ellipsis { justify-self: start; max-width: 100%; text-align: left; }
+.beforestart li > .checks { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
 .beforestart a { color: light-dark(var(--accent), #91a7ff); text-decoration: none; }
 .beforestart a:hover { text-decoration: underline; }
 

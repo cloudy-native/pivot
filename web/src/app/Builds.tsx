@@ -17,10 +17,10 @@ export function BuildLine(props: { issueId: string; build: Build }) {
   const b = () => props.build;
   return (
     <li>
-      <a href={b().url} target="_blank" rel="noopener noreferrer" class="ellipsis" title={b().repository}>
+      <a href={b().url} target="_blank" rel="noopener noreferrer" class="ellipsis" title={`${b().name}\n${b().repository}`}>
         {b().name}
       </a>
-      <span class={`checks small ck-${b().state}`} title={b().state === "unseen" ? UNSEEN : undefined}>
+      <span class={`checks small ck-${b().state}`} title={b().state === "unseen" ? UNSEEN : b().state === "failed" && b().job ? `failed at ${b().job}` : undefined}>
         {STATE[b().state]}
         {b().state === "failed" && b().job ? ` at ${b().job}` : ""}
       </span>
