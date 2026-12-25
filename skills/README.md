@@ -62,7 +62,7 @@ Start a new session after installing. Ask "run my standup" or type `/stephen-sta
 ## Writing a new one
 
 Keep the description to one sentence that says when to use it, with the phrases a human would say. Name only tools
-the server has (see [What the server offers](../docs/agents.md#what-the-server-offers)). Keep the body under about 80 lines.
+the server has (see [What the server offers](../docs/agent-tools.md)). Keep the body under about 80 lines.
 
 The website build publishes every folder here (`website/src/lib/skills.ts`), so a skill is live after the next website deploy. Keep it
 to the one `SKILL.md`, with `name` matching the folder.

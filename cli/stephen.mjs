@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Stephen from a shell: for CI and agents without MCP. Node 20 or later (or Bun), no dependencies.
-// Install and use: docs/agents.md, "The command line".
+// Install and use: docs/agent-tools.md, "The command line".
 //
 // It calls the MCP tools at /mcp, so the rules live on the server. Only globals here, no imports or exports:
 // saved as plain "stephen", Node may read this file as either kind of module.

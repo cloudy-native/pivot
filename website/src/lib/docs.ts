@@ -20,13 +20,23 @@ export interface DocPage {
   description: string;
 }
 
-/** Reading order, and the docs side panel. */
-export const DOCS: DocPage[] = [
-  { file: "guide.md", href: "/docs/", label: "Using Stephen", description: "A tour of Stephen: Home, projects, tasks, evidence, stages and shortcuts." },
-  { file: "words.md", href: "/docs/words/", label: "The words Stephen uses", description: "What project, track, task, milestone, place, artifact, session, check and claim mean in Stephen, with pictures." },
-  { file: "install.md", href: "/docs/install/", label: "Install Stephen", description: "Put Stephen in your own AWS account: what you need, the commands, updates and costs." },
-  { file: "agents.md", href: "/docs/agents/", label: "Connect your agents", description: "Connect Claude Code, Cursor, Codex and other agents to Stephen over MCP." },
-  { file: "skills.md", href: "/docs/skills/", label: "Skills by example", description: "A conversation and a picture for each Stephen agent skill: standup, check-in, capture, plan my day, wrap up and more." },
+/** Reading order, and the docs side panel, where each stands under the heading `group`. */
+export const DOCS: (DocPage & { group: string })[] = [
+  { group: "Start", file: "guide.md", href: "/docs/", label: "Using Stephen", description: "What Stephen is made of, the Home screen you start on, and where to read more." },
+  { group: "Start", file: "words.md", href: "/docs/words/", label: "The words Stephen uses", description: "What project, track, task, milestone, place, artifact, session, check and claim mean in Stephen, with pictures." },
+  { group: "Start", file: "install.md", href: "/docs/install/", label: "Install Stephen", description: "Put Stephen in your own AWS account: what you need, the commands, updates and costs." },
+  { group: "Work with it", file: "tasks.md", href: "/docs/tasks/", label: "Projects and tasks", description: "The task list, the board, what a task waits for, closing work with evidence, and a project's brief and rules." },
+  { group: "Work with it", file: "milestones.md", href: "/docs/milestones/", label: "Milestones", description: "When a milestone is worth having, how to set a good one, and what to do when it slips." },
+  { group: "Work with it", file: "stages.md", href: "/docs/stages/", label: "Ideas, stages and the Shelf", description: "The stages of a project from idea to retired, and how to pause one and bring it back." },
+  { group: "Work with it", file: "history.md", href: "/docs/history/", label: "History and cost", description: "See what your agents did, who changed what, and what each session cost." },
+  { group: "Work with it", file: "devices.md", href: "/docs/devices/", label: "Phone, notifications and keyboard", description: "Hear when an agent needs you, answer from your phone, and do everything from the keyboard." },
+  { group: "Work with it", file: "import-export.md", href: "/docs/import-export/", label: "Import and export", description: "Bring work in from Jira, GitHub or Linear, and take your data out as JSON or CSV." },
+  { group: "GitHub", file: "github.md", href: "/docs/github/", label: "Connect GitHub", description: "Show pull requests, builds and releases on your tasks: set it up, what Stephen may read, and reconnecting." },
+  { group: "GitHub", file: "github-cases.md", href: "/docs/github-cases/", label: "GitHub, case by case", description: "Seven use cases, each with a drawing: who does what between you, your agents, GitHub and Stephen." },
+  { group: "Agents", file: "agents.md", href: "/docs/agents/", label: "Connect your agents", description: "Connect Claude Code, Cursor, Codex and other agents to Stephen over MCP." },
+  { group: "Agents", file: "agent-tools.md", href: "/docs/agent-tools/", label: "Tools and command line", description: "Every MCP tool, resource and prompt Stephen offers agents, and the stephen command for scripts and CI." },
+  { group: "Agents", file: "skills.md", href: "/docs/skills/", label: "Skills by example", description: "A conversation and a picture for each Stephen agent skill: standup, check-in, capture, plan my day, wrap up and more." },
+  { group: "Help", file: "troubleshooting.md", href: "/docs/troubleshooting/", label: "Fix a problem", description: "What to do when an agent can't connect, GitHub doesn't move a task, or a notification doesn't come." },
 ];
 
 export interface Rendered {

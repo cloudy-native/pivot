@@ -7,22 +7,36 @@ export const getStaticPaths = () =>
 
 const { doc } = Astro.props;
 const { title, html, sections } = renderDoc(doc.file);
+const groups = [...new Set(DOCS.map((d) => d.group))];
+const next = DOCS[DOCS.indexOf(doc) + 1];
 ---
 <Base title={title} description={doc.description} class="docs">
-  <nav class="toc" aria-label="Docs">
-    {DOCS.map((d) => (
-      <>
-        <a class="page" href={d.href} aria-current={d === doc ? "page" : undefined}>{d.label}</a>
-        {d === doc && (
-          <div class="sections">
-            {sections.map((s) => <a href={`#${s.id}`}>{s.label}</a>)}
-          </div>
-        )}
-      </>
-    ))}
-    <a class="page" href="/skills/">Agent skills</a>
-  </nav>
-  <article class="prose" set:html={html} />
+  <details class="toc">
+    <summary>All docs pages</summary>
+    <nav aria-label="Docs">
+      {groups.map((group) => (
+        <>
+          <p>{group}</p>
+          {DOCS.filter((d) => d.group === group).map((d) => (
+            <>
+              <a class="page" href={d.href} aria-current={d === doc ? "page" : undefined}>{d.label}</a>
+              {d === doc && (
+                <div class="sections">
+                  {sections.map((s) => <a href={`#${s.id}`}>{s.label}</a>)}
+                </div>
+              )}
+            </>
+          ))}
+          {group === "Agents" && <a class="page" href="/skills/">Get the skills</a>}
+        </>
+      ))}
+    </nav>
+  </details>
+  <article class="prose">
+    <Fragment set:html={html} />
+    {next && <p class="next">Next: <a href={next.href}>{next.label}</a></p>}
+  </article>
+  <script src="../../scripts/moved.ts"></script>
   <script src="../../scripts/toc.ts"></script>
   <script src="../../scripts/clip.ts"></script>
 </Base>

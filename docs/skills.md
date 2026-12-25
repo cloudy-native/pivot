@@ -212,7 +212,7 @@ The project's tasks by milestone afterwards:
 <img src="images/skill-milestone.webp" alt="Tidepool synth's tasks grouped by milestone, with TIDE-12 now under Launch week">
 
 Also try "plan 2.1", which asks what done looks like and which tasks are in, or "we shipped 2.0", which asks where the open
-tasks go. [Head for a milestone](guide.md#head-for-a-milestone) shows the same in the app.
+tasks go. [Milestones](milestones.md) shows the same in the app.
 
 ### stephen-triage-ideas
 

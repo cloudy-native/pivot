@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 450" role="img" aria-label="1. Agent: Opens a PR in your name. 2. Stephen: Lists it in Needs you. 3. GitHub: Runs the checks. 4. You: Review it and merge. 5. Stephen: Takes it off your list" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1b1d21">
+  <defs><marker id="to" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z" fill="#1b1d21"/></marker></defs>
+  <rect width="520" height="450" fill="#fff"/>
+  <rect x="0" width="130" height="416" fill="#ffffff"/>
+  <rect x="0" width="130" height="30" fill="#1b1d21"/>
+  <text x="65" y="21" fill="#fff" font-weight="700" text-anchor="middle">You</text>
+  <rect x="130" width="130" height="416" fill="#f4f5f7"/>
+  <rect x="130" width="130" height="30" fill="#5e6673"/>
+  <text x="195" y="21" fill="#fff" font-weight="700" text-anchor="middle">Agent</text>
+  <rect x="260" width="130" height="416" fill="#e3e7ee"/>
+  <rect x="260" width="130" height="30" fill="#3a4150"/>
+  <text x="325" y="21" fill="#fff" font-weight="700" text-anchor="middle">GitHub</text>
+  <rect x="390" width="130" height="416" fill="#dfe5fb"/>
+  <rect x="390" width="130" height="30" fill="#3b5bdb"/>
+  <text x="455" y="21" fill="#fff" font-weight="700" text-anchor="middle">Stephen</text>
+  <path d="M195 106V144q0 10 10 10H394" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M489 180V350" stroke="#b34700" stroke-width="3" stroke-dasharray="7 5"/>
+  <path d="M455 180V218q0 10 -10 10H386" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M325 254V292q0 10 -10 10H126" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M65 328V366q0 10 10 10H394" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <rect x="137" y="54" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="145" y="72" font-weight="700" font-size="12" fill="#5e6673">1</text>
+  <text x="161" y="76.5" font-size="13.5">Opens a PR</text>
+  <text x="161" y="93.5" font-size="13.5">in your name</text>
+  <rect x="397" y="128" width="116" height="52" rx="8" fill="#fff" stroke="#b34700" stroke-width="2"/>
+  <text x="405" y="146" font-weight="700" font-size="12" fill="#5e6673">2</text>
+  <circle cx="409" cy="164" r="6" fill="#b34700"/>
+  <text x="421" y="150.5" font-size="13.5">Lists it in</text>
+  <text x="421" y="167.5" font-size="13.5">Needs you</text>
+  <rect x="267" y="202" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="275" y="220" font-weight="700" font-size="12" fill="#5e6673">3</text>
+  <circle cx="279" cy="238" r="6" fill="#2b8a3e"/>
+  <text x="291" y="224.5" font-size="13.5">Runs the</text>
+  <text x="291" y="241.5" font-size="13.5">checks</text>
+  <rect x="7" y="276" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="15" y="294" font-weight="700" font-size="12" fill="#5e6673">4</text>
+  <text x="31" y="298.5" font-size="13.5">Review it</text>
+  <text x="31" y="315.5" font-size="13.5">and merge</text>
+  <rect x="397" y="350" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="405" y="368" font-weight="700" font-size="12" fill="#5e6673">5</text>
+  <circle cx="409" cy="386" r="6" fill="#2b8a3e"/>
+  <text x="421" y="372.5" font-size="13.5">Takes it off</text>
+  <text x="421" y="389.5" font-size="13.5">your list</text>
+  <circle cx="16" cy="435" r="6" fill="#b34700"/>
+  <text x="30" y="440" font-size="13" fill="#5e6673">waits for you</text>
+  <circle cx="141.8" cy="435" r="6" fill="#2b8a3e"/>
+  <text x="155.8" y="440" font-size="13" fill="#5e6673">done</text>
+</svg>
