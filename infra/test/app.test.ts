@@ -17,7 +17,7 @@ function deploy(stack: string, cluster = "echo first first_admin"): string {
   stub("aws", `case "$*" in *describe-db-clusters*) ${cluster} ;; *HostedZoneId*) echo None ;; *) ${stack} ;; esac`);
   stub("bun", "exit 0");
   stub("bunx", `echo "$* \${PIVOT_DB_NAME-new} \${PIVOT_DB_ADMIN-new}" >"${dir}/ran"`);
-  const env = { PATH: `${dir}/bin:${process.env.PATH}`, PIVOT_STACK: "Pivot", PIVOT_DB_NAME: "stray" };
+  const env = { PATH: `${dir}/bin:${process.env.PATH}`, STEPHEN_STACK: "Pivot", PIVOT_DB_NAME: "stray" };
   execFileSync("bash", ["scripts/app.sh", "deploy"], { cwd: dir, env, stdio: "pipe" });
   return readFileSync(path.join(dir, "ran"), "utf8").trim();
 }

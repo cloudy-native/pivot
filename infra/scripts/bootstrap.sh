@@ -4,7 +4,7 @@
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 account=$(aws sts get-caller-identity --query Account --output text)
-region=${PIVOT_REGION:-us-east-1}
+region=${STEPHEN_REGION:-us-east-1}
 targets=("aws://$account/$region")
 if [ "$region" != us-east-1 ]; then targets+=("aws://$account/us-east-1"); fi
 # Away from cdk.json: it would run the app, which needs the Lambdas built.

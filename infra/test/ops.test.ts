@@ -16,7 +16,7 @@ function invite(email: string, create = "echo '{}'", pool = "echo us-east-1_pool
     `#!/usr/bin/env bash\necho "$*" >>"${calls}"\ncase "$*" in *describe-stacks*) ${pool} ;; *RESEND*) exit 0 ;; *) ${create} ;; esac\n`,
   );
   chmodSync(path.join(dir, "bin", "aws"), 0o755);
-  const env = { PATH: `${dir}/bin:${process.env.PATH}`, PIVOT_STACK: "Pivot-test" };
+  const env = { PATH: `${dir}/bin:${process.env.PATH}`, STEPHEN_STACK: "Pivot-test" };
   const r = spawnSync("bash", ["scripts/ops.sh", "invite", email], { cwd: dir, env, encoding: "utf8" });
   return { ...r, calls: existsSync(calls) ? readFileSync(calls, "utf8") : "" };
 }

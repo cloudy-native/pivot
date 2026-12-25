@@ -27,7 +27,7 @@ revoked in the same place. Only SHA-256 hashes of tokens are stored.
 
 ## Who can make an account
 
-`PIVOT_SIGNUPS` decides. The default, whatever the plan, is `closed`; a public hosted stack sets `open`.
+`STEPHEN_SIGNUPS` decides. The default, whatever the plan, is `closed`; a public hosted stack sets `open`.
 
 The browser signs up with Cognito directly, not through the API, so the switch is in Cognito: closed, the user pool has
 `AllowAdminCreateUserOnly` and refuses `SignUp` from any client. That is the only way in from outside. Passkeys are added
@@ -53,7 +53,7 @@ the tests that hold it.
 
 ## Limits
 
-A stack that strangers can sign up to (`PIVOT_SIGNUPS=open`) needs limits that hold without the operator watching. They come in layers, cheapest
+A stack that strangers can sign up to (`STEPHEN_SIGNUPS=open`) needs limits that hold without the operator watching. They come in layers, cheapest
 first, so that traffic without an account never reaches the database and one workspace can't keep it scaled up.
 
 - **Request size.** The API refuses a body over 512 KB (`MAX_BODY` in `services/api/src/main.rs`).
@@ -63,11 +63,11 @@ first, so that traffic without an account never reaches the database and one wor
   were missing: project, milestone, profile and workspace names, labels, Done-when checks, place paths). A violation
   comes back as 400 naming the field.
 - **Plans.** `workspaces.plan` is `own` (no quotas) or `free`. A new workspace takes the column's default, which the ops
-  Lambda sets from `PIVOT_PLAN` on each deploy. On `free`, `enforce_quota` triggers refuse a row past the plan's limit
+  Lambda sets from `STEPHEN_PLAN` on each deploy. On `free`, `enforce_quota` triggers refuse a row past the plan's limit
   (`plan_limit()`): 3 active projects (demo, Spark and Shelf projects don't count), 300 tasks besides the demo ones, 200
   notes and log entries a task, 50 links a task, 20 places, 200 artifacts, 100 tracks and milestones a project, 3 agent
   connections. The refusal is SQLSTATE 53400, which the API returns as 403 with a message that says what to do.
-- **A Free stack** (`PIVOT_PLAN=free`) also counts each token's agent calls in the DynamoDB table, before any query: 60 a
+- **A Free stack** (`STEPHEN_PLAN=free`) also counts each token's agent calls in the DynamoDB table, before any query: 60 a
   minute and 2,000 a day, then 429 with `Retry-After`. It leaves out the Jira import and GitHub (the one-time
   import of GitHub or Linear issues stays, and stops at the 300-task quota), allows 3 notification
   devices, holds the API Lambda to 20 at once, and keeps nightly exports 35 days.

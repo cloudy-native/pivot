@@ -3,7 +3,7 @@ import { App } from "aws-cdk-lib";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { CertStack } from "../lib/cert-stack";
-import { appConfig, appDomain, dbNames, dbSize, plan, signUps, stackName } from "../lib/config";
+import { appConfig, appDomain, dbNames, dbSize, plan, region, signUps, stackName } from "../lib/config";
 import { PivotStack } from "../lib/pivot-stack";
 
 const app = new App();
@@ -24,7 +24,7 @@ if (!existsSync(path.join(siteDir, "index.html"))) {
 // Account comes from the CLI profile; region defaults to us-east-1.
 const env = {
   account: process.env.CDK_DEFAULT_ACCOUNT,
-  region: process.env.PIVOT_REGION ?? "us-east-1",
+  region: region(),
 };
 
 const name = stackName();

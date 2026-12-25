@@ -24,7 +24,7 @@ git clone https://github.com/cloudy-native/stephen.cloud.git
 cd stephen.cloud/infra && bun install
 ```
 
-Make your settings file, and in it set `PIVOT_REGION` to the AWS region nearest you. It has to offer Aurora Serverless v2
+Make your settings file, and in it set `STEPHEN_REGION` to the AWS region nearest you. It has to offer Aurora Serverless v2
 and Cognito:
 
 ```sh
@@ -37,7 +37,7 @@ Prepare the account for the AWS CDK, once per account and region:
 bun run bootstrap
 ```
 
-Then deploy. This checks your tools, builds everything and creates the `Pivot` stack:
+Then deploy. This checks your tools, builds everything and creates it in your account:
 
 ```sh
 bun run deploy
@@ -59,7 +59,7 @@ do first. Then [connect an agent](agents.md).
 
 **Nobody else can create an account unless you invite them**, with the same command. Each account gets a separate workspace
 that no other account can see, so friends can use your Stephen too; you pay the AWS bill for all of them. To let anyone who
-opens the address sign up, set `PIVOT_SIGNUPS=open` in `infra/.env` and deploy again.
+opens the address sign up, set `STEPHEN_SIGNUPS=open` in `infra/.env` and deploy again.
 
 ## Use your own domain
 
@@ -67,7 +67,7 @@ Optional. If the domain's DNS is a hosted zone on Route 53 in the same AWS accou
 `infra/.env` and deploy again:
 
 ```sh
-PIVOT_DOMAIN=stephen.example.com
+STEPHEN_DOMAIN=stephen.example.com
 ```
 
 The certificate and DNS records are made for you. Passkeys are tied to the address, so if you change it later, sign in with
@@ -75,7 +75,7 @@ your password and add a new one.
 
 ## Choose the database size
 
-Optional. Set `PIVOT_DB_SIZE` in `infra/.env` and deploy again:
+Optional. Set `STEPHEN_DB_SIZE` in `infra/.env` and deploy again:
 
 | Size | Scales up to | Pauses after |
 | --- | --- | --- |
@@ -97,13 +97,10 @@ cd infra && bun install && bun run deploy
 
 Keep your `infra/.env`: the update has to use the same settings. Database changes are applied for you.
 
-If you installed Stephen when it had `dev` and `prod` stages, add `PIVOT_STACK=Pivot-prod` (or `Pivot-dev`) to `infra/.env` to
-keep updating that one, and rename `PIVOT_DOMAIN_PROD` to `PIVOT_DOMAIN`.
-
 ## Connect GitHub
 
 Optional, and there is nothing to set up in AWS. Choose **Connect GitHub** in **Settings** to see
-[pull requests on your tasks](guide.md#connect-github). If you change `PIVOT_DOMAIN` later, disconnect and connect again:
+[pull requests on your tasks](guide.md#connect-github). If you change `STEPHEN_DOMAIN` later, disconnect and connect again:
 GitHub sends its news to the old address.
 
 ## What it costs
@@ -123,5 +120,5 @@ from the start. The [README](../README.md#commands) has the export and restore c
 The app runs in your browser alone, with demo data and no sign-in. Agents can't connect to this version:
 
 ```sh
-cd pivot/web && bun install && bun run dev
+cd stephen.cloud/web && bun install && bun run dev
 ```

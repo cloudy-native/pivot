@@ -27,7 +27,7 @@ flowchart LR
   Importer -->|version number| WS
 ```
 
-One CloudFormation stack holds all of it, named `Pivot` unless `PIVOT_STACK` says otherwise. There are no stages: a copy to
+One CloudFormation stack holds all of it, named `Pivot` unless `STEPHEN_STACK` says otherwise. There are no stages: a copy to
 try things on is the same stack under another name. An app with its own domain also has a small certificate stack in
 us-east-1, and the public website is a separate stack, `PivotWebsite`. The website has one theme, light, so each picture in
 `docs/images` exists once; the light, dark and system setting is the app's alone.
@@ -46,11 +46,19 @@ stephen.cloud.
 The product was called Pivot until December 2026. These keep that name, because people don't meet them and changing them
 would break something:
 
-- **The stacks**, `Pivot` and `PivotWebsite`, what they hold, and the `PIVOT_` settings. A stack with another name is a new, empty one.
+- **The stacks**, `Pivot` and `PivotWebsite` and what they hold, including the variables CDK gives the Lambdas (`PIVOT_URL`,
+  `PIVOT_PLAN`, `PIVOT_NAME`). A stack with another name is a new, empty one.
 - **The database**: the role `pivot_app`, and functions such as `pivot_convert`. Migrations are never edited.
 - **What browsers and files already hold**: `localStorage` keys, the demo's database, the `pivot-export` format, and the OAuth scopes
   `pivot:read` and `pivot:write` that connected apps ask for.
+- **`PIVOT_DB_NAME` and `PIVOT_DB_ADMIN`**, which `app.sh` passes to CDK so that it builds with the live database's names, and
+  the tests' `PIVOT_TEST_PG`. Nobody sets the first two by hand.
 - **Tokens** still start with `pvt_`. The command line also reads its settings under their old names, `PIVOT_URL` and so on.
+
+The deploy settings in `infra/.env` are `STEPHEN_REGION`, `STEPHEN_DOMAIN` and so on. Their old names, `PIVOT_REGION` and so on,
+still work: `infra/scripts/env.sh` turns them into the new ones for the scripts and prints a reminder, and `setting` in
+`infra/lib/config.ts` falls back to them. The environment wins over the file whichever name each uses, then the new name wins
+over the old, so `STEPHEN_STACK=Pivot-test` can't be overruled by an old line in the file.
 
 Choices everything else depends on:
 
@@ -70,7 +78,7 @@ An EventBridge bus, a queue and a worker Lambda are deployed for domain events, 
 
 ### Database size
 
-`PIVOT_DB_SIZE` picks one of three scaling ranges at deploy (`DB_SIZES` in `infra/lib/config.ts`):
+`STEPHEN_DB_SIZE` picks one of three scaling ranges at deploy (`DB_SIZES` in `infra/lib/config.ts`):
 
 | Size | ACUs | Pauses after |
 | --- | --- | --- |
