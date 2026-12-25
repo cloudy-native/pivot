@@ -29,6 +29,9 @@ sequenceDiagram
 - **An app keeps the permissions it was made with.** Each read compares them with the list and notes what is missing
   (`github_connections.lacks`). Settings then offers Reconnect, which goes through the same form and replaces the connection when
   the new app exists. Changing the old app by hand would take eight menus, and then an approval on the installation.
+- **The form leaves the app**, so the Content-Security-Policy has to name `github.com` under `form-action`. A browser that
+  refuses a form says nothing on the page, so `web/src/app/postForm.ts` listens for the refusal, and gives up if GitHub hasn't
+  opened after 20 seconds. What went wrong stays in the GitHub section of Settings until the next try.
 - **The keys** are sealed with the workspace id, like the Jira token. To read, the API signs a token with the private key and trades it
   for one that lasts an hour, which it doesn't keep.
 - **The client can send fifteen kinds of request** (`guard.rs`), all to `api.github.com`. Thirteen read, four of them for [builds](builds.md) and three for [security alerts](alerts.md). The other two, `POST`s without a body, trade the setup

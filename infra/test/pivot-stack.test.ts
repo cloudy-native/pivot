@@ -121,13 +121,13 @@ describe("PivotStack", () => {
     for (const bad of ["medium", "toString"]) assert.throws(() => dbSize({ STEPHEN_DB_SIZE: bad }), /nano, small, large/);
   });
 
-  it("serves the app with a Content-Security-Policy: own script only, and connections to Cognito and the live socket", () => {
+  it("serves the app with a Content-Security-Policy: own script only, connections to Cognito and the live socket, and a form to GitHub", () => {
     const policies = Object.values(t.findResources("AWS::CloudFront::ResponseHeadersPolicy"));
     assert.equal(policies.length, 1);
     const csp = JSON.stringify(
       policies[0].Properties.ResponseHeadersPolicyConfig.SecurityHeadersConfig.ContentSecurityPolicy,
     );
-    for (const part of ["script-src 'self';", "object-src 'none'", "frame-ancestors 'none'", "https://cognito-idp.us-east-1.amazonaws.com", "wss://"]) {
+    for (const part of ["script-src 'self';", "object-src 'none'", "frame-ancestors 'none'", "https://cognito-idp.us-east-1.amazonaws.com", "wss://", "form-action 'self' https://github.com;"]) {
       assert.ok(csp.includes(part), part);
     }
     assert.ok(!/script-src[^;]*unsafe/.test(csp), csp);
