@@ -32,6 +32,9 @@ try things on is the same stack under another name. An app with its own domain a
 us-east-1, and the public website is a separate stack, `PivotWebsite`. The website has one theme, light, so each picture in
 `docs/images` exists once; the light, dark and system setting is the app's alone.
 
+The home page's explainer video is a file of the website's own, not an embed from a video service, so the page's content
+security policy stays at "this site only" and nobody else sees who watches. It loads when someone presses play.
+
 The website also answers at its old address, pivot.dinsor.org, where a CloudFront function sends every page to the same one at
 stephen.cloud.
 

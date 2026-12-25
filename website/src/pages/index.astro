@@ -6,7 +6,8 @@
 import Base from "../layouts/Base.astro";
 import { REPO_URL, SITE_URL } from "../../../site";
 import hero from "../hero-spots.json";
-import { imageSize } from "../lib/docs";
+import film from "../../../video/web/stephen-day.mp4?url";
+import poster from "../../../video/web/stephen-day.webp";
 import "../styles/landing.css";
 
 /** Callouts on the hero screenshot, top to bottom. Where they point comes from web/scripts/doc-shots.mjs. */
@@ -28,11 +29,11 @@ const MODES = [
 
 /** Measured on the live app: docs/speed.md has every number and how it was taken. Change them together. */
 const SPEED = [
-  { what: "Add a task", ms: "6.4", rest: "In the database in 0.8 s.", shots: [["speed-add-before", "The new task is typed in the box under the list"], ["speed-add-after", "The task is in the list as HR-21, Ready"]] },
-  { what: "Start working on it", ms: "5.3", rest: "In the database in 0.5 s.", shots: [["speed-status-before", "The first task in the list is Ready"], ["speed-status-after", "The first task in the list is Doing"]] },
-  { what: "Switch to the board", ms: "11.8", rest: "Nothing to save.", shots: [["speed-board", "The same tasks as cards on a board, one column for each status"]] },
-  { what: "Find a task", ms: "3.2", rest: "Nothing to save.", shots: [["speed-find", "Typing gull finds the task Find a second gull"]] },
-].map((s) => ({ ...s, shots: s.shots.map(([name, alt]) => ({ src: `/docs/images/${name}.webp`, alt, size: imageSize(`${name}.webp`) })) }));
+  { what: "Add a task", ms: "6.4" },
+  { what: "Start working on it", ms: "5.3" },
+  { what: "Switch to the board", ms: "11.8" },
+  { what: "Find a task", ms: "3.2" },
+];
 
 /** An example day: database capacity by half hour. Zero means paused. */
 const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0, 0, 0, 0, 0, 2, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 6, 3, 2, 1, 0, 0, 0];
@@ -51,10 +52,26 @@ const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0
     </div>
   </header>
 
+  <a class="film" href={film} aria-label="Play the video: A day with Stephen, 2 minutes, with sound and captions">
+    <img src={poster.src} width={poster.width} height={poster.height} fetchpriority="high" alt="">
+    <span class="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg></span>
+  </a>
+
+  <div class="free">
+    <p>
+      <b>Free, and the source is yours to change.</b> I built Stephen for myself and I'm giving it away. There's nothing to buy
+      and nobody to pay but AWS: it runs in your own account, for pennies a day.
+    </p>
+    <div class="row">
+      <a class="btn" href={REPO_URL}>Get the code</a>
+      <a class="btn ghost" href="/docs/install/">Install it</a>
+    </div>
+  </div>
+
   <figure class="shot" style={`--ratio: ${hero.width} / ${hero.height}`}>
     <div class="view">
       <div class="pan">
-        <img src="/docs/images/hero.webp" width={hero.width} height={hero.height} fetchpriority="high" alt="Stephen's Home screen with example projects: Standup, Today, Needs you, Coming up, Verify and Since yesterday">
+        <img src="/docs/images/hero.webp" width={hero.width} height={hero.height} loading="lazy" alt="Stephen's Home screen with example projects: Standup, Today, Needs you, Coming up, Verify and Since yesterday">
         {CALLOUTS.map((c, i) => {
           const { x, y, w, h } = hero.spots[c.spot];
           return (
@@ -85,17 +102,6 @@ const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0
     </svg>
   </figure>
 
-  <div class="free">
-    <p>
-      <b>Free, and the source is yours to change.</b> I built Stephen for myself and I'm giving it away. There's nothing to buy
-      and nobody to pay but AWS: it runs in your own account, for pennies a day.
-    </p>
-    <div class="row">
-      <a class="btn" href={REPO_URL}>Get the code</a>
-      <a class="btn ghost" href="/docs/install/">Install it</a>
-    </div>
-  </div>
-
   <h2 class="serious">Not every project is serious. Know which ones are.</h2>
   <ul class="modes">
     {MODES.map((m) => (
@@ -112,34 +118,21 @@ const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0
   </ul>
 
   <section class="fast">
-    <div class="intro">
+    <div>
       <h2>Insanely fast.</h2>
       <p>
         Your change is usually on screen in under 10 ms, and in the database within a second. That's on the smallest Aurora
-        Serverless size AWS offers.
+        Serverless size AWS offers. Medians, on a Mac. <a href={`${REPO_URL}/blob/main/docs/speed.md`}>How we measured, and what's slower</a>
       </p>
     </div>
-    <div class="timed">
+    <dl>
       {SPEED.map((s) => (
-        <figure>
-          <figcaption>
-            <h3>{s.what}</h3>
-            <b>{s.ms} ms</b>
-            <span>{s.rest}</span>
-          </figcaption>
-          {s.shots.map(({ src, alt, size: [w, h] }, i) => (
-            <div>
-              {s.shots.length > 1 && <i>{i ? "After" : "Before"}</i>}
-              <img src={src} width={w} height={h} loading="lazy" alt={alt} />
-            </div>
-          ))}
-        </figure>
+        <div>
+          <dt>{s.what}</dt>
+          <dd>{s.ms} ms</dd>
+        </div>
       ))}
-    </div>
-    <p class="how">
-      Real app, real times: medians on a Mac with the database awake, December 24, 2026.
-      <a href={`${REPO_URL}/blob/main/docs/speed.md`}>How we measured, and what's slower</a>
-    </p>
+    </dl>
   </section>
 
   <section class="tech">
@@ -199,5 +192,6 @@ const DAY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 2, 1, 0, 0
     </p>
     <p>Industrial-strength, on your own AWS account. That's the whole bill for light use, and it goes to AWS.</p>
   </section>
+  <script src="../scripts/film.ts"></script>
   <script src="../scripts/hero.ts"></script>
 </Base>
