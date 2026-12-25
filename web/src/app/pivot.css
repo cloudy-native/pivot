@@ -42,14 +42,16 @@
 .start .copyblock { margin-top: 6px; }
 .start .copyblock pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* One set of columns for the whole list, so that every row lines up: icon, key, title, note, project or status, two
-   buttons. A column nobody uses takes no room, which is why the space is a margin on the cells and not a gap. */
-.tlist { display: grid; grid-template-columns: auto minmax(64px, auto) minmax(0, 1fr) repeat(4, auto); }
+/* One set of columns for the whole list, so that every row lines up: icon, key, title, note, project or status, up to
+   three buttons. A column nobody uses takes no room, which is why the space is a margin on the cells and not a gap. */
+.tlist { display: grid; grid-template-columns: auto minmax(64px, auto) minmax(0, 1fr) repeat(5, auto); }
 .tlist li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; border-radius: 6px; }
-/* Must and Stretch are two lists: room for the longest status keeps them in line. */
-.tlist.plan { grid-template-columns: auto minmax(64px, auto) minmax(0, 1fr) auto minmax(92px, auto) auto auto; }
-.tlist li > button:not(.trow) { grid-column: 6; margin-left: 4px; }
-.tlist li > button:not(.trow) + button { grid-column: 7; }
+/* Must and Stretch are two lists: room for the longest status and for → Done keeps them in line. */
+.tlist.plan { grid-template-columns: auto minmax(64px, auto) minmax(0, 1fr) auto minmax(92px, auto) minmax(66px, auto) auto auto; }
+.tlist li > button:not(.trow) { grid-column: 7; margin-left: 4px; }
+.tlist li > button.iconbtn + button { grid-column: 8; }
+.tlist li > button.todone { grid-column: 6; }
+.todone { white-space: nowrap; }
 .tlist li.done .summary { text-decoration: line-through; color: var(--muted); }
 .trow { grid-column: 1 / 6; min-width: 0; display: grid; grid-template-columns: subgrid; align-items: center; padding: 6px 8px; border-radius: 6px; background: none; color: var(--fg); font-weight: 400; text-align: left; }
 a.trow { text-decoration: none; }
@@ -406,10 +408,13 @@ div.rvtask { position: relative; }
   .trow .summary { grid-area: 2 / 1 / auto / -1; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   a.trow .note { grid-area: 3 / 1 / auto / -1; }
 }
-/* No room for a status beside two buttons: under the title. */
-@container (max-width: 280px) {
-  .tlist.plan { grid-template-columns: auto minmax(64px, auto) minmax(0, 1fr) repeat(4, auto); }
-  .trow .lozenge { grid-area: 3 / 1 / auto / -1; margin-left: 0; }
+/* No room for a status or project beside the buttons: under the title. */
+@container (max-width: 340px) {
+  .tlist.plan { grid-template-columns: auto minmax(64px, auto) minmax(0, 1fr) repeat(5, auto); }
+  .trow .lozenge, .tlist:has(.todone) .pname { grid-area: 3 / 1 / auto / -1; justify-self: start; margin-left: 0; }
+  /* → Done goes under the other two buttons. */
+  .tlist.plan li > .todone { grid-area: 2 / 6 / auto / -1; justify-self: end; }
+  .tlist.plan .trow { grid-row: 1 / span 2; }
 }
 
 /* Phone. One scroll area, nothing wider than the screen: the rail narrows, the top bar keeps icons, the task panel

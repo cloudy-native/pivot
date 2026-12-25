@@ -1,15 +1,16 @@
 import { flush, For, Show } from "solid-js";
-import { liveIssues, needsYouByPlace, prName, readyToClose, stuckTasks } from "../data/rules";
+import { liveIssues, needsYouByPlace, prName, stuckTasks } from "../data/rules";
 import type { Issue, PlanItem, Review } from "../data/types";
 import { STAGE_LABEL } from "../data/types";
 import { ChecksNote, Icon, ProjBadge, relDay, StagePill, StatusPill, ThreadsNote, TypeIcon } from "./bits";
 import { DemoNote, DemoOffer } from "./DemoProjects";
+import { DoneButton } from "./DoneButton";
 import { focusNav } from "./focus";
 import { GetStarted } from "./GetStarted";
 import { CardMilestone, ComingUp, editDate, showTasks } from "./Milestones";
 import { Recent } from "./Recent";
 import { Step } from "./Step";
-import { closeMilestone, closeTask, cursor, db, go, home, issues, openIssue, openProject, planToggle, projects, setOverlay, setToday, today } from "./store";
+import { closeMilestone, cursor, db, go, home, issues, openIssue, openProject, planToggle, projects, setOverlay, setToday, today } from "./store";
 
 /**
  * Home: what needs you, today's plan, and the pulse of every live project.
@@ -121,11 +122,11 @@ export function Home() {
           </Show>
           <Show when={verify().length}>
             <h3 class="sub">Verify</h3>
-            <TaskList items={verify()} close />
+            <TaskList items={verify()} finish />
           </Show>
           <Show when={stuck().length}>
             <h3 class="sub">Stuck in Doing</h3>
-            <TaskList items={stuck().map((x) => x.issue)} note={(i) => `quiet ${stuck().find((x) => x.issue.id === i.id)?.days ?? 0}d`} />
+            <TaskList items={stuck().map((x) => x.issue)} note={(i) => `quiet ${stuck().find((x) => x.issue.id === i.id)?.days ?? 0}d`} finish />
           </Show>
         </section>
       </div>
@@ -236,6 +237,7 @@ function PlanList(props: { title: string; items: PlanItem[] }) {
                 </Show>
                 <StatusPill status={it().status} />
               </button>
+              <Show when={db.issues[it().issueId]}>{(i) => <DoneButton issue={i()} />}</Show>
               <button class="ghost iconbtn small" title={it().slot === "must" ? "Make stretch" : "Make must"} onClick={() => move(it(), it().slot === "must" ? "stretch" : "must")}>
                 {it().slot === "must" ? "↓" : "↑"}
               </button>
@@ -250,7 +252,7 @@ function PlanList(props: { title: string; items: PlanItem[] }) {
   );
 }
 
-export function TaskList(props: { items: Issue[]; showProject?: boolean; steps?: boolean; close?: boolean; note?: (i: Issue) => string }) {
+export function TaskList(props: { items: Issue[]; showProject?: boolean; steps?: boolean; finish?: boolean; note?: (i: Issue) => string }) {
   return (
     <ul class="tlist">
       <For each={props.items}>
@@ -267,10 +269,8 @@ export function TaskList(props: { items: Issue[]; showProject?: boolean; steps?:
                 <ProjectName id={i.projectId} />
               </Show>
             </button>
-            <Show when={props.close && readyToClose(i)}>
-              <button class="ghost small" title="Every check has evidence: mark it Done" aria-label={`Close ${i.key}`} onClick={() => closeTask(i)}>
-                Close
-              </button>
+            <Show when={props.finish}>
+              <DoneButton issue={i} />
             </Show>
             <Show when={props.steps}>
               <Step issue={i} />

@@ -4,7 +4,7 @@ For the app itself, see [Using Stephen](guide.md). For what an agent can call on
 line](agent-tools.md).
 
 Stephen is an organiser. It does no AI itself: your coding agents connect to it over MCP, check in to a project, log
-what they did, hand you the steps only you can do, and close work with evidence.
+what they did, hand you the steps only you can do, and finish work with evidence.
 
 ## Tokens and access
 
@@ -270,7 +270,7 @@ conversation and a picture for each.
 | `stephen-milestone` | "plan 2.0", "are we on track", "close the milestone" | Sets what done looks like and which tasks are in, says whether the date holds, or closes it and places what is left. |
 | `stephen-whats-changed` | "what changed since Monday", "who changed this" | Reads the history and retells it: finished, moved, new, decisions, and what waits on you. |
 | `stephen-needs-you` | "what do you need from me" | Walks the needs-you queue one place at a time and records what you did. |
-| `stephen-verify-task` | "verify PIVO-12", "is it done" | Checks each Done-when against evidence it actually saw, then closes or reports what's missing. |
+| `stephen-verify-task` | "verify PIVO-12", "is it done" | Checks each Done-when against evidence it actually saw, then moves it to Done or reports what's missing. |
 | `stephen-shelve-project` | "pause X", "kill X", "X is done" | Pause, abandon, retire or ship with a reason and a handoff note. |
 | `stephen-revive-project` | "pick X back up" | Catches you up on a shelved project and brings it back. |
 | `stephen-new-project` | "new project", "start tracking X" | Interviews you for a brief, rules, places, tracks and first tasks. |
@@ -345,8 +345,8 @@ Postgres?") goes to `needs_you` with where it happens, and the agent moves on to
 skip or not needed for each; the agent records it so the next session can continue. Or answer on Home yourself, with one
 click: the next session sees what you said.
 
-**Closing work.** The agent calls `verify` with evidence for each Done-when check: the passing test run, the merged
-PR, the page it opened. If every check has evidence it closes the task; otherwise it stays in Verify for you to look
+**Finishing work.** The agent calls `verify` with evidence for each Done-when check: the passing test run, the merged
+PR, the page it opened. If every check has evidence it moves the task to Done; otherwise it stays in Verify for you to look
 at. "Done" without evidence comes back with a warning that the agent passes on.
 
 **End of session.** "Wrap up." The agent logs what's left, links everything, lists needs-you steps, proposes

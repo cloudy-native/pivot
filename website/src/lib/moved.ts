@@ -14,7 +14,7 @@ export const MOVED: Record<string, Record<string, string>> = {
     "work-through-a-project": "/docs/tasks/",
     "head-for-a-milestone": "/docs/milestones/",
     "open-a-task": "/docs/tasks/#open-a-task",
-    "close-work-with-evidence": "/docs/tasks/#close-work-with-evidence",
+    "close-work-with-evidence": "/docs/tasks/#finish-work-with-evidence",
     "tell-agents-what-they-need-to-know": "/docs/tasks/#tell-agents-what-they-need-to-know",
     "see-what-changed": "/docs/history/",
     "what-it-cost": "/docs/history/#what-it-cost",
@@ -24,6 +24,9 @@ export const MOVED: Record<string, Record<string, string>> = {
     "do-anything-from-the-keyboard": "/docs/devices/#do-anything-from-the-keyboard",
     "import-from-jira": "/docs/import-export/#import-from-jira",
     "import-from-github-or-linear": "/docs/import-export/#import-from-github-or-linear",
+  },
+  "/docs/tasks/": {
+    "close-work-with-evidence": "/docs/tasks/#finish-work-with-evidence",
   },
   "/docs/agents/": {
     "generic-curl": "/docs/agent-tools/#try-it-with-curl",

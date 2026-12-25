@@ -313,7 +313,7 @@ it), where the last session stopped (tell the human first), what needs the human
 and the next ready tasks. Then: `start` a task before \
 working on it (if it warns that another session has it, ask first), `log` what you did and found, `link` PRs and commits, `artifact` for outputs worth \
 finding again. When a step needs the human (a device, an account, a decision), call `needs_you` with \
-the step, where it happens, and choices for a decision; record a reply given to you with `answer`. Close with `verify` (evidence for each Done-when check) or `done`. Capture stray \
+the step, where it happens, and choices for a decision; record a reply given to you with `answer`. Finish with `verify` (evidence for each Done-when check) or `done`. Capture stray \
 ideas with `capture` (kind spark). Tasks and projects come with a `url` that opens them in Stephen: \
 give it when you mention one to the human or in a pull request. End with `wrap_up`. When the human asks what changed or who changed \
 something, call `changes` with since (\"monday\", \"3d\", \"last looked\", a date).";

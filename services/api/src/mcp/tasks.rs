@@ -276,7 +276,7 @@ pub fn verify_tool() -> Value {
     tool(
         "verify",
         "Verify",
-        "Work is done: record evidence for Done-when checks (by number from 1, or by text) and move the task to Verify. Closes it as Done when every check has evidence and close is true.",
+        "Work is done: record evidence for Done-when checks (by number from 1, or by text) and move the task to Verify. With close true, moves it on to Done if every check has evidence.",
         json!({
             "task": task_arg(),
             "evidence": { "type": "array", "items": { "type": "object", "properties": {
@@ -342,8 +342,8 @@ pub fn done_tool() -> Value {
     tool(
         "done",
         "Done",
-        "Close a task. Each Done-when check should have evidence (see verify); closing without it returns a warning to pass on, unless you give a resolution saying why.",
-        json!({ "task": task_arg(), "resolution": s("Why it is closed with unmet checks") }),
+        "Move a task to Done. Each Done-when check should have evidence (see verify); Done without it returns a warning to pass on, unless you give a resolution saying why.",
+        json!({ "task": task_arg(), "resolution": s("Why it is Done with unmet checks") }),
         &["task"],
         false,
     )
@@ -538,7 +538,7 @@ pub fn delete_task_tool() -> Value {
     destructive(
         "delete_task",
         "Delete task",
-        "Delete a task for good, with its log, links and plan entries. Only for mistakes and test items: to close real work use done or drop. Ask the human first.",
+        "Delete a task for good, with its log, links and plan entries. Only for mistakes and test items: to finish real work use done or drop. Ask the human first.",
         json!({ "task": task_arg(), "confirm": s("The task's key again, to confirm") }),
         &["task", "confirm"],
     )
@@ -610,7 +610,7 @@ pub async fn patch(app: &App, call: &Call, id: Uuid, patch: Value) -> db::Result
         push.needs_you(app, call.ctx, &saved).await;
     }
     let mut out = short(&saved);
-    // Closing with unmet checks is allowed, but the agent hears about it
+    // Done with unmet checks is allowed, but the agent hears about it
     // (unless the project mutes check warnings).
     let unmet = unmet_checks(&saved);
     if patch["status"] == "done"
@@ -620,7 +620,7 @@ pub async fn patch(app: &App, call: &Call, id: Uuid, patch: Value) -> db::Result
         && pivot::check_warnings(&app.db, call.ctx, project).await?
     {
         out["warning"] = json!(format!(
-            "Closed with {} Done-when check(s) lacking evidence: {}. Add evidence with verify, or tell the person why.",
+            "Done with {} Done-when check(s) lacking evidence: {}. Add evidence with verify, or tell the person why.",
             unmet.len(),
             unmet.join("; ")
         ));

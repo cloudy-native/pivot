@@ -5,7 +5,7 @@
 | Symptom | Fix |
 | --- | --- |
 | Something an agent did isn't there | Choose **Refresh** in the menu under your name, or in the command bar (⌘K). On a phone, pull down at the top of a page, if you opened Stephen from your Home Screen. |
-| A task is missing from the list or the board | Clear the menus on top. *Later* isn't on the board, and closed tasks need **Show later and closed**. Tasks of projects on the Shelf aren't under **Tasks**. |
+| A task is missing from the list or the board | Clear the menus on top. *Later* isn't on the board, and done or dropped tasks need **Show later, done and dropped**. Tasks of projects on the Shelf aren't under **Tasks**. |
 | No notification when an agent needs you | Choose **Turn on here** in **Settings**, on each device. On iPhone and iPad, add Stephen to your Home Screen first. Then check that the project isn't muted in its **Project** tab. |
 
 ## GitHub doesn't do what you expect

@@ -238,6 +238,16 @@ a.navlink:hover { background: var(--hover); }
 .bcard .pts { color: var(--fg); background: light-dark(#eef0f3, #262b33); font-weight: 600; font-size: 11px; padding: 1px 7px; }
 .bcard .muted, .bcard .key { color: var(--card-muted); }
 .bcard footer { display: flex; align-items: center; gap: 6px; }
+/* → Done on a card: with a mouse, over the end of the footer while you are on the card, so that track and priority keep their room. */
+.bcard .todone { margin-left: auto; }
+@media (hover: hover) {
+  .bcard footer { position: relative; }
+  .bcard .todone { position: absolute; right: -4px; background: var(--raised); opacity: 0; }
+  .bcard:is(:hover, .cur, :focus-within) .todone { opacity: 1; }
+}
+@media (hover: none) {
+  .bcard footer { flex-wrap: wrap; }
+}
 .bcard.cur, .bcard.open { outline: 2px solid var(--accent); outline-offset: 1px; }
 .bcard.dropbefore { box-shadow: 0 -3px 0 var(--accent); }
 .bcard:hover { background: var(--raised-hover); }

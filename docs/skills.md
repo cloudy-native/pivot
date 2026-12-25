@@ -116,13 +116,13 @@ It proposes the checks from what you said:
 
 ### stephen-verify-task
 
-Goes through the checks and closes the task only with proof it has seen.
+Goes through the checks and moves the task to Done only with proof it has seen.
 
 > **You:** is TIDE-8 done?
 >
 > **Agent:** Two checks. The first has evidence: ten generations, all different. The second, "Unit test added", has none, so I ran it: `cargo test sampler`, 14 passed, in PR 47.
 >
-> Both have evidence now. TIDE-8 is closed.
+> Both have evidence now. TIDE-8 is Done.
 
 <img src="images/skill-verify-task.webp" width="520" alt="TIDE-8, Done, with evidence for both checks">
 

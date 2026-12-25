@@ -25,7 +25,7 @@ export const CASES: Record<string, Step[]> = {
     { who: "you", text: ["Merge it"] },
     { who: "stephen", text: ["Moves task", "to Verify"], mark: "now" },
     { who: "agent", text: ["Gives the", "evidence"] },
-    { who: "you", text: ["Read it,", "then close"] },
+    { who: "you", text: ["Read it,", "press Done"] },
     { who: "stephen", text: ["Task is", "Done"], mark: "in" },
   ],
   review: [
@@ -72,7 +72,7 @@ export const CASES: Record<string, Step[]> = {
     { who: "agent", text: ["Updates it,", "opens a PR"] },
     { who: "you", text: ["Merge it"] },
     { who: "github", text: ["Says it's", "fixed"], mark: "in" },
-    { who: "stephen", text: ["Closes the", "task"], mark: "in" },
+    { who: "stephen", text: ["Moves task", "to Done"], mark: "in" },
   ],
 };
 

@@ -7,6 +7,7 @@ import { FilterBar, projectFilter, setProjectFilter } from "./Filters";
 import { CameOut, milestoneArtifacts, MilestoneChip, MilestoneHead, MilestoneStrip } from "./Milestones";
 import { placeIn } from "./order";
 import { ARTIFACT_KINDS, FLOW, isOpen, PLACE_KINDS, PLACE_LABEL, STAGE_LABEL, STATUS_LABEL } from "../data/types";
+import { DoneButton } from "./DoneButton";
 import { anyGate, GateKey, GateMark } from "./Gates";
 import { badgeError, BadgeEditor, Icon, PriorityIcon, ProjBadge, relDay, relTime, StagePill, StatusPill, TypeIcon } from "./bits";
 import { Changes } from "./Changes";
@@ -131,7 +132,7 @@ const projectGroups = (projectId: string, by: string, hasOpen: (id: string) => b
         .sort(byDue)
     : projectTracks(projectId).filter((t) => t.state === "active" || hasOpen(t.id));
 
-/** Tasks grouped by track or milestone; Later and closed work fold away. Drag a row to another group, or within one to reorder. */
+/** Tasks grouped by track or milestone; Later, done and dropped work fold away. Drag a row to another group, or within one to reorder. */
 function WorkList(props: { project: Project }) {
   const [showClosed, setShowClosed] = createSignal(false);
   const [drag, setDrag] = createSignal<string | null>(null);
@@ -206,19 +207,19 @@ function WorkList(props: { project: Project }) {
   });
   const later = () => all().filter((i) => i.status === "later" && matches(i, filter(), db.milestones));
   const foldLater = () => !showClosed() && !filter().status;
-  const closed = () => all().filter((i) => !isOpen(i.status)).length;
+  const count = (s: Status) => all().filter((i) => i.status === s).length;
   return (
     <div class="work">
       <div class="workbar">
         <FilterBar items={all()} filter={filter()} onChange={(f) => setProjectFilter(props.project.id, f)} />
         <GroupBy value={listGroup()} options={["track", "milestone"]} onChange={setListGroup} />
         <span class="muted small">
-          {all().filter((i) => isOpen(i.status)).length} open · {all().filter((i) => i.status === "later").length} later · {closed()} closed
+          {all().filter((i) => isOpen(i.status)).length} open · {count("later")} later · {count("done")} done{count("dropped") ? ` · ${count("dropped")} dropped` : ""}
         </span>
         <span class="spacer" />
         <div class="workadd">
           <label class="check small">
-            <input type="checkbox" checked={showClosed()} onChange={(e) => setShowClosed(e.currentTarget.checked)} /> Show later and closed
+            <input type="checkbox" checked={showClosed()} onChange={(e) => setShowClosed(e.currentTarget.checked)} /> Show later, done and dropped
           </label>
           <form
             class="addtrack"
@@ -501,6 +502,7 @@ function Board(props: { project: Project }) {
                       <span class="spacer" />
                       <Show when={lane().key === "*" && i.trackId ? db.tracks[i.trackId] : undefined}>{(t) => <span class="muted small ellipsis">{t().name}</span>}</Show>
                       <PriorityIcon priority={i.priority} />
+                      <DoneButton issue={i} />
                     </footer>
                   </div>
                 )}
@@ -692,7 +694,7 @@ function About(props: { project: Project }) {
         </label>
         <label class="check">
           <input type="checkbox" checked={p().checkWarnings} onChange={(e) => updateProject(p().id, { checkWarnings: e.currentTarget.checked })} />
-          Ask before closing a task whose Done-when checks lack evidence
+          Ask before marking a task Done when its checks lack evidence
         </label>
         <label class="check">
           <input type="checkbox" checked={p().notify !== false} onChange={(e) => updateProject(p().id, { notify: e.currentTarget.checked })} />

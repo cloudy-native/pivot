@@ -25,7 +25,7 @@ export const GROUPS: { name: string; rows: Row[] }[] = [
       { feature: "The next task skips blocked work", marks: "y?p?yyyy?y", note: "GitHub Issues can filter out blocked issues, but doesn't pick one." },
       { feature: "Two agents can't take the same task", marks: "y???yy?yyy" },
       { feature: "An agent can ask you a question", marks: "yy?ypy?yyy", note: "Beads lists tasks labelled for a human, and you answer on the command line." },
-      { feature: "Asks for proof before a task is done", marks: "y???pp?ypp", note: "Stephen and Backlog.md let you close anyway. Beads can hold a task until a pull request merges or you approve. Backlog.md wants its checks ticked. Weft takes links as evidence. Hamloy shows the tests that ran." },
+      { feature: "Asks for proof before a task is done", marks: "y???pp?ypp", note: "Stephen and Backlog.md let you go ahead anyway. Beads can hold a task until a pull request merges or you approve. Backlog.md wants its checks ticked. Weft takes links as evidence. Hamloy shows the tests that ran." },
       { feature: "A session starts where the last one stopped", marks: "y???p??ppp", note: "Beads reprints saved memories. Done returns what changed since. Weft returns recent decisions and lessons. Hamloy returns open lists and the next task." },
       { feature: "Pull requests show on the task", marks: "yyyyp???ny", note: "Beads can wait for a pull request and record a link to it." },
       { feature: "What a session cost", marks: "y?????pp?p", note: "Stephen adds up what agents report, and many don't. Task Master shows the API cost of its own commands. Done has budgets in calls or minutes. Hamloy shows it for Claude Code, by session." },

@@ -11,8 +11,8 @@ const HELP = `Usage: stephen <command>
   get TASK                        a task with its checks, links and work log
   start TASK [--take-over]        move it to Doing and claim it
   log TASK [TEXT]                 what you did; also --found TEXT, --next TEXT
-  done TASK [--evidence N=TEXT]   close it, with evidence for Done-when check N (repeat per check)
-       [--because TEXT]           or say why it closes without
+  done TASK [--evidence N=TEXT]   move it to Done, with evidence for Done-when check N (repeat per check)
+       [--because TEXT]           or say why it is Done without
   session                         open a session and print its id
 
   --json                          print the server's reply as JSON
@@ -217,12 +217,12 @@ async function run(argv, env) {
         ? await tool(to, "verify", { task, evidence: proof, close: true })
         : await tool(to, "done", { task, ...(opts.because && { resolution: opts.because }) });
       out(reply, (t) => {
-        if (t.status === "done") say(`Closed ${heading(t)}`);
+        if (t.status === "done") say(`Done: ${heading(t)}`);
         if (t.warning) warn(t.warning.replace("Add evidence with verify", "Next time, add --evidence"));
       });
       if (reply.status !== "done") {
         const left = reply.doneWhen.flatMap((c, n) => (c.evidence?.trim() ? [] : [`${n + 1}. ${c.text}`]));
-        throw new Failure(`${reply.key} is in Verify, not closed. Evidence is missing for:\n${left.join("\n")}`);
+        throw new Failure(`${reply.key} is in Verify, not Done. Evidence is missing for:\n${left.join("\n")}`);
       }
     }
   }

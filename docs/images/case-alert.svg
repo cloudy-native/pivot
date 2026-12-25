@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 524" role="img" aria-label="1. GitHub: Finds a weak package. 2. Stephen: Makes a task in Ready. 3. Agent: Updates it, opens a PR. 4. You: Merge it. 5. GitHub: Says it's fixed. 6. Stephen: Closes the task" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1b1d21">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 524" role="img" aria-label="1. GitHub: Finds a weak package. 2. Stephen: Makes a task in Ready. 3. Agent: Updates it, opens a PR. 4. You: Merge it. 5. GitHub: Says it's fixed. 6. Stephen: Moves task to Done" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1b1d21">
   <defs><marker id="to" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z" fill="#1b1d21"/></marker></defs>
   <rect width="520" height="524" fill="#fff"/>
   <rect x="0" width="130" height="490" fill="#ffffff"/>
@@ -43,8 +43,8 @@
   <rect x="397" y="424" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
   <text x="405" y="442" font-weight="700" font-size="12" fill="#5e6673">6</text>
   <circle cx="409" cy="460" r="6" fill="#2b8a3e"/>
-  <text x="421" y="446.5" font-size="13.5">Closes the</text>
-  <text x="421" y="463.5" font-size="13.5">task</text>
+  <text x="421" y="446.5" font-size="13.5">Moves task</text>
+  <text x="421" y="463.5" font-size="13.5">to Done</text>
   <path d="M11 504l10 10m0-10l-10 10" stroke="#c92a2a" stroke-width="3" stroke-linecap="round"/>
   <text x="30" y="514" font-size="13" fill="#5e6673">failed</text>
   <circle cx="95.6" cy="509" r="5" fill="#fff" stroke="#6b7585" stroke-width="2"/>

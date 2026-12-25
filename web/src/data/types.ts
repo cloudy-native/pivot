@@ -109,7 +109,7 @@ export interface Project {
   createdAt: string;
   /** Last write to anything in the project. */
   activeAt: string;
-  /** Warn when a task closes with Done-when checks that lack evidence. */
+  /** Warn when a task is marked Done with Done-when checks that lack evidence. */
   checkWarnings: boolean;
   /** Needs you steps here send notifications. */
   notify: boolean;
@@ -206,7 +206,7 @@ export interface Issue {
   /** The human's reply to the step, until an agent picks the task up again. */
   answered: { step: string; answer: string; at: string } | null;
   doneWhen: DoneCheck[];
-  /** Why it was dropped, or why it closed with unmet checks. */
+  /** Why it was dropped, or why it is Done with unmet checks. */
   resolution: string;
   supersededBy: string | null;
   labels: string[];

@@ -729,7 +729,7 @@ export function updateIssue(
     if (patch.status === "dropped") return void setOverlay({ kind: "drop", issueId: id, patch, undo: opts.undo });
     return void toast(r.error, undefined, true);
   }
-  // Closing with unmet Done-when checks: ask first, unless muted for the project.
+  // Done with unmet Done-when checks: ask first, unless muted for the project.
   const next = r.next as Issue;
   if (
     !opts.confirmed &&
@@ -768,8 +768,7 @@ export function answerStep(id: string, answer: string) {
   return updateIssue(id, { status: "ready", answered: { step: i.needsStep ?? "", answer, at: now() } }, { undo: `Answered ${i.key}` });
 }
 
-/** Mark a task done whose checks all have evidence. */
-export const closeTask = (i: Issue) => updateIssue(i.id, { status: "done" }, { undo: `Closed ${i.key}` });
+export const markDone = (i: Issue) => updateIssue(i.id, { status: "done" }, { undo: `${i.key} → Done` });
 
 /** Optimistic create; the key is provisional until the repository answers. */
 export function createIssue(input: NewIssue, opts: { undo?: boolean } = {}): Issue | null {
