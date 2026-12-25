@@ -37,7 +37,7 @@ export class Live extends Construct {
 
     const handler = new RustFunction(this, "Connect", {
       codeDir: props.codeDir,
-      description: `Pivot live updates: lets a browser connect (${cfg.name})`,
+      description: `${cfg.product} live updates: lets a browser connect (${cfg.name})`,
       memorySize: 128,
       timeout: Duration.seconds(5),
       logRetention: cfg.logRetention,
@@ -47,7 +47,7 @@ export class Live extends Construct {
 
     const api = new WebSocketApi(this, "Api", {
       apiName: `${cfg.name}-live`,
-      description: `Pivot live updates (${cfg.name})`,
+      description: `${cfg.product} live updates (${cfg.name})`,
       connectRouteOptions: { integration: new WebSocketLambdaIntegration("ConnectIntegration", handler) },
       // Tabs only ever send keep-alives; answering them must not cost a Lambda call.
       defaultRouteOptions: {

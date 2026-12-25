@@ -350,9 +350,10 @@ describe("PivotStack", () => {
     assert.equal(appDomain({ STEPHEN_DOMAIN: "none" }), undefined);
     assert.equal(appDomain({}), undefined);
     assert.throws(() => appDomain({ STEPHEN_DOMAIN: "https://pivot.example.com" }), /STEPHEN_DOMAIN/);
-    assert.equal(stackName({}), "Pivot");
+    assert.equal(stackName({}), "Stephen");
+    assert.equal(stackName({ STEPHEN_STACK: "Pivot" }), "Pivot");
     assert.equal(stackName({ STEPHEN_STACK: "Pivot-test" }), "Pivot-test");
-    for (const bad of ["Other", "PivotWebsite", "Pivot-"]) assert.throws(() => stackName({ STEPHEN_STACK: bad }), /STEPHEN_STACK/);
+    for (const bad of ["Other", "PivotWebsite", "Pivot-", "StephenWebsite", "stephen"]) assert.throws(() => stackName({ STEPHEN_STACK: bad }), /STEPHEN_STACK/);
   });
 
   it("falls back to the settings' old PIVOT_ names; the new ones win", () => {
@@ -364,6 +365,15 @@ describe("PivotStack", () => {
     const newer = { STEPHEN_REGION: "eu-west-1", STEPHEN_DOMAIN: "none", STEPHEN_STACK: "Pivot", STEPHEN_DB_SIZE: "small", STEPHEN_PLAN: "own", STEPHEN_SIGNUPS: "closed" };
     assert.deepEqual(read({ ...old, ...newer }), ["eu-west-1", undefined, "Pivot", "small", "own", "closed"]);
     assert.equal(region({}), "us-east-1");
+  });
+
+  it("says Stephen in a new stack, and changes no word in one from before", () => {
+    const fresh = synth("Stephen");
+    fresh.hasResourceProperties("AWS::Lambda::Function", { FunctionName: "stephen-ops", Description: Match.stringLikeRegexp("^Stephen ") });
+    const said = (t: Template) => [...JSON.stringify(t.toJSON()).matchAll(/"(?:Description|Comment)":"([^"]*)"/g)].map((m) => m[1]);
+    assert.ok(said(fresh).some((d) => /Stephen/.test(d)));
+    for (const d of said(fresh)) assert.doesNotMatch(d, /pivot/i);
+    for (const d of said(t)) assert.doesNotMatch(d, /stephen/i);
   });
 
   it("gives a second copy its own names", () => {

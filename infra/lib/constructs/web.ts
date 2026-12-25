@@ -102,7 +102,7 @@ export class Web extends Construct {
     const region = props.httpApi.stack.region;
     const headers = new ResponseHeadersPolicy(this, "Headers", {
       responseHeadersPolicyName: `${cfg.name}-${region}-web`,
-      comment: `Pivot web headers (${cfg.name})`,
+      comment: `${cfg.product} web headers (${cfg.name})`,
       securityHeadersBehavior: {
         contentSecurityPolicy: { contentSecurityPolicy: contentSecurityPolicy(region, props.liveOrigin), override: true },
         strictTransportSecurity: { accessControlMaxAge: Duration.days(365), includeSubdomains: true, override: true },
@@ -116,7 +116,7 @@ export class Web extends Construct {
     const apiOrigin = new HttpOrigin(apiDomain);
     const siteOrigin = S3BucketOrigin.withOriginAccessControl(this.bucket, { originAccessControl: oac });
     this.distribution = new Distribution(this, "Cdn", {
-      comment: `Pivot web (${cfg.name})`,
+      comment: `${cfg.product} web (${cfg.name})`,
       defaultRootObject: "index.html",
       priceClass: PriceClass.PRICE_CLASS_100,
       httpVersion: HttpVersion.HTTP2_AND_3,

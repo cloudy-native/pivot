@@ -29,16 +29,17 @@ const env = {
 
 const name = stackName();
 const domainName = appDomain();
+const cfg = appConfig(name, dbSize(), dbNames(), plan(), signUps());
 if (domainName) {
   new CertStack(app, `${name}-${env.region}-Cert`, {
     env: { ...env, region: "us-east-1" },
     domainName,
-    description: `Pivot: certificate for ${domainName}`,
+    description: `${cfg.product}: certificate for ${domainName}`,
   });
 }
 new PivotStack(app, name, {
   env,
-  cfg: appConfig(name, dbSize(), dbNames(), plan(), signUps()),
+  cfg,
   apiCodeDir: lambdaDir("api"),
   workerCodeDir: lambdaDir("worker"),
   opsCodeDir: lambdaDir("ops"),
@@ -47,5 +48,5 @@ new PivotStack(app, name, {
   siteDir,
   domainName,
   terminationProtection: true,
-  description: "Pivot: SPA, HTTP and WebSocket APIs, Rust Lambdas, Aurora Serverless v2, EventBridge, SQS, DynamoDB",
+  description: `${cfg.product}: SPA, HTTP and WebSocket APIs, Rust Lambdas, Aurora Serverless v2, EventBridge, SQS, DynamoDB`,
 });

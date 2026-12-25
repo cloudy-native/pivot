@@ -32,7 +32,7 @@ export class Api extends Construct {
 
     this.handler = new RustFunction(this, "Handler", {
       codeDir: props.codeDir,
-      description: `Pivot API (${cfg.name})`,
+      description: `${cfg.product} API (${cfg.name})`,
       memorySize: cfg.apiMemoryMb,
       timeout: cfg.apiTimeout,
       logRetention: cfg.logRetention,
@@ -49,7 +49,7 @@ export class Api extends Construct {
     this.integration = new HttpLambdaIntegration("LambdaIntegration", this.handler);
     this.httpApi = new HttpApi(this, "HttpApi", {
       apiName: cfg.name,
-      description: `Pivot API (${cfg.name})`,
+      description: `${cfg.product} API (${cfg.name})`,
       // No CORS: the SPA calls the API same-origin, through CloudFront or the dev server's proxy.
     });
     this.httpApi.addRoutes({

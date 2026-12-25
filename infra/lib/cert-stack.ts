@@ -24,6 +24,6 @@ export class CertStack extends Stack {
     const zone = HostedZone.fromHostedZoneAttributes(this, "Zone", { hostedZoneId: zoneId.valueAsString, zoneName: domainName });
     const cert = new Certificate(this, "Cert", { domainName, validation: CertificateValidation.fromDns(zone) });
     new CfnOutput(this, "CertificateArn", { value: cert.certificateArn });
-    Tags.of(this).add("app", "pivot");
+    Tags.of(this).add("app", id.split("-")[0].toLowerCase());
   }
 }
