@@ -79,6 +79,16 @@ const newTask = (projectId, key, rank, summary, rest) => ({
   trackId: null, milestoneId: null, needsWhere: null, needsStep: "", needsChoices: [], answered: null, doneWhen: [], resolution: "", supersededBy: null,
   labels: [], createdAt: "@0", updatedAt: "@0", ...rest,
 });
+/** TIDE-6 waits for a task that needs you, one under way, a build that failed and one that passed; TIDE-4 for a running build. */
+const waiting = async (p) => {
+  const build = (issueId, workflow, state, job = "") => ({
+    id: `${issueId}${workflow}`, issueId, name: `${workflow} on v2.0.0`, repository: "example/tidepool", workflow, kind: "ref", target: "v2.0.0", state, job, url: "https://github.com/example/tidepool/actions",
+  });
+  await p.evaluate((b) => localStorage.setItem("example.builds", JSON.stringify(b)), [
+    build("i6", "release.yml", "failed", "notarize"), build("i6", "docs.yml", "passed"), build("i4", "ci.yml", "running"),
+  ]);
+  await after(p, { add: { links: [{ from: "#TIDE-1", to: "#TIDE-6" }, { from: "#TIDE-3", to: "#TIDE-6" }] } });
+};
 const DAY = "2026-12-24";
 const planned = (issueId, slot, ord, carried = 0) => ({ day: DAY, issueId, slot, ord, carried });
 const setting = (p, title) => p.locator(".settings > section", { has: p.locator(`h2:has-text("${title}")`) });
@@ -183,9 +193,15 @@ const SHOTS = {
     await p.selectOption('.filters select[aria-label="Status"]', "open");
   },
   blocked: async (p) => {
-    await after(p, { add: { links: [{ from: "#TIDE-3", to: "#TIDE-6" }] } });
+    await waiting(p);
     await project(p, "Tidepool", "Tasks");
     return p.locator("section.trackgroup").first();
+  },
+  waits: async (p) => {
+    await waiting(p);
+    await p.setViewportSize({ width: 1100, height: 1000 });
+    await task(p, "TIDE-6");
+    return part(p.locator(".panel"), { last: p.locator(".panel .beforestart") });
   },
   cost: async (p) => {
     await nav(p, "History");
@@ -204,7 +220,7 @@ const SHOTS = {
     });
     await after(p, { add: { refs: [pr("r1", 48, "Sign the installer", "merged", "passed"), pr("r2", 51, "Notarize the Mac build", "open", "running")] } });
     await task(p, "TIDE-3");
-    return part(p.locator(".panel .links"), { pad: 12 });
+    return part(p.locator(".panel .links:not(.builds)"), { pad: 12 });
   },
   workstyle: async (p) => {
     await after(p, {
@@ -293,7 +309,7 @@ const SHOTS = {
     return part(panel, { last: panel.locator(".donewhen") });
   },
   "words-log": async (p) => {
-    await p.setViewportSize({ width: 1100, height: 1600 });
+    await p.setViewportSize({ width: 1100, height: 1800 });
     await task(p, "TIDE-1");
     await p.waitForSelector(".panel .comments li");
     return part(p.locator(".panel .comments"), { pad: 12 });

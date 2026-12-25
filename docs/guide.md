@@ -172,7 +172,9 @@ A task that waits for something shows it as a small drawing, in the list and on 
 The words beside it name only what is in the way, such as TIDE-3. Open the task to see all of it, line by line. Set what waits
 for what in a task's panel, under **Links** or **Wait for a build**.
 
-<img src="images/blocked.webp" alt="A task list where TIDE-6 is marked Blocked by TIDE-3">
+<img src="images/blocked.webp" alt="A task list: lines from what TIDE-6 waits for join at an arrow, one with a red cross, and TIDE-4 waits for ci.yml">
+
+<img src="images/waits.webp" width="460" alt="TIDE-6 open: before it can start, two tasks, a failed build and a passed one, each with a line to the arrow">
 
 **Board** shows the same tasks by status, with lanes by track or milestone if you like. Drag a card to change its status, or
 between lanes to change its track or milestone. Later and dropped tasks don't appear here. With a filter on, only lanes with a

@@ -133,9 +133,12 @@ const FAKE_HISTORY = `{
 /** Notifications and GitHub, connected. */
 const FAKE_PUSH = `{ key: async () => ({ key: null }), add: async () => {}, remove: async () => {}, test: async () => ({ sent: 1 }) }`;
 const FAKE_GITHUB = `{
-  status: async () => ({ available: true, connection: { slug: "stephen-example", owner: "example", login: "example", installed: true, error: null, readAt: new Date(Date.now() - 120000).toISOString(), connectedAt: new Date().toISOString(), repos: 2 } }),
+  status: async () => ({ available: true, connection: { slug: "stephen-example", owner: "example", login: "example", installed: true, error: null, readAt: new Date(Date.now() - 120000).toISOString(), connectedAt: new Date().toISOString(), repos: 2, lacks: [] } }),
   refresh: async () => ({ changed: false }),
 }`;
+
+/** Builds that tasks wait for: rows a picture leaves in localStorage. */
+const FAKE_BUILDS = `JSON.parse(localStorage.getItem("example.builds") ?? "[]")`;
 
 /** Files of the app served with an example in place of "there is no server". */
 const STUBS = {
@@ -144,6 +147,8 @@ const STUBS = {
     ["history: null", `history: ${FAKE_HISTORY}`],
     ["push: null", `push: ${FAKE_PUSH}`],
     ["github: null", `github: ${FAKE_GITHUB}`],
+    ['tx(STORES, "readonly", async (s) => ({', `tx(STORES, "readonly", async (s) => ({ builds: ${FAKE_BUILDS},`],
+    ["blocks: (await", `builds: ${FAKE_BUILDS}.filter((b) => b.issueId === id), blocks: (await`],
   ],
   "**/src/data/backend.ts*": [
     ["export function trackerApi() {", "export function trackerApi() { return { teams: async () => [], page: async () => ({}) };"],
