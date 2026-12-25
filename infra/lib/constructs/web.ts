@@ -36,8 +36,9 @@ export interface WebProps {
 /**
  * What the app's pages may load and talk to. Text from agents is rendered from elements alone
  * (web/src/app/Markdown.tsx); this is the second line if that ever slips: no inline or foreign script, no
- * plugins, no framing, and connections only to this origin, Cognito and the live WebSocket. Styles allow
- * inline because Solid's templates set style attributes.
+ * plugins, no framing, and connections only to this origin, Cognito and the live WebSocket. Forms may also go to
+ * GitHub: Settings posts the one that makes a workspace's app (web/src/app/postForm.ts). Styles allow inline
+ * because Solid's templates set style attributes.
  */
 export function contentSecurityPolicy(region: string, liveOrigin: string): string {
   return [
@@ -51,7 +52,7 @@ export function contentSecurityPolicy(region: string, liveOrigin: string): strin
     "worker-src 'self'",
     "object-src 'none'",
     "base-uri 'none'",
-    "form-action 'self'",
+    "form-action 'self' https://github.com",
     "frame-ancestors 'none'",
     "upgrade-insecure-requests",
   ].join("; ");

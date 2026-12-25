@@ -2,6 +2,7 @@ import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
 import type { GitHubConnection } from "../data/types";
 import { isGitHubPage } from "../routeKey";
 import { relTime } from "./bits";
+import { postForm } from "./postForm";
 import { reread } from "./reread";
 import { repo, toast } from "./store";
 
@@ -31,6 +32,8 @@ const appPage = (c: GitHubConnection) =>
 export function GitHub() {
   const api = repo.github;
   const [state, setState] = createSignal<State>("loading");
+  /** What went wrong the last time a button was pressed. Stays until the next one. */
+  const [problem, setProblem] = createSignal("");
   const [forOrg, setForOrg] = createSignal(false);
   const [org, setOrg] = createSignal("");
   const [login, setLogin] = createSignal("");
@@ -44,8 +47,9 @@ export function GitHub() {
   /** Do it, then show how things stand, whichever way it went. */
   const run = (what: string, work: () => Promise<unknown>) => {
     setState("busy");
+    setProblem("");
     void work()
-      .catch((e) => toast(`Couldn't ${what}: ${said(e)}`, undefined, true))
+      .catch((e) => setProblem(`Couldn't ${what}: ${said(e)}`))
       .then(show);
   };
 
@@ -70,16 +74,7 @@ export function GitHub() {
     run("connect GitHub", async () => {
       const { url, manifest } = await api!.connect(to);
       // GitHub takes the form only as a post from the browser.
-      const form = document.createElement("form");
-      form.method = "post";
-      form.action = url;
-      const field = document.createElement("input");
-      field.type = "hidden";
-      field.name = "manifest";
-      field.value = JSON.stringify(manifest);
-      form.append(field);
-      document.body.append(form);
-      form.submit();
+      await postForm(url, { manifest: JSON.stringify(manifest) });
     });
   const connection = () => {
     const s = state();
@@ -104,6 +99,8 @@ export function GitHub() {
         can't change anything on GitHub.
       </p>
       <Show when={api} fallback={<p class="muted small">GitHub needs the online version.</p>}>
+        <Show when={problem()}>{(p) => <p class="small error" role="alert">{p()}</p>}</Show>
+        <Show when={state() === "busy"}><p class="muted small" role="status">One moment…</p></Show>
         <Switch>
           <Match when={state() === "unavailable"}>
             <p class="small">GitHub can't be reached from this Stephen right now.</p>
