@@ -175,12 +175,18 @@ const CHECKS_LABEL: Record<Checks, string> = { none: "", running: "checks runnin
 
 /** How a pull request stands on GitHub. */
 export function PrPill(props: { pr: PrStatus }) {
+  return <span class={`lozenge pr-${props.pr.state}`}>{PR_LABEL[props.pr.state]}</span>;
+}
+
+/** What is still open on a pull request, if anything is known: goes under its title. */
+export function PrNotes(props: { pr: PrStatus }) {
   return (
-    <>
-      <ThreadsNote count={props.pr.threads} />
-      <ChecksNote checks={props.pr.checks} />
-      <span class={`lozenge pr-${props.pr.state}`}>{PR_LABEL[props.pr.state]}</span>
-    </>
+    <Show when={props.pr.threads || CHECKS_LABEL[props.pr.checks]}>
+      <span class="under">
+        <ThreadsNote count={props.pr.threads} />
+        <ChecksNote checks={props.pr.checks} />
+      </span>
+    </Show>
   );
 }
 

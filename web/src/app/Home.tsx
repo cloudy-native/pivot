@@ -179,16 +179,31 @@ export function Home() {
   );
 }
 
+/** The last column of a row, cut to fit. */
+function ProjectName(props: { id: string | null }) {
+  const name = () => (props.id ? (db.projects[props.id]?.name ?? "") : "");
+  return (
+    <span class="muted small pname" title={name()}>
+      {name()}
+    </span>
+  );
+}
+
 function ReviewRow(props: { review: Review }) {
   return (
     <li>
       <a class="trow" href={props.review.url} target="_blank" rel="noopener noreferrer">
-        <span class="key">{props.review.tasks[0] ?? prName(props.review.url)}</span>
-        <span class="ellipsis">{props.review.title}</span>
-        <span class="spacer" />
-        <ThreadsNote count={props.review.threads} />
-        <ChecksNote checks={props.review.checks} />
-        <span class="muted small ellipsis pname">{props.review.projectId ? db.projects[props.review.projectId]?.name : ""}</span>
+        <span class="key" title={props.review.tasks[0] ?? prName(props.review.url)}>
+          {props.review.tasks[0] ?? prName(props.review.url)}
+        </span>
+        <span class="summary" title={props.review.title}>
+          {props.review.title}
+        </span>
+        <span class="note">
+          <ThreadsNote count={props.review.threads} />
+          <ChecksNote checks={props.review.checks} />
+        </span>
+        <ProjectName id={props.review.projectId} />
       </a>
     </li>
   );
@@ -205,19 +220,20 @@ function PlanList(props: { title: string; items: PlanItem[] }) {
   return (
     <>
       <h3 class="sub">{props.title}</h3>
-      <ul class="tlist">
+      <ul class="tlist plan">
         <For each={props.items} keyed={(it) => it.issueId}>
           {(it) => (
             <li class={{ done: it().status === "done" || it().status === "dropped", cur: cursor() === it().issueId }} data-nav={it().issueId}>
               <button class="trow" onClick={() => openIssue(it().issueId)}>
                 <span class="key">{it().key}</span>
-                <span class="ellipsis">{it().summary}</span>
+                <span class="summary" title={it().summary}>
+                  {it().summary}
+                </span>
                 <Show when={it().carried > 0}>
-                  <span class="carried" title={`Carried over ${it().carried} day(s)`}>
+                  <span class="note carried" title={`Carried over ${it().carried} day(s)`}>
                     ↻{it().carried}
                   </span>
                 </Show>
-                <span class="spacer" />
                 <StatusPill status={it().status} />
               </button>
               <button class="ghost iconbtn small" title={it().slot === "must" ? "Make stretch" : "Make must"} onClick={() => move(it(), it().slot === "must" ? "stretch" : "must")}>
@@ -243,11 +259,12 @@ export function TaskList(props: { items: Issue[]; showProject?: boolean; steps?:
             <button class="trow" onClick={() => openIssue(i.id)}>
               <TypeIcon type={i.type} />
               <span class="key">{i.key}</span>
-              <span class="ellipsis">{i.summary}</span>
-              <span class="spacer" />
-              <Show when={props.note}>{(n) => <span class="muted small quiet">{n()(i)}</span>}</Show>
+              <span class="summary" title={i.summary}>
+                {i.summary}
+              </span>
+              <Show when={props.note}>{(n) => <span class="note muted small">{n()(i)}</span>}</Show>
               <Show when={props.showProject !== false}>
-                <span class="muted small ellipsis pname">{db.projects[i.projectId]?.name}</span>
+                <ProjectName id={i.projectId} />
               </Show>
             </button>
             <Show when={props.close && readyToClose(i)}>

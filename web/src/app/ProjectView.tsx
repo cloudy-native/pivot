@@ -326,7 +326,7 @@ export function TaskRow(props: { issue: Issue; dnd?: RowDnd; items?: () => Issue
     >
       <TypeIcon type={i().type} />
       <span class="key">{i().key}</span>
-      <span class="summary">
+      <span class="summary" title={i().summary}>
         {i().summary}
       </span>
       <span class="meta">
