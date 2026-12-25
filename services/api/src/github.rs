@@ -284,6 +284,7 @@ async fn look(client: &Client, plan: &Value, pem: &str) -> ::github::Result<stor
     }));
     Ok(store::Found {
         installed: true,
+        lacks: reader.lacks.clone(),
         error: None,
         prs,
         repos: read,

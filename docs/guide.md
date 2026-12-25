@@ -95,6 +95,13 @@ A task's links, with one pull request merged and one still running its checks:
 <img src="images/prs.webp" width="460" alt="Links of a task: a merged pull request with checks passed, and an open one with checks running">
 
 Stephen only reads: it can't merge, comment or change anything on GitHub. News shows up within seconds while Stephen is open.
+**If Settings says the app may not read something**, it was made before Stephen asked for that. Choose **Reconnect**: GitHub makes
+a new app and asks for its repositories again, and your links stay. Then delete the old app on GitHub. Until you do, what worked
+before keeps working.
+
+GitHub's form lists what the app may read. **Contents** is there for releases, because GitHub has no permission for those alone.
+It covers code too, but Stephen has no request that reads code.
+
 **Disconnect** makes Stephen forget the app's keys. Delete the app itself in GitHub's settings.
 
 **If you rename a repository on GitHub**, its pull requests and the links on your tasks follow the next time Stephen reads

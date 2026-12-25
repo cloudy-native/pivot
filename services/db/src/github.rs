@@ -25,7 +25,7 @@ pub async fn connect(db: &Db, ctx: Ctx, c: &Connection<'_>) -> Result<()> {
              VALUES (CAST(:app AS bigint), :slug, :owner, :login, :secret, CAST(:hook AS uuid), CAST(:me AS uuid))
              ON CONFLICT (workspace_id) DO UPDATE SET app_id = EXCLUDED.app_id, slug = EXCLUDED.slug,
                owner = EXCLUDED.owner, login = EXCLUDED.login, secret = EXCLUDED.secret, hook = EXCLUDED.hook,
-               installed = false, read_at = NULL, error = NULL, created_by = EXCLUDED.created_by, created_at = now()",
+               installed = false, lacks = '[]', read_at = NULL, error = NULL, created_by = EXCLUDED.created_by, created_at = now()",
             &[
                 ("app", p(c.app)),
                 ("slug", p(c.slug)),
@@ -48,7 +48,7 @@ pub async fn connection(db: &Db, ctx: Ctx) -> Result<Value> {
         .query(
             &format!(
                 "SELECT CAST(COALESCE((SELECT jsonb_build_object('slug', c.slug, 'owner', c.owner, 'login', c.login,
-                   'hook', c.hook, 'installed', c.installed, 'error', c.error, 'readAt', iso(c.read_at),
+                   'hook', c.hook, 'installed', c.installed, 'lacks', c.lacks, 'error', c.error, 'readAt', iso(c.read_at),
                    'connectedAt', iso(c.created_at),
                    'repos', (SELECT count(DISTINCT lower(x.location)) FROM places x JOIN projects p ON p.id = x.project_id
                      WHERE x.kind = 'git' AND lower(x.location) LIKE '%github.com%' AND p.stage NOT IN {SHELVED}))
@@ -110,6 +110,8 @@ pub async fn plan(db: &Db, ws: Uuid) -> Result<Value> {
 #[derive(Default)]
 pub struct Found {
     pub installed: bool,
+    /// Permissions the app was made without.
+    pub lacks: Vec<&'static str>,
     pub error: Option<String>,
     pub prs: Vec<Value>,
     pub repos: Vec<String>,
@@ -307,6 +309,12 @@ pub async fn save(db: &Db, ws: Uuid, f: &Found) -> Result<bool> {
             )
             .await?;
         if f.error.is_none() && f.installed {
+            n += tx
+                .exec(
+                    "UPDATE github_connections SET lacks = CAST(:lacks AS jsonb) WHERE lacks <> CAST(:lacks AS jsonb)",
+                    &[("lacks", p(json!(f.lacks)))],
+                )
+                .await?;
             tx.exec("UPDATE github_connections SET read_at = now()", &[]).await?;
         }
         Ok(n > 0)

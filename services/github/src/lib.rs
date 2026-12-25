@@ -24,6 +24,7 @@ use futures_util::future::join_all;
 pub use guard::Request;
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -303,6 +304,8 @@ pub struct Client(Arc<dyn Transport>);
 pub struct Reader {
     client: Client,
     token: String,
+    /// Of [`PERMISSIONS`], those it wasn't given.
+    pub lacks: Vec<&'static str>,
 }
 
 fn now() -> u64 {
@@ -352,6 +355,8 @@ impl Client {
         struct Installation {
             id: u64,
             suspended_at: Option<String>,
+            #[serde(default)]
+            permissions: BTreeMap<String, String>,
         }
         #[derive(Deserialize)]
         struct Token {
@@ -371,6 +376,11 @@ impl Client {
         Ok(Some(Reader {
             client: self.clone(),
             token: t.token,
+            lacks: PERMISSIONS
+                .iter()
+                .copied()
+                .filter(|p| !at.permissions.contains_key(*p))
+                .collect(),
         }))
     }
 }
@@ -460,18 +470,48 @@ pub fn parse_url(url: &str) -> Option<(String, u64)> {
 
 // ---------- Registration, keys, webhooks ----------
 
+/// What the app may read. GitHub has no permission for releases alone:
+/// `contents` covers code too, which no listed request asks for.
+pub const PERMISSIONS: &[&str] = &[
+    "metadata",
+    "pull_requests",
+    "checks",
+    // Workflow runs, their jobs and artifacts.
+    "actions",
+    // Releases.
+    "contents",
+    // Alerts: Dependabot, code scanning, secret scanning.
+    "vulnerability_alerts",
+    "security_events",
+    "secret_scanning_alerts",
+];
+
+/// What GitHub sends a webhook for. Events that mean nothing here yet are
+/// dropped ([`matters`]).
+const EVENTS: &[&str] = &[
+    "pull_request",
+    "pull_request_review",
+    "pull_request_review_thread",
+    "check_suite",
+    "workflow_run",
+    "release",
+    "dependabot_alert",
+    "code_scanning_alert",
+    "secret_scanning_alert",
+];
+
 /// The form that registers a read-only app. GitHub shows it filled in.
 pub fn manifest(home: &str, hook: &str, name: &str) -> Value {
     json!({
         "name": name,
         "url": home,
-        "description": "Shows pull requests on Stephen tasks. It only reads.",
+        "description": "Shows Stephen how your pull requests, builds, releases and alerts stand. It only reads.",
         "public": false,
         "redirect_url": format!("{home}/github/registered"),
         "setup_url": format!("{home}/github/installed"),
         "hook_attributes": { "url": format!("{home}/hooks/github/{hook}"), "active": true },
-        "default_permissions": { "metadata": "read", "pull_requests": "read", "checks": "read" },
-        "default_events": ["pull_request", "pull_request_review", "pull_request_review_thread", "check_suite"],
+        "default_permissions": PERMISSIONS.iter().map(|p| (*p, "read")).collect::<BTreeMap<_, _>>(),
+        "default_events": EVENTS,
     })
 }
 
@@ -733,13 +773,23 @@ mod tests {
     fn the_app_asks_only_to_read() {
         let m = manifest("https://pivot.example.com", "h", "Stephen");
         assert_eq!(m["public"], false);
-        for (k, v) in m["default_permissions"].as_object().unwrap() {
+        let asked = m["default_permissions"].as_object().unwrap();
+        assert_eq!(asked.len(), PERMISSIONS.len());
+        for (k, v) in asked {
             assert_eq!(v, "read", "{k}");
         }
-        assert!(
-            m["default_permissions"].get("contents").is_none(),
-            "no code"
-        );
+        // It could read code. Nothing can ask for it (guard.rs).
+        for code in [
+            "contents/a.rs",
+            "git/blobs/abc",
+            "git/trees/main",
+            "zipball/main",
+            "tarball/main",
+            "commits/abc",
+        ] {
+            let path = format!("/repos/o/r/{code}");
+            assert!(Request::read(path.as_str()).is_err(), "{code}");
+        }
     }
 
     #[test]

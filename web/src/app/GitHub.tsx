@@ -12,6 +12,21 @@ let back = isGitHubPage() ? new URLSearchParams(location.search) : null;
 
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+const MAY_READ: Record<string, string> = {
+  actions: "builds",
+  contents: "releases",
+  vulnerability_alerts: "security alerts",
+  security_events: "security alerts",
+  secret_scanning_alerts: "security alerts",
+};
+/** "builds, releases and security alerts" */
+const missing = (lacks: string[]) =>
+  new Intl.ListFormat("en-GB").format([...new Set(lacks.map((p) => MAY_READ[p] ?? p.replaceAll("_", " ")))]);
+
+/** Where an app is deleted on GitHub. */
+const appPage = (c: GitHubConnection) =>
+  `https://github.com/${c.owner === c.login ? "" : `organizations/${c.owner}/`}settings/apps/${c.slug}/advanced`;
+
 /** Settings: connect GitHub, so tasks show how their pull requests stand. */
 export function GitHub() {
   const api = repo.github;
@@ -51,9 +66,9 @@ export function GitHub() {
     else run("read GitHub", () => api.refresh("now"));
   });
 
-  const connect = () =>
+  const connect = (to: { org?: string; login?: string } = forOrg() ? { org: org().trim(), login: login().trim() } : {}) =>
     run("connect GitHub", async () => {
-      const { url, manifest } = await api!.connect(forOrg() ? { org: org().trim(), login: login().trim() } : {});
+      const { url, manifest } = await api!.connect(to);
       // GitHub takes the form only as a post from the browser.
       const form = document.createElement("form");
       form.method = "post";
@@ -70,6 +85,8 @@ export function GitHub() {
     const s = state();
     return typeof s === "object" ? s : null;
   };
+  /** The same account again. An organization's app needs both names. */
+  const again = (c: GitHubConnection) => connect(c.owner === c.login ? {} : { org: c.owner, login: c.login });
   const disconnect = (c: GitHubConnection) => {
     if (!confirm("Disconnect GitHub? Links stay on their tasks, without their status.")) return;
     run("disconnect GitHub", async () => {
@@ -102,7 +119,7 @@ export function GitHub() {
               </div>
             </Show>
             <div class="inlineform">
-              <button disabled={forOrg() && !(org().trim() && login().trim())} onClick={connect}>
+              <button disabled={forOrg() && !(org().trim() && login().trim())} onClick={() => connect()}>
                 Connect GitHub
               </button>
               <button class="link" onClick={() => setForOrg(!forOrg())}>
@@ -131,7 +148,16 @@ export function GitHub() {
                     </Show>
                   </p>
                 </Show>
+                <Show when={!c().error && c().installed && c().lacks.length}>
+                  <p class="small">
+                    <b>This app may not read {missing(c().lacks)}.</b> Reconnect to make one that may. Your links stay. Then{" "}
+                    <a href={appPage(c())} target="_blank" rel="noopener noreferrer">delete the old app</a> on GitHub.
+                  </p>
+                </Show>
                 <div class="inlineform">
+                  <Show when={c().error || (c().installed && c().lacks.length)}>
+                    <button onClick={() => again(c())}>Reconnect</button>
+                  </Show>
                   <button class="ghost" onClick={() => run("read GitHub", () => api!.refresh("now"))}>
                     Read now
                   </button>
