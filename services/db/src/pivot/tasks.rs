@@ -1,7 +1,7 @@
 //! A task with its links, blocks and work log; ranking and search.
 use super::*;
 
-/// An issue with its notes and work log, references, blocks and artifacts.
+/// An issue with its notes and work log, references, blocks, builds and artifacts.
 pub async fn issue_detail(db: &Db, ctx: Ctx, id: Uuid) -> Result<Value> {
     in_ws!(db, ctx, |tx| async { detail(tx, id).await })
 }
@@ -16,7 +16,8 @@ pub(super) async fn detail(tx: &mut dyn Tx, id: Uuid) -> Result<Value> {
                'blocks', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', o.id, 'key', o.key, 'summary', o.summary, 'status', o.status))
                  FROM issue_links l JOIN issues o ON o.id = l.to_id WHERE l.from_id = i.id AND l.kind = 'blocks'), '[]'),
                'blockedBy', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', o.id, 'key', o.key, 'summary', o.summary, 'status', o.status))
-                 FROM issue_links l JOIN issues o ON o.id = l.from_id WHERE l.to_id = i.id AND l.kind = 'blocks'), '[]')
+                 FROM issue_links l JOIN issues o ON o.id = l.from_id WHERE l.to_id = i.id AND l.kind = 'blocks'), '[]'),
+               'builds', COALESCE((SELECT jsonb_agg(build_json(b) ORDER BY b.created_at) FROM builds b WHERE b.issue_id = i.id), '[]')
              ) AS text)
              FROM issues i WHERE i.id = CAST(:id AS uuid)",
             &[("id", p(id))],

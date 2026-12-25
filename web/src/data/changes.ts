@@ -15,6 +15,7 @@ const NOUN: Record<Change["kind"], string> = {
   log: "a work log entry",
   link: "a link",
   block: "",
+  build: "",
   token: "the agent token",
   import: "",
 };
@@ -53,6 +54,12 @@ export function said(c: Change, own = false): { lead: string; key: string; tail:
       const [did, tail] = c.action === "deleted" ? ["stopped", "blocking"] : ["made", "block"];
       return { lead: own ? `${did} it` : did, key, tail };
     }
+    // The build's name follows.
+    case "build": {
+      if (c.action === "changed") return { lead: own ? "says a build" : "says a build for", key, tail: `${c.fields[0]?.to}:` };
+      const [did, tail] = c.action === "deleted" ? ["stopped", "waiting for"] : ["made", "wait for"];
+      return { lead: own ? `${did} it` : did, key, tail };
+    }
     case "task": {
       const did = c.action === "changed" && c.fromProjectId ? "moved" : c.action;
       return { lead: own ? `${did} it` : did, key, tail: "" };
@@ -84,6 +91,8 @@ export interface Diff {
 
 /** What to show under an entry. A new thing's first values go without a "from". */
 export function diffs(c: Change): Diff[] {
+  // The words say how a build ended.
+  if (c.kind === "build") return [];
   // A link without a title is named by its address already.
   return c.fields.filter((f) => f.field !== "url" || f.to !== c.title).map((f) => {
     const [from, to] = [shown(f.field, f.from), shown(f.field, f.to)];

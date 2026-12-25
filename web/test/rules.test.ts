@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { reachedNote, blockersByTask, groupCommands, openBlockers, openMilestones, progress, comingUp, milestoneAdvice, applyIssue, applyStage, liveIssues, needsYouByPlace, prName, projectKey, projectShort, pulse, readyToClose, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
+import { reachedNote, blockersByTask, buildsByTask, isRun, groupCommands, openBlockers, openMilestones, progress, comingUp, milestoneAdvice, applyIssue, applyStage, liveIssues, needsYouByPlace, prName, projectKey, projectShort, pulse, readyToClose, refKind, todayIn, unmetChecks, webUrl, withBadges, inkOn, startSteps, answerNote, stuckTasks } from "../src/data/rules";
 import { seed } from "../src/data/seed";
-import type { Issue, Milestone, Project } from "../src/data/types";
+import type { Build, Issue, Milestone, Project } from "../src/data/types";
 
 const s = seed();
 const task = (over: Partial<Issue> = {}): Issue => ({ ...s.issues.find((i) => i.status === "ready")!, ...over });
@@ -157,6 +157,14 @@ test("a task says what it waits for until that is closed", () => {
   expect(waits({ status: "done" })).toEqual([]);
   expect(openBlockers(a, blockers, { a, b, c })).toEqual([]);
   expect(blockersByTask(undefined)).toEqual({});
+});
+
+test("builds by the task that waits for them, and addresses that name one run", () => {
+  const b = { id: "b", issueId: "a" } as Build;
+  expect(buildsByTask([b, { ...b, id: "c" }]).a.map((x) => x.id)).toEqual(["b", "c"]);
+  expect(buildsByTask(undefined)).toEqual({});
+  expect(isRun(" https://github.com/me/app/actions/runs/12/job/3")).toBe(true);
+  for (const no of ["release.yml", "https://github.com/me/app/actions/workflows/ci.yml", ""]) expect(isRun(no)).toBe(false);
 });
 
 describe("Command bar order", () => {

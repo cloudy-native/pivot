@@ -1,5 +1,6 @@
 import type {
   Artifact,
+  Build,
   ChangePage,
   ChangeQuery,
   Comment,
@@ -13,6 +14,7 @@ import type {
   IssueDetail,
   IssuePatch,
   Milestone,
+  NewBuild,
   NewIssue,
   NewProject,
   Place,
@@ -98,6 +100,9 @@ export interface Repository {
   removeRef(issueId: string, refId: string): Promise<void>;
   /** `from` blocks `to` (on) or no longer does (off). */
   setBlock(from: string, to: string, on: boolean): Promise<void>;
+  /** Make a task wait for a GitHub Actions workflow (only where `github` isn't null). */
+  addBuild(issueId: string, build: NewBuild): Promise<Build>;
+  removeBuild(issueId: string, buildId: string): Promise<void>;
 
   /** Today's plan (carrying over yesterday's unfinished items). */
   today(): Promise<DayPlan>;

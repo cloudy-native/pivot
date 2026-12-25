@@ -21,6 +21,7 @@ macro_rules! in_ws {
 }
 
 mod artifacts;
+mod builds;
 mod home;
 mod milestones;
 mod places;
@@ -30,6 +31,7 @@ mod tasks;
 mod tokens;
 
 pub use artifacts::*;
+pub use builds::*;
 pub use home::*;
 pub use milestones::*;
 pub use places::*;

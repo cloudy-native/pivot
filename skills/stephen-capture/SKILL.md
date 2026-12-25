@@ -32,6 +32,8 @@ Call `capture`:
 - `priority`: only if they said how urgent it is ("urgent" is `highest`). Left out, it is `medium`.
 - `links`: PRs, commits or pages they pointed at.
 - `blockedBy`: keys of tasks that must finish first, if they said so ("after PIVO-12").
+- If it has to wait for a CI build ("once the release build is out"), call `wait_for_build` on the new task with the workflow's
+  file and the branch, tag or commit.
 - `later: true` if they said "someday", "eventually" or "not now".
 
 ## 4. Confirm

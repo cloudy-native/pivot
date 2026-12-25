@@ -17,7 +17,7 @@ flowchart LR
   API -->|import jobs| Q[SQS] --> Importer[Importer Lambda]
   Importer -->|Data API| DB
   Importer -->|GET only| Jira
-  API -->|reads pull requests| GitHub
+  API -->|reads pull requests and builds| GitHub
   GitHub -->|webhooks| CF
   API --> Live[(DynamoDB: live updates)]
   Importer --> Live
@@ -110,6 +110,7 @@ Each has a page of its own, in [`design/`](design):
 | [Milestones](design/milestones.md) | Which one is current, what closing does |
 | [Live updates and notifications](design/live-updates.md) | How open tabs and devices hear about a change |
 | [GitHub](design/github.md) | Pull request status, read-only |
+| [Builds](design/builds.md) | A task that waits for a GitHub Actions workflow: states, and who tells whom |
 | [History and export](design/history.md) | The audit trail, sessions, export |
 | [Imports](design/imports.md) | Jira, GitHub issues, Linear |
 | [Versions and releases](design/releases.md) | Versions and release notes |

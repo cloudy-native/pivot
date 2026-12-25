@@ -112,3 +112,13 @@ test("a history CSV has a line per field, oldest first", async () => {
     "2026-12-22T00:00:00Z,Tidepool,TIDE-1,task,changed,Pump,priority,low,high,Ada,app",
   ]);
 });
+
+test("builds, in words that the build's name follows", () => {
+  const build = (c: Partial<Change>, own = false) => line({ kind: "build", ...c }, own);
+  expect(build({ action: "created" })).toBe("made TIDE-1 wait for");
+  expect(build({ action: "created" }, true)).toBe("made it wait for");
+  expect(build({ action: "deleted" }, true)).toBe("stopped it waiting for");
+  const failed: Partial<Change> = { action: "changed", via: "github", fields: [{ field: "state", from: "running", to: "failed" }] };
+  expect(build(failed)).toBe("says a build for TIDE-1 failed:");
+  expect(diffs(change({ kind: "build", ...failed }))).toEqual([]);
+});

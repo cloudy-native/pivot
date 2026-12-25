@@ -316,8 +316,8 @@ app, for a message to you or a pull request description.
 | Tool | What it does |
 | --- | --- |
 | `checkin` ✎ | Start of every session. Finds the project by git remote, then path (or `project`), and returns its brief, rules, places, open milestones with days left and progress, how you work (`human`: your work style, priorities and persona from Settings), what needs you, what you answered (`answered`), where the last session stopped (`lastSession`), Doing tasks with their latest `next`, quiet days and PRs, the next ready ones and today's plan. With [GitHub connected](guide.md#connect-github), `prStatus` says how each PR stands (`state`, `checks`, and `threads`, the number of unresolved review threads) and `reviews` lists open PRs that wait for you. Pass `ephemeral: true` in a cloud sandbox or CI so the throwaway path isn't saved. |
-| `whats_next` | Ready tasks, ranked: today's plan first, then high priority, then those whose milestone is late or due within 7 days, then your order. Each names its open `milestone` and its `due` date. Tasks waiting on another task are left out; `blocked` counts them. |
-| `get` | One task with description, Done-when checks, work log, links, blocks and artifacts. |
+| `whats_next` | Ready tasks, ranked: today's plan first, then high priority, then those whose milestone is late or due within 7 days, then your order. Each names its open `milestone` and its `due` date. Tasks waiting on another task or a build are left out; `blocked` counts them. |
+| `get` | One task with description, Done-when checks, work log, links, blocks, builds it waits for and artifacts. |
 | `search` | Find tasks by key or by words in the title, description, labels, notes or work log, by project, milestone and status. `total` counts every match; `limit` (20, at most 50) sets how many come back. |
 | `projects` | Projects, filtered by stage. |
 | `standup` | Needs-you steps by place and since when each has waited, tasks to verify, Doing tasks with quiet days and PRs (and `prStatus` and `reviews`, as in `checkin`), active projects with idle days (no briefs or rules; `checkin` has those), open `milestones` with days left and progress, waking projects, and a recommendation for each stale project and each milestone that is late, due within 7 days with open work, or finished but still open. |
@@ -332,6 +332,7 @@ app, for a message to you or a pull request description.
 | `verify` ✎ | Record evidence for Done-when checks; moves the task to Verify, or closes it with `close: true` once every check has evidence. |
 | `done` ✎ / `drop` ✎ | Close a task (warns if checks lack evidence), or let it go with a reason or the task that supersedes it. |
 | `update` ✎ / `block` ✎ | Edit a task (title, priority, track, milestone, checks, status, rank); record that one task blocks another. |
+| `wait_for_build` ✎ | Make a task wait for a GitHub Actions workflow: its file (`workflow`) and the branch, tag or full commit hash (`ref`), or the address of one run. It is blocked until a run passes, whose files become its artifacts. If the run fails, a task in Ready or Doing goes to Needs you with the job that failed, and comes back when it runs again. `remove: true` stops waiting. Needs [GitHub connected](guide.md#connect-github). |
 | `plan_day` ✎ | Read today's Must and Stretch with carry-over counts, or replace them. |
 | `project_stage` ✎ | Spark, exploring, building, shipped, paused (wake date or note), abandoned (note), retired. |
 | `project_update` ✎ | Name, badge, colour, brief, rules, idle window. |
