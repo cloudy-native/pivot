@@ -56,6 +56,8 @@ export type SignUps = "closed" | "open";
 export interface AppConfig {
   /** The stack's name in lower case: prefixes the names AWS wants unique per region or account. */
   name: string;
+  /** The product's name in descriptions people see in the AWS console: a stack from before it was Stephen keeps its own. */
+  product: string;
   logRetention: RetentionDays;
   plan: Plan;
   signUps: SignUps;
@@ -71,11 +73,14 @@ export interface AppConfig {
   exports: { keepDays: number; noncurrentDays: number };
 }
 
-/** The stack to deploy: STEPHEN_STACK, or "Pivot". Another name is a separate copy with its own data. */
+/**
+ * The stack to deploy: STEPHEN_STACK, or "Stephen". Another name is a separate copy with its own data. scripts/stack.sh
+ * sets it to the stack the account has, which is Pivot if it was made before the product was called Stephen.
+ */
 export function stackName(env: Env = process.env): string {
-  const name = setting(env, "STACK") || "Pivot";
-  if (!/^Pivot(-[A-Za-z0-9]+)*$/.test(name) || name.length > 30) {
-    throw new Error(`STEPHEN_STACK must be Pivot or start with "Pivot-", such as Pivot-test, not "${name}"`);
+  const name = setting(env, "STACK") || "Stephen";
+  if (!/^(Stephen|Pivot)(-[A-Za-z0-9]+)*$/.test(name) || name.length > 30) {
+    throw new Error(`STEPHEN_STACK must be Stephen or start with "Stephen-", such as Stephen-test, not "${name}"`);
   }
   return name;
 }
@@ -126,6 +131,7 @@ export function appConfig(
   const free = p === "free";
   return {
     name: stack.toLowerCase(),
+    product: stack.split("-")[0],
     plan: p,
     signUps: s,
     apiConcurrency: free ? 20 : undefined,

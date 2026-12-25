@@ -88,7 +88,7 @@ export class Database extends Construct {
     this.ops = new RustFunction(this, "Ops", {
       codeDir: props.opsCodeDir,
       functionName: `${cfg.name}-ops`,
-      description: `Pivot DB ops: migrate, export, restore (${cfg.name})`,
+      description: `${cfg.product} DB ops: migrate, export, restore (${cfg.name})`,
       memorySize: 512,
       timeout: Duration.minutes(10),
       logRetention: cfg.logRetention,

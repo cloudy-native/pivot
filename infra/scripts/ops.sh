@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run a DB op via the stack's ops Lambda. STEPHEN_STACK picks the stack (default Pivot).
+# Run a DB op via the stack's ops Lambda. STEPHEN_STACK picks the stack (default: the one you have).
 #   bun run ops migrate
 #   bun run ops export                  # JSON of all data to the backup bucket now
 #   bun run ops restore exports/2026/12/21/pivot-20261221T190000Z.json
@@ -15,16 +15,16 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 action=${1:?action (migrate|invite|release|export|restore)}
 arg=${2:-}
-region=${STEPHEN_REGION:-us-east-1}
-name=$(tr '[:upper:]' '[:lower:]' <<<"${STEPHEN_STACK:-Pivot}")
+source "$(dirname "${BASH_SOURCE[0]}")/stack.sh"
+name=$(tr '[:upper:]' '[:lower:]' <<<"$stack")
 fn="$name-ops"
 case "$action" in
   invite)
     # Not a database op: Cognito makes the account, whether or not sign-ups are open.
     [[ $arg == ?*@?* ]] || { echo "invite needs an email" >&2; exit 2; }
-    pool=$(aws cloudformation describe-stacks --region "$region" --stack-name "${STEPHEN_STACK:-Pivot}" \
+    pool=$(aws cloudformation describe-stacks --region "$region" --stack-name "$stack" \
       --query "Stacks[0].Outputs[?contains(OutputKey,'UserPoolId')].OutputValue" --output text)
-    [ -n "$pool" ] && [ "$pool" != None ] || { echo "Couldn't find the user pool of ${STEPHEN_STACK:-Pivot}." >&2; exit 1; }
+    [ -n "$pool" ] && [ "$pool" != None ] || { echo "Couldn't find the user pool of $stack." >&2; exit 1; }
     create=(aws cognito-idp admin-create-user --region "$region" --user-pool-id "$pool" --username "$arg")
     # The password goes to that inbox, so using it proves the address, as a sign-up code does.
     if out=$("${create[@]}" --user-attributes "Name=email,Value=$arg" Name=email_verified,Value=true 2>&1); then

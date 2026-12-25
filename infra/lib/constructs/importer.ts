@@ -55,7 +55,7 @@ export class Importer extends Construct {
 
     this.handler = new RustFunction(this, "Handler", {
       codeDir: props.codeDir,
-      description: `Pivot Jira importer, read-only against Jira (${cfg.name})`,
+      description: `${cfg.product} Jira importer, read-only against Jira (${cfg.name})`,
       memorySize: 512,
       timeout,
       logRetention: cfg.logRetention,

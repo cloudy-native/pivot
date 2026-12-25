@@ -59,7 +59,7 @@ cp .env.example .env
 | `STEPHEN_DB_SIZE` | Optional: [the size of the database](#choose-the-database-size), `nano`, `small` or `large` (the default) |
 | `STEPHEN_PLAN` | Optional: `own` (the default) for your own stack, or `free` for a hosted trial that strangers sign up to: quotas per workspace, a limit on agent calls, no Jira import or GitHub ([limits](docs/design/accounts.md#limits)) |
 | `STEPHEN_SIGNUPS` | Optional: `closed` (the default) refuses new accounts except [the ones you invite](#4-create-your-account); `open` lets anyone who can open the address make one. Existing accounts sign in either way |
-| `STEPHEN_STACK` | Optional: the stack's name, default `Pivot`. Another name, such as `Pivot-test`, is [a separate copy](#try-a-change-on-a-copy) |
+| `STEPHEN_STACK` | Optional: the stack's name. Without it, commands work on the stack you have, and the first deploy makes `Stephen`. Another name, such as `Stephen-test`, is [a separate copy](#try-a-change-on-a-copy) |
 
 These started with `PIVOT_` before the product was called Stephen. The old names still work, with a reminder on each command; the new name wins if both are set, and a variable in the environment wins over the file under either name.
 
@@ -86,7 +86,7 @@ Cognito emails you a temporary password (check spam; it comes from `no-reply@ver
 
 ### Use your own domain
 
-Any domain or subdomain works, such as `stephen.example.com`, if its DNS is a public hosted zone on Route 53 in the same AWS account. Set it in `infra/.env`, for example `STEPHEN_DOMAIN=stephen.example.com`, and run `bun run deploy`. The script finds the zone, creates a certificate (in us-east-1, where CloudFront needs it, as the small stack `Pivot-<region>-Cert`), and adds the DNS records.
+Any domain or subdomain works, such as `stephen.example.com`, if its DNS is a public hosted zone on Route 53 in the same AWS account. Set it in `infra/.env`, for example `STEPHEN_DOMAIN=stephen.example.com`, and run `bun run deploy`. The script finds the zone, creates a certificate (in us-east-1, where CloudFront needs it, as the small stack `Stephen-<region>-Cert`), and adds the DNS records.
 
 - You can add it on day one or later. If you add, change or remove it later, **passkeys stop working**, because they are tied to the address. Sign in with your password and add a new one in Security.
 - The CloudFront address keeps answering, so agents already connected to it carry on.
@@ -118,9 +118,11 @@ git pull
 cd infra && bun install && bun run deploy
 ```
 
-`bun run diff` compares the last build with what is deployed. Database migrations run as part of the deploy, before the new code goes live. Don't call `cdk deploy` directly: it ships whatever was built last. The deploy script also looks up the name and admin user of the live database and builds with those, because CloudFormation would replace a database whose name changed.
+`bun run diff` compares the last build with what is deployed. Database migrations run as part of the deploy, before the new code goes live. Don't call `cdk deploy` directly: it ships whatever was built last, and doesn't look up which stack you have. The deploy script also looks up the name and admin user of the live database and builds with those, because CloudFormation would replace a database whose name changed.
 
-Installed when there were two stages, `Pivot-dev` and `Pivot-prod`? Set `STEPHEN_STACK=Pivot-prod` (or `Pivot-dev`) in `infra/.env` to keep updating that stack in place, and rename `PIVOT_DOMAIN_PROD` or `PIVOT_DOMAIN_DEV` to `STEPHEN_DOMAIN`. To move to a new stack instead, set `STEPHEN_STACK=Pivot`, deploy, and restore the old stack's [export](#commands) into it before you invite yourself.
+Installed before the product was called Stephen? Your stack is named `Pivot`. The commands find it and keep updating it in place, so there is nothing to set. A stack can't be renamed.
+
+Installed when there were two stages, `Pivot-dev` and `Pivot-prod`? Set `STEPHEN_STACK=Pivot-prod` (or `Pivot-dev`) in `infra/.env` to keep updating that stack in place, and rename `PIVOT_DOMAIN_PROD` or `PIVOT_DOMAIN_DEV` to `STEPHEN_DOMAIN`. To move to a new stack instead, set `STEPHEN_STACK=Stephen`, deploy, and restore the old stack's [export](#commands) into it before you invite yourself.
 
 ### Try a change on a copy
 
@@ -128,7 +130,7 @@ Installed when there were two stages, `Pivot-dev` and `Pivot-prod`? Set `STEPHEN
 bun run deploy:test
 ```
 
-This deploys `Pivot-test`: the same app with its own empty database and logins, on a CloudFront address, whatever domain your real one has. Prefix other commands with the name, such as `STEPHEN_STACK=Pivot-test bun run ops invite you@example.com` to get in. It is protected like the real one, so [remove it](#remove-it) the same way when you're done.
+This deploys `Stephen-test`: the same app with its own empty database and logins, on a CloudFront address, whatever domain your real one has. Prefix other commands with the name, such as `STEPHEN_STACK=Stephen-test bun run ops invite you@example.com` to get in. It is protected like the real one, so [remove it](#remove-it) the same way when you're done.
 
 ### What it costs
 
@@ -149,7 +151,7 @@ About $1 a month when idle (storage and two secrets), plus roughly $0.09 for eac
 Take a last export first if you want the data (`bun run ops export`, then copy it from the backup bucket). The database refuses to be deleted until you say so:
 
 ```bash
-stack=Pivot region=us-east-1    # your STEPHEN_REGION
+stack=Stephen region=us-east-1    # your stack and your STEPHEN_REGION
 cluster=$(aws cloudformation describe-stacks --region $region --stack-name $stack \
   --query "Stacks[0].Outputs[?contains(OutputKey,'ClusterArn')].OutputValue" --output text)
 aws rds modify-db-cluster --region $region --db-cluster-identifier "${cluster##*:}" --no-deletion-protection --apply-immediately
@@ -157,7 +159,7 @@ aws cloudformation update-termination-protection --region $region --stack-name $
 aws cloudformation delete-stack --region $region --stack-name $stack
 ```
 
-On purpose, this leaves a final database snapshot, the backup bucket, the user pool, the site bucket, the logs and the key that sealed Jira tokens. If the app had its own domain, delete its small certificate stack too (`Pivot-<region>-Cert`, in us-east-1). Delete them by hand when you're sure.
+On purpose, this leaves a final database snapshot, the backup bucket, the user pool, the site bucket, the logs and the key that sealed Jira tokens. If the app had its own domain, delete its small certificate stack too (`Stephen-<region>-Cert`, in us-east-1). Delete them by hand when you're sure.
 
 ## Workspaces and tenancy
 
@@ -189,7 +191,7 @@ Shared, not separate: the API's rate limit, the two import slots, the database's
 | `services/importer` | Jira import jobs (shared with the API) and the importer Lambda (SQS, resumable steps) |
 | `services/live` | Live updates (shared with the API and the importer) and the Lambda that lets a browser onto the WebSocket |
 | `cli` | `stephen`, a one-file command line for CI and agents without MCP ([how](docs/agents.md#the-command-line)) |
-| `infra` | AWS CDK (TypeScript): one stack, `Pivot`, the product's first name ([why it stays](docs/design.md#names)) |
+| `infra` | AWS CDK (TypeScript): one stack, `Stephen` (`Pivot` if it was made [under the first name](docs/design.md#names)) |
 | `website` | The public website, [stephen.cloud](https://stephen.cloud): home page, docs, skills, blog, release notes. Static Astro, no sign-in, its own stack (`PivotWebsite`) |
 | `docs` | The docs, written once as Markdown and published by `website`, plus the technical design, [`design.md`](docs/design.md) |
 | `blog` | Blog posts, as Markdown, published by `website` |
@@ -234,7 +236,7 @@ Database ops (from `infra`). Migrations also run on every stack update.
 bun run ops migrate                       # apply pending migrations
 ```
 
-Backups (from `infra`). Restore replaces all data in one transaction, after saving the current data under `pre-restore/`; it asks you to type the stack's name (`pivot`) first. The export must come from the same or an older schema (later migrations that only add tables or defaulted columns are fine).
+Backups (from `infra`). Restore replaces all data in one transaction, after saving the current data under `pre-restore/`; it asks you to type the stack's name (`stephen`) first. The export must come from the same or an older schema (later migrations that only add tables or defaulted columns are fine).
 
 ```bash
 bun run ops export                                                     # export now (also runs nightly)

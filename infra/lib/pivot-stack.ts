@@ -59,7 +59,7 @@ export class PivotStack extends Stack {
   constructor(scope: Construct, id: string, props: PivotStackProps) {
     super(scope, id, props);
     const { cfg, domainName } = props;
-    Tags.of(this).add("app", "pivot");
+    Tags.of(this).add("app", cfg.product.toLowerCase());
 
     this.events = new Events(this, "Events", cfg);
     this.db = new Database(this, "Db", { cfg, opsCodeDir: props.opsCodeDir });

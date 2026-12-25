@@ -27,7 +27,7 @@ flowchart LR
   Importer -->|version number| WS
 ```
 
-One CloudFormation stack holds all of it, named `Pivot` unless `STEPHEN_STACK` says otherwise. There are no stages: a copy to
+One CloudFormation stack holds all of it, named `Stephen` unless `STEPHEN_STACK` says otherwise. There are no stages: a copy to
 try things on is the same stack under another name. An app with its own domain also has a small certificate stack in
 us-east-1, and the public website is a separate stack, `PivotWebsite`. The website has one theme, light, so each picture in
 `docs/images` exists once; the light, dark and system setting is the app's alone.
@@ -46,9 +46,11 @@ stephen.cloud.
 The product was called Pivot until December 2026. These keep that name, because people don't meet them and changing them
 would break something:
 
-- **The stacks**, `Pivot` and `PivotWebsite` and what they hold, including the variables CDK gives the Lambdas (`PIVOT_URL`,
-  `PIVOT_PLAN`, `PIVOT_NAME`). A stack with another name is a new, empty one.
-- **The database**: the role `pivot_app`, and functions such as `pivot_convert`. Migrations are never edited.
+- **Stacks made before then**, `Pivot` and `PivotWebsite`, and what they hold. A stack with another name is a new, empty one, so
+  `infra/scripts/stack.sh` looks for `Pivot` before it falls back to `Stephen`, the name of a new install. It stops if the
+  look-up fails or both exist, rather than guess. The names and descriptions of what a stack holds follow the stack's own name.
+- **The variables CDK gives the Lambdas** (`PIVOT_URL`, `PIVOT_PLAN`, `PIVOT_NAME`), and the event sources `pivot.*`.
+- **The database**: its name, also in a new stack, the role `pivot_app`, and functions such as `pivot_convert`. Migrations are never edited.
 - **What browsers and files already hold**: `localStorage` keys, the demo's database, the `pivot-export` format, and the OAuth scopes
   `pivot:read` and `pivot:write` that connected apps ask for.
 - **`PIVOT_DB_NAME` and `PIVOT_DB_ADMIN`**, which `app.sh` passes to CDK so that it builds with the live database's names, and
@@ -58,7 +60,7 @@ would break something:
 The deploy settings in `infra/.env` are `STEPHEN_REGION`, `STEPHEN_DOMAIN` and so on. Their old names, `PIVOT_REGION` and so on,
 still work: `infra/scripts/env.sh` turns them into the new ones for the scripts and prints a reminder, and `setting` in
 `infra/lib/config.ts` falls back to them. The environment wins over the file whichever name each uses, then the new name wins
-over the old, so `STEPHEN_STACK=Pivot-test` can't be overruled by an old line in the file.
+over the old, so `STEPHEN_STACK=Stephen-test` can't be overruled by an old line in the file.
 
 Choices everything else depends on:
 

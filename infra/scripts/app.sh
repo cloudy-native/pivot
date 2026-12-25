@@ -2,21 +2,21 @@
 # Build the app and diff or deploy it:
 #   bun run deploy
 #   bun run diff
-#   bun run deploy:test    a separate copy, Pivot-test, on its CloudFront address
+#   bun run deploy:test    a separate copy, Stephen-test, on its CloudFront address
 # Settings (environment or infra/.env; the environment wins; env.sh also takes their old PIVOT_ names):
 #   STEPHEN_REGION   region of the stack (default us-east-1)
 #   STEPHEN_DOMAIN   the app's own address (optional); "none" takes it away again
 #   STEPHEN_DB_SIZE  size of the database: nano, small or large (default large)
 #   STEPHEN_SIGNUPS  open lets anyone create an account; closed (default) leaves it to `bun run ops invite`
-#   STEPHEN_STACK    name of the stack (default Pivot); another name is a separate copy with its own data
+#   STEPHEN_STACK    name of the stack (default: the one you have, or Stephen); another name is a separate copy with its own data
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 action=${1:?action (diff|deploy)}
 case "$action" in diff | deploy) ;; *) echo "unknown action: $action" >&2; exit 2 ;; esac
 shift
 cd "$(dirname "$0")/.."
-region=${STEPHEN_REGION:-us-east-1}
-stack=${STEPHEN_STACK:-Pivot}
+source scripts/stack.sh
+echo "Stack $stack in $region" >&2
 domain=${STEPHEN_DOMAIN:-}
 
 if [ -n "${PIVOT_DOMAIN_PROD:-}${PIVOT_DOMAIN_DEV:-}" ] && [ -z "$domain" ]; then
@@ -54,17 +54,6 @@ db_names
 db=(--parameters "$stack:DatabaseName=${PIVOT_DB_NAME:-pivot}")
 
 if [ "$action" = diff ]; then exec bunx cdk diff "$stack" "$@"; fi
-
-exists() { aws cloudformation describe-stacks --region "$region" --stack-name "$1" >/dev/null 2>&1; }
-if [ -z "${STEPHEN_STACK:-}" ] && ! exists Pivot; then
-  # Before the stages were merged the stack was Pivot-prod or Pivot-dev: don't quietly start an empty one beside it.
-  for old in Pivot-prod Pivot-dev; do
-    if exists "$old"; then
-      echo "Your Stephen is the stack $old. Set STEPHEN_STACK=$old in infra/.env to keep updating it, or STEPHEN_STACK=Pivot to start a new, empty one." >&2
-      exit 1
-    fi
-  done
-fi
 
 if [ -z "$domain" ]; then
   # A forgotten setting would delete the address and strand the passkeys tied to it.
