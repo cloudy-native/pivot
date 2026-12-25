@@ -1,6 +1,6 @@
 # How many people a database size carries
 
-What one Stephen stack on the Free plan (`PIVOT_PLAN=free`) carries at each [database size](../README.md#choose-the-database-size),
+What one Stephen stack on the Free plan (`STEPHEN_PLAN=free`) carries at each [database size](../README.md#choose-the-database-size),
 measured on December 24, 2026 with `scripts/load-test.sh`. It ran against a throwaway Postgres, not Aurora, so read the
 numbers as a guide, good to perhaps a factor of two.
 

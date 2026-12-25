@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { CertStack } from "../lib/cert-stack";
-import { appConfig, appDomain, type DbNames, type DbSize, dbSize, type Plan, plan, type SignUps, signUps, stackName } from "../lib/config";
+import { appConfig, appDomain, type DbNames, type DbSize, dbSize, type Plan, plan, region, type SignUps, signUps, stackName } from "../lib/config";
 import { PivotStack } from "../lib/pivot-stack";
 
 function fakeDir(file: string): string {
@@ -116,9 +116,9 @@ describe("PivotStack", () => {
 
   it("reads the database size from the settings, large unless told otherwise", () => {
     assert.equal(dbSize({}), "large");
-    assert.equal(dbSize({ PIVOT_DB_SIZE: "" }), "large");
-    assert.equal(dbSize({ PIVOT_DB_SIZE: " Nano " }), "nano");
-    for (const bad of ["medium", "toString"]) assert.throws(() => dbSize({ PIVOT_DB_SIZE: bad }), /nano, small, large/);
+    assert.equal(dbSize({ STEPHEN_DB_SIZE: "" }), "large");
+    assert.equal(dbSize({ STEPHEN_DB_SIZE: " Nano " }), "nano");
+    for (const bad of ["medium", "toString"]) assert.throws(() => dbSize({ STEPHEN_DB_SIZE: bad }), /nano, small, large/);
   });
 
   it("serves the app with a Content-Security-Policy: own script only, and connections to Cognito and the live socket", () => {
@@ -137,8 +137,8 @@ describe("PivotStack", () => {
 
   it("reads the plan from the settings, own unless told otherwise", () => {
     assert.equal(plan({}), "own");
-    assert.equal(plan({ PIVOT_PLAN: " Free " }), "free");
-    assert.throws(() => plan({ PIVOT_PLAN: "pro" }), /own or free/);
+    assert.equal(plan({ STEPHEN_PLAN: " Free " }), "free");
+    assert.throws(() => plan({ STEPHEN_PLAN: "pro" }), /own or free/);
   });
 
   it("caps a Free stack: the plan reaches the API and ops Lambdas, concurrency is reserved, exports last 35 days", () => {
@@ -283,9 +283,9 @@ describe("PivotStack", () => {
 
   it("refuses sign-ups in Cognito unless the settings open them, on any plan", () => {
     assert.equal(signUps({}), "closed");
-    assert.equal(signUps({ PIVOT_SIGNUPS: "" }), "closed");
-    assert.equal(signUps({ PIVOT_SIGNUPS: " Open " }), "open");
-    assert.throws(() => signUps({ PIVOT_SIGNUPS: "yes" }), /closed or open/);
+    assert.equal(signUps({ STEPHEN_SIGNUPS: "" }), "closed");
+    assert.equal(signUps({ STEPHEN_SIGNUPS: " Open " }), "open");
+    assert.throws(() => signUps({ STEPHEN_SIGNUPS: "yes" }), /closed or open/);
 
     const pool = (tpl: Template): any => Object.values(tpl.findResources("AWS::Cognito::UserPool"))[0].Properties;
     const free = synth("Pivot-hosted", "us-east-1", undefined, undefined, undefined, "free");
@@ -346,13 +346,24 @@ describe("PivotStack", () => {
   });
 
   it("reads the domain and the stack's name from the settings", () => {
-    assert.equal(appDomain({ PIVOT_DOMAIN: " Pivot.Example.com " }), "pivot.example.com");
-    assert.equal(appDomain({ PIVOT_DOMAIN: "none" }), undefined);
+    assert.equal(appDomain({ STEPHEN_DOMAIN: " Pivot.Example.com " }), "pivot.example.com");
+    assert.equal(appDomain({ STEPHEN_DOMAIN: "none" }), undefined);
     assert.equal(appDomain({}), undefined);
-    assert.throws(() => appDomain({ PIVOT_DOMAIN: "https://pivot.example.com" }), /PIVOT_DOMAIN/);
+    assert.throws(() => appDomain({ STEPHEN_DOMAIN: "https://pivot.example.com" }), /STEPHEN_DOMAIN/);
     assert.equal(stackName({}), "Pivot");
-    assert.equal(stackName({ PIVOT_STACK: "Pivot-test" }), "Pivot-test");
-    for (const bad of ["Other", "PivotWebsite", "Pivot-"]) assert.throws(() => stackName({ PIVOT_STACK: bad }), /PIVOT_STACK/);
+    assert.equal(stackName({ STEPHEN_STACK: "Pivot-test" }), "Pivot-test");
+    for (const bad of ["Other", "PivotWebsite", "Pivot-"]) assert.throws(() => stackName({ STEPHEN_STACK: bad }), /STEPHEN_STACK/);
+  });
+
+  it("falls back to the settings' old PIVOT_ names; the new ones win", () => {
+    const old = { PIVOT_REGION: "ap-southeast-7", PIVOT_DOMAIN: "pivot.example.com", PIVOT_STACK: "Pivot-prod", PIVOT_DB_SIZE: "nano", PIVOT_PLAN: "free", PIVOT_SIGNUPS: "open" };
+    const read = (env: Record<string, string>) => [region(env), appDomain(env), stackName(env), dbSize(env), plan(env), signUps(env)];
+    assert.deepEqual(read(old), ["ap-southeast-7", "pivot.example.com", "Pivot-prod", "nano", "free", "open"]);
+    const renamed = Object.fromEntries(Object.entries(old).map(([k, v]) => [k.replace("PIVOT_", "STEPHEN_"), v]));
+    assert.deepEqual(read(renamed), read(old));
+    const newer = { STEPHEN_REGION: "eu-west-1", STEPHEN_DOMAIN: "none", STEPHEN_STACK: "Pivot", STEPHEN_DB_SIZE: "small", STEPHEN_PLAN: "own", STEPHEN_SIGNUPS: "closed" };
+    assert.deepEqual(read({ ...old, ...newer }), ["eu-west-1", undefined, "Pivot", "small", "own", "closed"]);
+    assert.equal(region({}), "us-east-1");
   });
 
   it("gives a second copy its own names", () => {

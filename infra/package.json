@@ -16,7 +16,7 @@
     "bootstrap": "scripts/bootstrap.sh",
     "diff": "scripts/app.sh diff",
     "deploy": "scripts/app.sh deploy",
-    "deploy:test": "PIVOT_STACK=Pivot-test PIVOT_DOMAIN=none scripts/app.sh deploy",
+    "deploy:test": "STEPHEN_STACK=Pivot-test STEPHEN_DOMAIN=none scripts/app.sh deploy",
     "ops": "scripts/ops.sh"
   },
   "dependencies": {

@@ -3,6 +3,16 @@ import { RetentionDays } from "aws-cdk-lib/aws-logs";
 
 type Env = Record<string, string | undefined>;
 
+/** A setting from infra/.env: STEPHEN_<name>, or PIVOT_<name>, what it was called before the product was Stephen. */
+function setting(env: Env, name: string): string | undefined {
+  return (env[`STEPHEN_${name}`] ?? env[`PIVOT_${name}`])?.trim();
+}
+
+/** The app's region: STEPHEN_REGION, or us-east-1. */
+export function region(env: Env = process.env): string {
+  return setting(env, "REGION") || "us-east-1";
+}
+
 /** Fixed when the cluster is created: a different value makes CloudFormation replace it with an empty one. */
 export interface DbNames {
   name: string;
@@ -61,48 +71,48 @@ export interface AppConfig {
   exports: { keepDays: number; noncurrentDays: number };
 }
 
-/** The stack to deploy: PIVOT_STACK, or "Pivot". Another name is a separate copy with its own data. */
+/** The stack to deploy: STEPHEN_STACK, or "Pivot". Another name is a separate copy with its own data. */
 export function stackName(env: Env = process.env): string {
-  const name = env.PIVOT_STACK?.trim() || "Pivot";
+  const name = setting(env, "STACK") || "Pivot";
   if (!/^Pivot(-[A-Za-z0-9]+)*$/.test(name) || name.length > 30) {
-    throw new Error(`PIVOT_STACK must be Pivot or start with "Pivot-", such as Pivot-test, not "${name}"`);
+    throw new Error(`STEPHEN_STACK must be Pivot or start with "Pivot-", such as Pivot-test, not "${name}"`);
   }
   return name;
 }
 
 /**
- * The app's own address, from PIVOT_DOMAIN (kept in infra/.env). Unset, empty
+ * The app's own address, from STEPHEN_DOMAIN (kept in infra/.env). Unset, empty
  * or "none": the app answers on its CloudFront address.
  */
 export function appDomain(env: Env = process.env): string | undefined {
-  const domain = env.PIVOT_DOMAIN?.trim().toLowerCase();
+  const domain = setting(env, "DOMAIN")?.toLowerCase();
   if (!domain || domain === "none") return undefined;
   if (!/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(domain)) {
-    throw new Error(`PIVOT_DOMAIN must be a bare domain such as pivot.example.com, not "${domain}"`);
+    throw new Error(`STEPHEN_DOMAIN must be a bare domain such as stephen.example.com, not "${domain}"`);
   }
   return domain;
 }
 
-/** The database's size: PIVOT_DB_SIZE, or "large". */
+/** The database's size: STEPHEN_DB_SIZE, or "large". */
 export function dbSize(env: Env = process.env): DbSize {
-  const size = env.PIVOT_DB_SIZE?.trim().toLowerCase() || "large";
+  const size = setting(env, "DB_SIZE")?.toLowerCase() || "large";
   if (!Object.hasOwn(DB_SIZES, size)) {
-    throw new Error(`PIVOT_DB_SIZE must be ${Object.keys(DB_SIZES).join(", ")}, not "${size}"`);
+    throw new Error(`STEPHEN_DB_SIZE must be ${Object.keys(DB_SIZES).join(", ")}, not "${size}"`);
   }
   return size as DbSize;
 }
 
-/** The stack's plan: PIVOT_PLAN, or "own". */
+/** The stack's plan: STEPHEN_PLAN, or "own". */
 export function plan(env: Env = process.env): Plan {
-  const p = env.PIVOT_PLAN?.trim().toLowerCase() || "own";
-  if (p !== "own" && p !== "free") throw new Error(`PIVOT_PLAN must be own or free, not "${p}"`);
+  const p = setting(env, "PLAN")?.toLowerCase() || "own";
+  if (p !== "own" && p !== "free") throw new Error(`STEPHEN_PLAN must be own or free, not "${p}"`);
   return p;
 }
 
-/** Who can make an account: PIVOT_SIGNUPS, or "closed", whatever the plan. */
+/** Who can make an account: STEPHEN_SIGNUPS, or "closed", whatever the plan. */
 export function signUps(env: Env = process.env): SignUps {
-  const s = env.PIVOT_SIGNUPS?.trim().toLowerCase() || "closed";
-  if (s !== "closed" && s !== "open") throw new Error(`PIVOT_SIGNUPS must be closed or open, not "${s}"`);
+  const s = setting(env, "SIGNUPS")?.toLowerCase() || "closed";
+  if (s !== "closed" && s !== "open") throw new Error(`STEPHEN_SIGNUPS must be closed or open, not "${s}"`);
   return s;
 }
 
