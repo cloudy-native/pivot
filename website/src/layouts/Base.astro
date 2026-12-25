@@ -44,7 +44,7 @@ const current = [...NAV].filter((n) => path.startsWith(n.href)).sort((a, b) => b
 <meta name="twitter:card" content="summary_large_image">
 <link rel="sitemap" href="/sitemap.xml">
 <script type="speculationrules" is:inline set:html={JSON.stringify({
-  prerender: [{ where: { href_matches: "/*" }, eagerness: "moderate" }],
+  prerender: [{ where: { and: [{ href_matches: "/*" }, { not: { href_matches: "/*.mp4" } }] }, eagerness: "moderate" }],
 })} />
 </head>
 <body>

@@ -9,6 +9,8 @@ const DIST = new URL("../dist/", import.meta.url).pathname;
 const MAX_HTML_GZ = 20 * 1024;
 const MAX_JS_GZ = 20 * 1024;
 const MAX_CLIP = 300 * 1024;
+/** The home page's film. It loads only when someone presses play. */
+const MAX_FILM = 15 * 1024 * 1024;
 const files = readdirSync(DIST, { recursive: true, encoding: "utf8" }).filter((f) => statSync(join(DIST, f)).isFile());
 const problems: string[] = [];
 const read = (f: string) => readFileSync(join(DIST, f), "utf8");
@@ -30,7 +32,8 @@ for (const f of files.filter((f) => f.endsWith(".html"))) {
 
 for (const f of files.filter((f) => f.endsWith(".mp4"))) {
   const size = statSync(join(DIST, f)).size;
-  if (size > MAX_CLIP) problems.push(`${f}: ${size} B > ${MAX_CLIP}`);
+  const max = f.startsWith("_astro/stephen-day.") ? MAX_FILM : MAX_CLIP;
+  if (size > max) problems.push(`${f}: ${size} B > ${max}`);
 }
 
 const js = files.filter((f) => f.endsWith(".js")).reduce((n, f) => n + gz(f), 0);
