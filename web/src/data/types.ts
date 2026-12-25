@@ -266,6 +266,8 @@ export interface GitHubConnection {
   owner: string;
   login: string;
   installed: boolean;
+  /** Permissions the app was made without, by GitHub's names for them. */
+  lacks: string[];
   error: string | null;
   readAt: string | null;
   connectedAt: string;

@@ -526,6 +526,28 @@ async fn settings_say_what_is_wrong() {
     );
 }
 
+#[tokio::test]
+async fn an_older_app_works_and_is_replaced_by_one_that_may_read_more() {
+    let Some(e) = env().await else { return };
+    let (one, key) = e.task("doing").await;
+    e.put(1, pull(1, &key, "a"));
+    *e.gh.older.lock().unwrap() = true;
+    let old = e.connect().await;
+    let lacks =
+        async || e.c.call("GET", "/api/github", None).await.1["connection"]["lacks"].clone();
+    assert_eq!(lacks().await, json!(&::github::PERMISSIONS[3..]));
+    assert_eq!(e.get(&one).await["refs"][0]["pr"]["state"], "open");
+
+    // Reconnect: no need to disconnect first. The link stays, the old address goes.
+    *e.gh.older.lock().unwrap() = false;
+    let new = e.connect().await;
+    assert_eq!(lacks().await, json!([]));
+    assert_eq!(e.get(&one).await["refs"].as_array().unwrap().len(), 1);
+    let ping = json!({});
+    assert_eq!(e.hook(&old, "ping", &ping, "hook-secret").await, 404);
+    assert_eq!(e.hook(&new, "ping", &ping, "hook-secret").await, 204);
+}
+
 /// The addresses and states of a task's links.
 fn links(t: &Value) -> Vec<(String, String)> {
     let text = |v: &Value| v.as_str().unwrap_or("").to_owned();

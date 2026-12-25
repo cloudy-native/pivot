@@ -23,7 +23,12 @@ sequenceDiagram
 
 - **Each workspace has its own GitHub App**, private to its owner. Settings posts a filled-in form to GitHub (an app
   manifest) with a one-time state tied to the workspace, and GitHub sends back a code that the API trades for the app's keys. The app may
-  read pull requests, checks and repository names, and has no write permission.
+  read what `PERMISSIONS` lists (pull requests, checks, workflow runs, contents and three kinds of alerts) and has no write
+  permission. `contents` is for releases, which have no permission of their own. It covers code as well, but no request on the
+  client's list reads code, and a test holds that.
+- **An app keeps the permissions it was made with.** Each read compares them with the list and notes what is missing
+  (`github_connections.lacks`). Settings then offers Reconnect, which goes through the same form and replaces the connection when
+  the new app exists. Changing the old app by hand would take eight menus, and then an approval on the installation.
 - **The keys** are sealed with the workspace id, like the Jira token. To read, the API signs a token with the private key and trades it
   for one that lasts an hour, which it doesn't keep.
 - **The client can send seven kinds of request** (`guard.rs`), all to `api.github.com`. Five read. The other two, `POST`s without a body, trade the setup

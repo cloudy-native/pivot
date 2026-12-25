@@ -1,6 +1,6 @@
 //! A stand-in for GitHub with one app, installed on one account.
 
-use crate::{Reply, Request, Result, Transport};
+use crate::{PERMISSIONS, Reply, Request, Result, Transport};
 use aws_lc_rs::{encoding::AsDer, hmac, rsa::KeySize, signature::RsaKeyPair};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
@@ -47,6 +47,8 @@ pub struct Fake {
     /// Unresolved threads on each pull request, by its owner.
     pub threads: Mutex<HashMap<u64, usize>>,
     pub installed: Mutex<bool>,
+    /// The app was made when Stephen asked only for pull requests and checks.
+    pub older: Mutex<bool>,
     /// `me/app` has this name now; `me/app` redirects.
     pub renamed: Mutex<Option<String>>,
     /// The app was deleted on GitHub.
@@ -100,7 +102,12 @@ impl Fake {
                 "owner": { "login": "me" }, "pem": pem(), "webhook_secret": "hook-secret",
             })),
             ["app", "installations"] => Some(if *self.installed.lock().unwrap() {
-                json!([{ "id": 9, "suspended_at": null }])
+                let has = match *self.older.lock().unwrap() {
+                    true => &PERMISSIONS[..3],
+                    false => PERMISSIONS,
+                };
+                let has: HashMap<_, _> = has.iter().map(|p| (*p, "read")).collect();
+                json!([{ "id": 9, "suspended_at": null, "permissions": has }])
             } else {
                 json!([])
             }),
