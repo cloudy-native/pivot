@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import type { Issue, IssuePatch, Milestone, PlaceKind, Project, Status } from "../data/types";
+import { groupLanes, lane, type Lane } from "../data/board";
 import { isFiltering, matches } from "../data/filter";
 import { byDue, openBlockers } from "../data/rules";
 import { FilterBar, projectFilter, setProjectFilter } from "./Filters";
@@ -376,13 +377,6 @@ function AddRow(props: { projectId: string; group: Pick<IssuePatch, "trackId" | 
   );
 }
 
-/** Board lane: one per shown track or milestone, "" for neither, "*" for everything (ungrouped). */
-interface Lane {
-  key: string;
-  name: string;
-  cells: Record<Status, Issue[]>;
-}
-
 /**
  * The flow as columns, optionally in one swimlane per track or milestone. Drag a card to
  * change its status, its track or milestone (across lanes), or its place in the cell (rank, saved).
@@ -393,40 +387,27 @@ function Board(props: { project: Project }) {
   const [over, setOver] = createSignal<{ s: Status; lane: string } | null>(null);
   /** Drop goes before this card; null means the end of the cell. */
   const [before, setBefore] = createSignal<string | null>(null);
+  /** A card is in the air: show every place it can go, also those a narrow board leaves out. */
+  const [places, setPlaces] = createSignal(false);
   const [folded, setFolded] = createSignal<ReadonlySet<string>>(new Set());
   const filter = () => projectFilter(props.project.id);
-  const emptyCells = () => Object.fromEntries(FLOW.map((s) => [s, [] as Issue[]])) as Record<Status, Issue[]>;
-  const finish = (cells: Record<Status, Issue[]>) => {
-    cells.done = cells.done.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 15);
-    return cells;
-  };
+  /** The columns are the statuses, so that part of the filter is for the list. */
+  const boardFilter = () => ({ ...filter(), status: "" as const });
+  const filtering = () => isFiltering(boardFilter());
   const lanes = createMemo<Lane[]>(() => {
-    // The columns are the statuses, so that part of the filter is for the list.
-    const f = { ...filter(), status: "" as const };
-    const all = projectIssues(props.project.id).filter((i) => FLOW.includes(i.status) && matches(i, f, db.milestones));
+    const all = projectIssues(props.project.id).filter((i) => FLOW.includes(i.status) && matches(i, boardFilter(), db.milestones));
     const by = boardGroup();
-    if (by === "none") {
-      const cells = emptyCells();
-      for (const i of all) cells[i.status].push(i);
-      return [{ key: "*", name: "", cells: finish(cells) }];
-    }
+    if (by === "none") return [lane("*", "", all)];
     const k = groupField(by);
-    const found = projectGroups(props.project.id, by, (id) => all.some((i) => i[k] === id && i.status !== "done"));
-    const out: Lane[] = found.map((g) => ({ key: g.id, name: g.name, cells: emptyCells() }));
-    out.push({ key: "", name: `No ${by}`, cells: emptyCells() });
-    const byKey = new Map(out.map((l) => [l.key, l]));
-    for (const i of all) {
-      // A finished group's done cards stay out of the way rather than land in the last lane.
-      const id = i[k];
-      const lane = id && (db.tracks[id] ?? db.milestones[id]) ? byKey.get(id) : byKey.get("");
-      lane?.cells[i.status].push(i);
-    }
-    for (const l of out) finish(l.cells);
-    return out;
+    // A finished group's done cards stay out of the way, unless the filter asks for them.
+    const found = projectGroups(props.project.id, by, (id) => all.some((i) => i[k] === id && (filtering() || i.status !== "done")));
+    const groupOf = (i: Issue) => (i[k] && (db.tracks[i[k]] ?? db.milestones[i[k]]) ? i[k] : null);
+    return groupLanes(found, all, groupOf, `No ${by}`, filtering());
   });
   const count = (s: Status) => lanes().reduce((n, l) => n + l.cells[s].length, 0);
   const end = () => {
     setDrag(null);
+    setPlaces(false);
     setOver(null);
     setBefore(null);
   };
@@ -465,7 +446,7 @@ function Board(props: { project: Project }) {
       <For each={FLOW}>
         {(s) => (
           <div
-            class={{ col: true, dropcol: over()?.s === s && over()?.lane === lane().key && !before() }}
+            class={{ col: true, nocards: !lane().cells[s].length, dropcol: over()?.s === s && over()?.lane === lane().key && !before() }}
             data-status={STATUS_LABEL[s]}
             onDragOver={(e) => {
               e.preventDefault();
@@ -487,7 +468,12 @@ function Board(props: { project: Project }) {
                     data-nav={i.id}
                     tabindex="0"
                     draggable="true"
-                    onDragStart={(e) => (setDrag(i.id), e.dataTransfer?.setData("text/plain", i.key))}
+                    onDragStart={(e) => {
+                      setDrag(i.id);
+                      e.dataTransfer?.setData("text/plain", i.key);
+                      // Once the drag is under way: Chrome calls it off if the card moves while it starts.
+                      setTimeout(() => drag() === i.id && setPlaces(true));
+                    }}
                     onDragEnd={end}
                     onDragOver={(e) => {
                       const r = e.currentTarget.getBoundingClientRect();
@@ -534,7 +520,7 @@ function Board(props: { project: Project }) {
           <span class="muted small">Drag a card to another lane to move it to that {boardGroup()}.</span>
         </Show>
       </div>
-      <div class={{ board: true, grouped: boardGroup() !== "none" }}>
+      <div class={{ board: true, grouped: boardGroup() !== "none", places: places() }}>
         <div class="colheads">
           <For each={FLOW}>
             {(s) => (
@@ -573,6 +559,9 @@ function Board(props: { project: Project }) {
             </Show>
           )}
         </For>
+        <Show when={!lanes().length}>
+          <p class="muted">No task matches.</p>
+        </Show>
       </div>
     </div>
   );

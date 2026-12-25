@@ -256,6 +256,8 @@ a.navlink:hover { background: var(--hover); }
   .colheads { display: none; }
   .lanecols { grid-template-columns: minmax(0, 1fr); }
   .board .col { min-height: 0; }
+  /* Stacked, an empty status is a box to scroll past. They come back while a card is dragged. */
+  .board.grouped:not(.places) .col.nocards { display: none; }
   .col::before { content: attr(data-status); padding: 8px 12px 0; font-size: 12px; font-weight: 600; color: var(--muted); }
 }
 
