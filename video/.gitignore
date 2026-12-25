@@ -1,0 +1,4 @@
+# Made by `bun run build`.
+build/
+# The repository ignores *.js; these are sources.
+!world.js
