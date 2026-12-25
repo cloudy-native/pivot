@@ -436,6 +436,8 @@ export function createIdbRepository(): Repository {
       });
     },
 
+    addBuild: () => Promise.reject(new Error("Builds need the online version of Stephen")),
+    removeBuild: () => Promise.reject(new Error("Builds need the online version of Stephen")),
     removeRef: (_issueId, refId) => tx(["refs"], "readwrite", (s) => void s.refs.delete(refId)),
 
     setBlock(from, to, on) {

@@ -84,7 +84,7 @@ pub fn get_tool() -> Value {
     tool(
         "get",
         "Get task",
-        "A task with its description, Done-when checks, notes and work log, references, blocks and artifacts.",
+        "A task with its description, Done-when checks, notes and work log, references, blocks, builds it waits for and artifacts.",
         json!({ "task": task_arg() }),
         &["task"],
         true,

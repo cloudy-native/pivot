@@ -217,7 +217,7 @@ pub async fn standup(db: &Db, ctx: Ctx, day: Option<&str>) -> Result<Value> {
 
 /// Ready work with nothing in its way, best first: today's plan, then
 /// high priority, then a milestone due soon or late, then rank. `{items, blocked}`, where `blocked` counts the ready
-/// tasks left out because another task must finish first.
+/// tasks left out because another task must finish first, or a build must pass.
 pub async fn whats_next(db: &Db, ctx: Ctx, project: Option<Uuid>, limit: i64) -> Result<Value> {
     in_ws!(db, ctx, |tx| ready(tx, ctx, project, limit, false))
 }
@@ -235,7 +235,7 @@ pub(super) async fn ready(
             &format!(
                 "WITH d AS (SELECT {TODAY} AS day),
                    r AS (SELECT i.*, p.name AS project, EXISTS (SELECT 1 FROM issue_links l JOIN issues o ON o.id = l.from_id
-                       WHERE l.to_id = i.id AND l.kind = 'blocks' AND o.status NOT IN ('done', 'dropped')) AS blocked
+                       WHERE l.to_id = i.id AND l.kind = 'blocks' AND o.status NOT IN ('done', 'dropped')) OR {UNBUILT} AS blocked
                      FROM issues i JOIN projects p ON p.id = i.project_id
                      WHERE i.status = 'ready' AND (CAST(:shelved AS boolean) OR p.stage IN ('exploring', 'building', 'shipped'))
                        AND (CAST(:project AS uuid) IS NULL OR i.project_id = CAST(:project AS uuid)))

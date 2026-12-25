@@ -2,6 +2,7 @@ import type { Repository } from "./repo";
 import { refKind } from "./rules";
 import type {
   Artifact,
+  Build,
   ChangePage,
   Comment,
   CostPage,
@@ -111,6 +112,8 @@ export function createHttpRepository(opts: HttpOptions): Repository {
     addRef: (issueId, ref) => call<Ref>("POST", `/issues/${issueId}/refs`, { kind: refKind(ref.url), ...ref }),
     removeRef: (issueId, refId) => call<void>("DELETE", `/issues/${issueId}/refs/${refId}`),
     setBlock: (from, to, on) => call<void>(on ? "PUT" : "DELETE", `/issues/${from}/blocks/${to}`),
+    addBuild: (issueId, build) => call<Build>("POST", `/issues/${issueId}/builds`, build),
+    removeBuild: (issueId, id) => call<void>("DELETE", `/issues/${issueId}/builds/${id}`),
 
     today: () => call<DayPlan>("GET", "/today"),
     setToday: (items) => call<DayPlan>("PUT", "/today", { items }),

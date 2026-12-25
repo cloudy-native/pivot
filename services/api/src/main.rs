@@ -19,6 +19,7 @@ use std::{
 };
 use uuid::Uuid;
 
+mod builds;
 mod github;
 mod import;
 mod live;
@@ -68,6 +69,7 @@ fn router(app: App) -> Router {
         .route("/api/me", patch(update_me))
         .route("/api/demo", post(add_demo).delete(remove_demo))
         .route("/api/admin/reset", post(reset))
+        .merge(builds::routes())
         .merge(github::routes())
         .merge(import::routes())
         .merge(live::routes())

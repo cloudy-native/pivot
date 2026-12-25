@@ -2,7 +2,11 @@
 //! (0018_github.sql). What GitHub says is read elsewhere (services/github);
 //! this decides what it means for tasks.
 
-use crate::{Db, Result, Tx, changes, finish, json, p, pivot::SHELVED, repo::Ctx};
+use crate::{
+    Db, Result, Tx, changes, finish, json, p,
+    pivot::{self, SHELVED},
+    repo::Ctx,
+};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -60,11 +64,16 @@ pub async fn connection(db: &Db, ctx: Ctx) -> Result<Value> {
     json(finish(tx, r).await?)
 }
 
-/// Forget the connection and what GitHub said. Links stay on their tasks.
+/// Forget the connection and what GitHub said. Links and builds stay on their tasks.
 pub async fn disconnect(db: &Db, ctx: Ctx) -> Result<()> {
     let mut tx = db.begin_as(ctx).await?;
     let r = async {
         tx.exec("DELETE FROM github_prs", &[]).await?;
+        tx.exec(
+            "UPDATE builds SET state = 'unseen' WHERE state <> 'passed'",
+            &[],
+        )
+        .await?;
         tx.exec("DELETE FROM github_connections", &[]).await
     }
     .await;
@@ -73,9 +82,10 @@ pub async fn disconnect(db: &Db, ctx: Ctx) -> Result<()> {
 }
 
 /// What to read, or null without a connection:
-/// `{app, login, secret, hook, repos: [{location, key}], follow: [ref]}`.
+/// `{app, login, secret, hook, repos: [{location, key}], follow: [ref], builds}`.
 /// `follow` are single pull requests to look at even if they aren't among a
 /// repository's latest: linked ones not known yet, and those still open.
+/// `builds` are those that tasks wait for (`pivot::awaited`).
 pub async fn plan(db: &Db, ws: Uuid) -> Result<Value> {
     let mut tx = db.begin_github(ws).await?;
     let r = tx
@@ -94,8 +104,10 @@ pub async fn plan(db: &Db, ws: Uuid) -> Result<Value> {
                        UNION SELECT ref FROM github_prs) l
                        LEFT JOIN github_prs g ON g.ref = l.ref
                      WHERE l.ref IS NOT NULL AND (g.ref IS NULL OR g.state IN ('open', 'draft')
-                       OR (g.state = 'unseen' AND g.read_at < now() - interval '1 day'))) f), '[]'))
-                 FROM github_connections c), 'null') AS text)"
+                       OR (g.state = 'unseen' AND g.read_at < now() - interval '1 day'))) f), '[]'),
+                   'builds', {})
+                 FROM github_connections c), 'null') AS text)",
+                pivot::awaited()
             ),
             &[],
         )
@@ -114,6 +126,8 @@ pub struct Found {
     pub lacks: Vec<&'static str>,
     pub error: Option<String>,
     pub prs: Vec<Value>,
+    /// See `pivot::settle`.
+    pub builds: Vec<Value>,
     pub repos: Vec<String>,
     pub moved: Vec<(String, String)>,
 }
@@ -183,6 +197,7 @@ async fn rename(tx: &mut dyn Tx, old: &str, new: &str) -> Result<u64> {
             &names,
         )
         .await?;
+    n += pivot::rename_builds(tx, old, new).await?;
     // Links it has made, so that one that was removed isn't made again.
     tx.exec(
         "INSERT INTO github_links (issue_id, ref) SELECT issue_id, lower(:new) || substr(ref, length(:old) + 1)
@@ -281,6 +296,7 @@ pub async fn save(db: &Db, ws: Uuid, f: &Found) -> Result<bool> {
                 &[],
             )
             .await?;
+        n += pivot::settle(&mut *tx, &f.builds).await?;
         // Not before it is on a task: agents often link one after merging it.
         tx.exec(
             "UPDATE github_prs g SET applied = true

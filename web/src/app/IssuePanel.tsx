@@ -2,6 +2,7 @@ import { createEffect, createSignal, flush, For, Show } from "solid-js";
 import type { DoneCheck, Issue, IssuePatch } from "../data/types";
 import { byDue, prName, readyToClose, webUrl } from "../data/rules";
 import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
+import { Builds } from "./Builds";
 import { TaskHistory } from "./Changes";
 import { Markdown } from "./Markdown";
 import { MilestoneNote, shortDate } from "./Milestones";
@@ -269,6 +270,7 @@ export function IssuePanel(props: { id: string }) {
           </Show>
 
           <Links issue={i()} />
+          <Builds issue={i()} />
 
           <Show when={extra()?.artifacts.length}>
             <h3>Artifacts</h3>

@@ -323,7 +323,7 @@ export function TaskRow(props: { issue: Issue; dnd?: RowDnd; items?: () => Issue
       <TypeIcon type={i().type} />
       <span class="key">{i().key}</span>
       <span class="summary">
-        <BlockedMark by={openBlockers(i(), db.blockers, db.issues)} />
+        <BlockedMark by={openBlockers(i(), db.blockers, db.issues)} builds={isOpen(i().status) ? db.builds[i().id] : []} />
         {i().summary}
       </span>
       <span class="meta">
@@ -484,7 +484,7 @@ function Board(props: { project: Project }) {
                     onClick={() => openIssue(i.id)}
                   >
                     <p>{i.summary}</p>
-                    <BlockedMark by={openBlockers(i, db.blockers, db.issues)} />
+                    <BlockedMark by={openBlockers(i, db.blockers, db.issues)} builds={isOpen(i.status) ? db.builds[i.id] : []} />
                     <Show when={i.status === "needs_you" && i.needsWhere}>
                       <span class="where small">@ {i.needsWhere}</span>
                     </Show>

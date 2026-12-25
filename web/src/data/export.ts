@@ -1,5 +1,5 @@
 import type { Repository } from "./repo";
-import type { Change, Issue, Milestone, Project, Track, User } from "./types";
+import type { Build, Change, Issue, Milestone, Project, Track, User } from "./types";
 import { EXPORT_PARTS, type ExportPart } from "./types";
 
 /**
@@ -52,7 +52,7 @@ export async function buildExport(
   const projects = new Map(((await gather(repo, "projects")) as Project[]).map((p) => [p.id, p.name]));
   if (kind === "tasks") {
     const [tasks, tracks, milestones] = (await Promise.all((["tasks", "tracks", "milestones"] as const).map((p) => gather(repo, p, id)))) as [
-      (Issue & { blockedBy: string[] })[],
+      (Issue & { blockedBy: string[]; builds?: Build[] })[],
       Track[],
       Milestone[],
     ];
@@ -75,7 +75,7 @@ export async function buildExport(
         t.doneWhen.map((c) => (c.evidence ? `${c.text} (${c.evidence})` : c.text)).join("\n"),
         t.doneWhen.length,
         t.doneWhen.filter((c) => c.evidence?.trim()).length,
-        t.blockedBy.join(", "),
+        [...t.blockedBy, ...(t.builds ?? []).map((b) => b.name)].join(", "),
         t.resolution,
         t.createdAt,
         t.updatedAt,

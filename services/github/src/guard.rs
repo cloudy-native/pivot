@@ -18,10 +18,19 @@ pub const READS: &[&str] = &[
     "/repos/*/*/pulls/*",
     // Results of the checks on a commit.
     "/repos/*/*/commits/*/check-runs",
+    // Runs of a workflow, one run, its jobs, and the names of what it made.
+    "/repos/*/*/actions/workflows/*/runs",
+    "/repos/*/*/actions/runs/*",
+    "/repos/*/*/actions/runs/*/jobs",
+    "/repos/*/*/actions/runs/*/artifacts",
     // The same by the repository's number: where GitHub sends requests for its old name.
     "/repositories/*/pulls",
     "/repositories/*/pulls/*",
     "/repositories/*/commits/*/check-runs",
+    "/repositories/*/actions/workflows/*/runs",
+    "/repositories/*/actions/runs/*",
+    "/repositories/*/actions/runs/*/jobs",
+    "/repositories/*/actions/runs/*/artifacts",
 ];
 pub const POSTS: &[&str] = &[
     "/app-manifests/*/conversions",
@@ -149,6 +158,8 @@ mod tests {
             "/repos/o/r.js/pulls",
             "/repos/o/r/pulls/12",
             "/repos/o/r/commits/abc/check-runs",
+            "/repos/o/r/actions/workflows/ci.yml/runs",
+            "/repos/o/r/actions/runs/1/jobs",
         ] {
             assert!(!Request::read(ok).unwrap().is_post(), "{ok}");
             assert!(Request::post(ok).is_err(), "{ok}");
@@ -159,6 +170,11 @@ mod tests {
             "/repos/o/r/contents/README.md",
             "/repos/o/r/issues",
             "/repos/o/r/pulls/12/merge",
+            "/repos/o/r/actions/runs/1/rerun",
+            "/repos/o/r/actions/runs/1/logs",
+            "/repos/o/r/actions/artifacts/1/zip",
+            "/repos/o/r/actions/workflows/ci.yml/dispatches",
+            "/repos/o/r/actions/secrets",
             "/repos/o/../pulls",
             "/repos/o/r?x=/pulls",
             "/repos/o/r%2F/pulls",

@@ -95,6 +95,22 @@ A task's links, with one pull request merged and one still running its checks:
 <img src="images/prs.webp" width="460" alt="Links of a task: a merged pull request with checks passed, and an open one with checks running">
 
 Stephen only reads: it can't merge, comment or change anything on GitHub. News shows up within seconds while Stephen is open.
+### Wait for a build
+
+A task can wait for a GitHub Actions workflow. In its panel, under **Waits for builds**, enter the workflow's file and the branch, tag or
+commit it runs on, such as `release.yml` and `v1.4.0`. Or paste the address of one run. Agents can do it too: "This task has to
+wait for the release build of v1.4.0."
+
+- **Until it passes**, the task is marked **Blocked by release.yml on v1.4.0**, and agents don't get it as the next task.
+- **If it fails**, a task in Ready or Doing moves to **Needs you**, with the job that failed. Run it again on GitHub, and
+  the task goes back to where it was.
+- **When it passes**, the files it made are listed under the task's artifacts, with the day GitHub deletes them. Stephen links to them
+  and doesn't copy them.
+
+On a branch or tag, only a run that ends after you started waiting counts. Runs from forks never do.
+
+### If something is missing
+
 **If Settings says the app may not read something**, it was made before Stephen asked for that. Choose **Reconnect**: GitHub makes
 a new app and asks for its repositories again, and your links stay. Then delete the old app on GitHub. Until you do, what worked
 before keeps working.
@@ -126,7 +142,7 @@ columns.
 <img src="images/board.webp" alt="The board with one lane per track">
 
 A task that waits for another one says so, in the list and on the board: **Blocked by TIDE-3**. The mark goes away when that
-task is done or dropped. Set what blocks what in a task's panel, under **Links**.
+task is done or dropped. A [build](#wait-for-a-build) can block a task the same way. Set what blocks what in a task's panel, under **Links**.
 
 <img src="images/blocked.webp" alt="A task list where TIDE-6 is marked Blocked by TIDE-3">
 

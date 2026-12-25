@@ -195,10 +195,16 @@ async fn attack() -> Option<Attack> {
         "INSERT INTO github_prs (ref, url, title, state, waits)
          VALUES ('zsec/vault/pull/1', 'https://github.com/zsec/vault/pull/1', :m, 'open', true)",
         "INSERT INTO github_links (issue_id, ref) SELECT id, :m FROM issues WHERE key = 'ZSEC-1'",
+        "INSERT INTO builds (issue_id, repo, workflow, kind, target)
+         SELECT id, 'zsec/vault', 'ci.yml', 'ref', :m FROM issues WHERE key = 'ZSEC-1'",
     ] {
         tx.exec(sql, &[("m", db::p(m))]).await.unwrap();
     }
     tx.commit().await.unwrap();
+    let (_, d) = a
+        .call("GET", &format!("/api/issues/{i}/detail"), None)
+        .await;
+    let build = id(&d["builds"][0]);
     // And a second one A has started and not finished.
     let form = make(&a, "POST", "/api/github/connect".into(), asked).await;
     let init = json!({ "jsonrpc": "2.0", "id": 0, "method": "initialize", "params": { "clientInfo": { "name": m } } });
@@ -221,6 +227,7 @@ async fn attack() -> Option<Attack> {
         ("issue2", i2),
         ("trashed", gone),
         ("ref", r),
+        ("build", build),
         ("job", job),
         ("token", id(&ta)),
         ("member", sna["me"].as_str().unwrap().to_owned()),
@@ -250,6 +257,7 @@ async fn attack() -> Option<Attack> {
 fn id_routes() -> std::collections::BTreeSet<String> {
     [
         include_str!("../main.rs"),
+        include_str!("../builds.rs"),
         include_str!("../github.rs"),
         include_str!("../routes.rs"),
         include_str!("../import.rs"),
@@ -325,6 +333,24 @@ async fn rest_gives_nothing_across_workspaces() {
             "DELETE",
             "/api/issues/{id}/refs/{ref}",
             vec![own_i.clone(), id("ref")],
+            None,
+        ),
+        (
+            "POST",
+            "/api/issues/{id}/builds",
+            vec![id("issue")],
+            Some(json!({ "workflow": "ci.yml", "ref": "main", "repository": "o/r" })),
+        ),
+        (
+            "DELETE",
+            "/api/issues/{id}/builds/{build}",
+            vec![id("issue"), id("build")],
+            None,
+        ),
+        (
+            "DELETE",
+            "/api/issues/{id}/builds/{build}",
+            vec![own_i.clone(), id("build")],
             None,
         ),
         (
@@ -647,6 +673,10 @@ async fn mcp_gives_nothing_across_workspaces() {
             ("drop", json!({ "task": t, "reason": "x" })),
             ("update", json!({ "task": t, "summary": "x" })),
             ("block", json!({ "task": t, "blocks": own })),
+            (
+                "wait_for_build",
+                json!({ "task": t, "workflow": "ci.yml", "ref": "main", "repository": "o/r" }),
+            ),
             ("delete_task", json!({ "task": t, "confirm": task })),
             (
                 "unlink",
