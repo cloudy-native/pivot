@@ -81,7 +81,7 @@ a.trow .note { grid-area: 2 / 3 / auto / -1; margin-left: 0; }
 .step { grid-column: 1 / -1; min-width: 0; padding: 0 8px 8px 32px; }
 .step > .md { margin: 0 0 6px; }
 .answers { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.answers button.ghost { padding: 4px 10px; max-width: 100%; white-space: normal; text-align: left; }
+.answers button.ghost { padding: 2px 10px; max-width: 100%; white-space: normal; text-align: left; }
 .answers input { flex: 1; min-width: 160px; }
 .panel .step { padding: 0; margin: 6px 0; }
 .panel .stepedit { width: 100%; margin-top: 6px; }
@@ -493,7 +493,7 @@ div.rvtask { position: relative; }
   .side .me { justify-content: center; min-height: 44px; padding: 0; }
   .ws :is(.top, .main, .panel, .modal) :is(button.ghost, .seg button, .create, .pickrow),
   .modal button:not(.link, .swatch, .copybtn), .popover .menuitem, .inlineform button, .box > header button, .box > .link,
-  .answers > .link, .filters > .link, .crumb, .panel summary,
+  .answers > .link, .filters > .link, .crumb, .panel summary, .settings button:not(.link, .swatch, .copybtn), .offer button, .ws .primary,
   .ws :is(select, input:not([type=checkbox], [type=radio], [type=color])), .panel textarea, .ws .check { min-height: 44px; }
   .ws .iconbtn, .top button.find, .top button.create { min-width: 44px; justify-content: center; }
   .ws :is(.donewhen li, .beforestart li, ul.plain li, .toast) > .link.muted { min-width: 44px; min-height: 44px; margin-block: -8px; }
