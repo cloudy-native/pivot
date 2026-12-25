@@ -285,7 +285,7 @@ Bun) and nothing else. It calls the tools below, with the same token and the sam
 
 ```sh
 mkdir -p ~/.local/bin   # or any folder on your PATH
-curl -fsSL https://raw.githubusercontent.com/cloudy-native/pivot/main/cli/stephen.mjs -o ~/.local/bin/stephen
+curl -fsSL https://raw.githubusercontent.com/cloudy-native/stephen.cloud/main/cli/stephen.mjs -o ~/.local/bin/stephen
 chmod +x ~/.local/bin/stephen
 
 export STEPHEN_URL=https://<your-stephen> STEPHEN_TOKEN=pvt_...
