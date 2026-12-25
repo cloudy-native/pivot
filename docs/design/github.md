@@ -1,6 +1,6 @@
 # GitHub
 
-Tasks show how their pull requests stand: draft, open, merged or closed, and whether checks pass. It is read-only and it isn't
+Tasks show how their pull requests stand: draft, open, merged or closed, whether checks pass, and how many review threads are unresolved. It is read-only and it isn't
 issue sync: GitHub issues, boards and labels stay on GitHub. The client is `services/github`, the routes and timing are in
 `services/api/src/github.rs`, and what it means for tasks is in `services/db/src/github.rs` (`0018_github.sql`).
 
@@ -16,7 +16,7 @@ sequenceDiagram
   A-->>T: { github: true }, over the WebSocket
   T->>A: POST /api/github/refresh
   A->>D: take the mark (one tab gets it)
-  A->>G: read pull requests and checks
+  A->>G: read pull requests, checks and review threads
   A->>P: save, link, move to Verify
   A-->>T: { v }, as for any change
 ```
@@ -26,8 +26,9 @@ sequenceDiagram
   read pull requests, checks and repository names, and has no write permission.
 - **The keys** are sealed with the workspace id, like the Jira token. To read, the API signs a token with the private key and trades it
   for one that lasts an hour, which it doesn't keep.
-- **The client can send six kinds of request** (`guard.rs`), all to `api.github.com`. Four read. The other two, `POST`s without a body, trade the setup
-  code and get the hour-long token. A read follows one redirect, if it leads to the same read on `api.github.com` by the
+- **The client can send seven kinds of request** (`guard.rs`), all to `api.github.com`. Five read. The other two, `POST`s without a body, trade the setup
+  code and get the hour-long token. One of the reads is a `POST` too: GitHub tells whether a review thread is resolved only in
+  GraphQL. Its question is a constant (`THREADS`), and only the ids of the pull requests in it differ. A read follows one redirect, if it leads to the same read on `api.github.com` by the
   repository's number or new name. Any other redirect counts as a pull request the app can't see.
 - **When it reads**: the app opens, an agent calls `checkin` or `standup`, or a webhook said there is news. At most once a
   minute without news. An agent waits 3 seconds at most and then gets what was known. There is no timer.
@@ -46,6 +47,12 @@ sequenceDiagram
   rule get the same look once, at the first read after the deploy (`0019_github_past.sql`).
 - **What waits for you** is an open pull request, not a draft, that asks for your review, is assigned to you, or was opened
   in your name (as agents do) with nobody else asked.
+- **Unresolved review threads** make an open pull request in your name wait for you, whoever else was asked. A thread counts if
+  someone who belongs to the repository, or a bot, began it. Only the first 100 threads are looked at, and only their number is kept,
+  for agents too: the words are other people's. If they can't be read, the number known before stays. In someone else's
+  pull request it's their turn, so the number shows on the task, but nothing waits for you.
+- **An app made before review events were asked for** gets no webhook for a review. The number then follows with the
+  next read.
 - **Strangers get no say.** Anyone can open a pull request from a fork, so those never link themselves, and their webhooks are
   dropped. Agents never get a pull request's title, because it could carry instructions.
 - **The copy isn't history.** `github_prs` can be read again at any time, so its changes leave no entries. Links and moves do,

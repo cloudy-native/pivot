@@ -1,5 +1,5 @@
 //! The only way to GitHub: a [`Request`] from the list in guard.rs, to
-//! api.github.com, with no body. A redirect isn't
+//! api.github.com, with the body it has, if any. A redirect isn't
 //! taken here: where it leads is told, if that is on the same host.
 
 use crate::{Error, Reply, Request, Result, Transport};
@@ -37,6 +37,10 @@ impl Transport for Http {
             .header("x-github-api-version", "2022-11-28");
         let r = match bearer {
             Some(t) => r.bearer_auth(t),
+            None => r,
+        };
+        let r = match req.body() {
+            Some(b) => r.body(b),
             None => r,
         };
         let failed = |e: reqwest::Error| Error::Http(e.without_url().to_string());

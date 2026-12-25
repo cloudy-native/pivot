@@ -2,9 +2,12 @@
 //! these, and the transport takes nothing else. All of them read, but two:
 //! trading the setup code for the new app's keys, and asking for the hour-long
 //! token that reads. Neither changes anything in a repository, and the app has
-//! no permission to.
+//! no permission to. One read is a question in GraphQL ([`THREADS`]), because
+//! GitHub's REST API doesn't say whether a review thread is resolved. Its text
+//! is fixed: only the pull requests it asks about differ.
 
 use crate::Error;
+use serde_json::json;
 
 /// `*` matches one path segment of letters, digits, `-`, `_` or `.`.
 pub const READS: &[&str] = &[
@@ -25,12 +28,20 @@ pub const POSTS: &[&str] = &[
     "/app/installations/*/access_tokens",
 ];
 
-/// A listed request to api.github.com.
+/// The review threads of some pull requests: resolved or not, and what kind of
+/// account began each. No words of theirs.
+pub const THREADS: &str = "query($ids: [ID!]!) { nodes(ids: $ids) { ... on PullRequest { \
+    reviewThreads(first: 100) { nodes { isResolved \
+    comments(first: 1) { nodes { authorAssociation author { __typename } } } } } } } }";
+
+/// A listed request to api.github.com. `threads_of` are the pull requests that
+/// [`THREADS`] is asked about.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Request {
     post: bool,
     path: String,
     query: Vec<(&'static str, String)>,
+    threads_of: Option<Vec<String>>,
 }
 
 impl Request {
@@ -50,7 +61,18 @@ impl Request {
             post,
             path,
             query: Vec::new(),
+            threads_of: None,
         })
+    }
+
+    /// [`THREADS`] about pull requests, by their `node_id`.
+    pub(crate) fn threads(pulls: Vec<String>) -> Self {
+        Self {
+            post: true,
+            path: "/graphql".into(),
+            query: Vec::new(),
+            threads_of: Some(pulls),
+        }
     }
 
     /// The same read at the address GitHub redirects to, or None if that asks
@@ -79,6 +101,12 @@ impl Request {
 
     pub fn query(&self) -> &[(&'static str, String)] {
         &self.query
+    }
+
+    /// What to send along: nothing, but for [`THREADS`].
+    pub fn body(&self) -> Option<String> {
+        let ids = self.threads_of.as_ref()?;
+        Some(json!({ "query": THREADS, "variables": { "ids": ids } }).to_string())
     }
 }
 
@@ -147,6 +175,23 @@ mod tests {
         );
         assert!(Request::post("/app/installations/1/access_tokens").is_ok());
         assert!(Request::read("/app/installations/1/access_tokens").is_err());
+        assert!(Request::read("/graphql").is_err());
+        assert!(Request::post("/graphql").is_err());
+    }
+
+    #[test]
+    fn the_one_question_only_reads() {
+        assert!(THREADS.starts_with("query("));
+        assert!(!THREADS.contains("mutation") && !THREADS.contains("body"));
+        // What is asked about can't change what is asked.
+        let odd = "x\"}} mutation { a }";
+        let r = Request::threads(vec![odd.into()]);
+        let sent: serde_json::Value = serde_json::from_str(&r.body().unwrap()).unwrap();
+        assert_eq!(sent["query"], THREADS);
+        assert_eq!(sent["variables"]["ids"], json!([odd]));
+        assert_eq!((r.path(), r.query()), ("/graphql", &[][..]));
+        assert_eq!(r.moved("/graphql"), None);
+        assert_eq!(Request::read("/app/installations").unwrap().body(), None);
     }
 
     #[test]

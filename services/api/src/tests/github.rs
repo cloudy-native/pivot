@@ -353,6 +353,43 @@ async fn what_waits_for_the_human_is_shown_until_it_is_done() {
 }
 
 #[tokio::test]
+async fn unresolved_threads_wait_for_whose_name_it_is_in() {
+    let Some(e) = env().await else { return };
+    let (one, key) = e.task("doing").await;
+    // Somebody else was asked to review both, so neither waits by itself.
+    for (n, title) in [(1, key.as_str()), (2, "On no task")] {
+        let mut p = pull(n, title, "x");
+        p["requested_reviewers"] = json!([{ "login": "you" }]);
+        e.put(n, p);
+    }
+    e.gh.threads.lock().unwrap().extend([(1, 2), (2, 1)]);
+    e.connect().await;
+    let reviews = async || e.c.call("GET", "/api/snapshot", None).await.1["reviews"].clone();
+    let r = reviews().await;
+    assert_eq!(r.as_array().unwrap().len(), 2, "{r}");
+    assert_eq!((&r[0]["threads"], &r[1]["threads"]), (&json!(2), &json!(1)));
+    let pr = async || e.get(&one).await["refs"][0]["pr"].clone();
+    assert_eq!(
+        pr().await,
+        json!({ "state": "open", "checks": "none", "threads": 2 })
+    );
+
+    // Resolved: neither waits, and only the one on a task is still known.
+    e.gh.threads.lock().unwrap().clear();
+    assert!(e.read().await);
+    assert_eq!(reviews().await, json!([]));
+    assert_eq!(pr().await, json!({ "state": "open", "checks": "none" }));
+    assert!(!e.read().await, "nothing new, nothing said");
+
+    // Someone else's pull request: they answer, not you.
+    e.gh.threads.lock().unwrap().insert(1, 3);
+    e.gh.pulls.lock().unwrap().get_mut(&1).unwrap()["user"] = json!({ "login": "you" });
+    e.read().await;
+    assert_eq!(reviews().await, json!([]));
+    assert_eq!(pr().await["threads"], 3);
+}
+
+#[tokio::test]
 async fn agents_get_status_and_github_is_asked_once_a_minute() {
     let Some(e) = env().await else { return };
     let (_, key) = e.task("doing").await;

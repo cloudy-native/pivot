@@ -16,7 +16,7 @@ Needs the Stephen MCP server (`stephen`). If its tools are missing, say so and s
    - `human`: their work style and priorities. Fit the report and your recommendations to them.
    - `needsYou`: steps waiting on the human, with the `step`, any `choices`, `where` they happen and
      `since` when they have waited.
-   - `reviews`: open PRs that wait for the human, with their `checks` and `tasks` (only with GitHub connected to Stephen).
+   - `reviews`: open PRs that wait for the human, with their `checks`, unresolved review `threads` and `tasks` (only with GitHub connected to Stephen).
    - `verify`: tasks waiting for evidence or a look.
    - `doing`: tasks in progress, with `quietDays`, the latest `next` and linked `prs`. Quiet for 3 days or more is **stalled**.
    - `projects`: active projects with `idle` days, their `idleDays` window, `open` count and `stale` flag.
@@ -37,7 +37,7 @@ Write one compact report, grouped like this, skipping empty groups:
 
 - **Since yesterday**: what was finished, in a line or two.
 - **Needs you** (grouped by `where`): the step and the task key. One line each.
-- **PRs to review or merge**: the link, its task, and whether checks failed.
+- **PRs that wait for you**: the link, its task, whether checks failed, and how many review threads are unresolved.
 - **Waiting to verify**: key and title.
 - **Today**: Must, then Stretch. Mark carried items with how many days they have carried.
 - **Merged, still in Doing**: key, title and the PR.

@@ -189,9 +189,23 @@ const CHECKS_LABEL: Record<Checks, string> = { none: "", running: "checks runnin
 export function PrPill(props: { pr: PrStatus }) {
   return (
     <>
+      <ThreadsNote count={props.pr.threads} />
       <ChecksNote checks={props.pr.checks} />
       <span class={`lozenge pr-${props.pr.state}`}>{PR_LABEL[props.pr.state]}</span>
     </>
+  );
+}
+
+/** Review comments nobody has resolved yet. */
+export function ThreadsNote(props: { count?: number }) {
+  return (
+    <Show when={props.count}>
+      {(n) => (
+        <span class="checks small ck-open" title="Unresolved review comments">
+          {n()} unresolved
+        </span>
+      )}
+    </Show>
   );
 }
 

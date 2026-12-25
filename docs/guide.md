@@ -87,6 +87,8 @@ its repository, such as `github.com/me/app`, under **Places** in its **Project**
   Merges from before you connected GitHub count too, for a task in Doing.
 - **Needs you** lists open pull requests that ask for your review, are assigned to you, or were opened in your name with
   nobody else asked.
+- **Unresolved review comments** on a pull request in your name put it there too, whoever else was asked, with how many there
+  are. Resolve them on GitHub and it goes. Comments by people outside the repository don't count; those by bots do.
 
 A task's links, with one pull request merged and one still running its checks:
 

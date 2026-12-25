@@ -243,13 +243,17 @@ export type Checks = "none" | "running" | "passed" | "failed";
 export interface PrStatus {
   state: "draft" | "open" | "merged" | "closed";
   checks: Checks;
+  /** Unresolved review threads, if any. */
+  threads?: number;
 }
 
-/** An open pull request that waits for you, to review or to merge. */
+/** An open pull request that waits for you: to review, to answer its reviewers, or to merge. */
 export interface Review {
   url: string;
   title: string;
   checks: Checks;
+  /** Unresolved review threads, if any. */
+  threads?: number;
   projectId: string | null;
   /** Keys of the tasks it is on. */
   tasks: string[];

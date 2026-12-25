@@ -84,7 +84,7 @@ Content-Security-Policy lets the browser run only Stephen's own script files.
 Your Jira token is encrypted with AES-256-GCM before it's stored, and the key is kept outside the database.
 
 **GitHub is read-only too.** If you connect it, GitHub makes an app that belongs to you alone and may only read pull
-requests, checks and repository names. Stephen's client can send six kinds of request, all to `api.github.com`: four read,
+requests, checks and repository names. Stephen's client can send seven kinds of request, all to `api.github.com`: five read,
 and two are for signing in. If a repository was renamed, it follows GitHub's redirect, but only to the same request on
 `api.github.com`. The app's keys are encrypted like the Jira token. GitHub's own messages to Stephen count only if
 they are signed with your app's secret, and they carry nothing into the database: they only say that it's time to look. Pull
