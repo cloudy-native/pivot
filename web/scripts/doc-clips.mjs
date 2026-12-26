@@ -87,8 +87,9 @@ const CLIPS = {
       await wait(p, 300);
       await p.keyboard.press("Enter");
       await p.waitForSelector(".panel .offer");
+      await wait(p, 400);
       still();
-      await wait(p, 700);
+      await wait(p, 300);
       await h.click(p.locator(".panel .offer button"));
       await wait(p, 1500);
     },
