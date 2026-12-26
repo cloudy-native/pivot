@@ -57,6 +57,12 @@ the room for it. **→ Done** (`DoneButton.tsx`) shows on an open task when no c
 On a board card it shows while the mouse or the focus is on the card, and always on a touch screen. Steps under Needs you keep their own answers instead. The title takes what is left. Text that doesn't fit ends in "…" and is whole in its tooltip. In a narrow list, on a phone or
 beside another, the title gets a line of its own, up to two lines long.
 
+## Button sizes
+
+A button is only a little taller than the text beside it: 29 px beside normal text, 24 px for a small one in a list. The sizes are set once, at
+the top of `web/src/app/app.css`. Up to 600 px wide, everything you tap is at least 44 px high (`pivot.css`). The sign-in page keeps
+large buttons, as high as its fields.
+
 ## Keyboard and focus
 
 Fields save on leaving them, and a save replaces the stored rows. So a list whose rows hold fields or buttons is keyed by id, or by place
