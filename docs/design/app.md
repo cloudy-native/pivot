@@ -41,7 +41,8 @@ and their "Your tasks" column draws the gate (`website/scripts/case-tasks.ts`), 
 | Orange (`--wait`) | it waits for you | the lane | a task in Needs you |
 
 Colour never says it alone, except orange, which also has words beside it. In the river the other colours are the projects'; in a gate,
-blue is under way and green is in. Each drawing has its key underneath, drawn with the same shapes.
+blue is under way and green is in. Each drawing has its key, drawn with the same shapes: above the river,
+which can be long, and under the gate.
 
 - **Which gate shows** is worked out in the browser (`web/src/data/gates.ts`), from the blocks and checks in the snapshot. While a task it waits
   for is open or a build hasn't passed, it is the start gate. After that it is the task's own checks. A dropped task counts as in, since it holds nothing up. The snapshot

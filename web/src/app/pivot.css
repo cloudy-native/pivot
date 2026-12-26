@@ -386,7 +386,7 @@ div.rvtask { position: relative; }
 .rventries { padding: 0 14px 10px; }
 .rvold { margin-top: 16px; }
 .rvend { margin: 14px 0 0; }
-.rvkey { margin: 18px 0 0; }
+.rvkey { margin: 16px 0 0; }
 @container (max-width: 640px) {
   .rvin { padding: 14px 12px 36px; --step: min(23px, 92px / var(--lanes)); }
   .rvtop .projicon { width: 20px; height: 20px; font-size: 9px; }

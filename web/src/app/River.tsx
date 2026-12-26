@@ -206,6 +206,7 @@ function Flow() {
         <Show when={error()}>{(e) => <p class="err small">Couldn't load the history: {e()}</p>}</Show>
         <Show when={page()} fallback={<Show when={!error()}><p class="muted small">Loading…</p></Show>}>
           <Show when={rows().length || unasked().length} fallback={<p class="muted small">{page()?.kind ? "Nothing matches any more." : "Nothing recorded yet. What you and your agents do shows up here."}</p>}>
+            <Key />
             <div class="rvrow rvtop">
               <div class="rvlanes">
                 <For each={cols()}>
@@ -296,7 +297,6 @@ function Flow() {
               {busy() ? "Loading…" : "Show older"}
             </button>
           </Show>
-          <Key />
         </Show>
       </div>
     </div>
