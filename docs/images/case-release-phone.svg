@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 741.5999999999999" role="img" aria-label="1. Agent: Finishes the last 1.4 task. 2. You: Publish v1.4.0. 3. GitHub: The release is out. 4. Stephen: Closes the milestone 1.4. Your tasks. After step 1: TIDE-9 in, TIDE-12 in, TIDE-14 in, v1.4.0 out not yet; 1.4 Open. After step 4: TIDE-9 in, TIDE-12 in, TIDE-14 in, v1.4.0 out in; 1.4 Closed" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1b1d21">
+  <defs><marker id="to" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z" fill="#1b1d21"/></marker></defs>
+  <rect width="520" height="741.5999999999999" fill="#fff"/>
+  <rect x="0" width="130" height="342" fill="#ffffff"/>
+  <rect x="0" width="130" height="30" fill="#1b1d21"/>
+  <text x="65" y="21" fill="#fff" font-weight="700" text-anchor="middle">You</text>
+  <rect x="130" width="130" height="342" fill="#f4f5f7"/>
+  <rect x="130" width="130" height="30" fill="#5e6673"/>
+  <text x="195" y="21" fill="#fff" font-weight="700" text-anchor="middle">Agent</text>
+  <rect x="260" width="130" height="342" fill="#e3e7ee"/>
+  <rect x="260" width="130" height="30" fill="#3a4150"/>
+  <text x="325" y="21" fill="#fff" font-weight="700" text-anchor="middle">GitHub</text>
+  <rect x="390" width="130" height="342" fill="#dfe5fb"/>
+  <rect x="390" width="130" height="30" fill="#3b5bdb"/>
+  <text x="455" y="21" fill="#fff" font-weight="700" text-anchor="middle">Stephen</text>
+  <path d="M195 106V144q0 10 -10 10H126" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M65 180V218q0 10 10 10H264" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M325 254V292q0 10 10 10H394" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <rect x="137" y="54" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="145" y="72" font-weight="700" font-size="12" fill="#5e6673">1</text>
+  <text x="161" y="76.5" font-size="13.5">Finishes the</text>
+  <text x="161" y="93.5" font-size="13.5">last 1.4 task</text>
+  <rect x="7" y="128" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="15" y="146" font-weight="700" font-size="12" fill="#5e6673">2</text>
+  <text x="31" y="150.5" font-size="13.5">Publish</text>
+  <text x="31" y="167.5" font-size="13.5">v1.4.0</text>
+  <rect x="267" y="202" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="275" y="220" font-weight="700" font-size="12" fill="#5e6673">3</text>
+  <circle cx="279" cy="238" r="6" fill="#2b8a3e"/>
+  <text x="291" y="224.5" font-size="13.5">The release</text>
+  <text x="291" y="241.5" font-size="13.5">is out</text>
+  <rect x="397" y="276" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="405" y="294" font-weight="700" font-size="12" fill="#5e6673">4</text>
+  <circle cx="409" cy="312" r="6" fill="#2b8a3e"/>
+  <text x="421" y="298.5" font-size="13.5">Closes the</text>
+  <text x="421" y="315.5" font-size="13.5">milestone 1.4</text>
+  <circle cx="16" cy="361" r="6" fill="#2b8a3e"/>
+  <text x="30" y="366" font-size="13" fill="#5e6673">done</text>
+  <rect x="0" y="376" width="520" height="365.5999999999999" fill="#eceef2"/><rect x="0" y="376" width="520" height="30" fill="#1f6b5c"/><text x="260" y="397" fill="#fff" font-weight="700" text-anchor="middle">Your tasks</text>
+  <rect x="10" y="416" width="500" height="152.8" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/><text x="22" y="440" font-weight="700" font-size="19" fill="#5e6673">After step 1</text><g transform="translate(44 444) scale(1.6)" font-size="12.5"><path d="M92 8.5C112 8.5 104 34 145 34" fill="none" stroke="#2b8a3e" stroke-width="2"/><circle cx="86" cy="8.5" r="5" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/><text x="75" y="13" text-anchor="end">TIDE-9</text><path d="M92 25.5C112 25.5 104 34 145 34" fill="none" stroke="#2b8a3e" stroke-width="2"/><circle cx="86" cy="25.5" r="5" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/><text x="75" y="30" text-anchor="end">TIDE-12</text><path d="M92 42.5C112 42.5 104 34 145 34" fill="none" stroke="#2b8a3e" stroke-width="2"/><circle cx="86" cy="42.5" r="5" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/><text x="75" y="47" text-anchor="end">TIDE-14</text><path d="M92 59.5C112 59.5 104 34 145 34" fill="none" stroke="#6b7585" stroke-width="2" stroke-dasharray="4 3"/><circle cx="86" cy="59.5" r="5" fill="#fff" stroke="#6b7585" stroke-width="2"/><text x="75" y="64" text-anchor="end">v1.4.0 out</text><circle cx="154" cy="34" r="8" fill="#fff" stroke="#1b1d21" stroke-width="2.2"/><text x="154" y="56" font-weight="600" text-anchor="middle">1.4</text><text x="154" y="71" fill="#6b7585" text-anchor="middle">Open</text></g>
+  <rect x="10" y="578.8" width="500" height="152.8" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/><text x="22" y="602.8" font-weight="700" font-size="19" fill="#5e6673">After step 4</text><g transform="translate(44 606.8) scale(1.6)" font-size="12.5"><path d="M92 8.5C112 8.5 104 34 145 34" fill="none" stroke="#2b8a3e" stroke-width="2"/><circle cx="86" cy="8.5" r="5" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/><text x="75" y="13" text-anchor="end">TIDE-9</text><path d="M92 25.5C112 25.5 104 34 145 34" fill="none" stroke="#2b8a3e" stroke-width="2"/><circle cx="86" cy="25.5" r="5" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/><text x="75" y="30" text-anchor="end">TIDE-12</text><path d="M92 42.5C112 42.5 104 34 145 34" fill="none" stroke="#2b8a3e" stroke-width="2"/><circle cx="86" cy="42.5" r="5" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/><text x="75" y="47" text-anchor="end">TIDE-14</text><path d="M92 59.5C112 59.5 104 34 145 34" fill="none" stroke="#2b8a3e" stroke-width="2"/><circle cx="86" cy="59.5" r="5" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/><text x="75" y="64" text-anchor="end">v1.4.0 out</text><circle cx="154" cy="34" r="8" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2.2"/><path d="M150.4 34l2.6 3L157.8 31" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><text x="154" y="56" font-weight="600" text-anchor="middle">1.4</text><text x="154" y="71" fill="#2b8a3e" text-anchor="middle">Closed</text></g>
+</svg>

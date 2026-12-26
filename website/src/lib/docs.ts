@@ -32,7 +32,7 @@ export const DOCS: (DocPage & { group: string })[] = [
   { group: "Work with it", file: "devices.md", href: "/docs/devices/", label: "Phone, notifications and keyboard", description: "Hear when an agent needs you, answer from your phone, and do everything from the keyboard." },
   { group: "Work with it", file: "import-export.md", href: "/docs/import-export/", label: "Import and export", description: "Bring work in from Jira, GitHub or Linear, and take your data out as JSON or CSV." },
   { group: "GitHub", file: "github.md", href: "/docs/github/", label: "Connect GitHub", description: "Show pull requests, builds and releases on your tasks: set it up, what Stephen may read, and reconnecting." },
-  { group: "GitHub", file: "github-cases.md", href: "/docs/github-cases/", label: "GitHub, case by case", description: "Seven use cases, each with a drawing: who does what between you, your agents, GitHub and Stephen." },
+  { group: "GitHub", file: "github-cases.md", href: "/docs/github-cases/", label: "GitHub, case by case", description: "Seven use cases, each with a drawing: who does what between you, your agents, GitHub and Stephen, and which tasks wait." },
   { group: "Agents", file: "agents.md", href: "/docs/agents/", label: "Connect your agents", description: "Connect Claude Code, Cursor, Codex and other agents to Stephen over MCP." },
   { group: "Agents", file: "agent-tools.md", href: "/docs/agent-tools/", label: "Tools and command line", description: "Every MCP tool, resource and prompt Stephen offers agents, and the stephen command for scripts and CI." },
   { group: "Agents", file: "skills.md", href: "/docs/skills/", label: "Skills by example", description: "A conversation and a picture for each Stephen agent skill: standup, check-in, capture, plan my day, wrap up and more." },
@@ -98,6 +98,14 @@ function image(tag: string): string {
     .replace(/^<img /, `<img width="${width}" height="${Math.round((h * width) / w)}" loading="lazy" `);
 }
 
+/** The other version of a picture, for phones. Its size keeps the page from jumping when it loads. */
+function source(tag: string): string {
+  const file = /srcset="images\/([^"]+)"/.exec(tag)?.[1];
+  if (!file) return tag;
+  const [w, h] = imageSize(file);
+  return tag.replace(/^<source /, `<source width="${w}" height="${Math.round(h)}" `);
+}
+
 export function renderDoc(file: string, dir = "docs"): Rendered {
   const sections: Rendered["sections"] = [];
   let title = "";
@@ -119,6 +127,7 @@ export function renderDoc(file: string, dir = "docs"): Rendered {
   const html = (md.parse(readFileSync(join(ROOT, dir, file), "utf8")) as string)
     .replace(/(src|href)="\.\.\/docs\/images\//g, '$1="images/')
     .replace(/<img [^>]*>/g, image)
+    .replace(/<source [^>]*>/g, source)
     .replace(/(src|srcset|href)="images\//g, '$1="/docs/images/');
   return { title, html, sections };
 }

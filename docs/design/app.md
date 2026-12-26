@@ -28,7 +28,8 @@ wait up to about 20 seconds instead, because agents don't retry well.
 ## Shapes and colours
 
 Two drawings show how work stands, and they share one language: the river in History (`River.tsx`) and the gate on a task
-(`Gates.tsx`). Use it for any new one. The drawings in [GitHub, case by case](../github-cases.md) do too (`website/scripts/cases.ts`).
+(`Gates.tsx`). Use it for any new one. The drawings in [GitHub, case by case](../github-cases.md) do too (`website/scripts/cases.ts`),
+and their "Your tasks" column draws the gate (`website/scripts/case-tasks.ts`), with the task it opens and the one after that.
 
 | Drawn as | Means | River | Gate |
 | --- | --- | --- | --- |

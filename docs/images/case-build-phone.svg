@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 1138.4" role="img" aria-label="1. Agent: Says TIDE-12 needs a build. 2. Stephen: Holds the task back. 3. You: Push the tag v1.4.0. 4. GitHub: The build passes. 5. Stephen: Frees it and links files. 6. Agent: Starts the task. Your tasks. After step 2: TIDE-9 in, release.yml not yet; TIDE-12 Waits, TIDE-14 Waits. After step 3: TIDE-9 in, release.yml under way; TIDE-12 Waits, TIDE-14 Waits. After step 5: TIDE-9 in, release.yml in; TIDE-12 Can start, TIDE-14 Waits. After step 6: TIDE-9 in, release.yml in; TIDE-12 Doing, TIDE-14 Waits" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1b1d21">
+  <defs><marker id="to" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z" fill="#1b1d21"/></marker></defs>
+  <rect width="520" height="1138.4" fill="#fff"/>
+  <rect x="0" width="130" height="490" fill="#ffffff"/>
+  <rect x="0" width="130" height="30" fill="#1b1d21"/>
+  <text x="65" y="21" fill="#fff" font-weight="700" text-anchor="middle">You</text>
+  <rect x="130" width="130" height="490" fill="#f4f5f7"/>
+  <rect x="130" width="130" height="30" fill="#5e6673"/>
+  <text x="195" y="21" fill="#fff" font-weight="700" text-anchor="middle">Agent</text>
+  <rect x="260" width="130" height="490" fill="#e3e7ee"/>
+  <rect x="260" width="130" height="30" fill="#3a4150"/>
+  <text x="325" y="21" fill="#fff" font-weight="700" text-anchor="middle">GitHub</text>
+  <rect x="390" width="130" height="490" fill="#dfe5fb"/>
+  <rect x="390" width="130" height="30" fill="#3b5bdb"/>
+  <text x="455" y="21" fill="#fff" font-weight="700" text-anchor="middle">Stephen</text>
+  <path d="M195 106V144q0 10 10 10H394" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M489 180V350" stroke="#5e6673" stroke-width="3" stroke-dasharray="7 5"/>
+  <path d="M455 180V218q0 10 -10 10H126" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M65 254V292q0 10 10 10H264" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M325 328V366q0 10 10 10H394" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M455 402V440q0 10 -10 10H256" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <rect x="137" y="54" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="145" y="72" font-weight="700" font-size="12" fill="#5e6673">1</text>
+  <text x="161" y="76.5" font-size="13.5">Says TIDE-12</text>
+  <text x="161" y="93.5" font-size="13.5">needs a build</text>
+  <rect x="397" y="128" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="405" y="146" font-weight="700" font-size="12" fill="#5e6673">2</text>
+  <path d="M401 164h16" stroke="#5e6673" stroke-width="3" stroke-dasharray="4 2"/>
+  <text x="421" y="150.5" font-size="13.5">Holds the</text>
+  <text x="421" y="167.5" font-size="13.5">task back</text>
+  <rect x="7" y="202" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="15" y="220" font-weight="700" font-size="12" fill="#5e6673">3</text>
+  <text x="31" y="224.5" font-size="13.5">Push the</text>
+  <text x="31" y="241.5" font-size="13.5">tag v1.4.0</text>
+  <rect x="267" y="276" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="275" y="294" font-weight="700" font-size="12" fill="#5e6673">4</text>
+  <circle cx="279" cy="312" r="6" fill="#2b8a3e"/>
+  <text x="291" y="298.5" font-size="13.5">The build</text>
+  <text x="291" y="315.5" font-size="13.5">passes</text>
+  <rect x="397" y="350" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="405" y="368" font-weight="700" font-size="12" fill="#5e6673">5</text>
+  <circle cx="409" cy="386" r="6" fill="#2b8a3e"/>
+  <text x="421" y="372.5" font-size="13.5">Frees it and</text>
+  <text x="421" y="389.5" font-size="13.5">links files</text>
+  <rect x="137" y="424" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="145" y="442" font-weight="700" font-size="12" fill="#5e6673">6</text>
+  <circle cx="149" cy="460" r="3.5" fill="#2f6feb"/><circle cx="149" cy="460" r="7" fill="none" stroke="#2f6feb" stroke-width="1.5"/>
+  <text x="161" y="446.5" font-size="13.5">Starts the</text>
+  <text x="161" y="463.5" font-size="13.5">task</text>
+  <path d="M8 509h16" stroke="#5e6673" stroke-width="3" stroke-dasharray="4 2"/>
+  <text x="30" y="514" font-size="13" fill="#5e6673">waits for GitHub</text>
+  <circle cx="161.6" cy="509" r="6" fill="#2b8a3e"/>
+  <text x="175.6" y="514" font-size="13" fill="#5e6673">done</text>
+  <circle cx="228" cy="509" r="3.5" fill="#2f6feb"/><circle cx="228" cy="509" r="7" fill="none" stroke="#2f6feb" stroke-width="1.5"/>
+  <text x="242" y="514" font-size="13" fill="#5e6673">under way</text>
+  <rect x="0" y="524" width="520" height="614.4000000000001" fill="#eceef2"/><rect x="0" y="524" width="520" height="30" fill="#1f6b5c"/><text x="260" y="545" fill="#fff" font-weight="700" text-anchor="middle">Your tasks</text>
+  <rect x="10" y="564" width="500" height="133.60000000000002" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/><text x="22" y="588" font-weight="700" font-size="19" fill="#5e6673">After step 2</text><g transform="translate(44 592) scale(1.6)" font-size="12.5"><path d="M92 13C112 13 104 23 126 23" fill="none" stroke="#2b8a3e" stroke-width="2"/><circle cx="86" cy="13" r="5" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/><text x="75" y="17.5" text-anchor="end">TIDE-9</text><path d="M92 33C112 33 104 23 126 23" fill="none" stroke="#6b7585" stroke-width="2" stroke-dasharray="4 3"/><circle cx="86" cy="33" r="5" fill="#fff" stroke="#6b7585" stroke-width="2"/><text x="75" y="37.5" text-anchor="end">release.yml</text><path d="M163 23H217" fill="none" stroke="#6b7585" stroke-width="2" stroke-dasharray="4 3"/><path d="M217 16L229 23L217 30Z" fill="#fff" stroke="#1b1d21" stroke-width="2" stroke-linejoin="round"/><circle cx="241" cy="23" r="5" fill="#fff" stroke="#6b7585" stroke-width="2"/><text x="238" y="45" font-weight="600" text-anchor="middle">TIDE-14</text><text x="238" y="60" fill="#6b7585" text-anchor="middle">Waits</text><path d="M127 16L139 23L127 30Z" fill="#fff" stroke="#1b1d21" stroke-width="2" stroke-linejoin="round"/><circle cx="154" cy="23" r="5" fill="#fff" stroke="#6b7585" stroke-width="2"/><text x="154" y="45" font-weight="600" text-anchor="middle">TIDE-12</text><text x="154" y="60" fill="#6b7585" text-anchor="middle">Waits</text></g>
+  <rect x="10" y="707.6" width="500" height="133.60000000000002" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/><text x="22" y="731.6" font-weight="700" font-size="19" fill="#5e6673">After step 3</text><g transform="translate(44 735.6) scale(1.6)" font-size="12.5"><path d="M92 13C112 13 104 23 126 23" fill="none" stroke="#2b8a3e" stroke-width="2"/><circle cx="86" cy="13" r="5" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/><text x="75" y="17.5" text-anchor="end">TIDE-9</text><path d="M92 33C112 33 104 23 126 23" fill="none" stroke="#2f6feb" stroke-width="2" stroke-dasharray="4 3"/><circle cx="86" cy="33" r="5" fill="#fff" stroke="#2f6feb" stroke-width="2"/><circle cx="86" cy="33" r="2.2" fill="#2f6feb"/><text x="75" y="37.5" text-anchor="end">release.yml</text><path d="M163 23H217" fill="none" stroke="#6b7585" stroke-width="2" stroke-dasharray="4 3"/><path d="M217 16L229 23L217 30Z" fill="#fff" stroke="#1b1d21" stroke-width="2" stroke-linejoin="round"/><circle cx="241" cy="23" r="5" fill="#fff" stroke="#6b7585" stroke-width="2"/><text x="238" y="45" font-weight="600" text-anchor="middle">TIDE-14</text><text x="238" y="60" fill="#6b7585" text-anchor="middle">Waits</text><path d="M127 16L139 23L127 30Z" fill="#fff" stroke="#1b1d21" stroke-width="2" stroke-linejoin="round"/><circle cx="154" cy="23" r="5" fill="#fff" stroke="#6b7585" stroke-width="2"/><text x="154" y="45" font-weight="600" text-anchor="middle">TIDE-12</text><text x="154" y="60" fill="#6b7585" text-anchor="middle">Waits</text></g>
+  <rect x="10" y="851.2" width="500" height="133.60000000000002" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/><text x="22" y="875.2" font-weight="700" font-size="19" fill="#5e6673">After step 5</text><g transform="translate(44 879.2) scale(1.6)" font-size="12.5"><path d="M92 13C112 13 104 23 126 23" fill="none" stroke="#2b8a3e" stroke-width="2"/><circle cx="86" cy="13" r="5" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/><text x="75" y="17.5" text-anchor="end">TIDE-9</text><path d="M92 33C112 33 104 23 126 23" fill="none" stroke="#2b8a3e" stroke-width="2"/><circle cx="86" cy="33" r="5" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/><text x="75" y="37.5" text-anchor="end">release.yml</text><path d="M163 23H217" fill="none" stroke="#6b7585" stroke-width="2" stroke-dasharray="4 3"/><path d="M217 16L229 23L217 30Z" fill="#fff" stroke="#1b1d21" stroke-width="2" stroke-linejoin="round"/><circle cx="241" cy="23" r="5" fill="#fff" stroke="#6b7585" stroke-width="2"/><text x="238" y="45" font-weight="600" text-anchor="middle">TIDE-14</text><text x="238" y="60" fill="#6b7585" text-anchor="middle">Waits</text><path d="M127 16L139 23L127 30Z" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2" stroke-linejoin="round"/><circle cx="154" cy="23" r="5" fill="#fff" stroke="#6b7585" stroke-width="2"/><text x="154" y="45" font-weight="600" text-anchor="middle">TIDE-12</text><text x="154" y="60" fill="#2b8a3e" text-anchor="middle">Can start</text></g>
+  <rect x="10" y="994.8000000000001" width="500" height="133.60000000000002" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/><text x="22" y="1018.8000000000001" font-weight="700" font-size="19" fill="#5e6673">After step 6</text><g transform="translate(44 1022.8000000000001) scale(1.6)" font-size="12.5"><path d="M92 13C112 13 104 23 126 23" fill="none" stroke="#2b8a3e" stroke-width="2"/><circle cx="86" cy="13" r="5" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/><text x="75" y="17.5" text-anchor="end">TIDE-9</text><path d="M92 33C112 33 104 23 126 23" fill="none" stroke="#2b8a3e" stroke-width="2"/><circle cx="86" cy="33" r="5" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/><text x="75" y="37.5" text-anchor="end">release.yml</text><path d="M163 23H217" fill="none" stroke="#2f6feb" stroke-width="2" stroke-dasharray="4 3"/><path d="M217 16L229 23L217 30Z" fill="#fff" stroke="#1b1d21" stroke-width="2" stroke-linejoin="round"/><circle cx="241" cy="23" r="5" fill="#fff" stroke="#6b7585" stroke-width="2"/><text x="238" y="45" font-weight="600" text-anchor="middle">TIDE-14</text><text x="238" y="60" fill="#6b7585" text-anchor="middle">Waits</text><path d="M127 16L139 23L127 30Z" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2" stroke-linejoin="round"/><circle cx="154" cy="23" r="5" fill="#fff" stroke="#2f6feb" stroke-width="2"/><circle cx="154" cy="23" r="2.2" fill="#2f6feb"/><text x="154" y="45" font-weight="600" text-anchor="middle">TIDE-12</text><text x="154" y="60" fill="#2f6feb" text-anchor="middle">Doing</text></g>
+</svg>
