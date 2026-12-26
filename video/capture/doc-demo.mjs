@@ -60,7 +60,7 @@ const FAKE_HISTORY = `{
     const status = (from, to) => ({ kind: "task", action: "changed", fields: [{ field: "status", from, to }] });
     const log = (title) => ({ kind: "log", action: "created", title });
     const build = (title) => ({ kind: "artifact", action: "created", title, itemId: "a1" });
-    const pr = (title) => ({ kind: "link", action: "created", title, fields: [] });
+    // The film's own day. [id, project, starts, hours, summary, [hours in, task, change], state]
     const rows = [
       ["s1", "p1", 7.4, 0.9, "Preset browser finds a preset as you type", [[0.1, 5, status("ready", "doing")], [0.8, 5, status("doing", "verify")]]],
       ["s2", "p3", 6.6, 0.7, "Rain kept. Windscreen wipers added to go with it", [[0.6, 10, status("doing", "done")]]],
@@ -69,8 +69,8 @@ const FAKE_HISTORY = `{
       ["s5", "p1", 1.1, 1.3, "Fixed the click when Freeze lets go", [[0.05, 3, status("ready", "doing")], [1.2, 3, status("verify", "done")]]],
     ];
     const COST = { s1: 1.12, s2: 0.42, s3: 0.31, s4: 0.58, s5: 1.84 };
-    const looked = iso(-38);
-    const waits = [].map(([n, projectId, since, until]) => {
+    const looked = iso(-14);
+    const waits = [[4, "p1", 5.0, 5.25]].map(([n, projectId, since, until]) => {
       const i = issues.find((x) => x.id === "i" + n);
       return { key: i.key, title: i.summary, issueId: i.id, projectId, since: iso(since), until: until && iso(until) };
     });
@@ -122,9 +122,12 @@ const FAKE_HISTORY = `{
 /** Notifications and GitHub, connected. */
 const FAKE_PUSH = `{ key: async () => ({ key: null }), add: async () => {}, remove: async () => {}, test: async () => ({ sent: 1 }) }`;
 const FAKE_GITHUB = `{
-  status: async () => ({ available: true, connection: { slug: "stephen-example", owner: "example", login: "example", installed: true, error: null, readAt: new Date(Date.now() - 120000).toISOString(), connectedAt: new Date().toISOString(), repos: 2 } }),
+  status: async () => ({ available: true, connection: { slug: "stephen-example", owner: "example", login: "example", installed: true, error: null, readAt: new Date(Date.now() - 120000).toISOString(), connectedAt: new Date().toISOString(), repos: 2, lacks: [] } }),
   refresh: async () => ({ changed: false }),
 }`;
+
+/** Builds that tasks wait for: rows a picture leaves in localStorage. */
+const FAKE_BUILDS = `JSON.parse(localStorage.getItem("example.builds") ?? "[]")`;
 
 /** Files of the app served with an example in place of "there is no server". */
 const STUBS = {
@@ -133,6 +136,8 @@ const STUBS = {
     ["history: null", `history: ${FAKE_HISTORY}`],
     ["push: null", `push: ${FAKE_PUSH}`],
     ["github: null", `github: ${FAKE_GITHUB}`],
+    ['tx(STORES, "readonly", async (s) => ({', `tx(STORES, "readonly", async (s) => ({ builds: ${FAKE_BUILDS},`],
+    ["blocks: (await", `builds: ${FAKE_BUILDS}.filter((b) => b.issueId === id), blocks: (await`],
   ],
   "**/src/data/backend.ts*": [
     ["export function trackerApi() {", "export function trackerApi() { return { teams: async () => [], page: async () => ({}) };"],
