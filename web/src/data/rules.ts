@@ -42,6 +42,9 @@ export function buildsByTask(builds: Build[] = []): Record<string, Build[]> {
 /** The address of one run on GitHub, which needs no branch. */
 export const isRun = (s: string) => /^(https?:\/\/)?github\.com\/[^/]+\/[^/]+\/actions\/runs\/\d+/.test(s.trim());
 
+/** The address of a workflow's page on GitHub, which still needs a branch, tag or commit. */
+export const isWorkflow = (s: string) => /^(https?:\/\/)?github\.com\/[^/]+\/[^/]+\/actions\/workflows\/[\w.-]+\.ya?ml([?#]|$)/.test(s.trim());
+
 /** The GitHub repositories of a project. One it lists by its old name too counts once. */
 export const reposOf = (places: Record<string, Pick<Place, "projectId" | "repo">>, project: string) =>
   [...new Set(Object.values(places).flatMap((p) => (p.projectId === project && p.repo ? [p.repo] : [])))].sort();

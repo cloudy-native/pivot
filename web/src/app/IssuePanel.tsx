@@ -2,8 +2,8 @@ import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, flush, For, Match, onSettled, Show, Switch } from "solid-js";
 import type { DoneCheck, Issue, IssuePatch } from "../data/types";
 import { awaited, awaitedBuilds, checked } from "../data/gates";
-import { byDue, prName, readyForDone, unmetChecks, webUrl } from "../data/rules";
-import { PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
+import { byDue, isRun, isWorkflow, prName, readyForDone, unmetChecks, webUrl } from "../data/rules";
+import { isOpen, PRIORITIES, STATUS_LABEL, STATUSES } from "../data/types";
 import { BuildForm, BuildLine } from "./Builds";
 import { TaskHistory } from "./Changes";
 import { GateJoin } from "./Gates";
@@ -13,6 +13,7 @@ import { MilestoneNote, shortDate } from "./Milestones";
 import { Step } from "./Step";
 import { Avatar, CopyButton, Icon, MenuItems, PrNotes, PrPill, relTime, StatusPill, TypeIcon } from "./bits";
 import {
+  addBuild,
   addComment,
   addRef,
   closePanel,
@@ -28,6 +29,7 @@ import {
   projectTracks,
   removeRef,
   repo,
+  seesBuilds,
   setBlock,
   setPanelFocus,
   toast,
@@ -525,14 +527,14 @@ function DoneWhen(props: { issue: Issue; set: (p: IssuePatch, label?: string) =>
   );
 }
 
-type Adding = "link" | "blockedBy" | "blocks" | "build";
-const ADD: Record<Adding, string> = { link: "Link", blockedBy: "Blocked by a task", blocks: "Blocks a task", build: "Wait for a build" };
+type Adding = "pr" | "link" | "blockedBy" | "blocks" | "build";
+const ADD: Record<Adding, string> = { pr: "Pull request", link: "Link", blockedBy: "Blocked by a task", blocks: "Blocks a task", build: "Wait for a build" };
 
 /** PRs, commits, docs, and the tasks this one blocks. The + opens the fields for one thing to add, blockers and builds too. */
 function Links(props: { issue: Issue }) {
   const extra = () => db.details[props.issue.id];
   const [menu, setMenu] = createSignal(false);
-  const [form, setForm] = createSignal<{ kind: Adding } | null>(null);
+  const [form, setForm] = createSignal<{ kind: Adding; workflow?: string } | null>(null);
   // Moving on to another task closes it.
   createEffect(
     () => props.issue.id,
@@ -558,7 +560,7 @@ function Links(props: { issue: Issue }) {
       <div class="linkhead">
         <h3>Links</h3>
         <span class="menu" onFocusOut={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setMenu(false)}>
-          <button ref={plus} class="ghost iconbtn" title="Add a link, a block or a build" aria-label="Add to Links" aria-haspopup="menu" aria-expanded={menu() ? "true" : "false"} onClick={() => setMenu(!menu())}>
+          <button ref={plus} class="ghost iconbtn" title="Add a pull request, link, block or build" aria-label="Add to Links" aria-haspopup="menu" aria-expanded={menu() ? "true" : "false"} onClick={() => setMenu(!menu())}>
             <Icon name="plus" size={18} />
           </button>
           <Show when={menu()}>
@@ -616,11 +618,11 @@ function Links(props: { issue: Issue }) {
           return (
             <AddForm label={ADD[f.kind]} onClose={close}>
               <Switch fallback={<BlockFields issue={props.issue} dir={f.kind as "blocks" | "blockedBy"} onAdded={added} />}>
-                <Match when={f.kind === "link"}>
-                  <LinkFields issue={props.issue} onAdded={added} />
+                <Match when={f.kind === "pr" || f.kind === "link"}>
+                  <LinkFields issue={props.issue} pr={f.kind === "pr"} onAdded={added} onWorkflow={(workflow) => void (form() === f && setForm({ kind: "build", workflow }))} />
                 </Match>
                 <Match when={f.kind === "build"}>
-                  <BuildForm issue={props.issue} onAdded={added} />
+                  <BuildForm issue={props.issue} workflow={f.workflow} onAdded={added} />
                 </Match>
               </Switch>
             </AddForm>
@@ -631,10 +633,10 @@ function Links(props: { issue: Issue }) {
   );
 }
 
-/** One thing being added: its name, its fields and a way out. The first field gets the focus, Escape closes. */
+/** One thing being added: its name, its fields and a way out. The first empty field gets the focus, Escape closes. */
 function AddForm(props: { label: string; onClose: () => void; children: JSX.Element }) {
   let el!: HTMLDivElement;
-  onSettled(() => el.querySelector<HTMLElement>("input")?.focus());
+  onSettled(() => [...el.querySelectorAll("input")].find((x) => !x.value)?.focus());
   return (
     <div
       ref={el}
@@ -657,29 +659,45 @@ function AddForm(props: { label: string; onClose: () => void; children: JSX.Elem
   );
 }
 
-function LinkFields(props: { issue: Issue; onAdded: () => void }) {
+/** Any address, and it says what it is: a PR, or for a run on GitHub Actions a build to wait for. */
+function LinkFields(props: { issue: Issue; pr: boolean; onAdded: () => void; onWorkflow: (url: string) => void }) {
   const [url, setUrl] = createSignal("");
+  const [asking, setAsking] = createSignal(false);
   let busy = false;
+  const isBuild = (link: string) => isRun(link) || isWorkflow(link);
+  const save = async (link: string) => {
+    const { id, key } = props.issue;
+    // A finished task waits for nothing.
+    if (!isBuild(link) || !isOpen(props.issue.status) || !(await seesBuilds())) return addRef(id, link);
+    // A workflow runs on something: ask what, in the fields for a build.
+    if (isWorkflow(link)) return props.onWorkflow(link), false;
+    const added = await addBuild(id, { workflow: link, ref: "" });
+    // It is listed at the top of the task, maybe out of sight.
+    if (added) toast(`${key} waits for the build`);
+    return added;
+  };
   const add = async () => {
     if (busy || !url().trim()) return;
     const link = webUrl(url());
     if (!link) return toast(`"${url().trim()}" isn't a web address`, undefined, true);
     busy = true;
-    const added = await addRef(props.issue.id, link);
+    setAsking(isBuild(link));
+    const added = await save(link);
     busy = false;
+    setAsking(false);
     if (added) props.onAdded();
   };
   return (
     <>
       <input
-        placeholder="Paste a PR, commit or doc URL"
-        aria-label="Address of a PR, commit or doc"
+        placeholder={props.pr ? "Paste a pull request URL" : "Paste a commit, doc or build URL"}
+        aria-label={props.pr ? "Address of a pull request" : "Address of a commit, doc or build"}
         value={url()}
         onInput={(e) => setUrl(e.currentTarget.value)}
         onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), void add())}
       />
-      <button class="ghost small" disabled={!url().trim()} onClick={() => void add()}>
-        Add
+      <button class="ghost small" disabled={!url().trim() || asking()} onClick={() => void add()}>
+        {asking() ? "Asking GitHub…" : "Add"}
       </button>
     </>
   );

@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, Show, untrack } from "solid-js";
 import { isRun, reposOf } from "../data/rules";
 import type { Build, Issue } from "../data/types";
 import { addBuild, db, removeBuild, toast } from "./store";
@@ -32,8 +32,8 @@ export function BuildLine(props: { issueId: string; build: Build }) {
 }
 
 /** Make a task wait for a GitHub Actions workflow: the fields, opened from the + beside Links. */
-export function BuildForm(props: { issue: Issue; onAdded: () => void }) {
-  const [workflow, setWorkflow] = createSignal("");
+export function BuildForm(props: { issue: Issue; workflow?: string; onAdded: () => void }) {
+  const [workflow, setWorkflow] = createSignal(untrack(() => props.workflow ?? ""));
   const [on, setOn] = createSignal("");
   const [from, setFrom] = createSignal("");
   const [busy, setBusy] = createSignal(false);

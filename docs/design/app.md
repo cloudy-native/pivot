@@ -66,9 +66,13 @@ the focus would be lost. `web/src/app/focus.ts` holds the rest: Tab inside dialo
 ## Adding to a task's links
 
 **Links** shows only what is there. The **+** beside it opens a menu (`MenuItems`), and each choice opens only its own fields under the list:
-a link, a task that blocks this one, a task this one blocks, or a build (only with GitHub connected). The first field gets the focus.
+a pull request, another link, a task that blocks this one, a task this one blocks, or a build (only with GitHub connected). The first field gets the focus.
 Saving, **Cancel** and Escape close the fields and return the focus to the **+**; a save that fails keeps them open with what was typed.
 Opening another task closes them. What the task waits for is listed at the top, under **Before it can start**, so adding it also says so in a toast.
+
+An address says what it is. A link to a pull request becomes a PR, and one to a GitHub Actions run becomes a build to wait for. The page of a
+workflow opens the fields for a build, filled in, because it still needs a branch, tag or commit. Without a GitHub connection, or on a finished
+task, both stay plain links.
 
 ## Markdown
 
