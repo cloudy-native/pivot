@@ -283,6 +283,51 @@ describe("PivotStack", () => {
     t.hasResourceProperties("AWS::Cognito::UserPool", { DeletionProtection: "ACTIVE" });
   });
 
+  it("puts a firewall in front of a hosted stack, which blocks once sign-ups are open", () => {
+    const acls = (tpl: Template): any[] =>
+      Object.values(tpl.findResources("AWS::WAFv2::WebACL")).map((r) => r.Properties);
+    assert.deepEqual(acls(t), []);
+    assert.ok(!JSON.stringify(t.toJSON()).includes("PIVOT_EDGE_SECRET"));
+
+    const free = synth("Pivot-hosted", "us-east-1", "app.example.com", undefined, undefined, "free");
+    const open = synth("Pivot-hosted", "us-east-1", undefined, undefined, undefined, "free", "open");
+    const limits = (tpl: Template) =>
+      acls(tpl).flatMap((a) =>
+        a.Rules.map((r: any) => [a.Scope, r.Name, r.Statement.RateBasedStatement.Limit, Object.keys(r.Action)[0]].join(" ")),
+      );
+    const counted = [
+      "CLOUDFRONT oauth 100 Count",
+      "CLOUDFRONT mcp 2000 Count",
+      "CLOUDFRONT api 2000 Count",
+      "CLOUDFRONT claude 10000 Count",
+      "REGIONAL codes 20 Count",
+      "REGIONAL cognito 300 Count",
+    ];
+    assert.deepEqual(limits(free), counted);
+    assert.deepEqual(limits(open), counted.map((l) => l.replace("Count", "Block")));
+    // CloudFormation wants the header's name under "Name", which the types don't check.
+    assert.deepEqual(JSON.stringify(acls(free)).match(/"SingleHeader":\{[^}]*\}/g), Array(3).fill('"SingleHeader":{"Name":"x-amz-target"}'));
+    // Both are in use: CloudFront's by the distribution, the other by the user pool.
+    const [dist]: any[] = Object.values(free.findResources("AWS::CloudFront::Distribution"));
+    assert.ok(dist.Properties.DistributionConfig.WebACLId);
+    free.resourceCountIs("AWS::WAFv2::WebACLAssociation", 1);
+    assert.throws(() => synth("Pivot-hosted", "eu-west-1", undefined, undefined, undefined, "free"), /must be in us-east-1/);
+  });
+
+  it("has CloudFront prove itself to a hosted stack's API, which starts asking only after CloudFront does it", () => {
+    const free = synth("Pivot-hosted", "us-east-1", "app.example.com", undefined, undefined, "free");
+    const [[distId, dist]]: any = Object.entries(free.findResources("AWS::CloudFront::Distribution"));
+    const sent = dist.Properties.DistributionConfig.Origins.flatMap((o: any) => o.OriginCustomHeaders ?? []);
+    const api: any = Object.values(free.findResources("AWS::Lambda::Function")).find(
+      (f) => f.Properties.Environment?.Variables?.PIVOT_EDGE_SECRET,
+    );
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].HeaderName, "x-stephen-edge");
+    assert.deepEqual(sent[0].HeaderValue, api.Properties.Environment.Variables.PIVOT_EDGE_SECRET);
+    assert.match(JSON.stringify(sent[0].HeaderValue), /resolve:secretsmanager/);
+    assert.ok(api.DependsOn.includes(distId));
+  });
+
   it("refuses sign-ups in Cognito unless the settings open them, on any plan", () => {
     assert.equal(signUps({}), "closed");
     assert.equal(signUps({ STEPHEN_SIGNUPS: "" }), "closed");

@@ -139,7 +139,7 @@ Postgres on every pull request.
 - **Workspaces share capacity.** Request limits apply to the whole deployment, so one busy workspace can slow down another.
   Every text field has a length cap, and a request can't be larger than 512 KB. A deployment set up for the public can also
   give each workspace quotas and hold each agent token to 60 calls a minute and 2,000 a day, counted before the database
-  sees the call.
+  sees the call. A firewall in front of it limits what each IP address can ask for.
 - **No outside firm has audited it.** The [source](https://github.com/cloudy-native/stephen.cloud) is there to read. If you find a
   hole, please [report it](https://github.com/cloudy-native/stephen.cloud/issues).
 

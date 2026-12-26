@@ -23,6 +23,7 @@ import { BlockPublicAccess, Bucket, BucketEncryption, ObjectOwnership } from "aw
 import { BucketDeployment, Source } from "aws-cdk-lib/aws-s3-deployment";
 import { Construct } from "constructs";
 import { AppConfig } from "../config";
+import { EDGE_HEADER } from "./firewall";
 
 export interface WebProps {
   cfg: AppConfig;
@@ -31,6 +32,8 @@ export interface WebProps {
   domain?: { name: string; certificate: ICertificate };
   /** The live-updates WebSocket (`wss://…`), which the app may connect to. */
   liveOrigin: string;
+  /** Sent with every call to the API, which refuses calls without it. Only a hosted stack has one. */
+  edgeSecret?: string;
 }
 
 /**
@@ -114,7 +117,9 @@ export class Web extends Construct {
       },
     });
 
-    const apiOrigin = new HttpOrigin(apiDomain);
+    const apiOrigin = new HttpOrigin(apiDomain, {
+      ...(props.edgeSecret && { customHeaders: { [EDGE_HEADER]: props.edgeSecret } }),
+    });
     const siteOrigin = S3BucketOrigin.withOriginAccessControl(this.bucket, { originAccessControl: oac });
     this.distribution = new Distribution(this, "Cdn", {
       comment: `${cfg.product} web (${cfg.name})`,

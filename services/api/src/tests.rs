@@ -23,6 +23,7 @@ macro_rules! call {
 mod alerts;
 mod builds;
 mod demo;
+mod edge;
 mod github;
 mod history;
 mod home;
@@ -55,6 +56,7 @@ fn base(url: &str) -> App {
         trackers: None,
         ctx_cache: Default::default(),
         free: false,
+        edge: None,
     }
 }
 

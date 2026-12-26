@@ -21,6 +21,7 @@ use uuid::Uuid;
 
 mod alerts;
 mod builds;
+mod edge;
 mod github;
 mod import;
 mod live;
@@ -49,6 +50,8 @@ struct App {
     ctx_cache: Arc<Mutex<HashMap<String, repo::Ctx>>>,
     /// A hosted Free stack (PIVOT_PLAN=free): agent calls are counted, and the Jira import and GitHub are off.
     free: bool,
+    /// What CloudFront sends to prove a call came through it (PIVOT_EDGE_SECRET); None: any call will do.
+    edge: Option<Arc<str>>,
 }
 
 /// The largest request body: a 100,000-character description, all of it in 4-byte characters, and then some.
@@ -82,6 +85,7 @@ fn router(app: App) -> Router {
         .fallback(not_found)
         .layer(middleware::from_fn_with_state(app.clone(), live::announce))
         .layer(axum::extract::DefaultBodyLimit::max(MAX_BODY))
+        .layer(middleware::from_fn_with_state(app.clone(), edge::only))
         .with_state(app)
 }
 
@@ -323,6 +327,7 @@ async fn main() -> Result<(), lambda_http::Error> {
         ))),
         ctx_cache: Default::default(),
         free: std::env::var("PIVOT_PLAN").is_ok_and(|p| p == "free"),
+        edge: std::env::var("PIVOT_EDGE_SECRET").ok().map(Into::into),
     }))
     .await
 }

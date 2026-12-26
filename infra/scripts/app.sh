@@ -33,6 +33,10 @@ if [ "$action" = deploy ]; then
     echo "STEPHEN_SIGNUPS=open needs STEPHEN_PLAN=free, or strangers get accounts without limits. To add people you know, use: bun run ops invite <email>" >&2
     exit 1
   fi
+  if [ "$plan" = free ] && [ "$region" != us-east-1 ]; then
+    echo "STEPHEN_PLAN=free needs STEPHEN_REGION=us-east-1: the firewall in front of CloudFront can't be made anywhere else." >&2
+    exit 1
+  fi
   # Other people's data only meets released code. A -test stack is for trying the Free plan on a branch.
   if [ "$plan" = free ] && [[ $stack != *-test ]]; then
     changes=$(git status --porcelain)

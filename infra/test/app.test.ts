@@ -115,6 +115,10 @@ describe("app.sh", () => {
     assert.match(over({ STEPHEN_SIGNUPS: "Open", STEPHEN_PLAN: "Free" }, { tag: "v1.5.0" }, none), /^cdk deploy Pivot /);
   });
 
+  it("puts the free plan only where CloudFront's firewall can be", () => {
+    assert.throws(() => over({ STEPHEN_PLAN: "free", STEPHEN_REGION: "eu-west-1" }, { tag: "v1.5.0" }, none), /needs STEPHEN_REGION=us-east-1/);
+  });
+
   it("puts only a clean release on the free plan, but any code on a test stack", () => {
     const free = { STEPHEN_PLAN: "free" };
     assert.throws(() => over(free, {}, none), /deploys only a release/);

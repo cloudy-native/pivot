@@ -13,7 +13,7 @@ Two settings in `infra/.env` make a stack the hosted app. Both are left out of `
 
 | Setting | What |
 | --- | --- |
-| `STEPHEN_PLAN` | `own` (the default): no limits. `free`: [limits](accounts.md#limits) for each workspace and agent token, no Jira import or GitHub, nightly exports kept 35 days |
+| `STEPHEN_PLAN` | `own` (the default): no limits. `free`: [limits](accounts.md#limits) for each workspace and agent token, no Jira import or GitHub, a [firewall](#firewall), nightly exports kept 35 days. Needs `STEPHEN_REGION=us-east-1` |
 | `STEPHEN_SIGNUPS` | `closed` (the default): [only invited people](accounts.md#who-can-make-an-account). `open`: anyone who can open the address makes an account with an email address, a password and an emailed code |
 
 To close sign-ups again, set `closed` and deploy. Accounts that exist keep working, and so does a sign-up that was waiting for
@@ -58,10 +58,36 @@ A workspace keeps the plan it was made with. One made while the stack was `own` 
 
 - the AWS account isn't `STEPHEN_ACCOUNT` (the ops, bootstrap and website commands check this too);
 - `STEPHEN_SIGNUPS` is `open` and the plan isn't `free`, or the account's Lambda limit is below 120;
+- the plan is `free` and the region isn't us-east-1, the only place CloudFront's firewall can be made;
 - the plan is `free` and the checkout isn't a release tag, or has local changes. A stack whose name ends in `-test` is exempt, so
-  `STEPHEN_PLAN=free bun run deploy:test` tries the Free plan on a branch;
+  `STEPHEN_PLAN=free STEPHEN_REGION=us-east-1 bun run deploy:test` tries the Free plan on a branch;
 - the address or plan differs from the live stack's, until you type the stack's name. A new address breaks passkeys, and `free`
   deletes nightly exports older than 35 days.
+
+## Firewall
+
+A `free` stack has two AWS WAF web ACLs (`infra/lib/constructs/firewall.ts`), which limit what one IP address can ask for in
+5 minutes. The second is there because browsers call Cognito directly, not through CloudFront.
+
+| Where | Rule | What | Limit |
+| --- | --- | --- | --- |
+| CloudFront | `oauth` | `/oauth/register` and `/oauth/token` | 100 |
+| CloudFront | `mcp` | `/mcp` | 2,000 |
+| CloudFront | `api` | `/api/*`, `/.well-known/*` and `/hooks/*` | 2,000 |
+| CloudFront | `claude` | Everything from [Anthropic's addresses](https://platform.claude.com/docs/en/api/ip-addresses), which every claude.ai user shares. The three rules above leave them out | 10,000 |
+| Cognito | `codes` | Sign-up, sending a code again and a forgotten password: each sends an email | 20 |
+| Cognito | `cognito` | Every call | 300 |
+
+**While sign-ups are closed the rules only count.** Before opening them, compare real use with the limits: in the AWS console,
+open WAF & Shield, then the web ACL `<stack>-web` (global) or `<stack>-accounts` (us-east-1). A rule that counted anything
+would have blocked it. With `STEPHEN_SIGNUPS=open` the rules block, with a 429 that says to try again in a few minutes.
+
+**No way around it.** API Gateway's own address can't have a firewall. So CloudFront adds a secret header to each call
+(`x-stephen-edge`, made in Secrets Manager), and the API Lambda answers 403 without it, before it looks at anything else
+(`services/api/src/edge.rs`). The deploy updates the Lambda only after CloudFront sends the header everywhere. Such calls still
+use up some of the API's shared request limit.
+
+It costs about $15 a month, plus $0.60 for each million requests. It doesn't stop an attack from many addresses, or a slow one.
 
 ## Releases
 
