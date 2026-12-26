@@ -61,7 +61,7 @@ export interface AppConfig {
   logRetention: RetentionDays;
   plan: Plan;
   signUps: SignUps;
-  /** At most this many API Lambdas at once (each makes Data API calls); unset: the account's pool. */
+  /** At most this many API Lambdas at once (each makes Data API calls); unset: the account's pool, or its limit is too low. */
   apiConcurrency?: number;
   /** HTTP API default-route throttle: caps runaway cost and abuse. */
   apiThrottle: { rateLimit: number; burstLimit: number };
@@ -121,12 +121,18 @@ export function signUps(env: Env = process.env): SignUps {
   return s;
 }
 
+/** Whether a free stack may reserve Lambdas for its API. scripts/app.sh says no in an account whose limit is too low. */
+export function reserveApi(env: Env = process.env): boolean {
+  return env.PIVOT_API_RESERVE !== "none";
+}
+
 export function appConfig(
   stack: string,
   size: DbSize = "large",
   names = dbNames(),
   p: Plan = "own",
   s: SignUps = "closed",
+  reserve = reserveApi(),
 ): AppConfig {
   const free = p === "free";
   return {
@@ -134,7 +140,7 @@ export function appConfig(
     product: stack.split("-")[0],
     plan: p,
     signUps: s,
-    apiConcurrency: free ? 20 : undefined,
+    apiConcurrency: free && reserve ? 20 : undefined,
     logRetention: RetentionDays.THREE_MONTHS,
     apiThrottle: { rateLimit: 100, burstLimit: 200 },
     apiMemoryMb: 512,

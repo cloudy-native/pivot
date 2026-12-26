@@ -39,15 +39,25 @@ One clone with two settings files would be riskier. Bun reads `infra/.env` by it
 would be filled in from the first.
 
 The domain needs a public zone in the hosted account: a zone for `app.stephen.cloud` there, and an NS record for it in the
-`stephen.cloud` zone. The API Lambda of a `free` stack reserves 20 concurrent runs and AWS keeps 100 unreserved, so an account
-with a Lambda limit below 120 has to have it raised before the first deploy.
+`stephen.cloud` zone.
+
+A `free` stack reserves 20 concurrent Lambda runs for its API, and AWS keeps up to 100 of the account's limit unreserved. A new
+AWS account may allow only 10 in total. Below 120 the deploy leaves the reservation out while sign-ups are closed, and refuses
+to open them. Ask AWS for the usual 1,000 early, because it can take days, and deploy again once it is granted:
+
+```bash
+aws service-quotas request-service-quota-increase --region us-east-1 \
+  --service-code lambda --quota-code L-B99A9384 --desired-value 1000
+```
+
+A workspace keeps the plan it was made with. One made while the stack was `own` has no limits after it becomes `free`.
 
 ## What `bun run deploy` checks
 
 `infra/scripts/app.sh` stops before it builds anything if:
 
 - the AWS account isn't `STEPHEN_ACCOUNT` (the ops, bootstrap and website commands check this too);
-- `STEPHEN_SIGNUPS` is `open` and the plan isn't `free`;
+- `STEPHEN_SIGNUPS` is `open` and the plan isn't `free`, or the account's Lambda limit is below 120;
 - the plan is `free` and the checkout isn't a release tag, or has local changes. A stack whose name ends in `-test` is exempt, so
   `STEPHEN_PLAN=free bun run deploy:test` tries the Free plan on a branch;
 - the address or plan differs from the live stack's, until you type the stack's name. A new address breaks passkeys, and `free`

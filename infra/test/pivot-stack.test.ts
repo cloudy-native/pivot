@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { CertStack } from "../lib/cert-stack";
-import { appConfig, appDomain, type DbNames, type DbSize, dbSize, type Plan, plan, region, type SignUps, signUps, stackName } from "../lib/config";
+import { appConfig, appDomain, dbSize, plan, region, reserveApi, signUps, stackName, type DbNames, type DbSize, type Plan, type SignUps } from "../lib/config";
 import { PivotStack } from "../lib/pivot-stack";
 
 function fakeDir(file: string): string {
@@ -149,6 +149,8 @@ describe("PivotStack", () => {
     assert.deepEqual(plans(t).sort(), [["own", undefined], ["own", undefined]]);
     const free = synth("Pivot-hosted", "us-east-1", undefined, "small", undefined, "free");
     assert.deepEqual(plans(free).sort(), [["free", undefined], ["free", 20]]);
+    assert.equal(appConfig("Stephen", "nano", undefined, "free", "closed", reserveApi({ PIVOT_API_RESERVE: "none" })).apiConcurrency, undefined);
+    assert.equal(appConfig("Stephen", "nano", undefined, "free", "closed", reserveApi({})).apiConcurrency, 20);
     const days = (tpl: Template) =>
       JSON.stringify(tpl.findResources("AWS::S3::Bucket")).match(/"ExpirationInDays":(\d+)/)?.[1];
     assert.equal(days(t), "365");

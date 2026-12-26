@@ -10,6 +10,8 @@ interface Live {
   url?: string;
   plan?: string;
   account?: string;
+  /** The account's Lambda limit. */
+  limit?: string;
   /** What `git describe` and `git status` print; no tag: not a release. */
   tag?: string;
   changes?: string;
@@ -31,11 +33,11 @@ function deploy(
     writeFileSync(path.join(dir, "bin", name), `#!/usr/bin/env bash\n${body}\n`);
     chmodSync(path.join(dir, "bin", name), 0o755);
   };
-  stub("aws", `case "$*" in *describe-db-clusters*) ${cluster} ;; *WebUrl*) echo ${live.url ?? "https://d1.cloudfront.net"} ;; *PIVOT_PLAN*) echo ${live.plan ?? "own"} ;; *get-caller-identity*) echo ${live.account ?? "111122223333"} ;; *list-hosted-zones*) echo /hostedzone/Z1 ;; *CertificateArn*) echo arn:cert ;; *) ${stack} ;; esac`);
+  stub("aws", `case "$*" in *describe-db-clusters*) ${cluster} ;; *WebUrl*) echo ${live.url ?? "https://d1.cloudfront.net"} ;; *PIVOT_PLAN*) echo ${live.plan ?? "own"} ;; *get-caller-identity*) echo ${live.account ?? "111122223333"} ;; *get-account-settings*) echo ${live.limit ?? "1000"} ;; *list-hosted-zones*) echo /hostedzone/Z1 ;; *CertificateArn*) echo arn:cert ;; *) ${stack} ;; esac`);
   stub("bun", "exit 0");
   stub("git", `case "$1" in status) printf %s "${live.changes ?? ""}" ;; *) ${live.tag ? `echo ${live.tag}` : "exit 128"} ;; esac`);
-  stub("bunx", `echo "$* \${PIVOT_DB_NAME-new} \${PIVOT_DB_ADMIN-new}" >"${dir}/ran"`);
-  const env = { PATH: `${dir}/bin:${process.env.PATH}`, PIVOT_DB_NAME: "stray", ...setting };
+  stub("bunx", `echo "$* \${PIVOT_DB_NAME-new} \${PIVOT_DB_ADMIN-new}\${PIVOT_API_RESERVE+ reserve=\$PIVOT_API_RESERVE}" >"${dir}/ran"`);
+  const env = { PATH: `${dir}/bin:${process.env.PATH}`, PIVOT_DB_NAME: "stray", PIVOT_API_RESERVE: "stray", ...setting };
   execFileSync("bash", ["scripts/app.sh", "deploy"], { cwd: dir, env, stdio: "pipe", input: live.typed ?? "" });
   return readFileSync(path.join(dir, "ran"), "utf8").trim();
 }
@@ -118,5 +120,16 @@ describe("app.sh", () => {
     assert.throws(() => over(free, {}, none), /deploys only a release/);
     assert.throws(() => over(free, { tag: "v1.5.0", changes: " M web/src/App.tsx" }, none), /deploys only a release/);
     assert.match(over({ ...free, STEPHEN_STACK: "Stephen-test" }, {}, none), /^cdk deploy Stephen-test /);
+  });
+
+  it("reserves no Lambdas on the free plan while the account's limit is too low, and won't open sign-ups there", () => {
+    const free = (limit: string, signUps = "closed") =>
+      over({ STEPHEN_PLAN: "free", STEPHEN_SIGNUPS: signUps }, { tag: "v1.5.0", plan: "free", limit });
+    assert.match(free("10"), / reserve=none$/);
+    assert.doesNotMatch(free("120"), /reserve/);
+    assert.throws(() => free("10", "open"), /only 10 Lambdas at once, and opening sign-ups needs 120/);
+    assert.doesNotMatch(free("1000", "open"), /reserve/);
+    assert.throws(() => free("None"), /Couldn't read/);
+    assert.doesNotMatch(over({}, { limit: "10" }), /reserve/);
   });
 });

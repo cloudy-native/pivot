@@ -53,8 +53,9 @@ would break something:
 - **The database**: its name, also in a new stack, the role `pivot_app`, and functions such as `pivot_convert`. Migrations are never edited.
 - **What browsers and files already hold**: `localStorage` keys, the demo's database, the `pivot-export` format, and the OAuth scopes
   `pivot:read` and `pivot:write` that connected apps ask for.
+- **`PIVOT_API_RESERVE`**, with which `app.sh` tells CDK that the account can't [reserve Lambdas](design/hosted.md#two-stacks-side-by-side).
 - **`PIVOT_DB_NAME` and `PIVOT_DB_ADMIN`**, which `app.sh` passes to CDK so that it builds with the live database's names, and
-  the tests' `PIVOT_TEST_PG`. Nobody sets the first two by hand.
+  the tests' `PIVOT_TEST_PG`. Nobody sets these by hand, except the last.
 - **Tokens** still start with `pvt_`. The command line also reads its settings under their old names, `PIVOT_URL` and so on.
 
 The deploy settings in `infra/.env` are `STEPHEN_REGION`, `STEPHEN_DOMAIN` and so on. All but `STEPHEN_ACCOUNT` have an
