@@ -71,4 +71,4 @@ first, so that traffic without an account never reaches the database and one wor
 - **A Free stack** (`STEPHEN_PLAN=free`) also counts each token's agent calls in the DynamoDB table, before any query: 60 a
   minute and 2,000 a day, then 429 with `Retry-After`. It leaves out the Jira import and GitHub (the one-time
   import of GitHub or Linear issues stays, and stops at the 300-task quota), allows 3 notification
-  devices, holds the API Lambda to 20 at once, and keeps nightly exports 35 days.
+  devices, holds the API Lambda to 20 at once (once the [account's limit](hosted.md#two-stacks-side-by-side) allows it), and keeps nightly exports 35 days.

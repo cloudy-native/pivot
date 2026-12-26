@@ -97,6 +97,22 @@ if [ -z "${STEPHEN_STACK:-}" ] && ! exists Stephen; then
   done
 fi
 
+# The free plan holds the API to 20 Lambdas at once by reserving them, and AWS keeps up to 100 unreserved. A new account may
+# be allowed only 10 in total, which caps the API by itself: enough to set the stack up, not to open it.
+unset PIVOT_API_RESERVE
+if [ "$plan" = free ]; then
+  limit=$(aws lambda get-account-settings --region "$region" --query AccountLimit.ConcurrentExecutions --output text)
+  [[ $limit =~ ^[0-9]+$ ]] || { echo "Couldn't read this account's Lambda limit: $limit" >&2; exit 1; }
+  if [ "$limit" -lt 120 ]; then
+    if [ "$(lower "${STEPHEN_SIGNUPS:-closed}")" = open ]; then
+      echo "This account may run only $limit Lambdas at once, and opening sign-ups needs 120. Ask AWS for more (docs/design/hosted.md), or set STEPHEN_SIGNUPS=closed." >&2
+      exit 1
+    fi
+    echo "This account may run only $limit Lambdas at once, so none are reserved for the API. Deploy again once AWS raises it to 120 or more." >&2
+    export PIVOT_API_RESERVE=none
+  fi
+fi
+
 # Changing either of these by accident does harm that deploying again doesn't undo, so ask.
 if [ -n "$live" ]; then
   live_host=$(aws cloudformation describe-stacks --region "$region" --stack-name "$stack" \
