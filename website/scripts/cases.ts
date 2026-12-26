@@ -1,9 +1,11 @@
 // Draws the use cases in docs/github-cases.md: a lane for each of You, Agent,
 // GitHub and Stephen, and a box for each step, in the lane of whoever acts.
+// Where tasks wait for each other, case-tasks.ts adds a column that shows it.
 // Shapes and colours follow docs/design/app.md. Run `bun scripts/cases.ts`
 // after a change here. A test fails when a picture in docs/images is older.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { below, beside, COLUMN, TASKS, tasksSaid, type Gate } from "./case-tasks";
 
 type Who = "you" | "agent" | "github" | "stephen";
 /** What a step leaves behind, drawn beside its words. */
@@ -100,10 +102,12 @@ function mark(m: Mark, cx: number, cy: number): string {
   return `<circle cx="${cx}" cy="${cy}" r="6" fill="${c}"/>`;
 }
 
-export function draw(steps: Step[]): string {
-  const width = LANE * LANES.length;
+/** `gates` go beside the lanes, or under them for a phone. */
+export function draw(steps: Step[], gates?: Gate[], phone = false): string {
+  const lanes = LANE * LANES.length;
+  const width = gates && !phone ? lanes + COLUMN : lanes;
   const end = y(steps.length - 1) + TALL / 2 + 14;
-  const height = end + 34;
+  let height = end + 34;
   const out: string[] = [];
   for (const [i, l] of LANES.entries()) {
     out.push(`<rect x="${i * LANE}" width="${LANE}" height="${end}" fill="${l.band}"/>`);
@@ -129,7 +133,12 @@ export function draw(steps: Step[]): string {
     out.push(mark(m, at + 4, end + 19), `<text x="${at + 18}" y="${end + 24}" font-size="13" fill="#5e6673">${MEANS[m]}</text>`);
     at += 40 + MEANS[m].length * 6.6;
   }
-  const label = steps.map((s, i) => `${i + 1}. ${LANES.find((l) => l.who === s.who)!.name}: ${s.text.join(" ")}`).join(". ");
+  if (gates && phone) {
+    const { svg, height: more } = below(gates, height, lanes);
+    out.push(svg);
+    height += more;
+  } else if (gates) out.push(beside(gates, lanes, height, (step) => y(step - 1) - TALL / 2));
+  const label = steps.map((s, i) => `${i + 1}. ${LANES.find((l) => l.who === s.who)!.name}: ${s.text.join(" ")}`).join(". ") + (gates ? `. Your tasks. ${tasksSaid(gates)}` : "");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1b1d21">
   <defs><marker id="to" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z" fill="#1b1d21"/></marker></defs>
   <rect width="${width}" height="${height}" fill="#fff"/>
@@ -140,4 +149,11 @@ export function draw(steps: Step[]): string {
 
 export const file = (name: string) => join(import.meta.dir, "../../docs/images", `case-${name}.svg`);
 
-if (import.meta.main) for (const [name, steps] of Object.entries(CASES)) writeFileSync(file(name), draw(steps));
+/** Every picture: file name without `case-`, and what is in it. */
+export const pictures = (): [name: string, svg: string][] =>
+  Object.entries(CASES).flatMap(([name, steps]): [string, string][] => {
+    const gates = TASKS[name];
+    return gates ? [[name, draw(steps, gates)], [`${name}-phone`, draw(steps, gates, true)]] : [[name, draw(steps)]];
+  });
+
+if (import.meta.main) for (const [name, svg] of pictures()) writeFileSync(file(name), svg);

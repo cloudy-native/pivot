@@ -16,6 +16,9 @@ Seven things that happen between you, your agents, GitHub and Stephen, and who d
 Read each drawing from the top. A box sits in the column of whoever acts, and the arrow leads to who is next. A dashed line runs for as
 long as Stephen waits: orange for you, grey for GitHub. TIDE-12, Sam and version 1.4 are examples.
 
+Five have a column **Your tasks**: what waits for what, after the step with the same number. Lines meet at an arrow when they
+let a task start, and at a ring when they let it be Done. The shapes are [those in the task list](tasks.md#see-what-a-task-waits-for).
+
 Two things are true in every case. You or your agent act on GitHub, never Stephen, because it can only read there. And GitHub
 only tells Stephen that there is news. Stephen then reads what changed.
 
@@ -23,7 +26,10 @@ only tells Stephen that there is news. Stephen then reads what changed.
 
 An agent has finished some work and opened a pull request for it.
 
-<img src="images/case-merge.svg" width="520" alt="You, Agent, GitHub and Stephen, from an opened pull request to a task that is Done">
+<picture>
+<source media="(max-width: 640px)" srcset="images/case-merge-phone.svg">
+<img src="images/case-merge.svg" width="806" alt="You, Agent, GitHub and Stephen, from an opened pull request to a task that is Done, and which tasks wait after each step">
+</picture>
 
 1. <b class="who agent">Agent</b> opens a pull request with the task's key in its title or branch, such as "Fix the tide chart (TIDE-12)".
 2. <b class="who stephen">Stephen</b> links it to TIDE-12, which is in Doing.
@@ -33,6 +39,8 @@ An agent has finished some work and opened a pull request for it.
 6. <b class="who agent">Agent</b> gives evidence for each Done-when check, such as the test run.
 7. <b class="who you">You</b> read it and press **→ Done**. An agent can do that too, once every check has evidence.
 8. <b class="who stephen">Stephen</b> marks the task Done.
+
+TIDE-14 waits for TIDE-12. The merge alone doesn't free it: TIDE-12 has to be Done.
 
 - With several pull requests on a task, it moves when the last open one merges.
 - A task in Ready moves too. Merges from before you connected GitHub count for a task in Doing.
@@ -77,7 +85,10 @@ An agent opened a pull request in your name and asked Sam to review it.
 
 "Send 1.4 to testers" can't start before 1.4 is built.
 
-<img src="images/case-build.svg" width="520" alt="You, Agent, GitHub and Stephen, from a task that needs a build to one that has started">
+<picture>
+<source media="(max-width: 640px)" srcset="images/case-build-phone.svg">
+<img src="images/case-build.svg" width="806" alt="You, Agent, GitHub and Stephen, from a task that needs a build to one that has started, and which tasks wait after each step">
+</picture>
 
 1. <b class="who agent">Agent</b> makes the task wait, because you said: "This task has to wait for the release build of v1.4.0."
 2. <b class="who stephen">Stephen</b> holds the task back. Agents don't get it as the next task.
@@ -85,6 +96,9 @@ An agent opened a pull request in your name and asked Sam to review it.
 4. <b class="who github">GitHub</b> runs `release.yml`, and it passes.
 5. <b class="who stephen">Stephen</b> frees the task and lists the files the build made under its artifacts.
 6. <b class="who agent">Agent</b> asks what is next, gets the task and starts it.
+
+TIDE-12, "Send 1.4 to testers", also waits for TIDE-9, which is Done. TIDE-14 waits for TIDE-12, so it still can't start when the
+build passes.
 
 To set it up yourself, open the task, press the **+** beside **Links** and choose **Wait for a build**. Enter the workflow's file and
 the branch, tag or commit it runs on, such as `release.yml` and `v1.4.0`. Or paste the address of one run,
@@ -101,7 +115,10 @@ How that looks in the task list: [See what a task waits for](tasks.md#see-what-a
 
 The same task, but `release.yml` stops halfway.
 
-<img src="images/case-build-fails.svg" width="520" alt="You, Agent, GitHub and Stephen, from a failed build to a task that can start">
+<picture>
+<source media="(max-width: 640px)" srcset="images/case-build-fails-phone.svg">
+<img src="images/case-build-fails.svg" width="806" alt="You, Agent, GitHub and Stephen, from a failed build to a task that can start, and which tasks wait after each step">
+</picture>
 
 1. <b class="who github">GitHub</b> reports that the run failed. One that was cancelled or timed out counts too.
 2. <b class="who stephen">Stephen</b> moves the task to **Needs you**, with the workflow and the job that failed.
@@ -111,6 +128,8 @@ The same task, but `release.yml` stops halfway.
 6. <b class="who github">GitHub</b> finishes the run, and this time it passes.
 7. <b class="who stephen">Stephen</b> frees the task.
 
+While TIDE-12 needs you, TIDE-14 waits behind it.
+
 - This happens to a task in Ready or Doing. One in Later stays there.
 - Each failed attempt moves the task once. If you send it back to Ready yourself, it stays there until the build fails again.
 - If the task needs you for something else already, that step stays.
@@ -119,12 +138,17 @@ The same task, but `release.yml` stops halfway.
 
 Everything planned for 1.4 is done, and you ship it.
 
-<img src="images/case-release.svg" width="520" alt="You, Agent, GitHub and Stephen, from the last finished task to a closed milestone">
+<picture>
+<source media="(max-width: 640px)" srcset="images/case-release-phone.svg">
+<img src="images/case-release.svg" width="806" alt="You, Agent, GitHub and Stephen, from the last finished task to a closed milestone, and which tasks wait after each step">
+</picture>
 
 1. <b class="who agent">Agent</b> finishes the last open task of the milestone.
 2. <b class="who you">You</b> publish the release v1.4.0 on GitHub.
 3. <b class="who github">GitHub</b> has the release out.
 4. <b class="who stephen">Stephen</b> closes the milestone and lists the release under what came out of it.
+
+The ring is the milestone. Its three tasks are in, and the release is the last line. The app doesn't draw milestones this way.
 
 - `v1.4.0` closes a milestone called **1.4** or **LucidHarmony 1.4**. If it fits two, it closes neither.
 - If tasks are still open, the milestone stays open. The standup on Home offers to close it and asks where they go.
@@ -134,7 +158,10 @@ Everything planned for 1.4 is done, and you ship it.
 
 GitHub finds a package with a known weakness in your repository.
 
-<img src="images/case-alert.svg" width="520" alt="You, Agent, GitHub and Stephen, from a security alert to a task that is Done">
+<picture>
+<source media="(max-width: 640px)" srcset="images/case-alert-phone.svg">
+<img src="images/case-alert.svg" width="806" alt="You, Agent, GitHub and Stephen, from a security alert to a task that is Done, and which tasks wait after each step">
+</picture>
 
 1. <b class="who github">GitHub</b> raises an alert about the package.
 2. <b class="who stephen">Stephen</b> makes a task for it, with the label **security** and a link to the alert.
@@ -142,6 +169,8 @@ GitHub finds a package with a known weakness in your repository.
 4. <b class="who you">You</b> merge it.
 5. <b class="who github">GitHub</b> sees that the package is safe and marks the alert as fixed.
 6. <b class="who stephen">Stephen</b> moves the task to Done, with the alert as evidence.
+
+TIDE-15 is the new task. It has one Done-when check, and GitHub's "fixed" is the evidence for it.
 
 Turn on Dependabot alerts, code scanning and secret scanning in the repository's settings on GitHub. Stephen shows what they find.
 

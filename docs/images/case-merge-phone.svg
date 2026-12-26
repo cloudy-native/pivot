@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 1286.4" role="img" aria-label="1. Agent: Opens a PR for TIDE-12. 2. Stephen: Links it to the task. 3. GitHub: Runs the checks. 4. You: Merge it. 5. Stephen: Moves task to Verify. 6. Agent: Gives the evidence. 7. You: Read it, press Done. 8. Stephen: Task is Done. Your tasks. After step 2: Tests pass not yet, Chart loads not yet; TIDE-12 Doing, TIDE-14 Waits. After step 5: Tests pass not yet, Chart loads not yet; TIDE-12 Verify, TIDE-14 Waits. After step 6: Tests pass in, Chart loads in; TIDE-12 Verify, TIDE-14 Waits. After step 8: Tests pass in, Chart loads in; TIDE-12 Done, TIDE-14 Can start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1b1d21">
+  <defs><marker id="to" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z" fill="#1b1d21"/></marker></defs>
+  <rect width="520" height="1286.4" fill="#fff"/>
+  <rect x="0" width="130" height="638" fill="#ffffff"/>
+  <rect x="0" width="130" height="30" fill="#1b1d21"/>
+  <text x="65" y="21" fill="#fff" font-weight="700" text-anchor="middle">You</text>
+  <rect x="130" width="130" height="638" fill="#f4f5f7"/>
+  <rect x="130" width="130" height="30" fill="#5e6673"/>
+  <text x="195" y="21" fill="#fff" font-weight="700" text-anchor="middle">Agent</text>
+  <rect x="260" width="130" height="638" fill="#e3e7ee"/>
+  <rect x="260" width="130" height="30" fill="#3a4150"/>
+  <text x="325" y="21" fill="#fff" font-weight="700" text-anchor="middle">GitHub</text>
+  <rect x="390" width="130" height="638" fill="#dfe5fb"/>
+  <rect x="390" width="130" height="30" fill="#3b5bdb"/>
+  <text x="455" y="21" fill="#fff" font-weight="700" text-anchor="middle">Stephen</text>
+  <path d="M195 106V144q0 10 10 10H394" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M455 180V218q0 10 -10 10H386" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M325 254V292q0 10 -10 10H126" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M65 328V366q0 10 10 10H394" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M455 402V440q0 10 -10 10H256" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M195 476V514q0 10 -10 10H126" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <path d="M65 550V588q0 10 10 10H394" fill="none" stroke="#1b1d21" stroke-width="2" marker-end="url(#to)"/>
+  <rect x="137" y="54" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="145" y="72" font-weight="700" font-size="12" fill="#5e6673">1</text>
+  <text x="161" y="76.5" font-size="13.5">Opens a PR</text>
+  <text x="161" y="93.5" font-size="13.5">for TIDE-12</text>
+  <rect x="397" y="128" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="405" y="146" font-weight="700" font-size="12" fill="#5e6673">2</text>
+  <circle cx="409" cy="164" r="3.5" fill="#2f6feb"/><circle cx="409" cy="164" r="7" fill="none" stroke="#2f6feb" stroke-width="1.5"/>
+  <text x="421" y="150.5" font-size="13.5">Links it to</text>
+  <text x="421" y="167.5" font-size="13.5">the task</text>
+  <rect x="267" y="202" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="275" y="220" font-weight="700" font-size="12" fill="#5e6673">3</text>
+  <circle cx="279" cy="238" r="6" fill="#2b8a3e"/>
+  <text x="291" y="224.5" font-size="13.5">Runs the</text>
+  <text x="291" y="241.5" font-size="13.5">checks</text>
+  <rect x="7" y="276" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="15" y="294" font-weight="700" font-size="12" fill="#5e6673">4</text>
+  <text x="31" y="307" font-size="13.5">Merge it</text>
+  <rect x="397" y="350" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="405" y="368" font-weight="700" font-size="12" fill="#5e6673">5</text>
+  <circle cx="409" cy="386" r="3.5" fill="#2f6feb"/><circle cx="409" cy="386" r="7" fill="none" stroke="#2f6feb" stroke-width="1.5"/>
+  <text x="421" y="372.5" font-size="13.5">Moves task</text>
+  <text x="421" y="389.5" font-size="13.5">to Verify</text>
+  <rect x="137" y="424" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="145" y="442" font-weight="700" font-size="12" fill="#5e6673">6</text>
+  <text x="161" y="446.5" font-size="13.5">Gives the</text>
+  <text x="161" y="463.5" font-size="13.5">evidence</text>
+  <rect x="7" y="498" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="15" y="516" font-weight="700" font-size="12" fill="#5e6673">7</text>
+  <text x="31" y="520.5" font-size="13.5">Read it,</text>
+  <text x="31" y="537.5" font-size="13.5">press Done</text>
+  <rect x="397" y="572" width="116" height="52" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/>
+  <text x="405" y="590" font-weight="700" font-size="12" fill="#5e6673">8</text>
+  <circle cx="409" cy="608" r="6" fill="#2b8a3e"/>
+  <text x="421" y="594.5" font-size="13.5">Task is</text>
+  <text x="421" y="611.5" font-size="13.5">Done</text>
+  <circle cx="16" cy="657" r="3.5" fill="#2f6feb"/><circle cx="16" cy="657" r="7" fill="none" stroke="#2f6feb" stroke-width="1.5"/>
+  <text x="30" y="662" font-size="13" fill="#5e6673">under way</text>
+  <circle cx="115.4" cy="657" r="6" fill="#2b8a3e"/>
+  <text x="129.4" y="662" font-size="13" fill="#5e6673">done</text>
+  <rect x="0" y="672" width="520" height="614.4000000000001" fill="#eceef2"/><rect x="0" y="672" width="520" height="30" fill="#1f6b5c"/><text x="260" y="693" fill="#fff" font-weight="700" text-anchor="middle">Your tasks</text>
+  <rect x="10" y="712" width="500" height="133.60000000000002" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/><text x="22" y="736" font-weight="700" font-size="19" fill="#5e6673">After step 2</text><g transform="translate(44 740) scale(1.6)" font-size="12.5"><path d="M92 13C112 13 104 23 145 23" fill="none" stroke="#6b7585" stroke-width="2" stroke-dasharray="4 3"/><circle cx="86" cy="13" r="5" fill="#fff" stroke="#6b7585" stroke-width="2"/><text x="75" y="17.5" text-anchor="end">Tests pass</text><path d="M92 33C112 33 104 23 145 23" fill="none" stroke="#6b7585" stroke-width="2" stroke-dasharray="4 3"/><circle cx="86" cy="33" r="5" fill="#fff" stroke="#6b7585" stroke-width="2"/><text x="75" y="37.5" text-anchor="end">Chart loads</text><path d="M163 23H217" fill="none" stroke="#2f6feb" stroke-width="2" stroke-dasharray="4 3"/><path d="M217 16L229 23L217 30Z" fill="#fff" stroke="#1b1d21" stroke-width="2" stroke-linejoin="round"/><circle cx="241" cy="23" r="5" fill="#fff" stroke="#6b7585" stroke-width="2"/><text x="238" y="45" font-weight="600" text-anchor="middle">TIDE-14</text><text x="238" y="60" fill="#6b7585" text-anchor="middle">Waits</text><circle cx="154" cy="23" r="8" fill="#fff" stroke="#1b1d21" stroke-width="2.2"/><text x="154" y="45" font-weight="600" text-anchor="middle">TIDE-12</text><text x="154" y="60" fill="#2f6feb" text-anchor="middle">Doing</text></g>
+  <rect x="10" y="855.6" width="500" height="133.60000000000002" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/><text x="22" y="879.6" font-weight="700" font-size="19" fill="#5e6673">After step 5</text><g transform="translate(44 883.6) scale(1.6)" font-size="12.5"><path d="M92 13C112 13 104 23 145 23" fill="none" stroke="#6b7585" stroke-width="2" stroke-dasharray="4 3"/><circle cx="86" cy="13" r="5" fill="#fff" stroke="#6b7585" stroke-width="2"/><text x="75" y="17.5" text-anchor="end">Tests pass</text><path d="M92 33C112 33 104 23 145 23" fill="none" stroke="#6b7585" stroke-width="2" stroke-dasharray="4 3"/><circle cx="86" cy="33" r="5" fill="#fff" stroke="#6b7585" stroke-width="2"/><text x="75" y="37.5" text-anchor="end">Chart loads</text><path d="M163 23H217" fill="none" stroke="#2f6feb" stroke-width="2" stroke-dasharray="4 3"/><path d="M217 16L229 23L217 30Z" fill="#fff" stroke="#1b1d21" stroke-width="2" stroke-linejoin="round"/><circle cx="241" cy="23" r="5" fill="#fff" stroke="#6b7585" stroke-width="2"/><text x="238" y="45" font-weight="600" text-anchor="middle">TIDE-14</text><text x="238" y="60" fill="#6b7585" text-anchor="middle">Waits</text><circle cx="154" cy="23" r="8" fill="#fff" stroke="#1b1d21" stroke-width="2.2"/><text x="154" y="45" font-weight="600" text-anchor="middle">TIDE-12</text><text x="154" y="60" fill="#2f6feb" text-anchor="middle">Verify</text></g>
+  <rect x="10" y="999.2" width="500" height="133.60000000000002" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/><text x="22" y="1023.2" font-weight="700" font-size="19" fill="#5e6673">After step 6</text><g transform="translate(44 1027.2) scale(1.6)" font-size="12.5"><path d="M92 13C112 13 104 23 145 23" fill="none" stroke="#2b8a3e" stroke-width="2"/><circle cx="86" cy="13" r="5" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/><text x="75" y="17.5" text-anchor="end">Tests pass</text><path d="M92 33C112 33 104 23 145 23" fill="none" stroke="#2b8a3e" stroke-width="2"/><circle cx="86" cy="33" r="5" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/><text x="75" y="37.5" text-anchor="end">Chart loads</text><path d="M163 23H217" fill="none" stroke="#2f6feb" stroke-width="2" stroke-dasharray="4 3"/><path d="M217 16L229 23L217 30Z" fill="#fff" stroke="#1b1d21" stroke-width="2" stroke-linejoin="round"/><circle cx="241" cy="23" r="5" fill="#fff" stroke="#6b7585" stroke-width="2"/><text x="238" y="45" font-weight="600" text-anchor="middle">TIDE-14</text><text x="238" y="60" fill="#6b7585" text-anchor="middle">Waits</text><circle cx="154" cy="23" r="8" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2.2"/><path d="M150.4 23l2.6 3L157.8 20" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><text x="154" y="45" font-weight="600" text-anchor="middle">TIDE-12</text><text x="154" y="60" fill="#2f6feb" text-anchor="middle">Verify</text></g>
+  <rect x="10" y="1142.8000000000002" width="500" height="133.60000000000002" rx="8" fill="#fff" stroke="#8a93a3" stroke-width="1.2"/><text x="22" y="1166.8000000000002" font-weight="700" font-size="19" fill="#5e6673">After step 8</text><g transform="translate(44 1170.8000000000002) scale(1.6)" font-size="12.5"><path d="M92 13C112 13 104 23 145 23" fill="none" stroke="#2b8a3e" stroke-width="2"/><circle cx="86" cy="13" r="5" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/><text x="75" y="17.5" text-anchor="end">Tests pass</text><path d="M92 33C112 33 104 23 145 23" fill="none" stroke="#2b8a3e" stroke-width="2"/><circle cx="86" cy="33" r="5" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/><text x="75" y="37.5" text-anchor="end">Chart loads</text><path d="M163 23H217" fill="none" stroke="#2b8a3e" stroke-width="2"/><path d="M217 16L229 23L217 30Z" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2" stroke-linejoin="round"/><circle cx="241" cy="23" r="5" fill="#fff" stroke="#6b7585" stroke-width="2"/><text x="238" y="45" font-weight="600" text-anchor="middle">TIDE-14</text><text x="238" y="60" fill="#2b8a3e" text-anchor="middle">Can start</text><circle cx="154" cy="23" r="8" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2.2"/><path d="M150.4 23l2.6 3L157.8 20" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><text x="154" y="45" font-weight="600" text-anchor="middle">TIDE-12</text><text x="154" y="60" fill="#2b8a3e" text-anchor="middle">Done</text></g>
+</svg>

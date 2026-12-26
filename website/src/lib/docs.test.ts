@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { CASES, draw, file } from "../../scripts/cases";
+import { TASKS } from "../../scripts/case-tasks";
+import { CASES, file, pictures } from "../../scripts/cases";
 import { DOCS, renderDoc, siteLink, slug, svgSize } from "./docs";
 import { MOVED } from "./moved";
 
@@ -45,11 +46,18 @@ describe("docs pages", () => {
   });
   test("each drawing of a use case is up to date, and has a step in the text for each box", () => {
     const { html } = renderDoc("github-cases.md");
+    for (const [name, svg] of pictures()) {
+      expect(readFileSync(file(name), "utf8"), `run "bun scripts/cases.ts" in website/`).toBe(svg);
+      expect(html).toContain(`case-${name}.svg`);
+    }
     for (const [name, steps] of Object.entries(CASES)) {
-      expect(readFileSync(file(name), "utf8"), `run "bun scripts/cases.ts" in website/`).toBe(draw(steps));
       const after = html.slice(html.indexOf(`case-${name}.svg`));
       const list = after.slice(after.indexOf("<ol>"), after.indexOf("</ol>"));
       expect([...list.matchAll(/<li><b class="who (\w+)">/g)].map((m) => m[1])).toEqual(steps.map((s) => s.who));
+      for (const g of TASKS[name] ?? []) expect(g.step).toBeLessThanOrEqual(steps.length);
     }
+  });
+  test("a picture for phones has a size of its own", () => {
+    expect(renderDoc("github-cases.md").html).toMatch(/<source width="520" height="\d+" media="[^"]+" srcset="\/docs\/images\/case-merge-phone\.svg">/);
   });
 });
