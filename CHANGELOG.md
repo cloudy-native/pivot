@@ -3,6 +3,12 @@
 What changed in each version of Pivot, newest first. Published at [pivot.dinsor.org/releases](https://pivot.dinsor.org/releases/).
 New versions are added by [scripts/release.ts](scripts/release.ts) from the "Release notes" section of merged pull requests.
 
+## 1.6.0 (2026-12-26)
+
+- Add a pull request to a task from the + beside its links.
+- Paste the address of a GitHub Actions run as a link, and the task waits for that build.
+- Buttons are smaller, only a little taller than the text beside them.
+
 ## 1.5.0 (2026-12-25)
 
 - The article on how Stephen is built is up to date, with diagrams and screenshots.
