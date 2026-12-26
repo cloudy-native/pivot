@@ -10,6 +10,7 @@ render. It is a draft: no voiceover or music yet.
 | `world.js` | Everything in three.js: clock, tile transitions, coffee, project cards, name tag, controller. |
 | `film.css` | Styles for the windows, captions and cursor around the app. |
 | `states/` | Pages of the real app, saved with its own CSS. The film animates these, so it looks like the app. |
+| `../docs/images/case-merge.svg` | The GitHub drawing after "Now it's done", taken from the docs with the film's own task key. |
 | `capture/` | The film's example projects and the script that saves `states/`. |
 | `web.sh`, `web/` | Makes, and holds, the smaller copy and the poster that the website's home page shows. |
 | `storyboard/` | The storyboard the film was built from. |
@@ -27,6 +28,7 @@ libraries, fonts and sound effects come from npm packages rather than this repos
 
 After a new render, `bash web.sh` makes the website's copy again; commit `web/` with it.
 
-After the app's look changes, `bun run capture` saves its pages again.
+After the app's look changes, `bun run capture` saves its pages again. It needs Playwright (see `capture/capture.sh`), and
+`SHOTS=folder` keeps a picture of each page. Buttons may have moved, so check that the cursor in `build.py` still lands on them.
 
 Each render committed adds about 40 MB to the repository for good, so commit the ones worth keeping.

@@ -1,5 +1,5 @@
 import { writeFileSync, mkdirSync } from "node:fs";
-import { launch, openDemo, project, after } from "./doc-demo.mjs";
+import { launch, openDemo, project, after, nav, task } from "./doc-demo.mjs";
 const OUT=process.env.OUT; mkdirSync(OUT,{recursive:true});
 const b=await launch(); const p=await openDemo(b,{viewport:{width:1280,height:720}});
 p.setDefaultTimeout(6000);
@@ -19,7 +19,14 @@ async function grab(name){
 const G=(patch)=>after(p,{change:{issues:{"GLASS-3":{updatedAt:"@0",...patch}}}});
 const pr=(state,checks)=>({change:{},add:{refs:[{id:"r1",issueId:"#GLASS-3",kind:"pr",url:"https://github.com/you/slowglass/pull/42",title:"Fade Freeze out over 20 ms",sessionId:null,createdAt:"@-0.2",pr:{state,checks}}]}});
 const D=(...ev)=>["Test: the release fades over 20 ms","Renders match the reference","No click on headphones"].map((text,i)=>({text,evidence:ev[i]??null}));
-const only=process.argv.slice(2);
+// h: the day, drawn. Needs the clock at its end, so capture.sh runs this file a second time for it.
+if (process.argv[2]==="history") {
+  const done={status:"done"};
+  await after(p,{change:{issues:{"GLASS-3":done,"GLASS-4":done,"BUS-1":done,"CRUMB-1":done,"GLASS-5":{status:"verify"}}}});
+  await p.click(".navtoggle"); await nav(p,"History"); await p.waitForSelector(".rvopen"); await grab("h0"); await b.close(); process.exit();
+}
+// The Mac build can't be signed until three others are done: a gate on its card, and in the open task.
+await after(p,{change:{issues:{"GLASS-7":{rank:3500}}},add:{links:["3","4","5"].map((n)=>({from:"#GLASS-"+n,to:"#GLASS-7"}))}});
 await p.click('.start button:has-text("Hide")').catch(()=>{});
 await project(p,"Slowglass","Board"); await grab("a0");
 await G({status:"doing"}); await grab("a1");
@@ -37,8 +44,10 @@ await G({status:"done",doneWhen:D(E1,E2,E3)}); await reopen(); await grab("b6");
 // c: one question
 await p.goto(U); await p.click('button.navlink[aria-label="Home"]'); await p.waitForSelector('.ws');
 const ask={status:"needs_you",needsWhere:"Decide",needsStep:"Two tails for Freeze are in `renders/`. Play A, then B. Which one is the default?",needsChoices:["A: Short and dark","B: Long and glassy"],updatedAt:"@0"};
-await after(p,{change:{issues:{"GLASS-5":{status:"doing"}}}}); await grab("c0");
-await after(p,{change:{issues:{"GLASS-4":ask}}}); await grab("c1");
+await after(p,{change:{issues:{"GLASS-4":ask}}});
+await task(p,"GLASS-7"); await p.waitForSelector(".beforestart li"); await grab("w0");
+await after(p,{change:{issues:{"GLASS-5":{status:"doing"}}}}); await task(p,"GLASS-7"); await p.waitForSelector(".beforestart li"); await grab("w1");
+await p.goto(U); await p.click('button.navlink[aria-label="Home"]'); await p.waitForSelector('.ws'); await grab("c1");
 await p.click('.answers button:has-text("Long and glassy")'); await p.waitForTimeout(200); await grab("c2");
 // f: everything that needs you
 const bus={status:"needs_you",needsWhere:"Decide",needsStep:"Is the rain cosy, or too much?",needsChoices:["Keep the rain","Too much"],updatedAt:"@0"};
@@ -50,5 +59,4 @@ await p.click('.answers button:text-is("Keep the rain")'); await grab("f1");
 await p.click('.answers button:text-is("Up")'); await grab("f2");
 await p.click('li:has(.key:text-is("CRUMB-1")) button:has-text("Done my part")'); await grab("f3");
 await p.click('li:has(.key:text-is("GLASS-5")) button:has-text("Done my part")'); await grab("f4");
-await p.evaluate(()=>document.querySelector('.recent').scrollIntoView({block:'start'})); await p.screenshot({path:OUT+'g.png'});
 await b.close();

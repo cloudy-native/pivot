@@ -13,4 +13,6 @@ mkdir "$T/out"
 (cd "$T/web" && exec bun node_modules/vite/bin/vite.js --port 5198 --strictPort) & PID=$!
 until curl -sfo /dev/null http://localhost:5198/; do kill -0 $PID; sleep 1; done
 PIVOT_URL=http://localhost:5198/ OUT="$T/out/" node "$T/web/scripts/film.mjs"
+NOW=2026-12-24T18:15:00Z PIVOT_URL=http://localhost:5198/ OUT="$T/out/" node "$T/web/scripts/film.mjs" history
+[ -z "$SHOTS" ] || cp "$T"/out/*.png "$SHOTS"
 cp "$T"/out/*.html "$T/out/app.css" video/states/

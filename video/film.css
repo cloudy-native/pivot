@@ -1,6 +1,8 @@
 @font-face{font-family:"Inter";src:url("assets/fonts/inter-latin-wght-normal.woff2") format("woff2");font-weight:100 900}
 @font-face{font-family:"Film Mono";src:url("assets/fonts/DejaVuSansMono.ttf");font-weight:400}
 @font-face{font-family:"Film Mono";src:url("assets/fonts/DejaVuSansMono-Bold.ttf");font-weight:700}
+/* The Latin file has no arrow, and the app's button is "→ Done" */
+@font-face{font-family:"Inter";src:url("assets/fonts/DejaVuSans.ttf") format("truetype");font-weight:100 900;unicode-range:U+2192}
 html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#0d1233}
 #root{position:absolute;inset:0;overflow:hidden;font-family:Inter,sans-serif}
 .f-stage{position:absolute;inset:0;perspective:2200px;overflow:hidden}
@@ -12,6 +14,13 @@ html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#0d1233
 .f-web{width:1280px;height:764px;margin:-382px 0 0 -640px;background:#f4f5f7}
 .f-web .view{position:relative;width:1280px;height:720px;overflow:hidden}
 .f-st{position:absolute;inset:0;opacity:0}
+/* the open task on its own: 762px is where it starts in a saved page */
+.f-panel{width:518px;height:286px;margin:-143px 0 0 -259px;background:#fff}
+.f-panel .app{position:absolute;left:-762px;top:-46px;width:1280px;height:720px}
+.f-lanes{width:1144px;height:880px;left:50%;top:20px;margin:0 0 0 -572px;background:#fff}
+.f-lanes svg{display:block;width:1144px;height:1478px}
+.f-lanes .head{position:absolute;left:0;top:0;width:1144px;height:66px;overflow:hidden}
+.f-lanes .head .arrow{display:none}
 .f-term{width:1500px;height:800px;margin:-400px 0 0 -750px;background:#0c0d10;color:#e8e9ec}
 .f-term .f-bar{background:#2c2d31;height:40px}.f-term .f-bar span{color:#c9ccd3;line-height:40px}
 .f-term .body{position:relative;padding:22px 30px;font:25px/1.5 "Film Mono",monospace;white-space:pre;height:716px;box-sizing:border-box;overflow:hidden}
@@ -50,3 +59,6 @@ html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#0d1233
 .app .ws{width:1280px!important;height:720px!important}
 .app .toasts{position:absolute!important}
 .app.quiet .recent,.app.quiet .toasts{display:none!important}
+
+/* Chrome loses this background when it writes a stylesheet out */
+.app .rvcap:not(.human,.stopped){background:var(--c) border-box}

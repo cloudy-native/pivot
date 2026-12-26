@@ -89,7 +89,7 @@
   const NC = 130, conf = new THREE.InstancedMesh(new THREE.BoxGeometry(0.26, 0.16, 0.02), new THREE.MeshLambertMaterial({ color: "#fff" }), NC); conf.visible = false; conf.frustumCulled = false; S.add(conf);
   const PAL = [C.amber, C.blue, C.red, "#2f9e44", C.lilac, "#fff"];
   for (let i = 0; i < NC; i++) conf.setColorAt(i, col.set(PAL[i % PAL.length]));
-  const BURST = [[60.3, 0, 0], [100.5, 3.4, 1.5]];
+  const BURST = [[59.8, 0, 0], [100.5, 3.4, 1.5]];
   const confetti = (t) => { const b = BURST.find((b) => t > b[0] && t < b[0] + 2.6); conf.visible = !!b; if (!b) return; const u = t - b[0];
     for (let i = 0; i < NC; i++) { const a = hash(i) * Math.PI * 2, v = 5 + hash(i + 200) * 13, dr = (1 - Math.exp(-u * 2.6)) / 2.6; D.position.set(b[1] + Math.cos(a) * v * dr * 1.7, b[2] + (Math.sin(a) * v + 5) * dr - 3.4 * u * u, 6 + hash(i + 90) * 4); D.rotation.set(u * 9 * hash(i + 5), u * 8 * hash(i + 6), a + u * 3); D.scale.setScalar(1 - seg(u, 1.9, 2.6)); D.updateMatrix(); conf.setMatrixAt(i, D.matrix); } conf.instanceMatrix.needsUpdate = true; };
 
@@ -112,7 +112,7 @@
 
   const all = [clock, cup, tag, phones, bowl, LA, LB, floor, laptop, pad, ...cards, ...palms.map((p) => p.g)];
   // Above the screens during these; otherwise behind them.
-  const TOP = [[17.3, 18.75], [35, 37.4], [37.4, 39.1], [55, 58.6], [60.2, 63], [63.1, 68.6], [78.8, 83.1], [85.3, 89.4], [100.4, 103.2], [103.3, 104.8], [107.9, 108.7], [112.8, 114.3]];
+  const TOP = [[17.3, 18.75], [35, 37.4], [37.4, 39.1], [55, 58.6], [59.7, 62.5], [63.1, 68.6], [78.8, 83.1], [85.3, 89.4], [100.4, 103.2], [103.3, 104.8], [107.9, 108.7], [112.8, 114.3]];
   let blank = false;
 
   function draw(t) {
