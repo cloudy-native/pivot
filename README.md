@@ -171,7 +171,7 @@ Stephen is multitenant. Every account gets a workspace of its own on its first c
 
 `services/db/tests/tenancy.rs` checks the live schema and every table, so a new table without a policy fails the build. `services/api/src/tests/tenancy.rs` has one workspace attack another through every REST route that takes an id and every MCP tool.
 
-Shared, not separate: the API's rate limit, the two import slots, the database's capacity, and the AWS bill. Every text field has a length cap and requests stop at 512 KB. [The hosted app](docs/design/hosted.md) adds quotas per workspace and a limit on each agent token's calls ([limits](docs/design/accounts.md#limits)). Cognito's own mail sender allows about 50 emails a day for the whole deployment. Backups hold every workspace, and whoever runs the AWS account can read them all. What forbids selling hosted Stephen is the [license](#license).
+Shared, not separate: the API's rate limit, the two import slots, the database's capacity, and the AWS bill. Every text field has a length cap and requests stop at 512 KB. [The hosted app](docs/design/hosted.md) adds quotas per workspace, a limit on each agent token's calls and a firewall that limits each IP address ([limits](docs/design/accounts.md#limits)). Cognito's own mail sender allows about 50 emails a day for the whole deployment. Backups hold every workspace, and whoever runs the AWS account can read them all. What forbids selling hosted Stephen is the [license](#license).
 
 ## Layout
 

@@ -57,6 +57,8 @@ the tests that hold it.
 A stack that strangers can sign up to (`STEPHEN_SIGNUPS=open`) needs limits that hold without the operator watching. They come in layers, cheapest
 first, so that traffic without an account never reaches the database and one workspace can't keep it scaled up.
 
+- **A firewall, on a Free stack.** AWS WAF limits what each IP address can ask of CloudFront and of Cognito, and the API refuses
+  calls that go around CloudFront ([how](hosted.md#firewall)).
 - **Request size.** The API refuses a body over 512 KB (`MAX_BODY` in `services/api/src/main.rs`).
 - **Tokens are checked for shape first.** `/mcp` refuses anything that isn't `pvt_` or `pvto_` and 64 hex digits before it
   looks the token up, so junk can't wake Aurora.

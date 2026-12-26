@@ -45,7 +45,7 @@ export type DbSize = keyof typeof DB_SIZES;
 /**
  * Who the stack is for. `own`: your own stack, no quotas. `free`: a hosted trial that strangers sign up to, with
  * quotas per workspace (services/db/migrations/0020_limits.sql), a per-token limit on agent calls, no Jira import or
- * GitHub, a cap on how many Lambdas run at once, and exports kept 35 days.
+ * GitHub, a cap on how many Lambdas run at once, a firewall (constructs/firewall.ts), and exports kept 35 days.
  */
 export type Plan = "own" | "free";
 
