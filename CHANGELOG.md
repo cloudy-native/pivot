@@ -3,6 +3,42 @@
 What changed in each version of Pivot, newest first. Published at [pivot.dinsor.org/releases](https://pivot.dinsor.org/releases/).
 New versions are added by [scripts/release.ts](scripts/release.ts) from the "Release notes" section of merged pull requests.
 
+## 1.5.0 (2026-12-25)
+
+- The article on how Stephen is built is up to date, with diagrams and screenshots.
+- Fix the board showing lanes with nothing in them while you filter.
+- On a phone, board lanes now show only the statuses that have a task.
+- The source code now lives at github.com/cloudy-native/stephen.cloud. Links to the old address still work.
+- Fix pull requests that stayed open in Needs you after their GitHub repository was renamed. Links on your tasks now follow the new name.
+- Fix news about all pull requests stopping when one repository had been renamed.
+- The website's About page now says who makes Stephen.
+- Watch a two-minute film about a day with Stephen on the website's home page.
+- The website now points you to running your own private instance today, and says that hosted sign-ups are coming soon.
+- Fix the install guide and settings file, which still used the old product name: settings now start with `STEPHEN_`, such as `STEPHEN_REGION`. Your old `PIVOT_` settings keep working.
+- Fix the folder name in the steps for trying Stephen without AWS.
+- New installs are named Stephen in your AWS account. If your stack is named Pivot, add `STEPHEN_STACK=Pivot` to `infra/.env` before you update.
+- The license now says plainly that hosting Stephen as a service for others, free or paid, needs written consent first. Running it for yourself or your own team or organization is still free.
+- Deploying your own Stephen now asks before it changes the address of a running one, because that breaks its passkeys.
+- You can set your AWS account number, and deploys stop if you are signed in to a different account.
+- Opening sign-ups to everyone is no longer an option for your own Stephen; invite people instead.
+- Pull requests in your name with unresolved review comments show under Needs you, with how many there are.
+- A task's links say how many review comments on each pull request are unresolved, and agents see the number too.
+- Settings says when your GitHub app was made without a permission Stephen now asks for, and Reconnect makes a new one without losing your links.
+- Make a task wait for a GitHub Actions build. It stays blocked until the build passes, comes to Needs you if it fails, and links to the files the build made.
+- Publish a release on GitHub and the milestone it is named after closes, with the release listed under it. If tasks are still open, the standup asks where they go.
+- Security alerts from GitHub become tasks: one for each package to update, code scanning finding or leaked secret. They close by themselves when GitHub says the problem is fixed.
+- See at a glance what a task waits for and how close it is, drawn as lines that meet at what opens next, in lists, on the board and in the task.
+- History has a drawn key for its shapes.
+- Fix Connect GitHub and Reconnect, which did nothing.
+- When something goes wrong with GitHub in Settings, the reason stays on the page.
+- Fix waiting for a build in a project with several GitHub repositories, or one that was renamed: choose the repository in the form, and a renamed one counts once.
+- The docs are split into shorter pages, with a new one for fixing problems.
+- Seven use cases show, step by step, who does what between you, your agents, GitHub and Stephen.
+- Fix task links, artifacts and the lists on Home so that everything lines up in columns. Point at a cut title to read all of it.
+- A task's Links section now shows only its links; press the + beside it to add a link, a blocking task or a build to wait for.
+- Move a task without checks to Done in one click, from Home, the board or the open task.
+- The button that finishes a task now says → Done instead of Close.
+
 ## 1.4.0 (2026-12-24)
 
 - Fix notifications: they can be turned on now, and pressing one opens its task.

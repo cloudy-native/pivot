@@ -50,7 +50,8 @@ The milestone shows its date and progress, and **Show its tasks** lists the rest
 
 The panel holds the status (and the step and *where*, when it needs you), **Done when** checks with their evidence, links to PRs and
 commits, what blocks what, the artifacts it made, and the activity: your notes and each agent's *did / found / next* log.
-Press the **+** beside **Links** to add a PR, commit or doc, or to say what the task waits for.
+Press the **+** beside **Links** to add a pull request, another link such as a commit or doc, or to say what the task waits for.
+Paste the address of a GitHub Actions run there and the task waits for that build, if GitHub is connected.
 Press an artifact with a web address to open it, or copy its path. `j` and `k` move to the next task with the panel open.
 
 Descriptions, notes, work logs and steps show their Markdown: bold, lists, code, tables and links. Press a description to edit

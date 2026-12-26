@@ -57,6 +57,12 @@ the room for it. **→ Done** (`DoneButton.tsx`) shows on an open task when no c
 On a board card it shows while the mouse or the focus is on the card, and always on a touch screen. Steps under Needs you keep their own answers instead. The title takes what is left. Text that doesn't fit ends in "…" and is whole in its tooltip. In a narrow list, on a phone or
 beside another, the title gets a line of its own, up to two lines long.
 
+## Button sizes
+
+A button is only a little taller than the text beside it: 29 px beside normal text, 24 px for a small one in a list. The sizes are set once, at
+the top of `web/src/app/app.css`. Up to 600 px wide, everything you tap is at least 44 px high (`pivot.css`). The sign-in page keeps
+large buttons, as high as its fields.
+
 ## Keyboard and focus
 
 Fields save on leaving them, and a save replaces the stored rows. So a list whose rows hold fields or buttons is keyed by id, or by place
@@ -66,9 +72,13 @@ the focus would be lost. `web/src/app/focus.ts` holds the rest: Tab inside dialo
 ## Adding to a task's links
 
 **Links** shows only what is there. The **+** beside it opens a menu (`MenuItems`), and each choice opens only its own fields under the list:
-a link, a task that blocks this one, a task this one blocks, or a build (only with GitHub connected). The first field gets the focus.
+a pull request, another link, a task that blocks this one, a task this one blocks, or a build (only with GitHub connected). The first field gets the focus.
 Saving, **Cancel** and Escape close the fields and return the focus to the **+**; a save that fails keeps them open with what was typed.
 Opening another task closes them. What the task waits for is listed at the top, under **Before it can start**, so adding it also says so in a toast.
+
+An address says what it is. A link to a pull request becomes a PR, and one to a GitHub Actions run becomes a build to wait for. The page of a
+workflow opens the fields for a build, filled in, because it still needs a branch, tag or commit. Without a GitHub connection, or on a finished
+task, both stay plain links.
 
 ## Markdown
 
